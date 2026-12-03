@@ -105,6 +105,17 @@
     padding:8px 18px; cursor:pointer; font-size:.95rem; flex-shrink:0;
   }
   #readerFrame{flex:1; width:100%; border:0; background:#fff;}
+  #readerFrame.night{filter:brightness(.78) sepia(.38) contrast(.96);}
+  #readerNight{
+    background:transparent; color:#eef3ea; border:1.5px solid #eef3ea; border-radius:10px;
+    padding:8px 14px; cursor:pointer; font-size:.95rem; flex-shrink:0;
+  }
+  @media (max-width:900px){
+    .chips{grid-template-columns:repeat(3,1fr);}
+    .chips.popular{grid-template-columns:repeat(3,1fr);}
+    .hero h1{font-size:2.2rem;}
+    main{padding:10px 18px 50px;}
+  }
   .about{
     max-width:720px; margin:52px auto 0; background:var(--card);
     border:1px solid var(--border); border-radius:14px; padding:22px 24px;
@@ -187,6 +198,7 @@
 <div id="readerOverlay">
   <div id="readerBar">
     <span id="readerTitle"></span>
+    <button id="readerNight" onclick="toggleNight()">🌙 রাতের মোড</button>
     <button id="readerClose" onclick="closeReader()">বন্ধ করুন</button>
   </div>
   <iframe id="readerFrame" title="Book reader" allowfullscreen></iframe>
@@ -259,7 +271,14 @@
   function closeReader(){
     document.getElementById("readerOverlay").classList.remove("open");
     document.getElementById("readerFrame").src = "";
+    document.getElementById("readerFrame").classList.remove("night");
     document.body.style.overflow = "";
+  }
+  function toggleNight(){
+    var f = document.getElementById("readerFrame");
+    var on = f.classList.toggle("night");
+    document.getElementById("readerNight").textContent =
+      on ? t("☀️ দিনের মোড", "☀️ Day mode") : t("🌙 রাতের মোড", "🌙 Night mode");
   }
 
   function chipSearch(term){
