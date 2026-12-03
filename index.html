@@ -141,7 +141,7 @@
   .all-head h3{color:var(--accent); font-size:1.15rem;}
   .all-back{background:var(--accent); color:#fff; border:none; border-radius:999px; padding:8px 16px; font:inherit; font-weight:600; cursor:pointer; flex-shrink:0;}
   #allStatus{color:var(--muted); text-align:center; margin:10px 0;}
-  .all-row{background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px 14px; margin-bottom:10px;}
+  .all-row{background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px 14px; margin-bottom:10px; display:flex; gap:12px;}   .all-row .cover{width:46px; height:64px; flex-shrink:0; overflow:hidden; border-radius:6px; border:1.5px solid var(--border); background:var(--accent-soft); display:flex; align-items:center; justify-content:center;}   .all-row .cover img{width:100%; height:100%; object-fit:cover; display:block;}   .all-row .cover .ph{font-size:1.15rem; line-height:1;}   .all-row .info{flex:1; min-width:0;}
   .all-row .name{font-weight:600; color:var(--ink);}
   .all-row .path{color:var(--muted); font-size:.85rem; margin-top:2px;}
   .fmt{display:inline-block; background:var(--accent-soft); color:var(--accent); border:1px solid var(--border); border-radius:6px; padding:0 6px; font-size:.72rem; font-weight:700; letter-spacing:.4px; margin-left:8px; vertical-align:1px;}
@@ -1052,12 +1052,12 @@
     var end = Math.min(allShown + ALL_PAGE, allBooks.length);
     for (var i = allShown; i < end; i++){
       var r = allBooks[i];
-      var row = document.createElement("div"); row.className = "all-row";
+      var row = document.createElement("div"); row.className = "all-row"; var coverBox = document.createElement("div"); coverBox.className = "cover"; var ph2 = document.createElement("span"); ph2.className = "ph"; ph2.textContent = "🌳"; if (r.cover){ var cimg = document.createElement("img"); cimg.src = r.cover; cimg.alt = ""; cimg.loading = "lazy"; cimg.onerror = function(){ cimg.replaceWith(ph2); }; coverBox.appendChild(cimg); } else { coverBox.appendChild(ph2); } row.appendChild(coverBox); var info = document.createElement("div"); info.className = "info";
       var nm = document.createElement("div"); nm.className = "name";
       nm.textContent = String(r.name || "").replace(/_/g, " ").replace(/[✪★]/g, "").replace(/\s+/g, " ").trim();
       var fb2 = fmtBadge(r.name); if (fb2) nm.appendChild(fb2);
       var pt = document.createElement("div"); pt.className = "path"; pt.textContent = r.folder || "";
-      row.appendChild(nm); row.appendChild(pt);
+      info.appendChild(nm); info.appendChild(pt); row.appendChild(info);
       if (r.dl){
         var actions = document.createElement("div"); actions.className = "actions";
         var rb = document.createElement("button"); rb.className = "read"; rb.textContent = t("পড়ুন", "Read");
@@ -1067,7 +1067,7 @@
         a.textContent = t("ডাউনলোড", "Download");
         a.addEventListener("click", (function(n){ return function(){ track("download_book", { book_name: n }); }; })(r.name));
         actions.appendChild(a);
-        row.appendChild(actions);
+        info.appendChild(actions);
       }
       list.appendChild(row);
     }
