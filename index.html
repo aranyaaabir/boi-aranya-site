@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>বই অরণ্য — Boi Aranya | অরণ্য আবীরের বইয়ের ভাণ্ডার</title>
 <meta name="description" content="বই অরণ্য — অরণ্য আবীরের সংগ্রহের বই খুঁজুন আর ডাউনলোড করুন। Search and download books from Aranya Abir's collection.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ccircle cx=%2250%22 cy=%2250%22 r=%2248%22 fill=%22%232e5d33%22/%3E%3Ctext x=%2250%22 y=%2272%22 font-size=%2258%22 text-anchor=%22middle%22%3E%F0%9F%8C%B3%3C/text%3E%3C/svg%3E">
 <style>
   :root{
     --bg:#f4f6f1; --card:#ffffff; --ink:#22301f; --muted:#5c6b58;
@@ -141,7 +142,7 @@
       <button class="chip" onclick="chipSearch('জীবনী')">জীবনী</button>
     </div>
 
-    <div class="chips popular">
+    <div class="chips popular" id="popularChips">
       <span class="chips-label" data-bn="জনপ্রিয় খোঁজ" data-en="Popular searches">জনপ্রিয় খোঁজ</span>
       <button class="chip" onclick="chipSearch('সাতকাহন')">সাতকাহন</button>
       <button class="chip" onclick="chipSearch('টিনটিন')">টিনটিন</button>
@@ -184,6 +185,34 @@
     curLang = (curLang === "bn") ? "en" : "bn";
     localStorage.setItem("boiAranyaLang", curLang);
     applyLang();
+  }
+
+  function loadPopular(){
+    var cb = "boiPopCb";
+    var script = document.createElement("script");
+    var timer = setTimeout(cleanup, 15000);
+    function cleanup(){
+      clearTimeout(timer);
+      if (script.parentNode) script.parentNode.removeChild(script);
+      try { delete window[cb]; } catch(e){ window[cb] = undefined; }
+    }
+    window[cb] = function(data){
+      cleanup();
+      if (!data || !data.popular || data.popular.length < 3) return;
+      var box = document.getElementById("popularChips");
+      var label = box.querySelector(".chips-label");
+      box.innerHTML = "";
+      box.appendChild(label);
+      data.popular.slice(0, 8).forEach(function(term){
+        var b = document.createElement("button");
+        b.className = "chip"; b.textContent = term;
+        b.onclick = function(){ chipSearch(term); };
+        box.appendChild(b);
+      });
+    };
+    script.src = API + "?popular=1&callback=" + cb;
+    script.onerror = cleanup;
+    document.body.appendChild(script);
   }
 
   function t(bn, en){ return (curLang === "bn") ? bn : en; }
@@ -262,6 +291,7 @@
   }
 
   applyLang();
+  loadPopular();
 </script>
 </body>
 </html>
