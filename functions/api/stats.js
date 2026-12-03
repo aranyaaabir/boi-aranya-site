@@ -7,7 +7,7 @@ export async function onRequestGet() {
   const headers = {
     "Content-Type": "application/json; charset=utf-8",
     "Access-Control-Allow-Origin": "*",
-    "Cache-Control": "public, max-age=3600"
+    "Cache-Control": "public, max-age=120"
   };
   try {
     const up = await fetch(EXEC + "?stats=1", { redirect: "follow" });
