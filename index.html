@@ -6,6 +6,7 @@
 <title>বই অরণ্য — Boi Aranya | অরণ্য</title>
 <meta name="description" content="বই অরণ্য — অরণ্য আবীরের সংগ্রহের বই খুঁজুন আর ডাউনলোড করুন। Search and download books from Aranya Abir's collection.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ccircle cx=%2250%22 cy=%2250%22 r=%2248%22 fill=%22%232e5d33%22/%3E%3Ctext x=%2250%22 y=%2272%22 font-size=%2258%22 text-anchor=%22middle%22%3E%F0%9F%8C%B3%3C/text%3E%3C/svg%3E">
+<script>try{ if (localStorage.getItem("boiAranyaNight") === "1") document.documentElement.setAttribute("data-night", "1"); }catch(e){}</script>
 <style>
   :root{
     --bg:#f4f6f1; --card:#ffffff; --ink:#22301f; --muted:#5c6b58;
@@ -252,6 +253,28 @@
     .book .actions{flex:1 1 100%; margin-top:12px; display:flex; gap:8px;}
     .book .actions > *{flex:1; text-align:center;}
   }
+  /* Night theme — flipped by the pull cord (and remembered). */
+  :root[data-night="1"]{
+    --bg:#10160f; --card:#1a231a; --ink:#e4edde; --muted:#9db098;
+    --accent:#6aa84f; --accent-soft:#243520; --border:#33402f;
+  }
+  :root[data-night="1"] body{background:linear-gradient(180deg,#182114 0%, var(--bg) 340px);}
+  :root[data-night="1"] .searchbox input{background:#141c13;}
+  :root[data-night="1"] #allMore{background:var(--card);}
+  /* The pull cord (FeralUI-inspired, hand-built): a light-switch cord
+     hanging from the top of the page; pull it to switch day/night. */
+  #cordWrap{position:fixed; top:0; right:136px; width:72px; height:212px; z-index:45; pointer-events:none;}
+  #cordCanvas{position:absolute; inset:0;}
+  #cordKnob{
+    position:absolute; left:0; top:0; width:28px; height:28px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #fdfdf8, #cfd4c6 70%, #a9b09c);
+    border:1px solid rgba(34,48,31,.35); box-shadow:0 3px 8px rgba(0,0,0,.35);
+    cursor:grab; pointer-events:auto; padding:0; touch-action:none;
+  }
+  #cordKnob:active{cursor:grabbing;}
+  #cordKnob:focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
+  :root[data-night="1"] #cordKnob{background:radial-gradient(circle at 35% 30%, #ffe9a8, #e8b64c 70%, #b57f22); border-color:rgba(0,0,0,.4);}
+  @media (max-width:560px){ #cordWrap{right:126px; height:180px;} }
 </style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2e5d33">
@@ -278,6 +301,7 @@
 </script>
 </head>
 <body>
+<div id="cordWrap" aria-hidden="false"><canvas id="cordCanvas" width="72" height="212"></canvas><button id="cordKnob" type="button" aria-pressed="false" title="টান দিন — রাত/দিন বদলান"></button></div>
 <header>
   <a class="brand" href="./"><span data-bn="বই অরণ্য" data-en="Boi Aranya">বই অরণ্য</span><small data-bn="বইয়ের এক সবুজ বন" data-en="BOI ARANYA — A FOREST OF BOOKS">বইয়ের এক সবুজ বন</small></a>
   <button class="lang-toggle" id="langToggle" onclick="toggleLang()">English</button>
@@ -1153,6 +1177,113 @@
     document.getElementById("installBtn").style.display = "none";
     showInstallBar();
   }
+
+  // --- The pull cord: a Verlet-rope light switch for day/night ---
+  (function () {
+    var wrap = document.getElementById("cordWrap");
+    if (!wrap) return;
+    var canvas = document.getElementById("cordCanvas");
+    var knob = document.getElementById("cordKnob");
+    var ctx2 = canvas.getContext("2d");
+    var W = 72, H = (window.innerWidth <= 560) ? 180 : 212;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    canvas.style.width = W + "px"; canvas.style.height = H + "px";
+    ctx2.scale(dpr, dpr);
+    var N = 13, SEG = 9, GRAV = 0.55, DAMP = 0.94, ITER = 20;
+    var anchor = { x: W / 2, y: 0 };
+    var pts = [], prev = [];
+    for (var i = 0; i < N; i++) {
+      var y0 = i * SEG * 0.35; // starts bunched up: a little drop-in on load
+      pts.push({ x: anchor.x, y: y0 }); prev.push({ x: anchor.x, y: y0 });
+    }
+    function nightOn() { return document.documentElement.getAttribute("data-night") === "1"; }
+    function setKnobLabel() {
+      var s = t("টান দিন — রাত/দিন বদলান", "Pull — switch night/day");
+      knob.title = s; knob.setAttribute("aria-label", s);
+      knob.setAttribute("aria-pressed", nightOn() ? "true" : "false");
+    }
+    function toggleNight() {
+      var on = !nightOn();
+      if (on) document.documentElement.setAttribute("data-night", "1");
+      else document.documentElement.removeAttribute("data-night");
+      try { localStorage.setItem("boiAranyaNight", on ? "1" : "0"); } catch (e) {}
+      setKnobLabel();
+      track("pull_cord", {});
+    }
+    var dragging = false, dragPos = null, pulled = false, downAt = null, moved = 0, suppressClick = false;
+    function localPos(e) {
+      var r = wrap.getBoundingClientRect();
+      return { x: Math.max(6, Math.min(W - 6, e.clientX - r.left)), y: Math.max(18, Math.min(H - 8, e.clientY - r.top)) };
+    }
+    knob.addEventListener("pointerdown", function (e) {
+      dragging = true; moved = 0; downAt = { x: e.clientX, y: e.clientY };
+      dragPos = localPos(e);
+      try { knob.setPointerCapture(e.pointerId); } catch (err) {}
+      e.preventDefault();
+    });
+    knob.addEventListener("pointermove", function (e) {
+      if (!dragging) return;
+      dragPos = localPos(e);
+      moved = Math.max(moved, Math.abs(e.clientX - downAt.x) + Math.abs(e.clientY - downAt.y));
+    });
+    function endDrag() {
+      if (!dragging) return;
+      dragging = false; dragPos = null;
+      if (moved < 6 && !pulled) { suppressClick = true; toggleNight(); }
+    }
+    knob.addEventListener("pointerup", endDrag);
+    knob.addEventListener("pointercancel", endDrag);
+    knob.addEventListener("click", function () {
+      if (suppressClick) { suppressClick = false; return; }
+      toggleNight();
+    });
+    var lt = document.getElementById("langToggle");
+    if (lt) lt.addEventListener("click", function () { setTimeout(setKnobLabel, 0); });
+    setKnobLabel();
+    function step() {
+      var i, p, pr;
+      for (i = 1; i < N; i++) {
+        p = pts[i]; pr = prev[i];
+        var vx = (p.x - pr.x) * DAMP, vy = (p.y - pr.y) * DAMP;
+        pr.x = p.x; pr.y = p.y;
+        p.x += vx; p.y += vy + GRAV;
+      }
+      if (dragging && dragPos) { pts[N - 1].x = dragPos.x; pts[N - 1].y = dragPos.y; }
+      for (var k = 0; k < ITER; k++) {
+        pts[0].x = anchor.x; pts[0].y = anchor.y;
+        for (var j = 0; j < N - 1; j++) {
+          var a = pts[j], b = pts[j + 1];
+          var dx = b.x - a.x, dy = b.y - a.y;
+          var d = Math.sqrt(dx * dx + dy * dy) || 0.001;
+          var diff = (d - SEG) / d;
+          if (j === 0) { b.x -= dx * diff; b.y -= dy * diff; }
+          else { a.x += dx * diff * 0.5; a.y += dy * diff * 0.5; b.x -= dx * diff * 0.5; b.y -= dy * diff * 0.5; }
+        }
+        pts[0].x = anchor.x; pts[0].y = anchor.y;
+        if (dragging && dragPos) { pts[N - 1].x = dragPos.x; pts[N - 1].y = dragPos.y; }
+      }
+      var restY = (N - 1) * SEG, endY = pts[N - 1].y;
+      if (!pulled && endY > restY + 24) { pulled = true; toggleNight(); }
+      if (pulled && endY < restY + 8) pulled = false;
+    }
+    function draw() {
+      ctx2.clearRect(0, 0, W, H);
+      ctx2.beginPath();
+      ctx2.moveTo(pts[0].x, pts[0].y);
+      for (var i = 1; i < N - 1; i++) {
+        var xc = (pts[i].x + pts[i + 1].x) / 2, yc = (pts[i].y + pts[i + 1].y) / 2;
+        ctx2.quadraticCurveTo(pts[i].x, pts[i].y, xc, yc);
+      }
+      ctx2.lineTo(pts[N - 1].x, pts[N - 1].y);
+      ctx2.strokeStyle = nightOn() ? "rgba(230,240,225,.55)" : "rgba(46,93,51,.5)";
+      ctx2.lineWidth = 2.5; ctx2.lineCap = "round";
+      ctx2.stroke();
+      var end = pts[N - 1];
+      knob.style.transform = "translate(" + (end.x - 14) + "px," + (end.y - 2) + "px)";
+    }
+    (function loop() { step(); draw(); requestAnimationFrame(loop); })();
+  })();
 </script>
 </body>
 </html>
