@@ -427,9 +427,9 @@
   </div>
   <div id="chatMsgs"></div>
   <div id="chatChips">
-    <button class="chip" type="button" data-q="বই খুঁজব কীভাবে?" data-bn="বই খুঁজব কীভাবে?" data-en="How do I find a book?">বই খুঁজব কীভাবে?</button>
-    <button class="chip" type="button" data-q="সাতকাহন বইটা আছে?" data-bn="সাতকাহন আছে?" data-en="Do you have Satkahan?">সাতকাহন আছে?</button>
-    <button class="chip" type="button" data-q="বই request করব কীভাবে?" data-bn="বই request করব কীভাবে?" data-en="How do I request a book?">বই request করব কীভাবে?</button>
+    <button class="chip" type="button" data-q-bn="বই খুঁজব কীভাবে?" data-q-en="How do I find a book?" data-bn="বই খুঁজব কীভাবে?" data-en="How do I find a book?">বই খুঁজব কীভাবে?</button>
+    <button class="chip" type="button" data-q-bn="সাতকাহন বইটা আছে?" data-q-en="Do you have Satkahan?" data-bn="সাতকাহন আছে?" data-en="Do you have Satkahan?">সাতকাহন আছে?</button>
+    <button class="chip" type="button" data-q-bn="বই request করব কীভাবে?" data-q-en="How do I request a book?" data-bn="বই request করব কীভাবে?" data-en="How do I request a book?">বই request করব কীভাবে?</button>
   </div>
   <div id="chatRow">
     <input id="chatInput" type="text" data-bn-ph="বইয়ের ব্যাপারে জিজ্ঞেস করুন…" data-en-ph="Ask about a book…" placeholder="বইয়ের ব্যাপারে জিজ্ঞেস করুন…">
@@ -451,6 +451,8 @@
     q.placeholder = (curLang === "bn") ? q.getAttribute("data-bn-ph") : q.getAttribute("data-en-ph");
     var cm = document.getElementById("ctMsg");
     if (cm) cm.placeholder = (curLang === "bn") ? cm.getAttribute("data-bn-ph") : cm.getAttribute("data-en-ph");
+    var ci = document.getElementById("chatInput");
+    if (ci) ci.placeholder = (curLang === "bn") ? ci.getAttribute("data-bn-ph") : ci.getAttribute("data-en-ph");
     document.getElementById("langToggle").textContent = (curLang === "bn") ? "English" : "বাংলা";
     document.documentElement.lang = curLang;
   }
@@ -937,10 +939,10 @@
     fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: text, history: chatHistory.slice(0, -1).slice(-6) })
+      body: JSON.stringify({ message: text, history: chatHistory.slice(0, -1).slice(-6), lang: curLang })
     }).then(function(r){ return r.json(); }).then(function(j){
       btn.disabled = false;
-      var reply = (j && j.reply) || "দুঃখিত, উত্তর দিতে পারলাম না।";
+      var reply = (j && j.reply) || t("দুঃখিত, উত্তর দিতে পারলাম না।", "Sorry, I couldn't answer that.");
       typing.remove();
       chatAdd(reply, "bot");
       chatHistory.push({ role: "assistant", content: reply });
@@ -948,7 +950,7 @@
     }).catch(function(){
       btn.disabled = false;
       typing.remove();
-      chatAdd("দুঃখিত, এখন উত্তর দিতে পারছি না। একটু পরে আবার চেষ্টা করুন।", "bot");
+      chatAdd(t("দুঃখিত, এখন উত্তর দিতে পারছি না। একটু পরে আবার চেষ্টা করুন।", "Sorry, I can't answer right now. Please try again in a little while."), "bot");
     });
   }
   document.getElementById("chatBtn").addEventListener("click", function(){
@@ -956,7 +958,7 @@
     p.classList.add("open");
     if (!chatOpened){
       chatOpened = true;
-      chatAdd("আসসালামু আলাইকুম! আমি বই অরণ্যের সহায়ক। বই খোঁজা, পড়া বা request নিয়ে যা জানতে চান জিজ্ঞেস করুন।", "bot");
+      chatAdd(t("আসসালামু আলাইকুম! আমি বই অরণ্যের সহায়ক। বই খোঁজা, পড়া বা request নিয়ে যা জানতে চান জিজ্ঞেস করুন।", "Hello! I'm the Boi Aranya assistant. Ask me anything about finding, reading or requesting a book."), "bot");
       track("chat_open", {});
     }
     document.getElementById("chatInput").focus();
@@ -971,7 +973,7 @@
     if (e.key === "Enter") chatSend(this.value);
   });
   document.querySelectorAll("#chatChips .chip").forEach(function(c){
-    c.addEventListener("click", function(){ chatSend(c.getAttribute("data-q")); });
+    c.addEventListener("click", function(){ chatSend(curLang === "en" ? c.getAttribute("data-q-en") : c.getAttribute("data-q-bn")); });
   });
 
   // --- Installable app (PWA) ---
