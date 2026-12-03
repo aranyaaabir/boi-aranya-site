@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>বই অরণ্য — Boi Aranya | অরণ্য আবীরের বইয়ের ভাণ্ডার</title>
+<meta name="description" content="বই অরণ্য — অরণ্য আবীরের সংগ্রহের বই খুঁজুন আর ডাউনলোড করুন। Search and download books from Aranya Abir's collection.">
+<style>
+  :root{
+    --bg:#f4f6f1; --card:#ffffff; --ink:#22301f; --muted:#5c6b58;
+    --accent:#2e5d33; --accent-soft:#e3edde; --border:#d8e0d2;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    font-family:"Hind Siliguri","Noto Serif Bengali",Georgia,serif;
+    background:var(--bg); color:var(--ink); line-height:1.65;
+    min-height:100vh; display:flex; flex-direction:column;
+  }
+  header{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:18px 26px; max-width:980px; width:100%; margin:0 auto;
+  }
+  .brand{font-size:1.35rem; font-weight:700; color:var(--accent); text-decoration:none;}
+  .brand small{display:block; font-size:.78rem; color:var(--muted); font-weight:400; letter-spacing:.04em;}
+  .lang-toggle{
+    border:1px solid var(--border); background:var(--card); color:var(--ink);
+    border-radius:999px; padding:6px 14px; cursor:pointer; font-size:.9rem;
+  }
+  main{flex:1; width:100%; max-width:980px; margin:0 auto; padding:10px 26px 60px;}
+  .hero{text-align:center; padding:44px 10px 8px;}
+  .hero .tree{font-size:2.6rem;}
+  .hero h1{font-size:2.5rem; color:var(--accent); margin:6px 0 4px;}
+  .hero p{color:var(--muted); font-size:1.05rem;}
+  .searchbox{
+    display:flex; gap:10px; max-width:620px; margin:30px auto 8px;
+  }
+  .searchbox input{
+    flex:1; padding:14px 18px; font-size:1.05rem; border:1.5px solid var(--border);
+    border-radius:14px; background:var(--card); color:var(--ink); outline:none;
+  }
+  .searchbox input:focus{border-color:var(--accent);}
+  .searchbox button{
+    padding:14px 26px; font-size:1.05rem; border:none; border-radius:14px;
+    background:var(--accent); color:#fff; cursor:pointer;
+  }
+  .searchbox button:hover{opacity:.92;}
+  .hint{text-align:center; color:var(--muted); font-size:.9rem;}
+  .chips{display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin:22px auto 4px; max-width:720px;}
+  .chip{
+    border:1px solid var(--border); background:var(--card); color:var(--ink);
+    border-radius:999px; padding:7px 16px; cursor:pointer; font-size:.95rem;
+  }
+  .chip:hover{background:var(--accent-soft); border-color:var(--accent);}
+  .chips-label{width:100%; text-align:center; color:var(--muted); font-size:.88rem; margin-bottom:2px;}
+  #status{text-align:center; color:var(--muted); margin:26px 0 6px; min-height:1.4em;}
+  #results{max-width:720px; margin:0 auto; display:flex; flex-direction:column; gap:12px;}
+  .book{
+    background:var(--card); border:1px solid var(--border); border-radius:14px;
+    padding:16px 18px; display:flex; justify-content:space-between; align-items:center; gap:14px;
+  }
+  .book .name{font-weight:600; font-size:1.02rem;}
+  .book .path{color:var(--muted); font-size:.86rem; margin-top:2px;}
+  .book a.dl{
+    flex-shrink:0; background:var(--accent); color:#fff; text-decoration:none;
+    padding:9px 18px; border-radius:10px; font-size:.95rem;
+  }
+  .book a.dl:hover{opacity:.92;}
+  .about{
+    max-width:720px; margin:52px auto 0; background:var(--card);
+    border:1px solid var(--border); border-radius:14px; padding:22px 24px;
+  }
+  .about h2{color:var(--accent); font-size:1.2rem; margin-bottom:8px;}
+  .about p{color:var(--muted); font-size:.98rem;}
+  footer{
+    text-align:center; padding:22px; color:var(--muted); font-size:.9rem;
+    border-top:1px solid var(--border);
+  }
+  footer a{color:var(--accent); text-decoration:none;}
+  @media (max-width:560px){
+    .hero h1{font-size:2rem;}
+    .searchbox{flex-direction:column;}
+    .book{flex-direction:column; align-items:flex-start;}
+  }
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="./">বই অরণ্য<small>BOI ARANYA — A FOREST OF BOOKS</small></a>
+  <button class="lang-toggle" id="langToggle" onclick="toggleLang()">English</button>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="tree">🌳</div>
+    <h1 data-bn="বই অরণ্য" data-en="Boi Aranya">বই অরণ্য</h1>
+    <p data-bn="বইয়ের বনে স্বাগতম। পছন্দের বইটা খুঁজুন, ডাউনলোড করে পড়ুন।"
+       data-en="Welcome to the forest of books. Find a book you love, download it, and read.">
+       বইয়ের বনে স্বাগতম। পছন্দের বইটা খুঁজুন, ডাউনলোড করে পড়ুন।</p>
+
+    <form class="searchbox" onsubmit="return doSearch(event)">
+      <input id="q" type="text" autocomplete="off"
+             data-bn-ph="বই বা লেখকের নাম লিখুন… (বাংলা বা English)"
+             data-en-ph="Type a book or author name… (Bengali or English)"
+             placeholder="বই বা লেখকের নাম লিখুন… (বাংলা বা English)">
+      <button type="submit" data-bn="খুঁজুন" data-en="Search">খুঁজুন</button>
+    </form>
+    <p class="hint" data-bn="বাংলা নাম English হরফে লিখলেও চলবে — যেমন satkahon, tintin"
+       data-en="You can type a Bengali name in English letters too — e.g. satkahon, tintin">
+       বাংলা নাম English হরফে লিখলেও চলবে — যেমন satkahon, tintin</p>
+
+    <div class="chips">
+      <span class="chips-label" data-bn="বিষয় অনুযায়ী ঘুরে দেখুন" data-en="Browse by category">বিষয় অনুযায়ী ঘুরে দেখুন</span>
+      <button class="chip" onclick="chipSearch('উপন্যাস')">উপন্যাস</button>
+      <button class="chip" onclick="chipSearch('ছোটগল্প')">ছোটগল্প</button>
+      <button class="chip" onclick="chipSearch('কবিতা')">কবিতা</button>
+      <button class="chip" onclick="chipSearch('গোয়েন্দা')">গোয়েন্দা ও থ্রিলার</button>
+      <button class="chip" onclick="chipSearch('ইতিহাস')">ইতিহাস</button>
+      <button class="chip" onclick="chipSearch('Islamic')">Islamic</button>
+      <button class="chip" onclick="chipSearch('শিশু ও কিশোর')">শিশু ও কিশোর</button>
+      <button class="chip" onclick="chipSearch('জীবনী')">জীবনী</button>
+    </div>
+
+    <div class="chips">
+      <span class="chips-label" data-bn="জনপ্রিয় খোঁজ" data-en="Popular searches">জনপ্রিয় খোঁজ</span>
+      <button class="chip" onclick="chipSearch('সাতকাহন')">সাতকাহন</button>
+      <button class="chip" onclick="chipSearch('টিনটিন')">টিনটিন</button>
+      <button class="chip" onclick="chipSearch('হুমায়ূন আহমেদ')">হুমায়ূন আহমেদ</button>
+      <button class="chip" onclick="chipSearch('ফেলুদা')">ফেলুদা</button>
+      <button class="chip" onclick="chipSearch('শার্লক')">শার্লক হোমস</button>
+    </div>
+  </section>
+
+  <p id="status"></p>
+  <section id="results"></section>
+
+  <section class="about">
+    <h2 data-bn="এই অরণ্য সম্পর্কে" data-en="About this forest">এই অরণ্য সম্পর্কে</h2>
+    <p data-bn="এটা অরণ্য আবীরের ব্যক্তিগত বইয়ের সংগ্রহ। বছরের পর বছর ধরে জমানো বইগুলো এখানে ভাষা, দেশ, বিষয় আর লেখক অনুযায়ী সাজানো আছে। খুঁজে পাওয়া বই সরাসরি ডাউনলোড করা যায়। নতুন বই নিয়মিত যোগ হচ্ছে, তাই মাঝে মাঝে এসে ঘুরে যাবেন।"
+       data-en="This is Aranya Abir's personal book collection, gathered over the years and arranged here by language, country, category and author. Any book you find can be downloaded directly. New books are added regularly, so do drop by now and then.">
+       এটা অরণ্য আবীরের ব্যক্তিগত বইয়ের সংগ্রহ। বছরের পর বছর ধরে জমানো বইগুলো এখানে ভাষা, দেশ, বিষয় আর লেখক অনুযায়ী সাজানো আছে। খুঁজে পাওয়া বই সরাসরি ডাউনলোড করা যায়। নতুন বই নিয়মিত যোগ হচ্ছে, তাই মাঝে মাঝে এসে ঘুরে যাবেন।</p>
+  </section>
+</main>
+
+<footer>
+  <span data-bn="বই অরণ্য — " data-en="Boi Aranya — ">বই অরণ্য — </span>
+  <a href="https://aranyaaabir.pages.dev/" target="_blank" rel="noopener" data-bn="অরণ্য আবীরের মূল সাইট" data-en="Aranya Abir's main site">অরণ্য আবীরের মূল সাইট</a>
+</footer>
+
+<script>
+  var API = "https://script.google.com/macros/s/AKfycbw0EZE6brQOmhdtcTQ4MjfcsekQQwYevawZDUYzkTTvLsfOVQWUuaLKhOAXEv_-V0DmDQ/exec";
+  var curLang = localStorage.getItem("boiAranyaLang") || "bn";
+
+  function applyLang(){
+    document.querySelectorAll("[data-bn]").forEach(function(el){
+      el.textContent = (curLang === "bn") ? el.getAttribute("data-bn") : el.getAttribute("data-en");
+    });
+    var q = document.getElementById("q");
+    q.placeholder = (curLang === "bn") ? q.getAttribute("data-bn-ph") : q.getAttribute("data-en-ph");
+    document.getElementById("langToggle").textContent = (curLang === "bn") ? "English" : "বাংলা";
+    document.documentElement.lang = curLang;
+  }
+  function toggleLang(){
+    curLang = (curLang === "bn") ? "en" : "bn";
+    localStorage.setItem("boiAranyaLang", curLang);
+    applyLang();
+  }
+
+  function t(bn, en){ return (curLang === "bn") ? bn : en; }
+
+  function chipSearch(term){
+    document.getElementById("q").value = term;
+    runSearch(term);
+  }
+  function doSearch(e){
+    e.preventDefault();
+    runSearch(document.getElementById("q").value.trim());
+    return false;
+  }
+
+  var cbCounter = 0;
+  function runSearch(query){
+    var status = document.getElementById("status");
+    var results = document.getElementById("results");
+    results.innerHTML = "";
+    if (!query || query.length < 3){
+      status.textContent = t("অন্তত ৩ অক্ষর লিখুন।", "Please type at least 3 characters.");
+      return;
+    }
+    status.textContent = t("খুঁজছি…", "Searching…");
+    var cb = "boiCb" + (++cbCounter);
+    var script = document.createElement("script");
+    var timer = setTimeout(function(){
+      status.textContent = t("একটু বেশি সময় লাগছে, আবার চেষ্টা করুন।", "That took too long — please try again.");
+      cleanup();
+    }, 30000);
+    function cleanup(){
+      clearTimeout(timer);
+      if (script.parentNode) script.parentNode.removeChild(script);
+      try { delete window[cb]; } catch(e){ window[cb] = undefined; }
+    }
+    window[cb] = function(data){
+      cleanup();
+      if (!data || !data.results || data.results.length === 0){
+        status.textContent = t("দুঃখিত, এই নামে কোনো বই পাওয়া যায়নি।", "Sorry, no book found by that name.");
+        return;
+      }
+      status.textContent = data.results.length + t("টি বই পাওয়া গেছে", " book(s) found");
+      data.results.forEach(function(r){
+        var div = document.createElement("div");
+        div.className = "book";
+        var left = document.createElement("div");
+        var nm = document.createElement("div");
+        nm.className = "name"; nm.textContent = r.name;
+        var pt = document.createElement("div");
+        pt.className = "path"; pt.textContent = r.folder || "";
+        left.appendChild(nm); left.appendChild(pt);
+        div.appendChild(left);
+        if (r.dl){
+          var a = document.createElement("a");
+          a.className = "dl"; a.href = r.dl; a.target = "_blank"; a.rel = "noopener";
+          a.textContent = t("ডাউনলোড", "Download");
+          div.appendChild(a);
+        }
+        results.appendChild(div);
+      });
+    };
+    script.src = API + "?q=" + encodeURIComponent(query) + "&callback=" + cb;
+    script.onerror = function(){
+      cleanup();
+      status.textContent = t("খুঁজতে সমস্যা হয়েছে, আবার চেষ্টা করুন।", "Something went wrong — please try again.");
+    };
+    document.body.appendChild(script);
+  }
+
+  applyLang();
+</script>
+</body>
+</html>
