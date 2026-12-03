@@ -12,6 +12,7 @@
     --accent:#2e5d33; --accent-soft:#e3edde; --border:#d8e0d2;
   }
   *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{overflow-x:hidden; max-width:100%;}
   body{
     font-family:"Hind Siliguri","Noto Serif Bengali",Georgia,serif;
     background:
@@ -72,7 +73,7 @@
     background:var(--card); border:1px solid var(--border); border-radius:14px;
     padding:16px 18px; display:flex; justify-content:space-between; align-items:center; gap:14px;
   }
-  .book .name{font-weight:600; font-size:1.02rem;}
+  .book .name{font-weight:600; font-size:1.02rem; overflow-wrap:anywhere; word-break:break-word;}
   .book .path{color:var(--muted); font-size:.86rem; margin-top:2px;}
   .book img.cover{
     width:54px; height:76px; object-fit:cover; flex-shrink:0;
@@ -110,6 +111,19 @@
     background:transparent; color:#eef3ea; border:1.5px solid #eef3ea; border-radius:10px;
     padding:8px 14px; cursor:pointer; font-size:.95rem; flex-shrink:0;
   }
+  #readerPages{
+    flex:1; overflow-y:auto; padding:14px 10px 30px; text-align:center;
+  }
+  #readerPages canvas{
+    display:block; margin:0 auto 14px; max-width:100%; height:auto;
+    background:#fff; box-shadow:0 4px 18px rgba(0,0,0,.45); border-radius:3px;
+  }
+  #readerPages.night canvas{filter:brightness(.8) sepia(.38) contrast(.96);}
+  #readerMsg{color:#eef3ea; padding:30px 16px; font-size:1rem;}
+  .rbtn{
+    background:transparent; color:#eef3ea; border:1.5px solid #eef3ea; border-radius:10px;
+    padding:8px 13px; cursor:pointer; font-size:.95rem; flex-shrink:0;
+  }
   @media (max-width:900px){
     .chips{grid-template-columns:repeat(3,1fr);}
     .chips.popular{grid-template-columns:repeat(3,1fr);}
@@ -134,6 +148,10 @@
     .chips{grid-template-columns:repeat(2,1fr);}
     .chips.popular{grid-template-columns:repeat(2,1fr);}
     .book{flex-wrap:wrap;}
+    .book .info{flex:1 1 calc(100% - 68px); min-width:0;}
+    .book .name{overflow-wrap:anywhere; word-break:break-word;}
+    .book .actions{flex:1 1 100%; margin-top:12px; display:flex; gap:8px;}
+    .book .actions > *{flex:1; text-align:center;}
   }
 </style>
 </head>
@@ -198,10 +216,12 @@
 <div id="readerOverlay">
   <div id="readerBar">
     <span id="readerTitle"></span>
+    <button class="rbtn" onclick="zoomPages(-0.2)">−</button>
+    <button class="rbtn" onclick="zoomPages(0.2)">+</button>
     <button id="readerNight" onclick="toggleNight()">🌙 রাতের মোড</button>
     <button id="readerClose" onclick="closeReader()">বন্ধ করুন</button>
   </div>
-  <iframe id="readerFrame" title="Book reader" allowfullscreen></iframe>
+  <div id="readerPages"><p id="readerMsg"></p></div>
 </div>
 
 <footer>
@@ -209,6 +229,7 @@
   <a href="https://aranyaaabir.pages.dev/" target="_blank" rel="noopener" data-bn="অরণ্য আবীরের মূল সাইট" data-en="Aranya Abir's main site">অরণ্য আবীরের মূল সাইট</a>
 </footer>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
   var API = "https://script.google.com/macros/s/AKfycbw0EZE6brQOmhdtcTQ4MjfcsekQQwYevawZDUYzkTTvLsfOVQWUuaLKhOAXEv_-V0DmDQ/exec";
   var curLang = localStorage.getItem("boiAranyaLang") || "bn";
@@ -258,25 +279,96 @@
 
   function t(bn, en){ return (curLang === "bn") ? bn : en; }
 
-  function openReader(name, dl){
-    var m = /[?&]id=([^&]+)/.exec(dl || "");
+  var pdfDoc = null, pdfScale = 1, pageObserver = null;
+
+  function openReader(name, readUrl){
+    if (!readUrl) return;
+    var m = /[?&](?:read|id|dl)=([^&]+)/.exec(readUrl);
     if (!m) return;
+    var bookId = m[1];
     document.getElementById("readerTitle").textContent = name;
     document.getElementById("readerClose").textContent = t("বন্ধ করুন", "Close");
-    document.getElementById("readerFrame").src =
-      "https://drive.google.com/file/d/" + m[1] + "/preview";
     document.getElementById("readerOverlay").classList.add("open");
     document.body.style.overflow = "hidden";
+    var box = document.getElementById("readerPages");
+    box.innerHTML = "";
+    var msg = document.createElement("p");
+    msg.id = "readerMsg";
+    msg.textContent = t("বইটা লোড হচ্ছে… একটু অপেক্ষা করুন।", "Loading the book… please wait.");
+    box.appendChild(msg);
+    if (typeof pdfjsLib === "undefined"){
+      msg.textContent = t("রিডার লোড হয়নি — ডাউনলোড করে পড়ুন।", "The reader failed to load — please use Download.");
+      return;
+    }
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    pdfScale = 1;
+    pdfjsLib.getDocument({ url: "/api/book?id=" + encodeURIComponent(bookId),
+                           disableRange: true, disableStream: true }).promise
+      .then(function(doc){
+        pdfDoc = doc;
+        box.innerHTML = "";
+        var width = Math.min(box.clientWidth - 20, 860);
+        var canvases = [];
+        for (var i = 1; i <= doc.numPages; i++){
+          var c = document.createElement("canvas");
+          c.dataset.page = i;
+          box.appendChild(c);
+          canvases.push(c);
+        }
+        pageObserver = new IntersectionObserver(function(entries){
+          entries.forEach(function(en){
+            if (en.isIntersecting) renderPage(en.target, width);
+          });
+        }, { root: box, rootMargin: "600px 0px" });
+        canvases.forEach(function(c){ pageObserver.observe(c); });
+      })
+      .catch(function(){
+        msg.textContent = t("বইটা এখানে খোলা যাচ্ছে না — ডাউনলোড করে পড়ুন।", "This book can't open here — please use Download.");
+      });
   }
+
+  function renderPage(canvas, baseWidth){
+    if (!pdfDoc || canvas.dataset.done) return;
+    canvas.dataset.done = "1";
+    var num = parseInt(canvas.dataset.page, 10);
+    pdfDoc.getPage(num).then(function(page){
+      var unscaled = page.getViewport({ scale: 1 });
+      var scale = (baseWidth / unscaled.width) * pdfScale;
+      var viewport = page.getViewport({ scale: scale });
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = viewport.width * dpr;
+      canvas.height = viewport.height * dpr;
+      canvas.style.width = viewport.width + "px";
+      canvas.style.height = viewport.height + "px";
+      var ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      page.render({ canvasContext: ctx, viewport: viewport });
+    }).catch(function(){ /* page render failed; leave blank */ });
+  }
+
+  function zoomPages(delta){
+    if (!pdfDoc) return;
+    pdfScale = Math.min(2.2, Math.max(0.6, pdfScale + delta));
+    var box = document.getElementById("readerPages");
+    var width = Math.min(box.clientWidth - 20, 860);
+    box.querySelectorAll("canvas").forEach(function(c){
+      if (c.dataset.done){ delete c.dataset.done; renderPage(c, width); }
+    });
+  }
+
   function closeReader(){
     document.getElementById("readerOverlay").classList.remove("open");
-    document.getElementById("readerFrame").src = "";
-    document.getElementById("readerFrame").classList.remove("night");
     document.body.style.overflow = "";
+    if (pageObserver){ pageObserver.disconnect(); pageObserver = null; }
+    if (pdfDoc){ pdfDoc.destroy(); pdfDoc = null; }
+    var box = document.getElementById("readerPages");
+    box.innerHTML = "";
+    box.classList.remove("night");
   }
   function toggleNight(){
-    var f = document.getElementById("readerFrame");
-    var on = f.classList.toggle("night");
+    var box = document.getElementById("readerPages");
+    var on = box.classList.toggle("night");
     document.getElementById("readerNight").textContent =
       on ? t("☀️ দিনের মোড", "☀️ Day mode") : t("🌙 রাতের মোড", "🌙 Night mode");
   }
@@ -332,7 +424,8 @@
         var left = document.createElement("div");
         left.className = "info";
         var nm = document.createElement("div");
-        nm.className = "name"; nm.textContent = r.name;
+        nm.className = "name";
+        nm.textContent = String(r.name || "").replace(/_/g, " ").replace(/[✪★]/g, "").replace(/\s+/g, " ").trim();
         var pt = document.createElement("div");
         pt.className = "path"; pt.textContent = r.folder || "";
         left.appendChild(nm); left.appendChild(pt);
@@ -342,7 +435,11 @@
           actions.className = "actions";
           var rb = document.createElement("button");
           rb.className = "read"; rb.textContent = t("পড়ুন", "Read");
-          rb.onclick = (function(nm, dl){ return function(){ openReader(nm, dl); }; })(r.name, r.dl);
+          var readUrl = r.read || (function(){
+            var m = /[?&](?:id|dl)=([^&]+)/.exec(r.dl || "");
+            return m ? (API + "?read=" + m[1]) : "";
+          })();
+          rb.onclick = (function(nm, ru){ return function(){ openReader(nm, ru); }; })(r.name, readUrl);
           actions.appendChild(rb);
           var a = document.createElement("a");
           a.className = "dl"; a.href = r.dl; a.target = "_blank"; a.rel = "noopener";
