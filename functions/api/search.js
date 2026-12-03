@@ -15,13 +15,24 @@ export async function onRequestGet(context) {
   const headers = {
     "Content-Type": "application/json; charset=utf-8",
     "Access-Control-Allow-Origin": "*",
-    "Cache-Control": "no-store"
+    "Cache-Control": "public, max-age=60, s-maxage=600"
   };
+  // Edge-cache identical searches for 10 minutes: repeat queries (the
+  // popular books everyone asks for) never reach the backend at all,
+  // which keeps the backend quota safe from refresh floods and bots.
+  const cache = caches.default;
+  const cacheKey = new Request(url.toString(), { method: "GET" });
+  try {
+    const hit = await cache.match(cacheKey);
+    if (hit) return hit;
+  } catch (e) {}
   try {
     if (url.searchParams.get("popular")) {
       const up = await fetch(EXEC + "?popular=1", { redirect: "follow" });
       const data = await up.json();
-      return new Response(JSON.stringify(data), { status: 200, headers });
+      const res = new Response(JSON.stringify(data), { status: 200, headers });
+      try { context.waitUntil(cache.put(cacheKey, res.clone())); } catch (e) {}
+      return res;
     }
     const q = url.searchParams.get("q") || "";
     const nc = url.searchParams.get("nocount") ? "&nocount=1" : "";
@@ -39,7 +50,9 @@ export async function onRequestGet(context) {
         r.cover = coverId ? ("/api/cover?t=" + await seal(coverId)) : "";
       }
     }
-    return new Response(JSON.stringify(data), { status: 200, headers });
+    const res = new Response(JSON.stringify(data), { status: 200, headers });
+    try { context.waitUntil(cache.put(cacheKey, res.clone())); } catch (e) {}
+    return res;
   } catch (e) {
     return new Response(JSON.stringify({ ok: false, results: [] }), { status: 200, headers });
   }
