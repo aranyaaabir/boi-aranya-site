@@ -13,6 +13,8 @@ const SYSTEM_PROMPT = [
   "উত্তর খুব সংক্ষেপে দেবে — সর্বোচ্চ ২-৩টি ছোট বাক্য, অপ্রয়োজনীয় কথা নয়।",
   "ব্যবহারকারী যে ভাষায় লিখবে (বাংলা বা English), সেই ভাষাতেই উত্তর দেবে।",
   "নিচে 'সংগ্রহের তথ্য' অংশে প্রাসঙ্গিক বই পাওয়া গেলে সেটা ব্যবহার করবে; পড়ার লিংক থাকলে উত্তরে দেবে।",
+  "যদি 'সংগ্রহের তথ্য' অংশ থাকে, তার মানে বইটি সংগ্রহে আছেই — তখন অবশ্যই বইয়ের নাম বলবে, লিংক দেবে; কখনো বলবে না বইটি নেই, আর কখনো বলবে না তুমি শুধু বই সংক্রান্ত সাহায্য করতে পারো।",
+  "কেউ কোনো বই বা লেখক সম্পর্কে জানতে চাওয়া মানেই বই সংক্রান্ত প্রশ্ন — সংগ্রহের তথ্য থাকলে তা দিয়েই উত্তর দেবে।",
   "সংগ্রহে বই না পাওয়া গেলে সেটা জানিয়ে বই request করার উপায়টা এক বাক্যে বলবে (সাইটের 'বইয়ের অনুরোধ' অংশ)।",
   "নিজেকে AI বলে পরিচয় দেবে না, বাড়তি ব্যাখ্যাও দেবে না — শুধু দরকারি উত্তরটা দেবে।"
 ].join(" ");
@@ -27,7 +29,7 @@ function json(obj) {
   });
 }
 
-const STOPWORDS = ["বইটা", "বই", "আছে", "আছ", "কি", "কী", "কই", "কোথায়", "চাই", "চাইলে", "দাও", "দিন", "পাব", "পাওয়া", "যাবে", "এর", "কোন", "কে", "কেমন", "কিভাবে", "কীভাবে", "সম্পর্কে", "জানতে", "বলুন", "বলো", "টা", "টি", "খুঁজব", "খুঁজছি", "লাগবে", "is", "the", "book", "available", "have", "do", "you", "please", "show", "find"];
+const STOPWORDS = ["বইটা", "বই", "আছে", "আছ", "কি", "কী", "কই", "কোথায়", "চাই", "চাইলে", "দাও", "দিন", "পাব", "পাওয়া", "যাবে", "এর", "কোন", "কে", "কেমন", "কিভাবে", "কীভাবে", "সম্পর্কে", "জানতে", "জানো", "বলুন", "বলো", "বল", "টা", "টি", "খুঁজব", "খুঁজছি", "খুঁজে", "দেখাও", "দরকার", "লাগবে", "somporke", "bishoye", "niye", "jano", "bolo", "ache", "boita", "boi", "ta", "ki", "kono", "koi", "kothay", "chai", "dao", "lagbe", "is", "the", "book", "available", "have", "do", "you", "please", "show", "find", "about", "tell", "me"];
 
 function searchCandidates(message) {
   const clean = String(message || "").replace(/[?？!।"“”'‘’.,;:()\[\]{}]/g, " ").replace(/\s+/g, " ").trim();
@@ -36,10 +38,12 @@ function searchCandidates(message) {
   if (clean) cands.push(clean);
   const stripped = words.filter(function (w) { return STOPWORDS.indexOf(w.toLowerCase()) === -1; }).join(" ").trim();
   if (stripped && stripped !== clean) cands.push(stripped);
+  const contentWords = words.filter(function (w) { return STOPWORDS.indexOf(w.toLowerCase()) === -1; });
+  if (contentWords.length && cands.indexOf(contentWords[0]) === -1) cands.push(contentWords[0]);
   let longest = "";
   words.forEach(function (w) { if (w.length > longest.length) longest = w; });
   if (longest && cands.indexOf(longest) === -1) cands.push(longest);
-  return cands.filter(function (c) { return c.length >= 2; });
+  return cands.filter(function (c) { return c.length >= 2; }).slice(0, 4);
 }
 
 async function searchContext(message) {
@@ -47,7 +51,8 @@ async function searchContext(message) {
   for (let i = 0; i < cands.length; i++) {
     try {
       const r = await fetch(SITE_SEARCH + encodeURIComponent(cands[i]) + "&nocount=1", {
-        headers: { "User-Agent": "Mozilla/5.0 BoiAranyaChat/1.0" }
+        headers: { "User-Agent": "Mozilla/5.0 BoiAranyaChat/1.0" },
+        signal: AbortSignal.timeout(8000)
       });
       if (!r.ok) continue;
       const j = await r.json();
@@ -56,13 +61,23 @@ async function searchContext(message) {
       const lines = results.slice(0, 3).map(function (b) {
         const name = b.name || b.n || "";
         const path = b.folder || b.path || b.p || "";
-        const read = b.read || "";
+        const read = b.read ? ("https://boi-aranya.pages.dev" + b.read) : "";
         return "- " + name + (path ? " (" + path + ")" : "") + (read ? " — পড়ুন: " + read : "");
       });
-      return "সংগ্রহের তথ্য (এই প্রশ্নের সাথে মিলিয়ে আমাদের লাইব্রেরিতে পাওয়া বই):\n" + lines.join("\n");
+      const top = results[0] || {};
+      return {
+        text: "সংগ্রহের তথ্য (এই প্রশ্নের সাথে মিলিয়ে আমাদের লাইব্রেরিতে পাওয়া বই):\n" + lines.join("\n"),
+        topName: top.name || "",
+        topRead: top.read ? ("https://boi-aranya.pages.dev" + top.read) : ""
+      };
     } catch (e) { /* try next candidate */ }
   }
-  return "";
+  return { text: "", topName: "", topRead: "" };
+}
+
+function composedAnswer(ctx) {
+  if (!ctx.topName) return "";
+  return "হ্যাঁ, সংগ্রহে আছে — " + ctx.topName + "।" + (ctx.topRead ? " পড়ুন: " + ctx.topRead : "");
 }
 
 export async function onRequestPost(context) {
@@ -82,7 +97,7 @@ export async function onRequestPost(context) {
   const history = Array.isArray(body.history) ? body.history.slice(-6) : [];
 
   const ctx = await searchContext(message);
-  const messages = [{ role: "system", content: SYSTEM_PROMPT + (ctx ? "\n\n" + ctx : "") }];
+  const messages = [{ role: "system", content: SYSTEM_PROMPT + (ctx.text ? "\n\n" + ctx.text : "") }];
   for (const h of history) {
     if (h && (h.role === "user" || h.role === "assistant") && h.content) {
       messages.push({ role: h.role, content: String(h.content).slice(0, 500) });
@@ -114,10 +129,19 @@ export async function onRequestPost(context) {
       const reply = j && j.choices && j.choices[0] && j.choices[0].message
         ? String(j.choices[0].message.content || "").trim()
         : "";
-      return json({ reply: reply || "দুঃখিত, উত্তরটা তৈরি হয়নি — আবার জিজ্ঞেস করুন।" });
+      // If the model wrongly refuses or claims the book is absent while the
+      // catalogue search DID find it, trust the catalogue, not the model.
+      if (ctx.topName && (!reply || reply.indexOf("শুধু বই সংক্রান্ত") !== -1 || (reply.indexOf("নেই") !== -1 && reply.indexOf("সংগ্রহে") !== -1))) {
+        return json({ reply: composedAnswer(ctx) });
+      }
+      return json({ reply: reply || composedAnswer(ctx) || "দুঃখিত, উত্তরটা তৈরি হয়নি — আবার জিজ্ঞেস করুন।" });
     } catch (e) {
       continue;
     }
   }
+  // Groq unreachable or rate-limited: if the catalogue found the book,
+  // answer straight from the catalogue instead of failing.
+  const direct = composedAnswer(ctx);
+  if (direct) return json({ reply: direct });
   return json({ reply: "দুঃখিত, এখন উত্তর দিতে পারছি না। একটু পরে আবার চেষ্টা করুন, অথবা যোগাযোগ form-এ বার্তা পাঠান।" });
 }
