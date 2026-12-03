@@ -167,7 +167,9 @@
     background:#fff; box-shadow:0 4px 18px rgba(0,0,0,.45); border-radius:3px;
   }
   #readerPages.night canvas, #readerPages.night iframe{filter:brightness(.8) sepia(.38) contrast(.96);}
-  #readerMsg{color:#eef3ea; padding:30px 16px; font-size:1rem;}
+  #readerMsg{color:#eef3ea; padding:30px 16px; font-size:1rem; text-align:center;}
+  .dlspin{display:block; width:34px; height:34px; margin:0 auto 14px; border:4px solid rgba(238,243,234,.25); border-top-color:#eef3ea; border-radius:50%; animation:dlspin .9s linear infinite;}
+  @keyframes dlspin{to{transform:rotate(360deg);}}
   .rbtn{
     background:transparent; color:#eef3ea; border:1.5px solid #eef3ea; border-radius:10px;
     padding:8px 13px; cursor:pointer; font-size:.95rem; flex-shrink:0;
@@ -487,7 +489,7 @@
 
   var pdfDoc = null, pdfScale = 1, pageObserver = null;
 
-  function openReader(name, readUrl){
+  function openReader(name, readUrl, opts){
     if (!readUrl) return;
     track("read_book", { book_name: name });
     document.getElementById("readerTitle").textContent = name;
@@ -498,12 +500,20 @@
     box.innerHTML = "";
     var msg = document.createElement("p");
     msg.id = "readerMsg";
-    msg.textContent = t("বইটা লোড হচ্ছে… একটু অপেক্ষা করুন।", "Loading the book… please wait.");
+    msg.innerHTML = '<span class="dlspin"></span>' + t("অপেক্ষা করুন, ডাউনলোড হচ্ছে…", "Please wait, downloading…");
     box.appendChild(msg);
     var lowerName = (name || "").toLowerCase();
     if (lowerName.endsWith(".epub")){ loadEpub(name, readUrl, box, msg); return; }
     if (!lowerName.endsWith(".pdf")){
-      msg.textContent = t("এই format-এর বই site-এ পড়া যায় না — ডাউনলোড করে পড়ুন।", "This format can't be read on the site — please download it.");
+      if (opts && opts.autoDownload){
+        // From the chat bot's read link: hand the visitor the file itself.
+        var da = document.createElement("a");
+        da.href = readUrl; da.setAttribute("download", "");
+        document.body.appendChild(da); da.click(); da.remove();
+        msg.textContent = t("ডাউনলোড শুরু হয়েছে — শেষ হলে ফাইলটা খুলে পড়ুন। এই format site-এর reader-এ খোলে না।", "Your download has started — open the file when it finishes. This format doesn't open in the site reader.");
+      } else {
+        msg.textContent = t("এই format-এর বই site-এ পড়া যায় না — ডাউনলোড করে পড়ুন।", "This format can't be read on the site — please download it.");
+      }
       return;
     }
     if (typeof pdfjsLib === "undefined"){
@@ -952,7 +962,7 @@
           e.preventDefault();
           var nm = "";
           try { nm = decodeURIComponent((new URL(href)).searchParams.get("name") || ""); } catch (err) {}
-          openReader(nm || "বই", href);
+          openReader(nm || "বই", href, { autoDownload: true });
         });
       }
     });
