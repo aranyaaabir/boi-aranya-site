@@ -147,8 +147,10 @@
     .searchbox{flex-direction:column;}
     .chips{grid-template-columns:repeat(2,1fr);}
     .chips.popular{grid-template-columns:repeat(2,1fr);}
-    .book{flex-wrap:wrap;}
-    .book .info{flex:1 1 calc(100% - 68px); min-width:0;}
+    .book{flex-wrap:wrap; position:relative;}
+    .book .info{flex:1 1 100%; min-width:0;}
+    .book:has(.cover) .info{padding-right:66px;}
+    .book .cover{position:absolute; top:14px; right:14px; width:52px; height:70px; margin:0;}
     .book .name{overflow-wrap:anywhere; word-break:break-word;}
     .book .actions{flex:1 1 100%; margin-top:12px; display:flex; gap:8px;}
     .book .actions > *{flex:1; text-align:center;}
