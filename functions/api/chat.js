@@ -46,6 +46,20 @@ function searchCandidates(message) {
   return cands.filter(function (c) { return c.length >= 2; }).slice(0, 4);
 }
 
+function isRelevant(candidate, message, book, totalResults) {
+  const cleanName = String(book.name || "").replace(/[_✪★]/g, " ").replace(/\.(pdf|epub|mobi)$/i, "");
+  const nameWords = cleanName.split(/[\s\-\(\)]+/).filter(function (w) { return w.length >= 3; });
+  const msgWords = String(message || "").replace(/[?？!।"“”'‘’.,;:()\[\]{}]/g, " ").split(/\s+/).filter(function (w) { return w.length >= 3; });
+  for (let a = 0; a < nameWords.length; a++) {
+    for (let b = 0; b < msgWords.length; b++) {
+      if (msgWords[b].indexOf(nameWords[a]) !== -1 || nameWords[a].indexOf(msgWords[b]) !== -1) return true;
+    }
+  }
+  // Romanized single-word query (e.g. "satkahon") with a focused result set.
+  if (/^[a-zA-Z]+$/.test(candidate) && totalResults <= 5) return true;
+  return false;
+}
+
 async function searchContext(message) {
   const cands = searchCandidates(message);
   for (let i = 0; i < cands.length; i++) {
@@ -58,13 +72,15 @@ async function searchContext(message) {
       const j = await r.json();
       const results = (j && j.results) || [];
       if (!results.length) continue;
-      const lines = results.slice(0, 3).map(function (b) {
+      const relevant = results.filter(function (b) { return isRelevant(cands[i], message, b, results.length); });
+      if (!relevant.length) continue;
+      const lines = relevant.slice(0, 3).map(function (b) {
         const name = b.name || b.n || "";
         const path = b.folder || b.path || b.p || "";
         const read = b.read ? ("https://boi-aranya.pages.dev" + b.read) : "";
         return "- " + name + (path ? " (" + path + ")" : "") + (read ? " — পড়ুন: " + read : "");
       });
-      const top = results[0] || {};
+      const top = relevant[0] || {};
       return {
         text: "সংগ্রহের তথ্য (এই প্রশ্নের সাথে মিলিয়ে আমাদের লাইব্রেরিতে পাওয়া বই):\n" + lines.join("\n"),
         topName: top.name || "",
