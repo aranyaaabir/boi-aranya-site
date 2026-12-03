@@ -11,7 +11,7 @@ const SYSTEM_PROMPT = [
   "শুধু বই, লেখক, আর এই সাইটে বই খোঁজা, পড়া, ডাউনলোড, বই request করা ও বই contribute করা — এই বিষয়গুলোতেই উত্তর দেবে।",
   "অন্য কোনো বিষয়ে প্রশ্ন এলে বিনয়ের সাথে এক বাক্যে বলবে, তুমি শুধু বই সংক্রান্ত সাহায্য করতে পারো।",
   "উত্তর খুব সংক্ষেপে দেবে — সর্বোচ্চ ২-৩টি ছোট বাক্য, অপ্রয়োজনীয় কথা নয়।",
-  "ব্যবহারকারী যে ভাষায় লিখবে (বাংলা বা English), সেই ভাষাতেই উত্তর দেবে।",
+  "উত্তরের ভাষা সবসময় নিচে দেওয়া ভাষা-নিয়ম অনুযায়ী হবে।",
   "নিচে 'সংগ্রহের তথ্য' অংশে প্রাসঙ্গিক বই পাওয়া গেলে সেটা ব্যবহার করবে; পড়ার লিংক থাকলে উত্তরে দেবে।",
   "যদি 'সংগ্রহের তথ্য' অংশ থাকে, তার মানে বইটি সংগ্রহে আছেই — তখন অবশ্যই বইয়ের নাম বলবে, লিংক দেবে; কখনো বলবে না বইটি নেই, আর কখনো বলবে না তুমি শুধু বই সংক্রান্ত সাহায্য করতে পারো।",
   "কেউ কোনো বই বা লেখক সম্পর্কে জানতে চাওয়া মানেই বই সংক্রান্ত প্রশ্ন — সংগ্রহের তথ্য থাকলে তা দিয়েই উত্তর দেবে।",
@@ -100,17 +100,17 @@ async function searchContext(message) {
   return { text: "", topName: "", topRead: "" };
 }
 
-function composedAnswer(ctx) {
+function composedAnswer(ctx, lang) {
   if (!ctx.topName) return "";
+  if (lang === "en") {
+    return "Yes, it's in the collection — " + ctx.topName + "." + (ctx.topRead ? " Read: " + ctx.topRead : "");
+  }
   return "হ্যাঁ, সংগ্রহে আছে — " + ctx.topName + "।" + (ctx.topRead ? " পড়ুন: " + ctx.topRead : "");
 }
 
 export async function onRequestPost(context) {
   const env = context.env || {};
   const keys = [env.GROQ_API_KEY, env.GROQ_API_KEY_2, env.GROQ_API_KEY_3].filter(Boolean);
-  if (!keys.length) {
-    return json({ reply: "দুঃখিত, সহায়ক এখন available নেই। নিচের যোগাযোগ form-এ বার্তা পাঠাতে পারেন।" });
-  }
   let body;
   try {
     body = await context.request.json();
@@ -118,11 +118,23 @@ export async function onRequestPost(context) {
     return json({ reply: "বার্তাটা ঠিকমতো পাইনি — আবার লিখুন।" });
   }
   const message = String(body.message || "").trim().slice(0, 1000);
-  if (!message) return json({ reply: "কিছু লিখে পাঠান — বইয়ের ব্যাপারে সাহায্য করছি।" });
+  // The site's selected language rules the reply language; when the site
+  // did not send one, fall back to the question's own script.
+  let lang = (body.lang === "en" || body.lang === "bn") ? body.lang : "";
+  if (!lang) lang = /[\u0980-\u09FF]/.test(message) ? "bn" : "en";
+  if (!keys.length) {
+    return json({ reply: lang === "en"
+      ? "Sorry, the assistant is unavailable right now. You can send a message through the contact form below."
+      : "দুঃখিত, সহায়ক এখন available নেই। নিচের যোগাযোগ form-এ বার্তা পাঠাতে পারেন।" });
+  }
+  if (!message) return json({ reply: lang === "en" ? "Type something — I'll help you with books." : "কিছু লিখে পাঠান — বইয়ের ব্যাপারে সাহায্য করছি।" });
   const history = Array.isArray(body.history) ? body.history.slice(-6) : [];
 
   const ctx = await searchContext(message);
-  const messages = [{ role: "system", content: SYSTEM_PROMPT + (ctx.text ? "\n\n" + ctx.text : "") }];
+  const langRule = lang === "en"
+    ? "\n\nIMPORTANT: The site is in English mode. Answer ONLY in English, no matter which language the question or the catalogue info is in."
+    : "\n\nগুরুত্বপূর্ণ: সাইটটি বাংলা mode-এ আছে। প্রশ্ন বা সংগ্রহের তথ্য যে ভাষাতেই থাকুক, উত্তর শুধু বাংলাতেই দেবে।";
+  const messages = [{ role: "system", content: SYSTEM_PROMPT + langRule + (ctx.text ? "\n\n" + ctx.text : "") }];
   for (const h of history) {
     if (h && (h.role === "user" || h.role === "assistant") && h.content) {
       messages.push({ role: h.role, content: String(h.content).slice(0, 500) });
@@ -156,17 +168,27 @@ export async function onRequestPost(context) {
         : "";
       // If the model wrongly refuses or claims the book is absent while the
       // catalogue search DID find it, trust the catalogue, not the model.
-      if (ctx.topName && (!reply || reply.indexOf("শুধু বই সংক্রান্ত") !== -1 || (reply.indexOf("নেই") !== -1 && reply.indexOf("সংগ্রহে") !== -1))) {
-        return json({ reply: composedAnswer(ctx) });
+      const lowReply = reply.toLowerCase();
+      const wrongRefusal = reply.indexOf("শুধু বই সংক্রান্ত") !== -1
+        || (reply.indexOf("নেই") !== -1 && reply.indexOf("সংগ্রহে") !== -1)
+        || lowReply.indexOf("only help") !== -1
+        || lowReply.indexOf("don't have") !== -1
+        || lowReply.indexOf("do not have") !== -1
+        || lowReply.indexOf("not in the collection") !== -1
+        || lowReply.indexOf("not available in") !== -1;
+      if (ctx.topName && (!reply || wrongRefusal)) {
+        return json({ reply: composedAnswer(ctx, lang) });
       }
-      return json({ reply: reply || composedAnswer(ctx) || "দুঃখিত, উত্তরটা তৈরি হয়নি — আবার জিজ্ঞেস করুন।" });
+      return json({ reply: reply || composedAnswer(ctx, lang) || (lang === "en" ? "Sorry, the answer didn't come through — please ask again." : "দুঃখিত, উত্তরটা তৈরি হয়নি — আবার জিজ্ঞেস করুন।") });
     } catch (e) {
       continue;
     }
   }
   // Groq unreachable or rate-limited: if the catalogue found the book,
   // answer straight from the catalogue instead of failing.
-  const direct = composedAnswer(ctx);
+  const direct = composedAnswer(ctx, lang);
   if (direct) return json({ reply: direct });
-  return json({ reply: "দুঃখিত, এখন উত্তর দিতে পারছি না। একটু পরে আবার চেষ্টা করুন, অথবা যোগাযোগ form-এ বার্তা পাঠান।" });
+  return json({ reply: lang === "en"
+    ? "Sorry, I can't answer right now. Please try again in a little while, or send a message through the contact form."
+    : "দুঃখিত, এখন উত্তর দিতে পারছি না। একটু পরে আবার চেষ্টা করুন, অথবা যোগাযোগ form-এ বার্তা পাঠান।" });
 }
