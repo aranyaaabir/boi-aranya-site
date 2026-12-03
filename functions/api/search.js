@@ -24,7 +24,8 @@ export async function onRequestGet(context) {
       return new Response(JSON.stringify(data), { status: 200, headers });
     }
     const q = url.searchParams.get("q") || "";
-    const up = await fetch(EXEC + "?q=" + encodeURIComponent(q), { redirect: "follow" });
+    const nc = url.searchParams.get("nocount") ? "&nocount=1" : "";
+    const up = await fetch(EXEC + "?q=" + encodeURIComponent(q) + nc, { redirect: "follow" });
     const data = await up.json();
     if (data && Array.isArray(data.results)) {
       for (const r of data.results) {
