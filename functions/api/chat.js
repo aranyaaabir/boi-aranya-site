@@ -299,9 +299,7 @@ export async function onRequestPost(context) {
   const langRule = lang === "en"
     ? "\n\nIMPORTANT: The site is in English mode. Answer ONLY in English, no matter which language the question or the catalogue info is in."
     : "\n\nগুরুত্বপূর্ণ: সাইটটি বাংলা mode-এ আছে। প্রশ্ন বা সংগ্রহের তথ্য যে ভাষাতেই থাকুক, উত্তর শুধু বাংলাতেই দেবে।";
-  const messages = [{ role: "system", content: SYSTEM_PROMPT + langRule + (ctx.text ? "\n\n" + ctx.text : "") + (stats ? "
-
-" + statsLine(stats, lang) : "") }];
+  const messages = [{ role: "system", content: SYSTEM_PROMPT + langRule + (ctx.text ? "\n\n" + ctx.text : "") + (stats ? "\n\n" + statsLine(stats, lang) : "") }];
   for (const h of history) {
     if (h && (h.role === "user" || h.role === "assistant") && h.content) {
       messages.push({ role: h.role, content: String(h.content).slice(0, 500) });
