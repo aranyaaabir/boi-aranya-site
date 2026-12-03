@@ -928,7 +928,7 @@
       wl.appendChild(b);
     });
   }
-  fetch("/api/stats").then(function(r){ return r.json(); }).then(function(j){
+  fetch("/api/stats?h=" + Math.floor(Date.now() / 1800000)).then(function(r){ return r.json(); }).then(function(j){
     if (j && j.total != null){ statsData = j; renderStats(); }
   }).catch(function(){});
   document.getElementById("langToggle").addEventListener("click", function(){
