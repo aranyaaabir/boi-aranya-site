@@ -23,6 +23,15 @@ export async function onRequestGet(context) {
     try { id = await unseal(token); } catch (e) { id = ""; }
   }
   if (!id) return new Response("Missing id", { status: 400 });
+  // Edge-cache each book file for a day: repeat reads/downloads of the
+  // same book are served from Cloudflare's cache and never reach the
+  // backend, so download floods cannot drain the backend quota.
+  const cache = caches.default;
+  const cacheKey = new Request(url.toString(), { method: "GET" });
+  try {
+    const hit = await cache.match(cacheKey);
+    if (hit) return hit;
+  } catch (e) {}
   let text;
   try {
     const upstream = await fetch(EXEC + "?read=" + encodeURIComponent(id), { redirect: "follow" });
@@ -42,5 +51,7 @@ export async function onRequestGet(context) {
     headers.set("Content-Disposition",
       "attachment; filename*=UTF-8''" + encodeURIComponent(name));
   }
-  return new Response(bytes, { status: 200, headers });
+  const res = new Response(bytes, { status: 200, headers });
+  try { context.waitUntil(cache.put(cacheKey, res.clone())); } catch (e) {}
+  return res;
 }
