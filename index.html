@@ -144,6 +144,7 @@
   .all-row{background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px 14px; margin-bottom:10px;}
   .all-row .name{font-weight:600; color:var(--ink);}
   .all-row .path{color:var(--muted); font-size:.85rem; margin-top:2px;}
+  .fmt{display:inline-block; background:var(--accent-soft); color:var(--accent); border:1px solid var(--border); border-radius:6px; padding:0 6px; font-size:.72rem; font-weight:700; letter-spacing:.4px; margin-left:8px; vertical-align:1px;}
   .all-row .actions{display:flex; gap:8px; margin-top:10px;}
   .all-row .actions > *{flex:1; text-align:center;}
   .all-row a.dl{background:var(--accent); color:#fff; text-decoration:none; padding:9px 18px; border-radius:10px; font-size:.95rem;}
@@ -984,6 +985,7 @@
         var nm = document.createElement("div");
         nm.className = "name";
         nm.textContent = String(r.name || "").replace(/_/g, " ").replace(/[✪★]/g, "").replace(/\s+/g, " ").trim();
+        var fb = fmtBadge(r.name); if (fb) nm.appendChild(fb);
         var pt = document.createElement("div");
         pt.className = "path"; pt.textContent = r.folder || "";
         left.appendChild(nm); left.appendChild(pt);
@@ -1008,6 +1010,14 @@
         results.appendChild(div);
       });
     }
+  }
+
+  function fmtBadge(name){
+    var m = /\.([a-z0-9]+)$/i.exec(String(name || ""));
+    if (!m) return null;
+    var s = document.createElement("span");
+    s.className = "fmt"; s.textContent = m[1].toUpperCase();
+    return s;
   }
 
   function track(ev, params){
@@ -1045,6 +1055,7 @@
       var row = document.createElement("div"); row.className = "all-row";
       var nm = document.createElement("div"); nm.className = "name";
       nm.textContent = String(r.name || "").replace(/_/g, " ").replace(/[✪★]/g, "").replace(/\s+/g, " ").trim();
+      var fb2 = fmtBadge(r.name); if (fb2) nm.appendChild(fb2);
       var pt = document.createElement("div"); pt.className = "path"; pt.textContent = r.folder || "";
       row.appendChild(nm); row.appendChild(pt);
       if (r.dl){
