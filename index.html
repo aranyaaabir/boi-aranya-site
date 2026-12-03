@@ -94,6 +94,22 @@
     padding:9px 18px; border-radius:10px; font-size:.95rem; cursor:pointer;
   }
   .book button.read:hover{background:var(--accent-soft);}
+  #installBar{
+    position:fixed; left:12px; right:12px; bottom:12px; z-index:40;
+    background:var(--card); border:1px solid var(--border); border-radius:14px;
+    box-shadow:0 10px 30px rgba(34,48,31,.25); padding:12px 14px;
+    display:none; align-items:center; gap:10px;
+  }
+  #installBar.show{display:flex;}
+  #installText{flex:1; font-size:.95rem;}
+  #installBtn{
+    background:var(--accent); color:#fff; border:none; border-radius:10px;
+    padding:9px 16px; cursor:pointer; font-size:.95rem; flex-shrink:0;
+  }
+  #installClose{
+    background:transparent; border:none; color:var(--muted); font-size:1.3rem;
+    cursor:pointer; flex-shrink:0; line-height:1; padding:2px 6px;
+  }
   #readerOverlay{
     position:fixed; inset:0; z-index:60; display:none;
     background:rgba(18,28,18,.94); flex-direction:column;
@@ -121,7 +137,7 @@
     display:block; margin:0 auto 14px; max-width:100%; height:auto;
     background:#fff; box-shadow:0 4px 18px rgba(0,0,0,.45); border-radius:3px;
   }
-  #readerPages.night canvas{filter:brightness(.8) sepia(.38) contrast(.96);}
+  #readerPages.night canvas, #readerPages.night iframe{filter:brightness(.8) sepia(.38) contrast(.96);}
   #readerMsg{color:#eef3ea; padding:30px 16px; font-size:1rem;}
   .rbtn{
     background:transparent; color:#eef3ea; border:1.5px solid #eef3ea; border-radius:10px;
@@ -159,6 +175,12 @@
     .book .actions > *{flex:1; text-align:center;}
   }
 </style>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#2e5d33">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="বই অরণ্য">
 </head>
 <body>
 <header>
@@ -218,6 +240,12 @@
   </section>
 </main>
 
+<div id="installBar">
+  <span id="installText" data-bn="📲 বই অরণ্য app হিসেবে install করুন — এক tap-এই বইয়ের ভাণ্ডার।" data-en="📲 Install Boi Aranya as an app — the whole library in one tap.">📲 বই অরণ্য app হিসেবে install করুন — এক tap-এই বইয়ের ভাণ্ডার।</span>
+  <button id="installBtn">Install</button>
+  <button id="installClose" aria-label="Close">×</button>
+</div>
+
 <div id="readerOverlay">
   <div id="readerBar">
     <span id="readerTitle"></span>
@@ -235,8 +263,9 @@
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js"></script>
 <script>
-  var API = "https://script.google.com/macros/s/AKfycbw0EZE6brQOmhdtcTQ4MjfcsekQQwYevawZDUYzkTTvLsfOVQWUuaLKhOAXEv_-V0DmDQ/exec";
   var curLang = localStorage.getItem("boiAranyaLang") || "bn";
 
   function applyLang(){
@@ -255,31 +284,20 @@
   }
 
   function loadPopular(){
-    var cb = "boiPopCb";
-    var script = document.createElement("script");
-    var timer = setTimeout(cleanup, 15000);
-    function cleanup(){
-      clearTimeout(timer);
-      if (script.parentNode) script.parentNode.removeChild(script);
-      try { delete window[cb]; } catch(e){ window[cb] = undefined; }
-    }
-    window[cb] = function(data){
-      cleanup();
-      if (!data || !data.popular || data.popular.length < 3) return;
-      var box = document.getElementById("popularChips");
-      var label = box.querySelector(".chips-label");
-      box.innerHTML = "";
-      box.appendChild(label);
-      data.popular.slice(0, 8).forEach(function(term){
-        var b = document.createElement("button");
-        b.className = "chip"; b.textContent = term;
-        b.onclick = function(){ chipSearch(term); };
-        box.appendChild(b);
-      });
-    };
-    script.src = API + "?popular=1&callback=" + cb;
-    script.onerror = cleanup;
-    document.body.appendChild(script);
+    fetch("/api/search?popular=1").then(function(res){ return res.json(); })
+      .then(function(data){
+        if (!data || !data.popular || data.popular.length < 3) return;
+        var box = document.getElementById("popularChips");
+        var label = box.querySelector(".chips-label");
+        box.innerHTML = "";
+        if (label) box.appendChild(label);
+        data.popular.slice(0, 8).forEach(function(term){
+          var b = document.createElement("button");
+          b.className = "chip"; b.textContent = term;
+          b.onclick = function(){ chipSearch(term); };
+          box.appendChild(b);
+        });
+      }).catch(function(){});
   }
 
   function t(bn, en){ return (curLang === "bn") ? bn : en; }
@@ -288,9 +306,6 @@
 
   function openReader(name, readUrl){
     if (!readUrl) return;
-    var m = /[?&](?:read|id|dl)=([^&]+)/.exec(readUrl);
-    if (!m) return;
-    var bookId = m[1];
     document.getElementById("readerTitle").textContent = name;
     document.getElementById("readerClose").textContent = t("বন্ধ করুন", "Close");
     document.getElementById("readerOverlay").classList.add("open");
@@ -301,6 +316,12 @@
     msg.id = "readerMsg";
     msg.textContent = t("বইটা লোড হচ্ছে… একটু অপেক্ষা করুন।", "Loading the book… please wait.");
     box.appendChild(msg);
+    var lowerName = (name || "").toLowerCase();
+    if (lowerName.endsWith(".epub")){ loadEpub(name, readUrl, box, msg); return; }
+    if (!lowerName.endsWith(".pdf")){
+      msg.textContent = t("এই format-এর বই site-এ পড়া যায় না — ডাউনলোড করে পড়ুন।", "This format can't be read on the site — please download it.");
+      return;
+    }
     if (typeof pdfjsLib === "undefined"){
       msg.textContent = t("রিডার লোড হয়নি — ডাউনলোড করে পড়ুন।", "The reader failed to load — please use Download.");
       return;
@@ -308,8 +329,7 @@
     pdfjsLib.GlobalWorkerOptions.workerSrc =
       "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     pdfScale = 1;
-    pdfjsLib.getDocument({ url: "/api/book?id=" + encodeURIComponent(bookId) +
-                           "&name=" + encodeURIComponent(name),
+    pdfjsLib.getDocument({ url: readUrl + "&name=" + encodeURIComponent(name),
                            disableRange: true, disableStream: true }).promise
       .then(function(doc){
         pdfDoc = doc;
@@ -334,6 +354,27 @@
       });
   }
 
+  var epubBook = null, epubRendition = null, epubZoomPct = 100;
+
+  function loadEpub(name, readUrl, box, msg){
+    if (typeof ePub === "undefined"){
+      msg.textContent = t("রিডার লোড হয়নি — ডাউনলোড করে পড়ুন।", "The reader failed to load — please use Download.");
+      return;
+    }
+    fetch(readUrl + "&name=" + encodeURIComponent(name))
+      .then(function(res){ return res.arrayBuffer(); })
+      .then(function(buf){
+        box.innerHTML = "";
+        epubBook = ePub(buf);
+        epubRendition = epubBook.renderTo(box, { flow: "scrolled-doc", width: "100%", height: "100%" });
+        epubZoomPct = 100;
+        epubRendition.display();
+      })
+      .catch(function(){
+        box.textContent = t("বইটা এখানে খোলা যাচ্ছে না — ডাউনলোড করে পড়ুন।", "This book can't open here — please use Download.");
+      });
+  }
+
   function renderPage(canvas, baseWidth){
     if (!pdfDoc || canvas.dataset.done) return;
     canvas.dataset.done = "1";
@@ -354,6 +395,11 @@
   }
 
   function zoomPages(delta){
+    if (epubRendition){
+      epubZoomPct = Math.min(180, Math.max(70, epubZoomPct + delta * 100));
+      epubRendition.themes.fontSize(epubZoomPct + "%");
+      return;
+    }
     if (!pdfDoc) return;
     pdfScale = Math.min(2.2, Math.max(0.6, pdfScale + delta));
     var box = document.getElementById("readerPages");
@@ -368,6 +414,8 @@
     document.body.style.overflow = "";
     if (pageObserver){ pageObserver.disconnect(); pageObserver = null; }
     if (pdfDoc){ pdfDoc.destroy(); pdfDoc = null; }
+    if (epubRendition){ try { epubRendition.destroy(); } catch(e){} epubRendition = null; }
+    if (epubBook){ try { epubBook.destroy(); } catch(e){} epubBook = null; }
     var box = document.getElementById("readerPages");
     box.innerHTML = "";
     box.classList.remove("night");
@@ -389,7 +437,6 @@
     return false;
   }
 
-  var cbCounter = 0;
   function runSearch(query){
     var status = document.getElementById("status");
     var results = document.getElementById("results");
@@ -399,19 +446,13 @@
       return;
     }
     status.textContent = t("খুঁজছি…", "Searching…");
-    var cb = "boiCb" + (++cbCounter);
-    var script = document.createElement("script");
-    var timer = setTimeout(function(){
-      status.textContent = t("একটু বেশি সময় লাগছে, আবার চেষ্টা করুন।", "That took too long — please try again.");
-      cleanup();
-    }, 30000);
-    function cleanup(){
-      clearTimeout(timer);
-      if (script.parentNode) script.parentNode.removeChild(script);
-      try { delete window[cb]; } catch(e){ window[cb] = undefined; }
-    }
-    window[cb] = function(data){
-      cleanup();
+    fetch("/api/search?q=" + encodeURIComponent(query))
+      .then(function(res){ return res.json(); })
+      .then(function(data){ renderResults(data); })
+      .catch(function(){
+        status.textContent = t("খুঁজতে সমস্যা হয়েছে, আবার চেষ্টা করুন।", "Something went wrong — please try again.");
+      });
+    function renderResults(data){
       if (!data || !data.results || data.results.length === 0){
         status.textContent = t("দুঃখিত, এই নামে কোনো বই পাওয়া যায়নি।", "Sorry, no book found by that name.");
         return;
@@ -426,8 +467,7 @@
         ph.className = "ph"; ph.textContent = "🌳";
         if (r.cover){
           var img = document.createElement("img");
-          var cm = /[?&]img=([^&]+)/.exec(r.cover);
-          img.src = cm ? ("/api/cover?id=" + cm[1]) : r.cover;
+          img.src = r.cover;
           img.alt = "";
           img.loading = "lazy";
           img.onerror = function(){ img.replaceWith(ph); };
@@ -450,16 +490,12 @@
           actions.className = "actions";
           var rb = document.createElement("button");
           rb.className = "read"; rb.textContent = t("পড়ুন", "Read");
-          var readUrl = r.read || (function(){
-            var m = /[?&](?:id|dl)=([^&]+)/.exec(r.dl || "");
-            return m ? (API + "?read=" + m[1]) : "";
-          })();
+          var readUrl = r.read || "";
           rb.onclick = (function(nm, ru){ return function(){ openReader(nm, ru); }; })(r.name, readUrl);
           actions.appendChild(rb);
           var a = document.createElement("a");
           a.className = "dl";
-          var bm = /[?&](?:read|dl|id)=([^&]+)/.exec(r.read || r.dl || "");
-          a.href = bm ? ("/api/book?id=" + bm[1] + "&dl=1&name=" + encodeURIComponent(r.name)) : (r.dl || "#");
+          a.href = r.dl || "#";
           a.target = "_blank"; a.rel = "noopener";
           a.textContent = t("ডাউনলোড", "Download");
           actions.appendChild(a);
@@ -467,17 +503,52 @@
         }
         results.appendChild(div);
       });
-    };
-    script.src = API + "?q=" + encodeURIComponent(query) + "&callback=" + cb;
-    script.onerror = function(){
-      cleanup();
-      status.textContent = t("খুঁজতে সমস্যা হয়েছে, আবার চেষ্টা করুন।", "Something went wrong — please try again.");
-    };
-    document.body.appendChild(script);
+    }
   }
 
   applyLang();
   loadPopular();
+
+  // --- Installable app (PWA) ---
+  if ("serviceWorker" in navigator){
+    navigator.serviceWorker.register("/sw.js").catch(function(){});
+  }
+  var deferredPrompt = null;
+  function isStandalone(){
+    return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  }
+  function installHiddenRecently(){
+    try { return (Date.now() - (+localStorage.getItem("boiInstallHide") || 0)) < 7 * 24 * 3600 * 1000; }
+    catch(e){ return false; }
+  }
+  function showInstallBar(){
+    if (isStandalone() || installHiddenRecently()) return;
+    setTimeout(function(){ document.getElementById("installBar").classList.add("show"); }, 2500);
+  }
+  function hideInstallBar(){ document.getElementById("installBar").classList.remove("show"); }
+  window.addEventListener("beforeinstallprompt", function(e){
+    e.preventDefault();
+    deferredPrompt = e;
+    showInstallBar();
+  });
+  window.addEventListener("appinstalled", hideInstallBar);
+  document.getElementById("installBtn").addEventListener("click", function(){
+    if (!deferredPrompt){ hideInstallBar(); return; }
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(function(){ deferredPrompt = null; hideInstallBar(); });
+  });
+  document.getElementById("installClose").addEventListener("click", function(){
+    try { localStorage.setItem("boiInstallHide", String(Date.now())); } catch(e){}
+    hideInstallBar();
+  });
+  // iOS has no install prompt event: show the manual steps instead.
+  if (/iphone|ipad|ipod/i.test(navigator.userAgent) && !isStandalone()){
+    document.getElementById("installText").textContent =
+      t("📲 Install করতে: নিচের Share বাটনে tap করে 'Add to Home Screen' চাপুন।",
+        "📲 To install: tap the Share button, then 'Add to Home Screen'.");
+    document.getElementById("installBtn").style.display = "none";
+    showInstallBar();
+  }
 </script>
 </body>
 </html>
