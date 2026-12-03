@@ -27,25 +27,42 @@ function json(obj) {
   });
 }
 
+const STOPWORDS = ["বইটা", "বই", "আছে", "আছ", "কি", "কী", "কই", "কোথায়", "চাই", "চাইলে", "দাও", "দিন", "পাব", "পাওয়া", "যাবে", "এর", "কোন", "কে", "কেমন", "কিভাবে", "কীভাবে", "সম্পর্কে", "জানতে", "বলুন", "বলো", "টা", "টি", "খুঁজব", "খুঁজছি", "লাগবে", "is", "the", "book", "available", "have", "do", "you", "please", "show", "find"];
+
+function searchCandidates(message) {
+  const clean = String(message || "").replace(/[?？!।"“”'‘’.,;:()\[\]{}]/g, " ").replace(/\s+/g, " ").trim();
+  const words = clean.split(" ").filter(Boolean);
+  const cands = [];
+  if (clean) cands.push(clean);
+  const stripped = words.filter(function (w) { return STOPWORDS.indexOf(w.toLowerCase()) === -1; }).join(" ").trim();
+  if (stripped && stripped !== clean) cands.push(stripped);
+  let longest = "";
+  words.forEach(function (w) { if (w.length > longest.length) longest = w; });
+  if (longest && cands.indexOf(longest) === -1) cands.push(longest);
+  return cands.filter(function (c) { return c.length >= 2; });
+}
+
 async function searchContext(message) {
-  try {
-    const r = await fetch(SITE_SEARCH + encodeURIComponent(message) + "&nocount=1", {
-      headers: { "User-Agent": "Mozilla/5.0 BoiAranyaChat/1.0" }
-    });
-    if (!r.ok) return "";
-    const j = await r.json();
-    const results = (j && j.results) || [];
-    if (!results.length) return "";
-    const lines = results.slice(0, 3).map(function (b) {
-      const name = b.name || b.n || "";
-      const path = b.path || b.p || "";
-      const read = b.read || "";
-      return "- " + name + (path ? " (" + path + ")" : "") + (read ? " — পড়ুন: " + read : "");
-    });
-    return "সংগ্রহের তথ্য (এই প্রশ্নের সাথে মিলিয়ে আমাদের লাইব্রেরিতে পাওয়া বই):\n" + lines.join("\n");
-  } catch (e) {
-    return "";
+  const cands = searchCandidates(message);
+  for (let i = 0; i < cands.length; i++) {
+    try {
+      const r = await fetch(SITE_SEARCH + encodeURIComponent(cands[i]) + "&nocount=1", {
+        headers: { "User-Agent": "Mozilla/5.0 BoiAranyaChat/1.0" }
+      });
+      if (!r.ok) continue;
+      const j = await r.json();
+      const results = (j && j.results) || [];
+      if (!results.length) continue;
+      const lines = results.slice(0, 3).map(function (b) {
+        const name = b.name || b.n || "";
+        const path = b.folder || b.path || b.p || "";
+        const read = b.read || "";
+        return "- " + name + (path ? " (" + path + ")" : "") + (read ? " — পড়ুন: " + read : "");
+      });
+      return "সংগ্রহের তথ্য (এই প্রশ্নের সাথে মিলিয়ে আমাদের লাইব্রেরিতে পাওয়া বই):\n" + lines.join("\n");
+    } catch (e) { /* try next candidate */ }
   }
+  return "";
 }
 
 export async function onRequestPost(context) {
@@ -75,7 +92,6 @@ export async function onRequestPost(context) {
 
   // Try each API key in turn: if one hits its rate limit (429) or a
   // server error, the next key takes over automatically.
-  var lastStatus = 0, lastError = "";
   for (let i = 0; i < keys.length; i++) {
     try {
       const r = await fetch(GROQ_URL, {
@@ -92,9 +108,8 @@ export async function onRequestPost(context) {
           reasoning_effort: "low"
         })
       });
-      lastStatus = r.status;
-      if (r.status === 429 || r.status >= 500) { lastError = (await r.text()).slice(0, 200); continue; }
-      if (!r.ok) { lastError = (await r.text()).slice(0, 200); break; }
+      if (r.status === 429 || r.status >= 500) continue;
+      if (!r.ok) break;
       const j = await r.json();
       const reply = j && j.choices && j.choices[0] && j.choices[0].message
         ? String(j.choices[0].message.content || "").trim()
@@ -104,5 +119,5 @@ export async function onRequestPost(context) {
       continue;
     }
   }
-  return json({ reply: "দুঃখিত, এখন উত্তর দিতে পারছি না। একটু পরে আবার চেষ্টা করুন, অথবা যোগাযোগ form-এ বার্তা পাঠান।", debug_status: lastStatus, debug_error: lastError });
+  return json({ reply: "দুঃখিত, এখন উত্তর দিতে পারছি না। একটু পরে আবার চেষ্টা করুন, অথবা যোগাযোগ form-এ বার্তা পাঠান।" });
 }
