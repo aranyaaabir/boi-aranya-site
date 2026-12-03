@@ -65,7 +65,8 @@ function isRelevant(candidate, message, book, totalResults) {
     }
   }
   // Romanized single-word query (e.g. "satkahon") with a focused result set.
-  if (/^[a-zA-Z]+$/.test(candidate) && totalResults <= 5) return true;
+  // Short common words ("how", "the") never count — they match by accident.
+  if (/^[a-zA-Z]+$/.test(candidate) && candidate.length >= 4 && STOPWORDS.indexOf(candidate.toLowerCase()) === -1 && totalResults <= 5) return true;
   return false;
 }
 
