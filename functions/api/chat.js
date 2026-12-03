@@ -16,6 +16,7 @@ const SYSTEM_PROMPT = [
   "যদি 'সংগ্রহের তথ্য' অংশ থাকে, তার মানে বইটি সংগ্রহে আছেই — তখন অবশ্যই বইয়ের নাম বলবে, লিংক দেবে; কখনো বলবে না বইটি নেই, আর কখনো বলবে না তুমি শুধু বই সংক্রান্ত সাহায্য করতে পারো।",
   "কেউ কোনো বই বা লেখক সম্পর্কে জানতে চাওয়া মানেই বই সংক্রান্ত প্রশ্ন — সংগ্রহের তথ্য থাকলে তা দিয়েই উত্তর দেবে।",
   "সংগ্রহে বই না পাওয়া গেলে সেটা জানিয়ে বই request করার উপায়টা এক বাক্যে বলবে (সাইটের 'বইয়ের অনুরোধ' অংশ)।",
+  "কখনো নিজে কোনো URL বা link বানাবে না — link দরকার হলে শুধু অংশটার নাম বলবে (যেমন 'বইয়ের অনুরোধ' অংশ), কোনো ঠিকানা লিখবে না।",
   "নিজেকে AI বলে পরিচয় দেবে না, বাড়তি ব্যাখ্যাও দেবে না — শুধু দরকারি উত্তরটা দেবে।"
 ].join(" ");
 
@@ -64,9 +65,11 @@ function isRelevant(candidate, message, book, totalResults) {
       if (msgWords[b].indexOf(nameWords[a]) !== -1 || nameWords[a].indexOf(msgWords[b]) !== -1) return true;
     }
   }
-  // Romanized single-word query (e.g. "satkahon") with a focused result set.
-  // Short common words ("how", "the") never count — they match by accident.
-  if (/^[a-zA-Z]+$/.test(candidate) && candidate.length >= 4 && STOPWORDS.indexOf(candidate.toLowerCase()) === -1 && totalResults <= 5) return true;
+  // Romanized single-word query (e.g. "satkahon", "tintin") — the catalogue
+  // search only returns it when books genuinely match, so any focused word
+  // counts. Short common words ("how", "the") never count — they match by
+  // accident.
+  if (/^[a-zA-Z]+$/.test(candidate) && candidate.length >= 4 && STOPWORDS.indexOf(candidate.toLowerCase()) === -1) return true;
   return false;
 }
 
