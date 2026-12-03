@@ -935,6 +935,20 @@
     });
     safe = safe.replace(/\u0001(\d+)\u0002/g, function (m, i) { return anchors[+i] || m; });
     d.innerHTML = safe;
+    // Book links open in the site's own reader, exactly like the search
+    // results' Read buttons (PDF/EPUB in the reader; other formats get the
+    // reader's graceful download message instead of a raw file tab).
+    d.querySelectorAll("a").forEach(function (a) {
+      var href = a.getAttribute("href") || "";
+      if (href.indexOf("/api/book") !== -1) {
+        a.addEventListener("click", function (e) {
+          e.preventDefault();
+          var nm = "";
+          try { nm = decodeURIComponent((new URL(href)).searchParams.get("name") || ""); } catch (err) {}
+          openReader(nm || "বই", href);
+        });
+      }
+    });
     box.appendChild(d);
     box.scrollTop = box.scrollHeight;
     return d;
