@@ -24,12 +24,14 @@
   header{
     display:flex; justify-content:space-between; align-items:center;
     padding:18px 26px; max-width:980px; width:100%; margin:0 auto;
+    position:relative;
   }
-  .brand{font-size:1.35rem; font-weight:700; color:var(--accent); text-decoration:none;}
+  .brand{font-size:1.35rem; font-weight:700; color:var(--accent); text-decoration:none; padding-right:112px;}
   .brand small{display:block; font-size:.78rem; color:var(--muted); font-weight:400; letter-spacing:.04em;}
   .lang-toggle{
     border:1px solid var(--border); background:var(--card); color:var(--ink);
     border-radius:999px; padding:6px 14px; cursor:pointer; font-size:.9rem;
+    position:absolute; top:18px; right:26px; min-width:92px; text-align:center;
   }
   main{flex:1; width:100%; max-width:980px; margin:0 auto; padding:10px 26px 60px;}
   .hero{
@@ -268,7 +270,7 @@
 </head>
 <body>
 <header>
-  <a class="brand" href="./">বই অরণ্য<small>BOI ARANYA — A FOREST OF BOOKS</small></a>
+  <a class="brand" href="./"><span data-bn="বই অরণ্য" data-en="Boi Aranya">বই অরণ্য</span><small data-bn="বইয়ের এক বন" data-en="BOI ARANYA — A FOREST OF BOOKS">বইয়ের এক বন</small></a>
   <button class="lang-toggle" id="langToggle" onclick="toggleLang()">English</button>
 </header>
 
@@ -276,9 +278,9 @@
   <section class="hero">
     <div class="tree">🌳</div>
     <h1 data-bn="বই অরণ্য" data-en="Boi Aranya">বই অরণ্য</h1>
-    <p data-bn="বইয়ের বনে স্বাগতম। পছন্দের বইটা খুঁজুন, ডাউনলোড করে পড়ুন।"
-       data-en="Welcome to the forest of books. Find a book you love, download it, and read.">
-       বইয়ের বনে স্বাগতম। পছন্দের বইটা খুঁজুন, ডাউনলোড করে পড়ুন।</p>
+    <p data-bn="বইয়ের বনে স্বাগতম। পছন্দের বইটা খুঁজুন, এখানেই পড়ুন, চাইলে ডাউনলোডও করে নিন।"
+       data-en="Welcome to the forest of books. Find a book you love, read it right here, or download it.">
+       বইয়ের বনে স্বাগতম। পছন্দের বইটা খুঁজুন, এখানেই পড়ুন, চাইলে ডাউনলোডও করে নিন।</p>
 
     <form class="searchbox" onsubmit="return doSearch(event)">
       <input id="q" type="text" autocomplete="off"
@@ -313,7 +315,7 @@
       <button class="chip" onclick="chipSearch('কবিতা')">কবিতা<span class="cnt" data-cnt="কবিতা"></span></button>
       <button class="chip" onclick="chipSearch('গোয়েন্দা')">গোয়েন্দা ও থ্রিলার<span class="cnt" data-cnt="গোয়েন্দা"></span></button>
       <button class="chip" onclick="chipSearch('ইতিহাস')">ইতিহাস<span class="cnt" data-cnt="ইতিহাস"></span></button>
-      <button class="chip" onclick="chipSearch('Islamic')">Islamic<span class="cnt" data-cnt="Islamic"></span></button>
+      <button class="chip" onclick="chipSearch('Islamic')"><span data-bn="ইসলামিক" data-en="Islamic">Islamic</span><span class="cnt" data-cnt="Islamic"></span></button>
       <button class="chip" onclick="chipSearch('শিশু ও কিশোর')">শিশু ও কিশোর<span class="cnt" data-cnt="শিশু ও কিশোর"></span></button>
       <button class="chip" onclick="chipSearch('জীবনী')">জীবনী<span class="cnt" data-cnt="জীবনী"></span></button>
     </div>
@@ -397,7 +399,7 @@
 
 <div id="installBar">
   <span id="installText" data-bn="📲 বই অরণ্য app হিসেবে install করুন — এক tap-এই বইয়ের ভাণ্ডার।" data-en="📲 Install Boi Aranya as an app — the whole library in one tap.">📲 বই অরণ্য app হিসেবে install করুন — এক tap-এই বইয়ের ভাণ্ডার।</span>
-  <button id="installBtn">Install</button>
+  <button id="installBtn" data-bn="ইনস্টল" data-en="Install">Install</button>
   <button id="installClose" aria-label="Close">×</button>
 </div>
 
