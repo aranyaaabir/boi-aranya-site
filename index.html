@@ -462,6 +462,8 @@
     curLang = (curLang === "bn") ? "en" : "bn";
     localStorage.setItem("boiAranyaLang", curLang);
     applyLang();
+    if (typeof statsData !== "undefined" && statsData) renderStats();
+    if (typeof allBooks !== "undefined" && allBooks) rebuildAllList();
   }
 
   function loadPopular(){
@@ -757,13 +759,13 @@
   loadPopular();
 
   // --- All books view ---
-  var allBooks = null, allShown = 0;
+  var allBooks = null, allShown = 0, allRenderedLang = null;
   var ALL_PAGE = 300;
   function showAllBooks(){
     document.querySelector("main").classList.add("all-mode");
     window.scrollTo(0, 0);
     track("view_all_books", {});
-    if (allBooks) return;
+    if (allBooks) { if (allRenderedLang !== curLang) rebuildAllList(); return; }
     var st = document.getElementById("allStatus");
     st.textContent = t("বইয়ের তালিকা আসছে…", "Loading the book list…");
     fetch("/api/all").then(function(r){ return r.json(); }).then(function(data){
@@ -776,6 +778,7 @@
   }
   function renderAllChunk(){
     if (!allBooks) return;
+    allRenderedLang = curLang;
     var list = document.getElementById("allList");
     var end = Math.min(allShown + ALL_PAGE, allBooks.length);
     for (var i = allShown; i < end; i++){
@@ -804,6 +807,14 @@
       more.style.display = "block";
       more.textContent = t("আরও দেখুন", "Show more") + " (" + fmtNum(allBooks.length - allShown) + ")";
     } else { more.style.display = "none"; }
+  }
+  function rebuildAllList(){
+    // Re-render the already-loaded list in the newly selected language.
+    var list = document.getElementById("allList");
+    if (list) list.innerHTML = "";
+    allShown = 0;
+    document.getElementById("allCount").textContent = "(" + fmtNum(allBooks.length) + ")";
+    renderAllChunk();
   }
   function exitAllBooks(){
     document.querySelector("main").classList.remove("all-mode");
