@@ -75,10 +75,13 @@
   }
   .book .name{font-weight:600; font-size:1.02rem; overflow-wrap:anywhere; word-break:break-word;}
   .book .path{color:var(--muted); font-size:.86rem; margin-top:2px;}
-  .book img.cover{
-    width:54px; height:76px; object-fit:cover; flex-shrink:0;
-    border-radius:6px; border:1px solid var(--border); background:var(--accent-soft);
+  .book .cover{
+    width:54px; height:76px; flex-shrink:0; overflow:hidden;
+    border-radius:6px; border:1.5px solid var(--border); background:var(--accent-soft);
+    display:flex; align-items:center; justify-content:center;
   }
+  .book .cover img{width:100%; height:100%; object-fit:cover; display:block;}
+  .book .cover .ph{font-size:1.35rem; line-height:1;}
   .book .info{flex:1; min-width:0;}
   .book a.dl{
     flex-shrink:0; background:var(--accent); color:#fff; text-decoration:none;
@@ -305,7 +308,8 @@
     pdfjsLib.GlobalWorkerOptions.workerSrc =
       "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     pdfScale = 1;
-    pdfjsLib.getDocument({ url: "/api/book?id=" + encodeURIComponent(bookId),
+    pdfjsLib.getDocument({ url: "/api/book?id=" + encodeURIComponent(bookId) +
+                           "&name=" + encodeURIComponent(name),
                            disableRange: true, disableStream: true }).promise
       .then(function(doc){
         pdfDoc = doc;
@@ -416,13 +420,22 @@
       data.results.forEach(function(r){
         var div = document.createElement("div");
         div.className = "book";
+        var coverBox = document.createElement("div");
+        coverBox.className = "cover";
+        var ph = document.createElement("span");
+        ph.className = "ph"; ph.textContent = "🌳";
         if (r.cover){
           var img = document.createElement("img");
-          img.className = "cover"; img.src = r.cover; img.alt = "";
+          var cm = /[?&]img=([^&]+)/.exec(r.cover);
+          img.src = cm ? ("/api/cover?id=" + cm[1]) : r.cover;
+          img.alt = "";
           img.loading = "lazy";
-          img.onerror = function(){ img.style.display = "none"; };
-          div.appendChild(img);
+          img.onerror = function(){ img.replaceWith(ph); };
+          coverBox.appendChild(img);
+        } else {
+          coverBox.appendChild(ph);
         }
+        div.appendChild(coverBox);
         var left = document.createElement("div");
         left.className = "info";
         var nm = document.createElement("div");
@@ -444,7 +457,10 @@
           rb.onclick = (function(nm, ru){ return function(){ openReader(nm, ru); }; })(r.name, readUrl);
           actions.appendChild(rb);
           var a = document.createElement("a");
-          a.className = "dl"; a.href = r.dl; a.target = "_blank"; a.rel = "noopener";
+          a.className = "dl";
+          var bm = /[?&](?:read|dl|id)=([^&]+)/.exec(r.read || r.dl || "");
+          a.href = bm ? ("/api/book?id=" + bm[1] + "&dl=1&name=" + encodeURIComponent(r.name)) : (r.dl || "#");
+          a.target = "_blank"; a.rel = "noopener";
           a.textContent = t("ডাউনলোড", "Download");
           actions.appendChild(a);
           div.appendChild(actions);
