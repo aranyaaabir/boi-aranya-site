@@ -132,9 +132,17 @@ function composedAnswer(ctx, lang) {
 export async function onRequestPost(context) {
   const env = context.env || {};
   const keys = [env.GROQ_API_KEY, env.GROQ_API_KEY_2, env.GROQ_API_KEY_3].filter(Boolean);
+  // Only the site's own chat widget may use this endpoint — a request
+  // without the site's header gets a polite reply WITHOUT spending any
+  // backend or AI quota, so scripted floods burn nothing.
+  if (context.request.headers.get("x-boi-client") !== "site-v1") {
+    return json({ reply: "দুঃখিত, সহায়ক শুধু site-এর chat থেকেই ব্যবহার করা যায়। / Sorry, the assistant only works from the site's own chat." });
+  }
   let body;
   try {
-    body = await context.request.json();
+    const raw = await context.request.text();
+    if (raw.length > 16 * 1024) return json({ reply: "বার্তাটা অনেক বড় — ছোট করে লিখুন।" });
+    body = JSON.parse(raw);
   } catch (e) {
     return json({ reply: "বার্তাটা ঠিকমতো পাইনি — আবার লিখুন।" });
   }
