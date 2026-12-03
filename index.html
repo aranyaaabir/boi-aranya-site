@@ -67,6 +67,17 @@
   }
   .chip:hover{background:var(--accent-soft); border-color:var(--accent);}
   .chips-label{grid-column:1/-1; text-align:center; color:var(--muted); font-size:.88rem; margin-bottom:0;}
+  .browse-tabs{display:flex; gap:8px; justify-content:center; max-width:680px; margin:22px auto 0;}
+  .tab-btn{border:1px solid var(--border); background:var(--card); color:var(--ink); border-radius:999px; padding:7px 18px; cursor:pointer; font-size:.92rem; font-family:inherit;}
+  .tab-btn.active{background:var(--accent); border-color:var(--accent); color:#fff;}
+  .browse-panel{display:none;}
+  .browse-panel.show{display:grid;}
+  .stat-tile{border:1px solid var(--border); background:var(--card); border-radius:12px; padding:12px 8px; text-align:center;}
+  .stat-tile b{display:block; font-size:1.35rem; color:var(--accent); line-height:1.2;}
+  .stat-tile span{font-size:.85rem; color:var(--muted);}
+  .chip .cnt{color:var(--muted); font-size:.82rem;}
+  .tab-btn .cnt{opacity:.75; font-size:.82rem;}
+  #panelWriter{max-height:320px; overflow-y:auto;}
   #status{text-align:center; color:var(--muted); margin:26px 0 6px; min-height:1.4em;}
   #results{max-width:720px; margin:0 auto; display:flex; flex-direction:column; gap:12px;}
   .book{
@@ -162,6 +173,33 @@
   #contribForm input[type="file"]{width:100%; font:inherit; font-size:.9rem;}
   #cfSubmit{margin-top:14px;}
   #cfStatus{margin-top:10px; font-size:.92rem; color:var(--ink);}
+  #contactCard{max-width:720px; margin:26px auto 0; text-align:left;}
+  #contactCard h3{color:var(--accent); font-size:1.08rem; margin-bottom:6px;}
+  #contactCard p{color:var(--muted); font-size:.95rem; margin-bottom:6px;}
+  #ctForm label{display:block; font-size:.9rem; color:var(--muted); margin:10px 0 4px;}
+  #ctForm input[type="text"], #ctForm input[type="email"], #ctForm textarea{width:100%; padding:9px 10px; border:1px solid var(--border); border-radius:9px; font:inherit; background:var(--card); color:var(--ink);}
+  #ctForm textarea{min-height:110px; resize:vertical;}
+  #ctSubmit{margin-top:14px;}
+  #ctStatus{margin-top:10px; font-size:.92rem; color:var(--ink);}
+  .foot-mail{display:block; margin-top:6px; font-size:.92rem; color:var(--muted);}
+  #chatBtn{position:fixed; right:20px; bottom:20px; width:56px; height:56px; border-radius:50%; border:none; cursor:pointer; z-index:70; background:linear-gradient(135deg,#f97316,#ec4899); box-shadow:0 6px 20px rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center;}
+  #chatBtn svg{width:30px; height:30px; fill:#fff;}
+  #chatPanel{position:fixed; right:20px; bottom:88px; width:min(92vw,360px); height:min(70vh,480px); z-index:70; background:var(--card); border:1px solid var(--border); border-radius:16px; box-shadow:0 12px 34px rgba(0,0,0,.3); display:none; flex-direction:column; overflow:hidden;}
+  #chatPanel.open{display:flex;}
+  #chatHead{background:linear-gradient(135deg,#f97316,#ec4899); color:#fff; padding:12px 14px; display:flex; align-items:center; justify-content:space-between;}
+  #chatHead b{font-size:1rem;}
+  #chatClose{background:none; border:none; color:#fff; font-size:1.25rem; cursor:pointer; line-height:1;}
+  #chatMsgs{flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:8px;}
+  .m{max-width:85%; padding:8px 11px; border-radius:12px; font-size:.93rem; line-height:1.45; white-space:pre-wrap; word-break:break-word;}
+  .m a{color:var(--accent); word-break:break-all;}
+  .m-bot{background:var(--bg); color:var(--ink); align-self:flex-start; border:1px solid var(--border);}
+  .m-user{background:var(--accent); color:#fff; align-self:flex-end;}
+  #chatChips{display:flex; gap:6px; flex-wrap:wrap; padding:0 12px 8px;}
+  .chip{border:1px solid var(--border); background:var(--bg); color:var(--ink); border-radius:999px; padding:5px 10px; font-size:.82rem; cursor:pointer; font-family:inherit;}
+  #chatRow{display:flex; gap:8px; padding:10px 12px; border-top:1px solid var(--border);}
+  #chatInput{flex:1; padding:9px 10px; border:1px solid var(--border); border-radius:9px; font:inherit; background:var(--card); color:var(--ink);}
+  #chatSend{background:var(--accent); color:#fff; border:none; border-radius:9px; padding:9px 14px; cursor:pointer; font-family:inherit;}
+  #chatSend:disabled{opacity:.6; cursor:default;}
   .about{
     max-width:720px; margin:52px auto 0; background:var(--card);
     border:1px solid var(--border); border-radius:14px; padding:22px 24px;
@@ -237,16 +275,35 @@
        data-en="You can type a Bengali name in English letters too — e.g. satkahon, tintin">
        বাংলা নাম English হরফে লিখলেও চলবে — যেমন satkahon, tintin</p>
 
-    <div class="chips">
+    <div class="browse-tabs">
+      <button class="tab-btn active" id="tabTotal" type="button" onclick="showBrowse('total')"><span data-bn="মোট সংখ্যা" data-en="Totals">মোট সংখ্যা</span></button>
+      <button class="tab-btn" id="tabCat" type="button" onclick="showBrowse('cat')"><span data-bn="বিষয়" data-en="Category">বিষয়</span></button>
+      <button class="tab-btn" id="tabWriter" type="button" onclick="showBrowse('writer')"><span data-bn="লেখক" data-en="Writers">লেখক</span></button>
+    </div>
+
+    <div class="chips browse-panel show" id="panelTotal">
+      <div class="stat-tile"><b id="stTotal">…</b><span data-bn="মোট বই" data-en="Total books">মোট বই</span></div>
+      <div class="stat-tile"><b id="stPdf">…</b><span>PDF</span></div>
+      <div class="stat-tile"><b id="stEpub">…</b><span>EPUB</span></div>
+      <div class="stat-tile"><b id="stMobi">…</b><span>MOBI</span></div>
+      <div class="stat-tile"><b id="stWriters">…</b><span data-bn="মোট লেখক" data-en="Total writers">মোট লেখক</span></div>
+    </div>
+
+    <div class="chips browse-panel" id="panelCat">
       <span class="chips-label" data-bn="বিষয় অনুযায়ী ঘুরে দেখুন" data-en="Browse by category">বিষয় অনুযায়ী ঘুরে দেখুন</span>
-      <button class="chip" onclick="chipSearch('উপন্যাস')">উপন্যাস</button>
-      <button class="chip" onclick="chipSearch('ছোটগল্প')">ছোটগল্প</button>
-      <button class="chip" onclick="chipSearch('কবিতা')">কবিতা</button>
-      <button class="chip" onclick="chipSearch('গোয়েন্দা')">গোয়েন্দা ও থ্রিলার</button>
-      <button class="chip" onclick="chipSearch('ইতিহাস')">ইতিহাস</button>
-      <button class="chip" onclick="chipSearch('Islamic')">Islamic</button>
-      <button class="chip" onclick="chipSearch('শিশু ও কিশোর')">শিশু ও কিশোর</button>
-      <button class="chip" onclick="chipSearch('জীবনী')">জীবনী</button>
+      <button class="chip" onclick="chipSearch('উপন্যাস')">উপন্যাস<span class="cnt" data-cnt="উপন্যাস"></span></button>
+      <button class="chip" onclick="chipSearch('ছোটগল্প')">ছোটগল্প<span class="cnt" data-cnt="ছোটগল্প"></span></button>
+      <button class="chip" onclick="chipSearch('কবিতা')">কবিতা<span class="cnt" data-cnt="কবিতা"></span></button>
+      <button class="chip" onclick="chipSearch('গোয়েন্দা')">গোয়েন্দা ও থ্রিলার<span class="cnt" data-cnt="গোয়েন্দা"></span></button>
+      <button class="chip" onclick="chipSearch('ইতিহাস')">ইতিহাস<span class="cnt" data-cnt="ইতিহাস"></span></button>
+      <button class="chip" onclick="chipSearch('Islamic')">Islamic<span class="cnt" data-cnt="Islamic"></span></button>
+      <button class="chip" onclick="chipSearch('শিশু ও কিশোর')">শিশু ও কিশোর<span class="cnt" data-cnt="শিশু ও কিশোর"></span></button>
+      <button class="chip" onclick="chipSearch('জীবনী')">জীবনী<span class="cnt" data-cnt="জীবনী"></span></button>
+    </div>
+
+    <div class="chips browse-panel" id="panelWriter">
+      <span class="chips-label" data-bn="লেখক অনুযায়ী ঘুরে দেখুন" data-en="Browse by writer">লেখক অনুযায়ী ঘুরে দেখুন</span>
+      <span id="writerList" style="display:contents"></span>
     </div>
 
     <div class="chips popular" id="popularChips">
@@ -293,6 +350,23 @@
        data-en="This is Aranya Abir's personal book collection, gathered over the years and arranged here by language, country, category and author. Any book you find can be downloaded directly. New books are added regularly, so do drop by now and then.">
        এটা অরণ্য আবীরের ব্যক্তিগত বইয়ের সংগ্রহ। বছরের পর বছর ধরে জমানো বইগুলো এখানে ভাষা, দেশ, বিষয় আর লেখক অনুযায়ী সাজানো আছে। খুঁজে পাওয়া বই সরাসরি ডাউনলোড করা যায়। নতুন বই নিয়মিত যোগ হচ্ছে, তাই মাঝে মাঝে এসে ঘুরে যাবেন।</p>
   </section>
+
+  <section class="comm-card" id="contactCard">
+    <h3 data-bn="💬 প্রশ্ন, পরামর্শ বা মতামত" data-en="💬 Questions, suggestions or opinions">💬 প্রশ্ন, পরামর্শ বা মতামত</h3>
+    <p data-bn="কিছু জানতে চান, পরামর্শ আছে, নাকি মতামত জানাতে চান? নিচের form-এ লিখে পাঠান — আপনার বার্তা আমাদের কাছে পৌঁছাবে, আর আপনার ইমেইলে একটা প্রাপ্তি-স্বীকার চিঠি চলে যাবে।" data-en="Have a question, a suggestion, or an opinion to share? Write it in the form below — your message will reach us, and an acknowledgement will be sent to your email.">কিছু জানতে চান, পরামর্শ আছে, নাকি মতামত জানাতে চান? নিচের form-এ লিখে পাঠান — আপনার বার্তা আমাদের কাছে পৌঁছাবে, আর আপনার ইমেইলে একটা প্রাপ্তি-স্বীকার চিঠি চলে যাবে।</p>
+    <div id="ctForm">
+      <label data-bn="আপনার নাম *" data-en="Your name *">আপনার নাম *</label>
+      <input id="ctName" type="text">
+      <label data-bn="আপনার ইমেইল *" data-en="Your email *">আপনার ইমেইল *</label>
+      <input id="ctEmail" type="email">
+      <label data-bn="বিষয়" data-en="Subject">বিষয়</label>
+      <input id="ctSubject" type="text">
+      <label data-bn="আপনার বার্তা *" data-en="Your message *">আপনার বার্তা *</label>
+      <textarea id="ctMsg"></textarea>
+      <button class="comm-btn" id="ctSubmit" type="button" data-bn="পাঠিয়ে দিন" data-en="Send">পাঠিয়ে দিন</button>
+      <p id="ctStatus"></p>
+    </div>
+  </section>
 </main>
 
 <div id="installBar">
@@ -314,7 +388,28 @@
 
 <footer>
   <span data-bn="বই অরণ্য © ২০২৬" data-en="Boi Aranya © 2026">বই অরণ্য © ২০২৬</span>
+  <span class="foot-mail"><span data-bn="যোগাযোগ: " data-en="Contact: ">যোগাযোগ: </span><a href="mailto:aranyaaabir@gmail.com">aranyaaabir@gmail.com</a></span>
 </footer>
+
+<button id="chatBtn" type="button" aria-label="Chat">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2h1a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3h1zm3 2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm4 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM8 15h8v2H8v-2z"/></svg>
+</button>
+<div id="chatPanel">
+  <div id="chatHead">
+    <b data-bn="📚 বই অরণ্য সহায়ক" data-en="📚 Boi Aranya Assistant">📚 বই অরণ্য সহায়ক</b>
+    <button id="chatClose" type="button" aria-label="Close">×</button>
+  </div>
+  <div id="chatMsgs"></div>
+  <div id="chatChips">
+    <button class="chip" type="button" data-q="বই খুঁজব কীভাবে?" data-bn="বই খুঁজব কীভাবে?" data-en="How do I find a book?">বই খুঁজব কীভাবে?</button>
+    <button class="chip" type="button" data-q="সাতকাহন বইটা আছে?" data-bn="সাতকাহন আছে?" data-en="Do you have Satkahan?">সাতকাহন আছে?</button>
+    <button class="chip" type="button" data-q="বই request করব কীভাবে?" data-bn="বই request করব কীভাবে?" data-en="How do I request a book?">বই request করব কীভাবে?</button>
+  </div>
+  <div id="chatRow">
+    <input id="chatInput" type="text" data-bn-ph="বইয়ের ব্যাপারে জিজ্ঞেস করুন…" data-en-ph="Ask about a book…" placeholder="বইয়ের ব্যাপারে জিজ্ঞেস করুন…">
+    <button id="chatSend" type="button" data-bn="পাঠান" data-en="Send">পাঠান</button>
+  </div>
+</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -486,6 +581,65 @@
     document.getElementById("q").value = term;
     runSearch(term);
   }
+
+  // --- Live counts: totals / categories / writers ---
+  var statsData = null;
+  var CATMAP = {
+    "উপন্যাস": ["উপন্যাস", "Novel"],
+    "ছোটগল্প": ["ছোটগল্প", "Short Stories", "Short Story"],
+    "কবিতা": ["কবিতা", "Poetry"],
+    "গোয়েন্দা": ["গোয়েন্দা ও থ্রিলার", "Detective & Thriller"],
+    "ইতিহাস": ["ইতিহাস", "History"],
+    "Islamic": ["Islamic"],
+    "শিশু ও কিশোর": ["শিশু ও কিশোর", "Children & Young Adult", "Children"],
+    "জীবনী": ["জীবনী", "Biography"]
+  };
+  function fmtNum(n){
+    var lang = "bn";
+    try { lang = localStorage.getItem("boiAranyaLang") || "bn"; } catch(e){}
+    return Number(n || 0).toLocaleString(lang === "en" ? "en-US" : "bn-BD");
+  }
+  function showBrowse(which){
+    ["Total", "Cat", "Writer"].forEach(function(k){
+      var on = k.toLowerCase() === which;
+      document.getElementById("panel" + k).classList.toggle("show", on);
+      document.getElementById("tab" + k).classList.toggle("active", on);
+    });
+  }
+  function renderStats(){
+    if (!statsData) return;
+    document.getElementById("stTotal").textContent = fmtNum(statsData.total);
+    document.getElementById("stPdf").textContent = fmtNum(statsData.pdf);
+    document.getElementById("stEpub").textContent = fmtNum(statsData.epub);
+    document.getElementById("stMobi").textContent = fmtNum(statsData.mobi);
+    document.getElementById("stWriters").textContent = fmtNum(statsData.writers);
+    document.querySelectorAll("[data-cnt]").forEach(function(el){
+      var keys = CATMAP[el.getAttribute("data-cnt")] || [el.getAttribute("data-cnt")];
+      var sum = 0;
+      keys.forEach(function(k){ sum += (statsData.categories && statsData.categories[k]) || 0; });
+      el.textContent = sum ? " · " + fmtNum(sum) : "";
+    });
+    var wl = document.getElementById("writerList");
+    wl.innerHTML = "";
+    (statsData.writersList || []).forEach(function(w){
+      var b = document.createElement("button");
+      b.className = "chip";
+      b.type = "button";
+      b.textContent = w.name;
+      var c = document.createElement("span");
+      c.className = "cnt";
+      c.textContent = " · " + fmtNum(w.count);
+      b.appendChild(c);
+      b.addEventListener("click", function(){ chipSearch(w.name); });
+      wl.appendChild(b);
+    });
+  }
+  fetch("/api/stats").then(function(r){ return r.json(); }).then(function(j){
+    if (j && j.total != null){ statsData = j; renderStats(); }
+  }).catch(function(){});
+  document.getElementById("langToggle").addEventListener("click", function(){
+    setTimeout(renderStats, 80);
+  });
   function doSearch(e){
     e.preventDefault();
     runSearch(document.getElementById("q").value.trim());
@@ -617,6 +771,109 @@
       });
     };
     reader.readAsDataURL(file);
+  });
+
+  // --- Contact form (question / suggestion / opinion) ---
+  document.getElementById("ctSubmit").addEventListener("click", function(){
+    var name = document.getElementById("ctName").value.trim();
+    var email = document.getElementById("ctEmail").value.trim();
+    var subject = document.getElementById("ctSubject").value.trim();
+    var message = document.getElementById("ctMsg").value.trim();
+    var st = document.getElementById("ctStatus");
+    var btn = document.getElementById("ctSubmit");
+    if (!name || !email || !message){
+      st.textContent = t("নাম, ইমেইল আর বার্তা — এই তিনটা ঘর পূরণ করুন।", "Please fill in your name, email and message.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+      st.textContent = t("ইমেইল ঠিকানাটা ঠিক করে লিখুন।", "Please enter a valid email address.");
+      return;
+    }
+    btn.disabled = true;
+    st.textContent = t("পাঠানো হচ্ছে… একটু অপেক্ষা করুন।", "Sending… please wait.");
+    fetch("/api/contact", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "contact", name: name, email: email, subject: subject, message: message })
+    }).then(function(r){ return r.json(); }).then(function(j){
+      btn.disabled = false;
+      if (j && j.ok){
+        track("contact_message", {});
+        st.textContent = t("ধন্যবাদ! আপনার বার্তা পৌঁছেছে — আপনার ইমেইলে একটা প্রাপ্তি-স্বীকার চিঠি পাঠানো হয়েছে।", "Thank you! Your message has arrived — an acknowledgement has been sent to your email.");
+        document.getElementById("ctName").value = "";
+        document.getElementById("ctEmail").value = "";
+        document.getElementById("ctSubject").value = "";
+        document.getElementById("ctMsg").value = "";
+      } else {
+        st.textContent = t("দুঃখিত, পাঠানো যায়নি। আবার চেষ্টা করুন।", "Sorry, it couldn't be sent. Please try again.");
+      }
+    }).catch(function(){
+      btn.disabled = false;
+      st.textContent = t("দুঃখিত, পাঠানো যায়নি। আবার চেষ্টা করুন।", "Sorry, it couldn't be sent. Please try again.");
+    });
+  });
+
+  // --- Chat assistant (book questions only) ---
+  var chatHistory = [];
+  var chatOpened = false;
+  function chatAdd(text, who){
+    var box = document.getElementById("chatMsgs");
+    var d = document.createElement("div");
+    d.className = "m " + (who === "user" ? "m-user" : "m-bot");
+    var safe = String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    d.innerHTML = safe.replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+    box.appendChild(d);
+    box.scrollTop = box.scrollHeight;
+    return d;
+  }
+  function chatSend(text){
+    text = (text || "").trim();
+    if (!text) return;
+    var input = document.getElementById("chatInput");
+    var btn = document.getElementById("chatSend");
+    chatAdd(text, "user");
+    chatHistory.push({ role: "user", content: text });
+    input.value = "";
+    btn.disabled = true;
+    var typing = chatAdd("…", "bot");
+    fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: text, history: chatHistory.slice(0, -1).slice(-6) })
+    }).then(function(r){ return r.json(); }).then(function(j){
+      btn.disabled = false;
+      var reply = (j && j.reply) || "দুঃখিত, উত্তর দিতে পারলাম না।";
+      typing.remove();
+      chatAdd(reply, "bot");
+      chatHistory.push({ role: "assistant", content: reply });
+      track("chat_message", {});
+    }).catch(function(){
+      btn.disabled = false;
+      typing.remove();
+      chatAdd("দুঃখিত, এখন উত্তর দিতে পারছি না। একটু পরে আবার চেষ্টা করুন।", "bot");
+    });
+  }
+  document.getElementById("chatBtn").addEventListener("click", function(){
+    var p = document.getElementById("chatPanel");
+    p.classList.add("open");
+    if (!chatOpened){
+      chatOpened = true;
+      chatAdd("আসসালামু আলাইকুম! আমি বই অরণ্যের সহায়ক। বই খোঁজা, পড়া বা request নিয়ে যা জানতে চান জিজ্ঞেস করুন।", "bot");
+      track("chat_open", {});
+    }
+    document.getElementById("chatInput").focus();
+  });
+  document.getElementById("chatClose").addEventListener("click", function(){
+    document.getElementById("chatPanel").classList.remove("open");
+  });
+  document.getElementById("chatSend").addEventListener("click", function(){
+    chatSend(document.getElementById("chatInput").value);
+  });
+  document.getElementById("chatInput").addEventListener("keydown", function(e){
+    if (e.key === "Enter") chatSend(this.value);
+  });
+  document.querySelectorAll("#chatChips .chip").forEach(function(c){
+    c.addEventListener("click", function(){ chatSend(c.getAttribute("data-q")); });
   });
 
   // --- Installable app (PWA) ---
