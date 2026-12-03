@@ -40,7 +40,32 @@
     background:var(--card); border:1px solid var(--border); border-radius:20px;
     box-shadow:0 10px 34px rgba(46,93,51,.08);
   }
-  .hero .tree{font-size:2.6rem;}
+  .hero .tree{line-height:0;}
+  .hero .tree svg{width:98px; height:auto;}
+  .tree-svg{animation:treeSway 9s ease-in-out infinite; transform-origin:50% 100%;}
+  @keyframes treeSway{0%,100%{transform:rotate(-.6deg);}50%{transform:rotate(.7deg);}}
+  .sway-a{animation:swayA 5.2s ease-in-out infinite; transform-origin:52px 58px;}
+  .sway-b{animation:swayB 6.6s ease-in-out infinite; transform-origin:70px 56px;}
+  .sway-c{animation:swayC 7.4s ease-in-out infinite; transform-origin:61px 46px;}
+  @keyframes swayA{0%,100%{transform:rotate(-1.5deg) translateX(0);}50%{transform:rotate(1.7deg) translateX(1.6px);}}
+  @keyframes swayB{0%,100%{transform:rotate(1.3deg) translateX(0);}50%{transform:rotate(-1.6deg) translateX(-1.4px);}}
+  @keyframes swayC{0%,100%{transform:rotate(-1deg) translateY(0);}50%{transform:rotate(1.2deg) translateY(1px);}}
+  .fall-leaf{opacity:0;}
+  .leaf1{animation:leafFall 11s linear infinite; animation-delay:1s;}
+  .leaf2{animation:leafFall 14s linear infinite; animation-delay:5.5s;}
+  .leaf3{animation:leafFall 17s linear infinite; animation-delay:9s;}
+  @keyframes leafFall{
+    0%{transform:translate(0,0) rotate(0deg); opacity:0;}
+    7%{opacity:.9;}
+    30%{transform:translate(-13px,32px) rotate(120deg);}
+    55%{transform:translate(6px,64px) rotate(230deg);}
+    80%{transform:translate(-9px,96px) rotate(320deg); opacity:.8;}
+    100%{transform:translate(-3px,116px) rotate(390deg); opacity:0;}
+  }
+  :root[data-night="1"] .hero .tree svg{filter:brightness(.82) saturate(.92);}
+  @media (prefers-reduced-motion: reduce){
+    .tree-svg, .sway-a, .sway-b, .sway-c, .fall-leaf{animation:none;}
+  }
   .hero h1{font-size:2.6rem; color:var(--accent); margin:6px 0 4px; letter-spacing:.01em;}
   .hero p{color:var(--muted); font-size:1.05rem;}
   .searchbox{
@@ -309,7 +334,41 @@
 
 <main>
   <section class="hero">
-    <div class="tree">🌳</div>
+    <div class="tree" aria-hidden="true">
+      <svg class="tree-svg" viewBox="0 0 120 132" role="img" aria-label="গাছ">
+        <ellipse cx="61" cy="127" rx="26" ry="4" fill="#2e5d33" opacity=".14"/>
+        <path d="M60 130 C59 109 58 93 60 71 L63 71 C65 93 64 109 63 130 Z" fill="#6b4a2b"/>
+        <path d="M61 76 C55 64 48 57 40 51" stroke="#6b4a2b" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+        <path d="M62 72 C67 59 75 52 83 47" stroke="#6b4a2b" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+        <path d="M61 68 C61 55 62 47 63 38" stroke="#6b4a2b" stroke-width="4" fill="none" stroke-linecap="round"/>
+        <g class="sway-a">
+          <circle cx="38" cy="45" r="16" fill="#3e7a3c"/>
+          <circle cx="28" cy="52" r="11" fill="#4c8a46"/>
+          <circle cx="47" cy="53" r="10" fill="#4c8a46"/>
+          <circle cx="36" cy="38" r="9" fill="#5da24f"/>
+        </g>
+        <g class="sway-b">
+          <circle cx="85" cy="41" r="15" fill="#3e7a3c"/>
+          <circle cx="95" cy="48" r="10" fill="#4c8a46"/>
+          <circle cx="76" cy="50" r="10" fill="#4c8a46"/>
+          <circle cx="87" cy="34" r="8" fill="#5da24f"/>
+        </g>
+        <g class="sway-c">
+          <circle cx="61" cy="27" r="17" fill="#458240"/>
+          <circle cx="50" cy="33" r="11" fill="#3e7a3c"/>
+          <circle cx="72" cy="33" r="11" fill="#3e7a3c"/>
+          <circle cx="61" cy="19" r="9" fill="#5da24f"/>
+          <circle cx="55" cy="25" r="4" fill="#8fce7e"/>
+          <circle cx="68" cy="29" r="3.4" fill="#8fce7e"/>
+        </g>
+        <circle cx="61" cy="47" r="13" fill="#4c8a46"/>
+        <circle cx="54" cy="42" r="3.6" fill="#8fce7e"/>
+        <circle cx="69" cy="45" r="3" fill="#7cb85e"/>
+        <path class="fall-leaf leaf1" d="M34 40 C38 32 46 32 49 35 C46 42 38 44 34 40 Z" fill="#69a84f"/>
+        <path class="fall-leaf leaf2" d="M80 32 C84 25 91 25 94 28 C91 35 83 36 80 32 Z" fill="#5da24f"/>
+        <path class="fall-leaf leaf3" d="M57 22 C61 15 68 15 71 18 C68 25 60 26 57 22 Z" fill="#7cb85e"/>
+      </svg>
+    </div>
     <h1 data-bn="বই অরণ্য" data-en="Boi Aranya">বই অরণ্য</h1>
     <p data-bn="বইয়ের বনে স্বাগতম। পছন্দের বইটা খুঁজুন, এখানেই পড়ুন, চাইলে ডাউনলোডও করে নিন।"
        data-en="Welcome to the forest of books. Find a book you love, read it right here, or download it.">
