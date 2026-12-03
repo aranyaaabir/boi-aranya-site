@@ -41,12 +41,12 @@
     box-shadow:0 10px 34px rgba(46,93,51,.08);
   }
   .hero .tree{line-height:0;}
-  .hero .tree svg{width:98px; height:auto;}
+  .hero .tree svg{width:248px; max-width:74vw; height:auto;}
   .tree-svg{animation:treeSway 9s ease-in-out infinite; transform-origin:50% 100%;}
   @keyframes treeSway{0%,100%{transform:rotate(-.6deg);}50%{transform:rotate(.7deg);}}
-  .sway-a{animation:swayA 5.2s ease-in-out infinite; transform-origin:52px 58px;}
-  .sway-b{animation:swayB 6.6s ease-in-out infinite; transform-origin:70px 56px;}
-  .sway-c{animation:swayC 7.4s ease-in-out infinite; transform-origin:61px 46px;}
+  .sway-a{animation:swayA 5.2s ease-in-out infinite; transform-origin:96px 66px;}
+  .sway-b{animation:swayB 6.6s ease-in-out infinite; transform-origin:166px 64px;}
+  .sway-c{animation:swayC 7.4s ease-in-out infinite; transform-origin:130px 52px;}
   @keyframes swayA{0%,100%{transform:rotate(-1.5deg) translateX(0);}50%{transform:rotate(1.7deg) translateX(1.6px);}}
   @keyframes swayB{0%,100%{transform:rotate(1.3deg) translateX(0);}50%{transform:rotate(-1.6deg) translateX(-1.4px);}}
   @keyframes swayC{0%,100%{transform:rotate(-1deg) translateY(0);}50%{transform:rotate(1.2deg) translateY(1px);}}
@@ -233,6 +233,32 @@
   #ctForm input[type="text"], #ctForm input[type="email"], #ctForm textarea{width:100%; padding:9px 10px; border:1px solid var(--border); border-radius:9px; font:inherit; background:var(--card); color:var(--ink);}
   #ctForm textarea{min-height:110px; resize:vertical;}
   #ctSubmit{margin-top:14px;}
+  /* Book-request modal — opens over the page, premium card feel. */
+  #reqModal{
+    position:fixed; inset:0; z-index:65; display:none; align-items:center; justify-content:center;
+    background:rgba(16,24,15,.55); backdrop-filter:blur(3px); padding:18px;
+  }
+  #reqModal.open{display:flex; animation:reqFade .22s ease;}
+  @keyframes reqFade{from{opacity:0;} to{opacity:1;}}
+  #reqCard{
+    background:var(--card); color:var(--ink); width:min(94vw,520px); max-height:88vh; overflow-y:auto;
+    border:1px solid var(--border); border-radius:18px; padding:24px 24px 20px;
+    box-shadow:0 22px 60px rgba(0,0,0,.4); animation:reqUp .28s cubic-bezier(.2,.9,.3,1.2);
+  }
+  @keyframes reqUp{from{transform:translateY(16px) scale(.97); opacity:0;} to{transform:none; opacity:1;}}
+  #reqCard .req-head{display:flex; align-items:flex-start; justify-content:space-between; gap:12px;}
+  #reqCard h3{color:var(--accent); font-size:1.15rem; margin:0;}
+  #reqCard .req-sub{color:var(--muted); font-size:.93rem; margin:4px 0 6px;}
+  #reqClose{background:transparent; border:none; color:var(--muted); font-size:1.45rem; cursor:pointer; line-height:1; padding:2px 6px; flex-shrink:0;}
+  #reqForm label{display:block; margin:12px 0 5px; font-size:.93rem; color:var(--ink);}
+  #reqForm input, #reqForm textarea{
+    width:100%; padding:11px 13px; border:1.5px solid var(--border); border-radius:10px;
+    background:var(--card); color:var(--ink); font:inherit; font-size:.98rem;
+  }
+  #reqForm input:focus, #reqForm textarea:focus{border-color:var(--accent); outline:none;}
+  #reqForm textarea{min-height:74px; resize:vertical;}
+  #rqSubmit{margin-top:16px; width:100%;}
+  #rqStatus{margin-top:10px; font-size:.93rem; color:var(--accent); min-height:1.3em; text-align:center;}
   #ctStatus{margin-top:10px; font-size:.92rem; color:var(--ink);}
   .foot-mail{display:block; margin-top:6px; font-size:.92rem; color:var(--muted);}
   #chatBtn{position:fixed; right:20px; bottom:20px; width:56px; height:56px; border-radius:50%; border:none; cursor:pointer; z-index:70; background:linear-gradient(135deg,#f97316,#ec4899); box-shadow:0 6px 20px rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center;}
@@ -335,38 +361,56 @@
 <main>
   <section class="hero">
     <div class="tree" aria-hidden="true">
-      <svg class="tree-svg" viewBox="0 0 120 132" role="img" aria-label="গাছ">
-        <ellipse cx="61" cy="127" rx="26" ry="4" fill="#2e5d33" opacity=".14"/>
-        <path d="M60 130 C59 109 58 93 60 71 L63 71 C65 93 64 109 63 130 Z" fill="#6b4a2b"/>
-        <path d="M61 76 C55 64 48 57 40 51" stroke="#6b4a2b" stroke-width="4.5" fill="none" stroke-linecap="round"/>
-        <path d="M62 72 C67 59 75 52 83 47" stroke="#6b4a2b" stroke-width="4.5" fill="none" stroke-linecap="round"/>
-        <path d="M61 68 C61 55 62 47 63 38" stroke="#6b4a2b" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <svg class="tree-svg" viewBox="0 0 260 196" role="img" aria-label="বটগাছ">
+        <ellipse cx="130" cy="188" rx="76" ry="6" fill="#2e5d33" opacity=".13"/>
+        <path d="M92 66 C90 96 90 122 92 148" stroke="#7a5a35" stroke-width="2" fill="none" opacity=".75"/>
+        <path d="M112 62 C111 84 111 104 112 124" stroke="#7a5a35" stroke-width="2" fill="none" opacity=".75"/>
+        <path d="M152 62 C153 88 153 116 152 142" stroke="#7a5a35" stroke-width="2" fill="none" opacity=".75"/>
+        <path d="M176 68 C177 94 177 120 176 144" stroke="#7a5a35" stroke-width="2" fill="none" opacity=".75"/>
+        <path d="M44 76 C43 100 43 124 44 146" stroke="#7a5a35" stroke-width="2" fill="none" opacity=".7"/>
+        <path d="M66 74 C64 110 64 148 66 184" stroke="#6b4a2b" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <path d="M196 78 C198 112 198 148 196 184" stroke="#6b4a2b" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <path d="M130 108 C108 88 88 78 62 70" stroke="#6b4a2b" stroke-width="10" fill="none" stroke-linecap="round"/>
+        <path d="M130 104 C122 84 112 70 98 60" stroke="#6b4a2b" stroke-width="8" fill="none" stroke-linecap="round"/>
+        <path d="M130 104 C140 82 152 68 168 60" stroke="#6b4a2b" stroke-width="8" fill="none" stroke-linecap="round"/>
+        <path d="M130 108 C152 92 174 82 198 74" stroke="#6b4a2b" stroke-width="10" fill="none" stroke-linecap="round"/>
+        <path d="M114 188 C118 156 121 132 124 110 L136 110 C139 132 142 156 146 188 C139 180 134 181 130 187 C126 181 121 180 114 188 Z" fill="#74522f"/>
+        <path d="M126 186 C128 158 129 134 130 112 L133 112 C134 134 135 158 136 186 C133 182 129 182 126 186 Z" fill="#5d3f22" opacity=".5"/>
+        <path d="M114 188 C106 182 98 180 90 182 C100 186 108 188 114 188 Z" fill="#6b4a2b"/>
+        <path d="M146 188 C154 182 162 180 170 182 C160 186 152 188 146 188 Z" fill="#6b4a2b"/>
         <g class="sway-a">
-          <circle cx="38" cy="45" r="16" fill="#3e7a3c"/>
-          <circle cx="28" cy="52" r="11" fill="#4c8a46"/>
-          <circle cx="47" cy="53" r="10" fill="#4c8a46"/>
-          <circle cx="36" cy="38" r="9" fill="#5da24f"/>
+          <circle cx="62" cy="58" r="26" fill="#2f6b31"/>
+          <circle cx="40" cy="70" r="20" fill="#3e7a3c"/>
+          <circle cx="84" cy="48" r="22" fill="#3e7a3c"/>
+          <circle cx="58" cy="40" r="16" fill="#4c8a46"/>
+          <circle cx="34" cy="58" r="13" fill="#4c8a46"/>
+          <circle cx="52" cy="48" r="6" fill="#5da24f"/>
+          <circle cx="70" cy="36" r="5" fill="#8fce7e"/>
         </g>
         <g class="sway-b">
-          <circle cx="85" cy="41" r="15" fill="#3e7a3c"/>
-          <circle cx="95" cy="48" r="10" fill="#4c8a46"/>
-          <circle cx="76" cy="50" r="10" fill="#4c8a46"/>
-          <circle cx="87" cy="34" r="8" fill="#5da24f"/>
+          <circle cx="198" cy="56" r="25" fill="#2f6b31"/>
+          <circle cx="220" cy="68" r="19" fill="#3e7a3c"/>
+          <circle cx="178" cy="46" r="21" fill="#3e7a3c"/>
+          <circle cx="204" cy="38" r="15" fill="#4c8a46"/>
+          <circle cx="226" cy="56" r="12" fill="#4c8a46"/>
+          <circle cx="192" cy="44" r="6" fill="#5da24f"/>
+          <circle cx="212" cy="34" r="5" fill="#8fce7e"/>
         </g>
         <g class="sway-c">
-          <circle cx="61" cy="27" r="17" fill="#458240"/>
-          <circle cx="50" cy="33" r="11" fill="#3e7a3c"/>
-          <circle cx="72" cy="33" r="11" fill="#3e7a3c"/>
-          <circle cx="61" cy="19" r="9" fill="#5da24f"/>
-          <circle cx="55" cy="25" r="4" fill="#8fce7e"/>
-          <circle cx="68" cy="29" r="3.4" fill="#8fce7e"/>
+          <circle cx="130" cy="34" r="28" fill="#35743a"/>
+          <circle cx="104" cy="26" r="18" fill="#2f6b31"/>
+          <circle cx="156" cy="26" r="18" fill="#2f6b31"/>
+          <circle cx="130" cy="16" r="15" fill="#4c8a46"/>
+          <circle cx="116" cy="30" r="6" fill="#5da24f"/>
+          <circle cx="146" cy="32" r="5" fill="#8fce7e"/>
+          <circle cx="130" cy="44" r="16" fill="#3e7a3c"/>
         </g>
-        <circle cx="61" cy="47" r="13" fill="#4c8a46"/>
-        <circle cx="54" cy="42" r="3.6" fill="#8fce7e"/>
-        <circle cx="69" cy="45" r="3" fill="#7cb85e"/>
-        <path class="fall-leaf leaf1" d="M34 40 C38 32 46 32 49 35 C46 42 38 44 34 40 Z" fill="#69a84f"/>
-        <path class="fall-leaf leaf2" d="M80 32 C84 25 91 25 94 28 C91 35 83 36 80 32 Z" fill="#5da24f"/>
-        <path class="fall-leaf leaf3" d="M57 22 C61 15 68 15 71 18 C68 25 60 26 57 22 Z" fill="#7cb85e"/>
+        <circle cx="130" cy="58" r="17" fill="#4c8a46"/>
+        <circle cx="122" cy="52" r="4" fill="#8fce7e"/>
+        <circle cx="140" cy="56" r="3.4" fill="#7cb85e"/>
+        <path class="fall-leaf leaf1" d="M48 66 C52 58 60 58 63 61 C60 68 52 70 48 66 Z" fill="#69a84f"/>
+        <path class="fall-leaf leaf2" d="M208 54 C212 47 219 47 222 50 C219 57 211 58 208 54 Z" fill="#5da24f"/>
+        <path class="fall-leaf leaf3" d="M126 32 C130 25 137 25 140 28 C137 35 129 36 126 32 Z" fill="#7cb85e"/>
       </svg>
     </div>
     <h1 data-bn="বই অরণ্য" data-en="Boi Aranya">বই অরণ্য</h1>
@@ -444,7 +488,7 @@
     <div class="comm-card">
       <h3 data-bn="📩 বইয়ের অনুরোধ" data-en="📩 Request a book">📩 বইয়ের অনুরোধ</h3>
       <p data-bn="যে বইটা খুঁজে পাচ্ছেন না, অনুরোধ রেখে যান। আমরা খুঁজে পেলে লাইব্রেরিতে যোগ করে দেব।" data-en="Can't find a book? Leave a request — we'll add it to the library when we find it.">যে বইটা খুঁজে পাচ্ছেন না, অনুরোধ রেখে যান। আমরা খুঁজে পেলে লাইব্রেরিতে যোগ করে দেব।</p>
-      <a class="comm-btn" href="https://docs.google.com/forms/d/e/1FAIpQLSeqF6e1kzxwQnmZXK4jGvxjWRPKOLZ7JtC-Aej5MV6c2GoF0w/viewform" target="_blank" rel="noopener" data-bn="অনুরোধ করুন" data-en="Make a request">অনুরোধ করুন</a>
+      <button class="comm-btn" id="reqOpen" type="button" data-bn="অনুরোধ করুন" data-en="Make a request">অনুরোধ করুন</button>
     </div>
     <div class="comm-card">
       <h3 data-bn="📤 বই contribute করুন" data-en="📤 Contribute a book">📤 বই contribute করুন</h3>
@@ -488,6 +532,32 @@
     </div>
   </section>
 </main>
+
+<div id="reqModal" role="dialog" aria-modal="true">
+  <div id="reqCard">
+    <div class="req-head">
+      <div>
+        <h3 data-bn="📩 বইয়ের অনুরোধ" data-en="📩 Request a book">📩 বইয়ের অনুরোধ</h3>
+        <p class="req-sub" data-bn="যে বইটা খুঁজে পাচ্ছেন না, অনুরোধ রেখে যান — পেলে লাইব্রেরিতে যোগ করে দেব।" data-en="Can't find a book? Leave a request — we'll add it when we find it.">যে বইটা খুঁজে পাচ্ছেন না, অনুরোধ রেখে যান — পেলে লাইব্রেরিতে যোগ করে দেব।</p>
+      </div>
+      <button id="reqClose" type="button" aria-label="Close">✕</button>
+    </div>
+    <div id="reqForm">
+      <label data-bn="বইয়ের নাম *" data-en="Book title *">বইয়ের নাম *</label>
+      <input id="rqTitle" type="text">
+      <label data-bn="লেখক" data-en="Author">লেখক</label>
+      <input id="rqAuthor" type="text">
+      <label data-bn="আপনার নাম" data-en="Your name">আপনার নাম</label>
+      <input id="rqName" type="text">
+      <label data-bn="যোগাযোগ (ইমেইল / ফোন)" data-en="Contact (email / phone)">যোগাযোগ (ইমেইল / ফোন)</label>
+      <input id="rqContact" type="text">
+      <label data-bn="মন্তব্য" data-en="Note">মন্তব্য</label>
+      <textarea id="rqNote"></textarea>
+      <button class="comm-btn" id="rqSubmit" type="button" data-bn="অনুরোধ পাঠান" data-en="Send request">অনুরোধ পাঠান</button>
+      <p id="rqStatus"></p>
+    </div>
+  </div>
+</div>
 
 <div id="installBar">
   <span id="installText" data-bn="📲 বই অরণ্য app হিসেবে install করুন — এক tap-এই বইয়ের ভাণ্ডার।" data-en="📲 Install Boi Aranya as an app — the whole library in one tap.">📲 বই অরণ্য app হিসেবে install করুন — এক tap-এই বইয়ের ভাণ্ডার।</span>
@@ -1056,6 +1126,56 @@
     reader.readAsDataURL(file);
   });
 
+  // --- Book request modal (in-site premium form; lands in the registry) ---
+  var reqModal = document.getElementById("reqModal");
+  function openReq(){
+    reqModal.classList.add("open");
+    document.body.style.overflow = "hidden";
+    setTimeout(function(){ var f = document.getElementById("rqTitle"); if (f) f.focus(); }, 60);
+  }
+  function closeReq(){
+    reqModal.classList.remove("open");
+    document.body.style.overflow = "";
+  }
+  document.getElementById("reqOpen").addEventListener("click", openReq);
+  document.getElementById("reqClose").addEventListener("click", closeReq);
+  reqModal.addEventListener("click", function(e){ if (e.target === reqModal) closeReq(); });
+  document.addEventListener("keydown", function(e){ if (e.key === "Escape" && reqModal.classList.contains("open")) closeReq(); });
+  document.getElementById("rqSubmit").addEventListener("click", function(){
+    var title = document.getElementById("rqTitle").value.trim();
+    var author = document.getElementById("rqAuthor").value.trim();
+    var name = document.getElementById("rqName").value.trim();
+    var contact = document.getElementById("rqContact").value.trim();
+    var note = document.getElementById("rqNote").value.trim();
+    var st = document.getElementById("rqStatus");
+    var btn = document.getElementById("rqSubmit");
+    if (!title){
+      st.textContent = t("বইয়ের নামটা অন্তত লিখুন।", "Please write at least the book's title.");
+      return;
+    }
+    btn.disabled = true;
+    st.textContent = t("পাঠানো হচ্ছে… একটু অপেক্ষা করুন।", "Sending… please wait.");
+    fetch("/api/request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "request", title: title, author: author, name: name, contact: contact, note: note })
+    }).then(function(r){ return r.json(); }).then(function(j){
+      btn.disabled = false;
+      if (j && j.ok){
+        track("request_book", { book_name: title });
+        st.textContent = t("ধন্যবাদ! আপনার অনুরোধ পৌঁছেছে — বইটা পেলেই লাইব্রেরিতে যোগ করে দেব।", "Thank you! Your request has arrived — we'll add the book as soon as we find it.");
+        document.getElementById("rqTitle").value = "";
+        document.getElementById("rqAuthor").value = "";
+        document.getElementById("rqNote").value = "";
+      } else {
+        st.textContent = t("দুঃখিত, পাঠানো যায়নি। আবার চেষ্টা করুন।", "Sorry, it couldn't be sent. Please try again.");
+      }
+    }).catch(function(){
+      btn.disabled = false;
+      st.textContent = t("দুঃখিত, পাঠানো যায়নি। আবার চেষ্টা করুন।", "Sorry, it couldn't be sent. Please try again.");
+    });
+  });
+
   // --- Contact form (question / suggestion / opinion) ---
   document.getElementById("ctSubmit").addEventListener("click", function(){
     var name = document.getElementById("ctName").value.trim();
@@ -1158,7 +1278,7 @@
     var typing = chatAdd("…", "bot");
     fetch("/api/chat", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-Boi-Client": "site-v1" },
       body: JSON.stringify({ message: text, history: chatHistory.slice(0, -1).slice(-6), lang: curLang })
     }).then(function(r){ return r.json(); }).then(function(j){
       btn.disabled = false;
