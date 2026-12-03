@@ -75,6 +75,7 @@ export async function onRequestPost(context) {
 
   // Try each API key in turn: if one hits its rate limit (429) or a
   // server error, the next key takes over automatically.
+  var lastStatus = 0, lastError = "";
   for (let i = 0; i < keys.length; i++) {
     try {
       const r = await fetch(GROQ_URL, {
@@ -90,8 +91,9 @@ export async function onRequestPost(context) {
           temperature: 0.4
         })
       });
-      if (r.status === 429 || r.status >= 500) continue;
-      if (!r.ok) break;
+      lastStatus = r.status;
+      if (r.status === 429 || r.status >= 500) { lastError = (await r.text()).slice(0, 200); continue; }
+      if (!r.ok) { lastError = (await r.text()).slice(0, 200); break; }
       const j = await r.json();
       const reply = j && j.choices && j.choices[0] && j.choices[0].message
         ? String(j.choices[0].message.content || "").trim()
@@ -101,5 +103,5 @@ export async function onRequestPost(context) {
       continue;
     }
   }
-  return json({ reply: "দুঃখিত, এখন উত্তর দিতে পারছি না। একটু পরে আবার চেষ্টা করুন, অথবা যোগাযোগ form-এ বার্তা পাঠান।" });
+  return json({ reply: "দুঃখিত, এখন উত্তর দিতে পারছি না। একটু পরে আবার চেষ্টা করুন, অথবা যোগাযোগ form-এ বার্তা পাঠান।", debug_status: lastStatus, debug_error: lastError });
 }
