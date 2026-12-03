@@ -94,11 +94,28 @@ async function searchContext(message) {
       return {
         text: "সংগ্রহের তথ্য (এই প্রশ্নের সাথে মিলিয়ে আমাদের লাইব্রেরিতে পাওয়া বই):\n" + lines.join("\n"),
         topName: top.name || "",
-        topRead: top.read ? ("https://boi-aranya.pages.dev" + top.read) : ""
+        topRead: top.read ? ("https://boi-aranya.pages.dev" + top.read) : "",
+        results: relevant.slice(0, 3).map(function (b) {
+          return { name: b.name || "", read: b.read ? ("https://boi-aranya.pages.dev" + b.read) : "" };
+        })
       };
     } catch (e) { /* try next candidate */ }
   }
-  return { text: "", topName: "", topRead: "" };
+  return { text: "", topName: "", topRead: "", results: [] };
+}
+
+// When the catalogue finds the book, the FUNCTION writes the reply with
+// the exact sealed links — the model must never copy the long tokens
+// itself, because it garbles them and the links land on "Book unavailable".
+function catalogueReply(ctx, lang) {
+  const items = (ctx.results || []).filter(function (r) { return r.name; });
+  if (!items.length) return "";
+  if (lang === "en") {
+    if (items.length === 1) return "Yes, it's in the collection — " + items[0].name + "." + (items[0].read ? " Read: " + items[0].read : "");
+    return "Yes, these are in the collection:\n" + items.map(function (r) { return "- " + r.name + (r.read ? " — Read: " + r.read : ""); }).join("\n");
+  }
+  if (items.length === 1) return "হ্যাঁ, সংগ্রহে আছে — " + items[0].name + "।" + (items[0].read ? " পড়ুন: " + items[0].read : "");
+  return "হ্যাঁ, সংগ্রহে আছে:\n" + items.map(function (r) { return "- " + r.name + (r.read ? " — পড়ুন: " + r.read : ""); }).join("\n");
 }
 
 function composedAnswer(ctx, lang) {
@@ -132,6 +149,9 @@ export async function onRequestPost(context) {
   const history = Array.isArray(body.history) ? body.history.slice(-6) : [];
 
   const ctx = await searchContext(message);
+  // Catalogue hit: answer directly with the exact links, no model involved.
+  const directHit = catalogueReply(ctx, lang);
+  if (directHit) return json({ reply: directHit });
   const langRule = lang === "en"
     ? "\n\nIMPORTANT: The site is in English mode. Answer ONLY in English, no matter which language the question or the catalogue info is in."
     : "\n\nগুরুত্বপূর্ণ: সাইটটি বাংলা mode-এ আছে। প্রশ্ন বা সংগ্রহের তথ্য যে ভাষাতেই থাকুক, উত্তর শুধু বাংলাতেই দেবে।";
