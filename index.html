@@ -149,6 +149,19 @@
     .hero h1{font-size:2.2rem;}
     main{padding:10px 18px 50px;}
   }
+  .community{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:26px 0 6px;}
+  @media (max-width:640px){ .community{grid-template-columns:1fr;} }
+  .comm-card{background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px;}
+  .comm-card h3{color:var(--accent); font-size:1.08rem; margin-bottom:6px;}
+  .comm-card p{color:var(--muted); font-size:.95rem; margin-bottom:12px;}
+  .comm-btn{display:inline-block; background:var(--accent); color:#fff; border:none; border-radius:10px; padding:9px 18px; cursor:pointer; font-size:.95rem; text-decoration:none; font-family:inherit;}
+  .comm-btn:disabled{opacity:.6; cursor:default;}
+  #contribForm{display:none; margin-top:6px; text-align:left;}
+  #contribForm label{display:block; font-size:.9rem; color:var(--muted); margin:10px 0 4px;}
+  #contribForm input[type="text"]{width:100%; padding:9px 10px; border:1px solid var(--border); border-radius:9px; font:inherit; background:var(--card); color:var(--ink);}
+  #contribForm input[type="file"]{width:100%; font:inherit; font-size:.9rem;}
+  #cfSubmit{margin-top:14px;}
+  #cfStatus{margin-top:10px; font-size:.92rem; color:var(--ink);}
   .about{
     max-width:720px; margin:52px auto 0; background:var(--card);
     border:1px solid var(--border); border-radius:14px; padding:22px 24px;
@@ -231,6 +244,31 @@
 
   <p id="status"></p>
   <section id="results"></section>
+
+  <section class="community">
+    <div class="comm-card">
+      <h3 data-bn="📩 বইয়ের অনুরোধ" data-en="📩 Request a book">📩 বইয়ের অনুরোধ</h3>
+      <p data-bn="যে বইটা খুঁজে পাচ্ছেন না, অনুরোধ রেখে যান। আমরা খুঁজে পেলে লাইব্রেরিতে যোগ করে দেব।" data-en="Can't find a book? Leave a request — we'll add it to the library when we find it.">যে বইটা খুঁজে পাচ্ছেন না, অনুরোধ রেখে যান। আমরা খুঁজে পেলে লাইব্রেরিতে যোগ করে দেব।</p>
+      <a class="comm-btn" href="https://docs.google.com/forms/d/e/1FAIpQLSeqF6e1kzxwQnmZXK4jGvxjWRPKOLZ7JtC-Aej5MV6c2GoF0w/viewform" target="_blank" rel="noopener" data-bn="অনুরোধ করুন" data-en="Make a request">অনুরোধ করুন</a>
+    </div>
+    <div class="comm-card">
+      <h3 data-bn="📤 বই contribute করুন" data-en="📤 Contribute a book">📤 বই contribute করুন</h3>
+      <p data-bn="আপনার সংগ্রহে এমন বই আছে যা এখানে নেই? পাঠিয়ে দিন — আমরা সাজিয়ে লাইব্রেরিতে যোগ করে দেব।" data-en="Have a book that's missing here? Send it in — we'll file it into the library.">আপনার সংগ্রহে এমন বই আছে যা এখানে নেই? পাঠিয়ে দিন — আমরা সাজিয়ে লাইব্রেরিতে যোগ করে দেব।</p>
+      <button class="comm-btn" id="contribToggle" type="button" data-bn="বই পাঠান" data-en="Send a book">বই পাঠান</button>
+      <div id="contribForm">
+        <label data-bn="বইয়ের নাম *" data-en="Book title *">বইয়ের নাম *</label>
+        <input id="cfTitle" type="text">
+        <label data-bn="লেখক *" data-en="Author *">লেখক *</label>
+        <input id="cfAuthor" type="text">
+        <label data-bn="আপনার নাম" data-en="Your name">আপনার নাম</label>
+        <input id="cfName" type="text">
+        <label data-bn="বইয়ের ফাইল (PDF / EPUB / MOBI, সর্বোচ্চ 25 MB)" data-en="Book file (PDF / EPUB / MOBI, max 25 MB)">বইয়ের ফাইল (PDF / EPUB / MOBI, সর্বোচ্চ 25 MB)</label>
+        <input id="cfFile" type="file" accept=".pdf,.epub,.mobi">
+        <button class="comm-btn" id="cfSubmit" type="button" data-bn="পাঠিয়ে দিন" data-en="Send it in">পাঠিয়ে দিন</button>
+        <p id="cfStatus"></p>
+      </div>
+    </div>
+  </section>
 
   <section class="about">
     <h2 data-bn="এই অরণ্য সম্পর্কে" data-en="About this forest">এই অরণ্য সম্পর্কে</h2>
@@ -508,6 +546,54 @@
 
   applyLang();
   loadPopular();
+
+  // --- Request & contribute ---
+  document.getElementById("contribToggle").addEventListener("click", function(){
+    var f = document.getElementById("contribForm");
+    f.style.display = (f.style.display === "block") ? "none" : "block";
+  });
+  document.getElementById("cfSubmit").addEventListener("click", function(){
+    var title = document.getElementById("cfTitle").value.trim();
+    var author = document.getElementById("cfAuthor").value.trim();
+    var who = document.getElementById("cfName").value.trim();
+    var fileInput = document.getElementById("cfFile");
+    var file = fileInput.files[0];
+    var st = document.getElementById("cfStatus");
+    if (!title || !author || !file){
+      st.textContent = t("বইয়ের নাম, লেখক আর ফাইল — তিনটাই লাগবে।", "Title, author and the file are all needed.");
+      return;
+    }
+    if (file.size > 25 * 1024 * 1024){
+      st.textContent = t("ফাইলটা 25 MB-এর বেশি বড়।", "The file is larger than 25 MB.");
+      return;
+    }
+    var btn = document.getElementById("cfSubmit");
+    btn.disabled = true;
+    st.textContent = t("পাঠানো হচ্ছে… একটু অপেক্ষা করুন।", "Sending… please wait.");
+    var reader = new FileReader();
+    reader.onload = function(){
+      var data = String(reader.result).split(",")[1] || "";
+      fetch("/api/contribute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "contribute", title: title, author: author, contributor: who, filename: file.name, data: data })
+      }).then(function(r){ return r.json(); }).then(function(j){
+        btn.disabled = false;
+        if (j && j.ok){
+          st.textContent = t("ধন্যবাদ! আপনার বইটি পৌঁছেছে — আমরা সাজিয়ে লাইব্রেরিতে যোগ করে দেব।", "Thank you! Your book has arrived — we'll file it into the library.");
+          document.getElementById("cfTitle").value = "";
+          document.getElementById("cfAuthor").value = "";
+          fileInput.value = "";
+        } else {
+          st.textContent = t("দুঃখিত, পাঠানো যায়নি। আবার চেষ্টা করুন।", "Sorry, it couldn't be sent. Please try again.");
+        }
+      }).catch(function(){
+        btn.disabled = false;
+        st.textContent = t("দুঃখিত, পাঠানো যায়নি। আবার চেষ্টা করুন।", "Sorry, it couldn't be sent. Please try again.");
+      });
+    };
+    reader.readAsDataURL(file);
+  });
 
   // --- Installable app (PWA) ---
   if ("serviceWorker" in navigator){
