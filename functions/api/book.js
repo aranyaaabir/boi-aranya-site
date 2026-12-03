@@ -1,25 +1,9 @@
-// Boi Aranya — same-origin book proxy for the in-site reader + downloads.
-// The Apps Script backend returns the file as base64 TEXT (Apps Script
-// cannot serve raw binary); this function decodes it and serves the
-// real bytes from boi-aranya.pages.dev — no Drive link is ever exposed.
-const EXEC = "https://script.google.com/macros/s/AKfycbw0EZE6brQOmhdtcTQ4MjfcsekQQwYevawZDUYzkTTvLsfOVQWUuaLKhOAXEv_-V0DmDQ/exec";
-
-function decodeBase64(b64) {
-  const clean = b64.replace(/\s+/g, "");
-  const chunks = [];
-  const CHUNK = 32768;
-  for (let i = 0; i < clean.length; i += CHUNK) {
-    const bin = atob(clean.slice(i, i + CHUNK));
-    const bytes = new Uint8Array(bin.length);
-    for (let j = 0; j < bin.length; j++) bytes[j] = bin.charCodeAt(j);
-    chunks.push(bytes);
-  }
-  const total = chunks.reduce((n, c) => n + c.length, 0);
-  const out = new Uint8Array(total);
-  let off = 0;
-  for (const c of chunks) { out.set(c, off); off += c.length; }
-  return out;
-}
+// Boi Aranya — book file proxy for the in-site reader + downloads.
+// Accepts an opaque encrypted token (t) so real file IDs and the
+// backend address never reach visitors. The backend returns the file
+// as base64 TEXT (Apps Script cannot serve raw binary); this function
+// decodes it and serves the real bytes from boi-aranya.pages.dev.
+import { EXEC, unseal, decodeBase64 } from "../_shared.js";
 
 function typeFor(name) {
   const n = (name || "").toLowerCase();
@@ -31,9 +15,13 @@ function typeFor(name) {
 
 export async function onRequestGet(context) {
   const url = new URL(context.request.url);
-  const id = url.searchParams.get("id");
   const name = url.searchParams.get("name") || "book.pdf";
   const dl = url.searchParams.get("dl");
+  let id = url.searchParams.get("id") || "";
+  const token = url.searchParams.get("t");
+  if (token) {
+    try { id = await unseal(token); } catch (e) { id = ""; }
+  }
   if (!id) return new Response("Missing id", { status: 400 });
   let text;
   try {
