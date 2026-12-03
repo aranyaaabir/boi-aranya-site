@@ -314,7 +314,7 @@
   :root[data-night="1"] #allMore{background:var(--card);}
   /* The pull cord (FeralUI-inspired, hand-built): a light-switch cord
      hanging from the top of the page; pull it to switch day/night. */
-  #cordWrap{position:fixed; top:0; right:36px; width:72px; height:212px; z-index:45; pointer-events:none;}
+  #cordWrap{position:fixed; top:0; right:max(36px, calc((100vw - 980px)/2 + 36px)); width:72px; height:212px; z-index:45; pointer-events:none;}
   #cordCanvas{position:absolute; inset:0;}
   #cordKnob{
     position:absolute; left:0; top:0; width:28px; height:28px; border-radius:50%;
