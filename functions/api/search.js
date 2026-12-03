@@ -32,7 +32,7 @@ export async function onRequestGet(context) {
         const coverId = idFrom(r.cover, "img");
         if (bookId) {
           const t = await seal(bookId);
-          r.read = "/api/book?t=" + t;
+          r.read = "/api/book?t=" + t + "&name=" + encodeURIComponent(r.name || "book.pdf");
           r.dl = "/api/book?t=" + t + "&dl=1&name=" + encodeURIComponent(r.name || "book.pdf");
         }
         r.cover = coverId ? ("/api/cover?t=" + await seal(coverId)) : "";
