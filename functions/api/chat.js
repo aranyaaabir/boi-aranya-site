@@ -85,10 +85,11 @@ export async function onRequestPost(context) {
           "Authorization": "Bearer " + keys[i]
         },
         body: JSON.stringify({
-          model: "llama-3.1-8b-instant",
+          model: "openai/gpt-oss-20b",
           messages: messages,
-          max_tokens: 200,
-          temperature: 0.4
+          max_tokens: 300,
+          temperature: 0.4,
+          reasoning_effort: "low"
         })
       });
       lastStatus = r.status;
