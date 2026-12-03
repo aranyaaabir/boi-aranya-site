@@ -194,6 +194,23 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="বই অরণ্য">
+<meta name="description" content="বই অরণ্য — বাংলা বইয়ের অনলাইন লাইব্রেরি। সাতকাহন, ফেলুদা, ব্যোমকেশ, হুমায়ূন আহমেদসহ শত শত বাংলা বই অনলাইনে পড়ুন ও PDF ডাউনলোড করুন। Boi Aranya — read and download Bengali books, novels and stories online.">
+<link rel="canonical" href="https://boi-aranya.pages.dev/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="বই অরণ্য — Boi Aranya">
+<meta property="og:title" content="বই অরণ্য — Boi Aranya | অরণ্য">
+<meta property="og:description" content="বাংলা বইয়ের অনলাইন লাইব্রেরি — শত শত বাংলা বই পড়ুন ও ডাউনলোড করুন। Read and download Bengali books online.">
+<meta property="og:url" content="https://boi-aranya.pages.dev/">
+<meta property="og:image" content="https://boi-aranya.pages.dev/icon-512.png">
+<meta name="twitter:card" content="summary">
+<!-- Google Analytics (Boi Aranya property) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-NETG4V8BWY"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){ dataLayer.push(arguments); }
+  gtag("js", new Date());
+  gtag("config", "G-NETG4V8BWY");
+</script>
 </head>
 <body>
 <header>
@@ -344,6 +361,7 @@
 
   function openReader(name, readUrl){
     if (!readUrl) return;
+    track("read_book", { book_name: name });
     document.getElementById("readerTitle").textContent = name;
     document.getElementById("readerClose").textContent = t("বন্ধ করুন", "Close");
     document.getElementById("readerOverlay").classList.add("open");
@@ -484,6 +502,7 @@
       return;
     }
     status.textContent = t("খুঁজছি…", "Searching…");
+    track("search", { search_term: query });
     fetch("/api/search?q=" + encodeURIComponent(query))
       .then(function(res){ return res.json(); })
       .then(function(data){ renderResults(data); })
@@ -536,12 +555,17 @@
           a.href = r.dl || "#";
           a.target = "_blank"; a.rel = "noopener";
           a.textContent = t("ডাউনলোড", "Download");
+          a.addEventListener("click", (function(nm){ return function(){ track("download_book", { book_name: nm }); }; })(r.name));
           actions.appendChild(a);
           div.appendChild(actions);
         }
         results.appendChild(div);
       });
     }
+  }
+
+  function track(ev, params){
+    if (window.gtag) { try { gtag("event", ev, params || {}); } catch(e){} }
   }
 
   applyLang();
@@ -580,6 +604,7 @@
       }).then(function(r){ return r.json(); }).then(function(j){
         btn.disabled = false;
         if (j && j.ok){
+          track("contribute_book", { book_name: title });
           st.textContent = t("ধন্যবাদ! আপনার বইটি পৌঁছেছে — আমরা সাজিয়ে লাইব্রেরিতে যোগ করে দেব।", "Thank you! Your book has arrived — we'll file it into the library.");
           document.getElementById("cfTitle").value = "";
           document.getElementById("cfAuthor").value = "";
