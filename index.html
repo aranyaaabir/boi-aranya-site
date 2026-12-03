@@ -903,7 +903,23 @@
     var d = document.createElement("div");
     d.className = "m " + (who === "user" ? "m-user" : "m-bot");
     var safe = String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    d.innerHTML = safe.replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+    // Bold markdown renders as bold, not literal ** marks.
+    safe = safe.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    // Markdown links keep their own text (parked as placeholders so the
+    // bare-URL pass below does not re-wrap the URL inside their href).
+    var anchors = [];
+    safe = safe.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, function (m, txt, url) {
+      anchors.push('<a href="' + url + '" target="_blank" rel="noopener">' + txt + "</a>");
+      return "\u0001" + (anchors.length - 1) + "\u0002";
+    });
+    // Bare book links become a short "এখানে পড়ুন" link instead of the raw URL.
+    var readLabel = (curLang === "en") ? "Read here" : "এখানে পড়ুন";
+    safe = safe.replace(/(https?:\/\/[^\s]+)/g, function (u) {
+      if (u.indexOf("/api/book") !== -1) return '<a href="' + u + '" target="_blank" rel="noopener">' + readLabel + "</a>";
+      return '<a href="' + u + '" target="_blank" rel="noopener">' + u + "</a>";
+    });
+    safe = safe.replace(/\u0001(\d+)\u0002/g, function (m, i) { return anchors[+i] || m; });
+    d.innerHTML = safe;
     box.appendChild(d);
     box.scrollTop = box.scrollHeight;
     return d;
