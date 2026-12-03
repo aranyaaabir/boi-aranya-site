@@ -13,7 +13,10 @@
   *{box-sizing:border-box; margin:0; padding:0;}
   body{
     font-family:"Hind Siliguri","Noto Serif Bengali",Georgia,serif;
-    background:var(--bg); color:var(--ink); line-height:1.65;
+    background:
+      radial-gradient(1100px 480px at 50% -120px, #dcebdd 0%, rgba(220,235,221,0) 60%),
+      linear-gradient(180deg,#eef3ea 0%, var(--bg) 340px);
+    color:var(--ink); line-height:1.65;
     min-height:100vh; display:flex; flex-direction:column;
   }
   header{
@@ -27,16 +30,21 @@
     border-radius:999px; padding:6px 14px; cursor:pointer; font-size:.9rem;
   }
   main{flex:1; width:100%; max-width:980px; margin:0 auto; padding:10px 26px 60px;}
-  .hero{text-align:center; padding:44px 10px 8px;}
+  .hero{
+    text-align:center; padding:40px 30px 30px; margin-top:18px;
+    background:var(--card); border:1px solid var(--border); border-radius:20px;
+    box-shadow:0 10px 34px rgba(46,93,51,.08);
+  }
   .hero .tree{font-size:2.6rem;}
-  .hero h1{font-size:2.5rem; color:var(--accent); margin:6px 0 4px;}
+  .hero h1{font-size:2.6rem; color:var(--accent); margin:6px 0 4px; letter-spacing:.01em;}
   .hero p{color:var(--muted); font-size:1.05rem;}
   .searchbox{
     display:flex; gap:10px; max-width:620px; margin:30px auto 8px;
   }
   .searchbox input{
     flex:1; padding:14px 18px; font-size:1.05rem; border:1.5px solid var(--border);
-    border-radius:14px; background:var(--card); color:var(--ink); outline:none;
+    border-radius:14px; background:#fbfdfb; color:var(--ink); outline:none;
+    box-shadow:inset 0 1px 3px rgba(46,93,51,.06);
   }
   .searchbox input:focus{border-color:var(--accent);}
   .searchbox button{
@@ -45,13 +53,18 @@
   }
   .searchbox button:hover{opacity:.92;}
   .hint{text-align:center; color:var(--muted); font-size:.9rem;}
-  .chips{display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin:22px auto 4px; max-width:720px;}
+  .chips{
+    display:grid; grid-template-columns:repeat(4,1fr); gap:10px;
+    max-width:680px; margin:22px auto 4px;
+  }
+  .chips.popular{grid-template-columns:repeat(5,1fr);}
   .chip{
     border:1px solid var(--border); background:var(--card); color:var(--ink);
-    border-radius:999px; padding:7px 16px; cursor:pointer; font-size:.95rem;
+    border-radius:12px; padding:10px 8px; cursor:pointer; font-size:.95rem;
+    text-align:center; width:100%;
   }
   .chip:hover{background:var(--accent-soft); border-color:var(--accent);}
-  .chips-label{width:100%; text-align:center; color:var(--muted); font-size:.88rem; margin-bottom:2px;}
+  .chips-label{grid-column:1/-1; text-align:center; color:var(--muted); font-size:.88rem; margin-bottom:0;}
   #status{text-align:center; color:var(--muted); margin:26px 0 6px; min-height:1.4em;}
   #results{max-width:720px; margin:0 auto; display:flex; flex-direction:column; gap:12px;}
   .book{
@@ -60,6 +73,11 @@
   }
   .book .name{font-weight:600; font-size:1.02rem;}
   .book .path{color:var(--muted); font-size:.86rem; margin-top:2px;}
+  .book img.cover{
+    width:54px; height:76px; object-fit:cover; flex-shrink:0;
+    border-radius:6px; border:1px solid var(--border); background:var(--accent-soft);
+  }
+  .book .info{flex:1; min-width:0;}
   .book a.dl{
     flex-shrink:0; background:var(--accent); color:#fff; text-decoration:none;
     padding:9px 18px; border-radius:10px; font-size:.95rem;
@@ -77,9 +95,12 @@
   }
   footer a{color:var(--accent); text-decoration:none;}
   @media (max-width:560px){
+    .hero{padding:28px 16px 22px;}
     .hero h1{font-size:2rem;}
     .searchbox{flex-direction:column;}
-    .book{flex-direction:column; align-items:flex-start;}
+    .chips{grid-template-columns:repeat(2,1fr);}
+    .chips.popular{grid-template-columns:repeat(2,1fr);}
+    .book{flex-wrap:wrap;}
   }
 </style>
 </head>
@@ -120,7 +141,7 @@
       <button class="chip" onclick="chipSearch('জীবনী')">জীবনী</button>
     </div>
 
-    <div class="chips">
+    <div class="chips popular">
       <span class="chips-label" data-bn="জনপ্রিয় খোঁজ" data-en="Popular searches">জনপ্রিয় খোঁজ</span>
       <button class="chip" onclick="chipSearch('সাতকাহন')">সাতকাহন</button>
       <button class="chip" onclick="chipSearch('টিনটিন')">টিনটিন</button>
@@ -208,7 +229,15 @@
       data.results.forEach(function(r){
         var div = document.createElement("div");
         div.className = "book";
+        if (r.cover){
+          var img = document.createElement("img");
+          img.className = "cover"; img.src = r.cover; img.alt = "";
+          img.loading = "lazy";
+          img.onerror = function(){ img.style.display = "none"; };
+          div.appendChild(img);
+        }
         var left = document.createElement("div");
+        left.className = "info";
         var nm = document.createElement("div");
         nm.className = "name"; nm.textContent = r.name;
         var pt = document.createElement("div");
