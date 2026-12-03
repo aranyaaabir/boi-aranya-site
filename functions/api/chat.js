@@ -29,7 +29,7 @@ function json(obj) {
   });
 }
 
-const STOPWORDS = ["বইটা", "বই", "আছে", "আছ", "কি", "কী", "কই", "কোথায়", "চাই", "চাইলে", "দাও", "দিন", "পাব", "পাওয়া", "যাবে", "এর", "কোন", "কে", "কেমন", "কিভাবে", "কীভাবে", "সম্পর্কে", "জানতে", "জানো", "বলুন", "বলো", "বল", "টা", "টি", "খুঁজব", "খুঁজছি", "খুঁজে", "দেখাও", "দরকার", "লাগবে", "somporke", "bishoye", "niye", "jano", "bolo", "ache", "boita", "boi", "ta", "ki", "kono", "koi", "kothay", "chai", "dao", "lagbe", "is", "the", "book", "available", "have", "do", "you", "please", "show", "find", "about", "tell", "me"];
+const STOPWORDS = ["বইটা", "বই", "আছে", "আছ", "কি", "কী", "কই", "কোথায়", "চাই", "চাইলে", "দাও", "দিন", "পাব", "পাওয়া", "যাবে", "এর", "কোন", "কে", "কেমন", "কিভাবে", "কীভাবে", "সম্পর্কে", "জানতে", "জানো", "বলুন", "বলো", "বল", "টা", "টি", "খুঁজব", "খুঁজছি", "খুঁজে", "দেখাও", "দরকার", "লাগবে", "somporke", "bishoye", "niye", "jano", "bolo", "ache", "boita", "boi", "ta", "ki", "kono", "koi", "kothay", "chai", "dao", "lagbe", "is", "the", "book", "books", "available", "have", "has", "had", "do", "does", "did", "you", "your", "please", "show", "find", "about", "tell", "me", "how", "what", "when", "where", "why", "who", "whom", "are", "was", "were", "can", "could", "will", "would", "should", "i", "he", "she", "it", "we", "they", "my", "him", "her", "us", "them", "a", "an", "of", "to", "in", "on", "at", "for", "with", "today", "now", "know", "want", "need", "looking", "search", "any", "some", "there", "here", "this", "that", "give", "get", "read", "download"];
 
 function searchCandidates(message) {
   const clean = String(message || "").replace(/[?？!।"“”'‘’.,;:()\[\]{}]/g, " ").replace(/\s+/g, " ").trim();
