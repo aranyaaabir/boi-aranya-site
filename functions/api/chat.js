@@ -2,6 +2,7 @@
 // function optionally looks the question up in the book index, then
 // asks Groq's free API for a short, book-only answer. The Groq API key
 // lives in the Pages project's environment (GROQ_API_KEY) and never
+
 // reaches the browser.
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const SITE_SEARCH = "https://boi-aranya.pages.dev/api/search?q=";
@@ -17,7 +18,7 @@ const SYSTEM_PROMPT = [
   "কেউ কোনো বই বা লেখক সম্পর্কে জানতে চাওয়া মানেই বই সংক্রান্ত প্রশ্ন — সংগ্রহের তথ্য থাকলে তা দিয়েই উত্তর দেবে।",
   "সংগ্রহে বই না পাওয়া গেলে সেটা জানিয়ে বই request করার উপায়টা এক বাক্যে বলবে (সাইটের 'বইয়ের অনুরোধ' অংশ)।",
   "কখনো নিজে কোনো URL বা link বানাবে না — link দরকার হলে শুধু অংশটার নাম বলবে (যেমন 'বইয়ের অনুরোধ' অংশ), কোনো ঠিকানা লিখবে না।",
-  "নিজেকে AI বলে পরিচয় দেবে না, বাড়তি ব্যাখ্যাও দেবে না — শুধু দরকারি উত্তরটা দেবে।"
+  "সংগ্রহের হিসাব (মোট বই, format অনুযায়ী সংখ্যা, লেখক সংখ্যা) দেওয়া থাকলে সংখ্যা শুধু সেখান থেকেই নেবে — নিজে কোনো সংখ্যা বানাবে না, আর কখনো বলবে না সংগ্রহে বই নেই।", "নিজেকে AI বলে পরিচয় দেবে না, বাড়তি ব্যাখ্যাও দেবে না — শুধু দরকারি উত্তরটা দেবে।"
 ].join(" ");
 
 function json(obj) {
@@ -129,6 +130,138 @@ function composedAnswer(ctx, lang) {
   return "হ্যাঁ, সংগ্রহে আছে — " + ctx.topName + "।" + (ctx.topRead ? " পড়ুন: " + ctx.topRead : "");
 }
 
+
+// --- Live collection stats: counts questions ("মোট কয়টা বই আছে?") are
+// answered by the FUNCTION from the same live stats the site's Totals tab
+// shows — the model never invents numbers.
+const SITE_STATS = "https://boi-aranya.pages.dev/api/stats";
+
+async function fetchStats() {
+  try {
+    const r = await fetch(SITE_STATS, {
+      headers: { "User-Agent": "Mozilla/5.0 BoiAranyaChat/1.0" },
+      signal: AbortSignal.timeout(6000)
+    });
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (!j || j.total == null) return null;
+    return j;
+  } catch (e) { return null; }
+}
+
+function fmtNum(n, lang) {
+  const v = Number(n) || 0;
+  try { return v.toLocaleString(lang === "bn" ? "bn-BD" : "en-US"); }
+  catch (e) { return String(v); }
+}
+
+function isStatsQuestion(message) {
+  const m = String(message || "");
+  if (/how many/i.test(m)) return true;
+  if (/total (books|number|collection)/i.test(m)) return true;
+  if (/number of (books|authors|writers)/i.test(m)) return true;
+  const countWord = /(কয়টা|কতগুলো|কতটা|কয়টি|কতটি|কয়খানা|কতখানা)/.test(m);
+  const thingWord = /(বই|লেখক|pdf|epub|mobi|সংগ্রহ|কালেকশন|উপন্যাস|ছোটগল্প|কবিতা|গোয়েন্দা|ইতিহাস|জীবনী|শিশু|ইসলাম|novel|poetry|history|islamic)/i.test(m);
+  if (countWord && thingWord) return true;
+  if (/মোট (কয়|কত|সংখ্যা)/.test(m)) return true;
+  if (/(কয়জন|কতজন)/.test(m) && /(লেখক|মানুষ)/.test(m)) return true;
+  if (/(কয়টা|কতগুলো|কতটা) (pdf|epub|mobi)/i.test(m)) return true;
+  return false;
+}
+
+const CAT_PAIRS = [
+  { words: ["উপন্যাস", "novel"], keys: ["উপন্যাস", "Novel"], bn: "উপন্যাস", en: "novels" },
+  { words: ["ছোটগল্প", "short stor"], keys: ["ছোটগল্প", "Short Stories"], bn: "ছোটগল্প", en: "short-story books" },
+  { words: ["কবিতা", "poetry", "poem"], keys: ["কবিতা", "Poetry"], bn: "কবিতার বই", en: "poetry books" },
+  { words: ["গোয়েন্দা", "থ্রিলার", "detective", "thriller"], keys: ["গোয়েন্দা ও থ্রিলার", "Detective & Thriller"], bn: "গোয়েন্দা ও থ্রিলার বই", en: "detective & thriller books" },
+  { words: ["ইতিহাস", "history"], keys: ["ইতিহাস", "History"], bn: "ইতিহাসের বই", en: "history books" },
+  { words: ["ইসলাম", "islamic"], keys: ["Islamic"], bn: "ইসলামিক বই", en: "Islamic books" },
+  { words: ["শিশু", "কিশোর", "children"], keys: ["শিশু ও কিশোর", "Children & Young Adult"], bn: "শিশু ও কিশোর বই", en: "children & young-adult books" },
+  { words: ["জীবনী", "biograph"], keys: ["জীবনী", "Biography"], bn: "জীবনী বই", en: "biographies" }
+];
+
+function statsReply(message, stats, lang) {
+  const m = String(message || "");
+  const cats = stats.categories || {};
+  for (let i = 0; i < CAT_PAIRS.length; i++) {
+    const c = CAT_PAIRS[i];
+    const hit = c.words.some(function (w) { return m.toLowerCase().indexOf(w) !== -1; });
+    if (hit) {
+      let sum = 0;
+      c.keys.forEach(function (k) { sum += Number(cats[k]) || 0; });
+      if (sum > 0) {
+        return lang === "en"
+          ? "There are " + fmtNum(sum, lang) + " " + c.en + " in the collection (total books: " + fmtNum(stats.total, lang) + ")."
+          : "সংগ্রহে " + c.bn + " আছে " + fmtNum(sum, lang) + "টি (সব মিলিয়ে মোট বই " + fmtNum(stats.total, lang) + "টি)।";
+      }
+    }
+  }
+  const writerFocus = /(লেখক|writers?|authors?)/i.test(m) && /(কয়জন|কতজন|কয়টা|কতগুলো|how many|number of)/i.test(m);
+  if (writerFocus) {
+    return lang === "en"
+      ? "Books by " + fmtNum(stats.writers, lang) + " writers are in the collection — " + fmtNum(stats.total, lang) + " books in total."
+      : "মোট " + fmtNum(stats.writers, lang) + " জন লেখকের বই আছে আমাদের সংগ্রহে — সব মিলিয়ে " + fmtNum(stats.total, lang) + "টি বই।";
+  }
+  if (lang === "en") {
+    return "The collection has " + fmtNum(stats.total, lang) + " books in total — "
+      + fmtNum(stats.pdf, lang) + " PDF, " + fmtNum(stats.epub, lang) + " EPUB, " + fmtNum(stats.mobi, lang) + " MOBI — by "
+      + fmtNum(stats.writers, lang) + " writers.";
+  }
+  return "আমাদের সংগ্রহে মোট " + fmtNum(stats.total, lang) + "টি বই আছে — PDF "
+    + fmtNum(stats.pdf, lang) + "টি, EPUB " + fmtNum(stats.epub, lang) + "টি, MOBI "
+    + fmtNum(stats.mobi, lang) + "টি। মোট লেখক " + fmtNum(stats.writers, lang) + " জন।";
+}
+
+// --- Site FAQ: how-to questions get short factual answers written by the
+// function, so they are right every time.
+function faqReply(message, lang) {
+  const m = String(message || "");
+  const how = /(কীভাবে|কিভাবে|কেমনে|how to|how do|how can)/i.test(m);
+  if (!how) return "";
+  const en = lang === "en";
+  if (/(ডাউনলোড|download)/i.test(m)) {
+    return en
+      ? "Find the book with the search box, then press the 'Download' button on its card — the file will download right away."
+      : "Search করে বইটা খুঁজুন, তারপর বইয়ের card-এ 'ডাউনলোড' button চাপ দিলেই file-টা নেমে আসবে।";
+  }
+  if (/(পড়ব|পড়তে|পড়া|read)/i.test(m)) {
+    return en
+      ? "Press 'Read' on a book's card and it opens inside the site — PDFs and EPUBs can be read right here; MOBI files need downloading first."
+      : "বইয়ের card-এ 'পড়ুন' button চাপ দিলেই বইটা site-এর ভেতরেই খুলবে — PDF আর EPUB এখানেই পড়া যায়, MOBI ডাউনলোড করে পড়তে হয়।";
+  }
+  if (/(অনুরোধ|request)/i.test(m)) {
+    return en
+      ? "Use the 'Book Request' section on this page — write the book's name and the author's name and send; we will try to add it."
+      : "এই page-এর 'বইয়ের অনুরোধ' অংশে বইয়ের নাম আর লেখকের নাম লিখে পাঠালেই হবে — আমরা খুঁজে যোগ করার চেষ্টা করব।";
+  }
+  if (/(contribute|পাঠাব|পাঠাতে|জমা দ|দিতে চাই|upload|আপলোড)/i.test(m)) {
+    return en
+      ? "Use the 'Contribute a book' section on this page — give the book's name, the author, and the file (PDF, EPUB or MOBI) and it will be submitted."
+      : "এই page-এর 'বই contribute করুন' অংশ থেকে বই পাঠাতে পারেন — বইয়ের নাম, লেখক আর file (PDF/EPUB/MOBI) দিলেই জমা পড়বে।";
+  }
+  if (/(খুঁজব|খুঁজতে|খোঁজ|search|find)/i.test(m)) {
+    return en
+      ? "Type the book's or author's name in the search box at the top — Bengali names can also be typed in English letters."
+      : "উপরের search box-এ বই বা লেখকের নাম লিখুন — বাংলা নাম ইংরেজি শব্দে লিখলেও চলবে।";
+  }
+  if (/(install|ইনস্টল|অ্যাপ|app)/i.test(m)) {
+    return en
+      ? "You can install Boi Aranya like an app — use the install button on the page, or your browser menu's 'Add to Home Screen'."
+      : "বই অরণ্যকে অ্যাপের মতো বসিয়ে নিতে পারেন — page-এর install button, অথবা browser menu-র 'Add to Home Screen' দিয়ে।";
+  }
+  return "";
+}
+
+function statsLine(stats, lang) {
+  if (!stats) return "";
+  if (lang === "en") {
+    return "Collection figures (live): total books " + fmtNum(stats.total, lang) + " (PDF " + fmtNum(stats.pdf, lang)
+      + ", EPUB " + fmtNum(stats.epub, lang) + ", MOBI " + fmtNum(stats.mobi, lang) + "), writers " + fmtNum(stats.writers, lang) + ".";
+  }
+  return "সংগ্রহের হিসাব (live): মোট বই " + fmtNum(stats.total, lang) + "টি (PDF " + fmtNum(stats.pdf, lang)
+    + ", EPUB " + fmtNum(stats.epub, lang) + ", MOBI " + fmtNum(stats.mobi, lang) + "), মোট লেখক " + fmtNum(stats.writers, lang) + " জন।";
+}
+
 export async function onRequestPost(context) {
   const env = context.env || {};
   const keys = [env.GROQ_API_KEY, env.GROQ_API_KEY_2, env.GROQ_API_KEY_3].filter(Boolean);
@@ -159,14 +292,16 @@ export async function onRequestPost(context) {
   if (!message) return json({ reply: lang === "en" ? "Type something — I'll help you with books." : "কিছু লিখে পাঠান — বইয়ের ব্যাপারে সাহায্য করছি।" });
   const history = Array.isArray(body.history) ? body.history.slice(-6) : [];
 
-  const ctx = await searchContext(message);
+  const stats = await fetchStats(); if (stats && isStatsQuestion(message)) { return json({ reply: statsReply(message, stats, lang) }); } const faq = faqReply(message, lang); if (faq) return json({ reply: faq }); const ctx = await searchContext(message);
   // Catalogue hit: answer directly with the exact links, no model involved.
   const directHit = catalogueReply(ctx, lang);
   if (directHit) return json({ reply: directHit });
   const langRule = lang === "en"
     ? "\n\nIMPORTANT: The site is in English mode. Answer ONLY in English, no matter which language the question or the catalogue info is in."
     : "\n\nগুরুত্বপূর্ণ: সাইটটি বাংলা mode-এ আছে। প্রশ্ন বা সংগ্রহের তথ্য যে ভাষাতেই থাকুক, উত্তর শুধু বাংলাতেই দেবে।";
-  const messages = [{ role: "system", content: SYSTEM_PROMPT + langRule + (ctx.text ? "\n\n" + ctx.text : "") }];
+  const messages = [{ role: "system", content: SYSTEM_PROMPT + langRule + (ctx.text ? "\n\n" + ctx.text : "") + (stats ? "
+
+" + statsLine(stats, lang) : "") }];
   for (const h of history) {
     if (h && (h.role === "user" || h.role === "assistant") && h.content) {
       messages.push({ role: h.role, content: String(h.content).slice(0, 500) });
