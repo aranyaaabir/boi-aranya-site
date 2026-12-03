@@ -40,10 +40,19 @@ function searchCandidates(message) {
   if (stripped && stripped !== clean) cands.push(stripped);
   const contentWords = words.filter(function (w) { return STOPWORDS.indexOf(w.toLowerCase()) === -1; });
   if (contentWords.length && cands.indexOf(contentWords[0]) === -1) cands.push(contentWords[0]);
+  if (contentWords.length) {
+    // Bengali genitive endings break the catalogue search ("ফেলুদার" finds
+    // nothing, "ফেলুদা" finds the books) — try the stem too.
+    const w = contentWords[0];
+    let stem = "";
+    if (w.length > 4 && w.slice(-2) === "ের") stem = w.slice(0, -2);
+    else if (w.length > 3 && w.slice(-1) === "র") stem = w.slice(0, -1);
+    if (stem && cands.indexOf(stem) === -1) cands.push(stem);
+  }
   let longest = "";
   words.forEach(function (w) { if (w.length > longest.length) longest = w; });
   if (longest && cands.indexOf(longest) === -1) cands.push(longest);
-  return cands.filter(function (c) { return c.length >= 2; }).slice(0, 4);
+  return cands.filter(function (c) { return c.length >= 2; }).slice(0, 5);
 }
 
 function isRelevant(candidate, message, book, totalResults) {
