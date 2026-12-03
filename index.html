@@ -105,6 +105,21 @@
     padding:9px 18px; border-radius:10px; font-size:.95rem; cursor:pointer;
   }
   .book button.read:hover{background:var(--accent-soft);}
+  main.all-mode > *:not(#allView){display:none !important;}
+  #allView{max-width:760px; margin:26px auto 0; text-align:left; display:none;}
+  main.all-mode #allView{display:block;}
+  .all-head{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;}
+  .all-head h3{color:var(--accent); font-size:1.15rem;}
+  .all-back{background:var(--accent); color:#fff; border:none; border-radius:999px; padding:8px 16px; font:inherit; font-weight:600; cursor:pointer; flex-shrink:0;}
+  #allStatus{color:var(--muted); text-align:center; margin:10px 0;}
+  .all-row{background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px 14px; margin-bottom:10px;}
+  .all-row .name{font-weight:600; color:var(--ink);}
+  .all-row .path{color:var(--muted); font-size:.85rem; margin-top:2px;}
+  .all-row .actions{display:flex; gap:8px; margin-top:10px;}
+  .all-row .actions > *{flex:1; text-align:center;}
+  .all-row a.dl{background:var(--accent); color:#fff; text-decoration:none; padding:9px 18px; border-radius:10px; font-size:.95rem;}
+  .all-row button.read{background:var(--card); color:var(--accent); border:1.5px solid var(--accent); padding:9px 18px; border-radius:10px; font-size:.95rem; cursor:pointer;}
+  #allMore{display:block; margin:14px auto; background:#fff; color:var(--accent); border:1.5px solid var(--accent); border-radius:999px; padding:9px 22px; font:inherit; font-weight:600; cursor:pointer;}
   #installBar{
     position:fixed; left:12px; right:12px; bottom:12px; z-index:40;
     background:var(--card); border:1px solid var(--border); border-radius:14px;
@@ -279,6 +294,7 @@
       <button class="tab-btn active" id="tabTotal" type="button" onclick="showBrowse('total')"><span data-bn="মোট সংখ্যা" data-en="Totals">মোট সংখ্যা</span></button>
       <button class="tab-btn" id="tabCat" type="button" onclick="showBrowse('cat')"><span data-bn="বিষয়" data-en="Category">বিষয়</span></button>
       <button class="tab-btn" id="tabWriter" type="button" onclick="showBrowse('writer')"><span data-bn="লেখক" data-en="Writers">লেখক</span></button>
+      <button class="tab-btn" id="tabAll" type="button" onclick="showAllBooks()"><span data-bn="সব বই" data-en="All books">সব বই</span></button>
     </div>
 
     <div class="chips browse-panel show" id="panelTotal">
@@ -314,6 +330,16 @@
       <button class="chip" onclick="chipSearch('ফেলুদা')">ফেলুদা</button>
       <button class="chip" onclick="chipSearch('শার্লক')">শার্লক হোমস</button>
     </div>
+  </section>
+
+  <section id="allView">
+    <div class="all-head">
+      <h3><span data-bn="📚 সব বই" data-en="📚 All books">📚 সব বই</span> <span id="allCount"></span></h3>
+      <button class="all-back" type="button" onclick="exitAllBooks()"><span data-bn="← ফিরে যান" data-en="← Back">← ফিরে যান</span></button>
+    </div>
+    <p id="allStatus"></p>
+    <div id="allList"></div>
+    <button id="allMore" type="button" style="display:none" onclick="renderAllChunk()"></button>
   </section>
 
   <p id="status"></p>
@@ -352,8 +378,7 @@
   </section>
 
   <section class="comm-card" id="contactCard">
-    <h3 data-bn="💬 প্রশ্ন, পরামর্শ বা মতামত" data-en="💬 Questions, suggestions or opinions">💬 প্রশ্ন, পরামর্শ বা মতামত</h3>
-    <p data-bn="কিছু জানতে চান, পরামর্শ আছে, নাকি মতামত জানাতে চান? নিচের form-এ লিখে পাঠান — আপনার বার্তা আমাদের কাছে পৌঁছাবে, আর আপনার ইমেইলে একটা প্রাপ্তি-স্বীকার চিঠি চলে যাবে।" data-en="Have a question, a suggestion, or an opinion to share? Write it in the form below — your message will reach us, and an acknowledgement will be sent to your email.">কিছু জানতে চান, পরামর্শ আছে, নাকি মতামত জানাতে চান? নিচের form-এ লিখে পাঠান — আপনার বার্তা আমাদের কাছে পৌঁছাবে, আর আপনার ইমেইলে একটা প্রাপ্তি-স্বীকার চিঠি চলে যাবে।</p>
+    <h3 data-bn="💬 প্রশ্ন, পরামর্শ বা মতামত!" data-en="💬 Questions, suggestions or opinions!">💬 প্রশ্ন, পরামর্শ বা মতামত!</h3>
     <div id="ctForm">
       <label data-bn="আপনার নাম *" data-en="Your name *">আপনার নাম *</label>
       <input id="ctName" type="text">
@@ -362,7 +387,7 @@
       <label data-bn="বিষয়" data-en="Subject">বিষয়</label>
       <input id="ctSubject" type="text">
       <label data-bn="আপনার বার্তা *" data-en="Your message *">আপনার বার্তা *</label>
-      <textarea id="ctMsg"></textarea>
+      <textarea id="ctMsg" data-bn-ph="এখানে লিখুন" data-en-ph="Write here" placeholder="এখানে লিখুন"></textarea>
       <button class="comm-btn" id="ctSubmit" type="button" data-bn="পাঠিয়ে দিন" data-en="Send">পাঠিয়ে দিন</button>
       <p id="ctStatus"></p>
     </div>
@@ -423,6 +448,8 @@
     });
     var q = document.getElementById("q");
     q.placeholder = (curLang === "bn") ? q.getAttribute("data-bn-ph") : q.getAttribute("data-en-ph");
+    var cm = document.getElementById("ctMsg");
+    if (cm) cm.placeholder = (curLang === "bn") ? cm.getAttribute("data-bn-ph") : cm.getAttribute("data-en-ph");
     document.getElementById("langToggle").textContent = (curLang === "bn") ? "English" : "বাংলা";
     document.documentElement.lang = curLang;
   }
@@ -723,6 +750,60 @@
 
   applyLang();
   loadPopular();
+
+  // --- All books view ---
+  var allBooks = null, allShown = 0;
+  var ALL_PAGE = 300;
+  function showAllBooks(){
+    document.querySelector("main").classList.add("all-mode");
+    window.scrollTo(0, 0);
+    track("view_all_books", {});
+    if (allBooks) return;
+    var st = document.getElementById("allStatus");
+    st.textContent = t("বইয়ের তালিকা আসছে…", "Loading the book list…");
+    fetch("/api/all").then(function(r){ return r.json(); }).then(function(data){
+      allBooks = (data && data.results) ? data.results.slice() : [];
+      allBooks.sort(function(a, b){ return String(a.name || "").localeCompare(String(b.name || ""), "bn"); });
+      document.getElementById("allCount").textContent = "(" + fmtNum(allBooks.length) + ")";
+      st.textContent = "";
+      renderAllChunk();
+    }).catch(function(){ st.textContent = t("তালিকা আনতে সমস্যা হয়েছে — একটু পরে আবার চেষ্টা করুন।", "Could not load the list — please try again shortly."); });
+  }
+  function renderAllChunk(){
+    if (!allBooks) return;
+    var list = document.getElementById("allList");
+    var end = Math.min(allShown + ALL_PAGE, allBooks.length);
+    for (var i = allShown; i < end; i++){
+      var r = allBooks[i];
+      var row = document.createElement("div"); row.className = "all-row";
+      var nm = document.createElement("div"); nm.className = "name";
+      nm.textContent = String(r.name || "").replace(/_/g, " ").replace(/[✪★]/g, "").replace(/\s+/g, " ").trim();
+      var pt = document.createElement("div"); pt.className = "path"; pt.textContent = r.folder || "";
+      row.appendChild(nm); row.appendChild(pt);
+      if (r.dl){
+        var actions = document.createElement("div"); actions.className = "actions";
+        var rb = document.createElement("button"); rb.className = "read"; rb.textContent = t("পড়ুন", "Read");
+        rb.onclick = (function(n, u){ return function(){ openReader(n, u); }; })(r.name, r.read || "");
+        actions.appendChild(rb);
+        var a = document.createElement("a"); a.className = "dl"; a.href = r.dl; a.target = "_blank"; a.rel = "noopener";
+        a.textContent = t("ডাউনলোড", "Download");
+        a.addEventListener("click", (function(n){ return function(){ track("download_book", { book_name: n }); }; })(r.name));
+        actions.appendChild(a);
+        row.appendChild(actions);
+      }
+      list.appendChild(row);
+    }
+    allShown = end;
+    var more = document.getElementById("allMore");
+    if (allShown < allBooks.length){
+      more.style.display = "block";
+      more.textContent = t("আরও দেখুন", "Show more") + " (" + fmtNum(allBooks.length - allShown) + ")";
+    } else { more.style.display = "none"; }
+  }
+  function exitAllBooks(){
+    document.querySelector("main").classList.remove("all-mode");
+    window.scrollTo(0, 0);
+  }
 
   // --- Request & contribute ---
   document.getElementById("contribToggle").addEventListener("click", function(){
