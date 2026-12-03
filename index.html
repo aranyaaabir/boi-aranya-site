@@ -592,8 +592,13 @@
       jobs.push(file.async("blob").then(function (blob) {
         var url = URL.createObjectURL(new Blob([blob], { type: epubMime(target) }));
         epubBlobUrls.push(url);
-        el.setAttribute("src", url);
-        el.removeAttribute("xlink:href");
+        if (el.tagName.toLowerCase() === "image") {
+          // SVG <image> loads through href, not src — set both spellings.
+          el.setAttribute("href", url);
+          try { el.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", url); } catch (e) {}
+        } else {
+          el.setAttribute("src", url);
+        }
       }).catch(function () {}));
     });
     return Promise.all(jobs).then(function () {
