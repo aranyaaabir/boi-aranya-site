@@ -2,7 +2,6 @@
 // function optionally looks the question up in the book index, then
 // asks Groq's free API for a short, book-only answer. The Groq API key
 // lives in the Pages project's environment (GROQ_API_KEY) and never
-
 // reaches the browser.
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const SITE_SEARCH = "https://boi-aranya.pages.dev/api/search?q=";
@@ -18,7 +17,8 @@ const SYSTEM_PROMPT = [
   "কেউ কোনো বই বা লেখক সম্পর্কে জানতে চাওয়া মানেই বই সংক্রান্ত প্রশ্ন — সংগ্রহের তথ্য থাকলে তা দিয়েই উত্তর দেবে।",
   "সংগ্রহে বই না পাওয়া গেলে সেটা জানিয়ে বই request করার উপায়টা এক বাক্যে বলবে (সাইটের 'বইয়ের অনুরোধ' অংশ)।",
   "কখনো নিজে কোনো URL বা link বানাবে না — link দরকার হলে শুধু অংশটার নাম বলবে (যেমন 'বইয়ের অনুরোধ' অংশ), কোনো ঠিকানা লিখবে না।",
-  "সংগ্রহের হিসাব (মোট বই, format অনুযায়ী সংখ্যা, লেখক সংখ্যা) দেওয়া থাকলে সংখ্যা শুধু সেখান থেকেই নেবে — নিজে কোনো সংখ্যা বানাবে না, আর কখনো বলবে না সংগ্রহে বই নেই।", "নিজেকে AI বলে পরিচয় দেবে না, বাড়তি ব্যাখ্যাও দেবে না — শুধু দরকারি উত্তরটা দেবে।"
+  "সংগ্রহের হিসাব (মোট বই, format অনুযায়ী সংখ্যা, লেখক সংখ্যা) দেওয়া থাকলে সংখ্যা শুধু সেখান থেকেই নেবে — নিজে কোনো সংখ্যা বানাবে না, আর কখনো বলবে না সংগ্রহে বই নেই।",
+  "নিজেকে AI বলে পরিচয় দেবে না, বাড়তি ব্যাখ্যাও দেবে না — শুধু দরকারি উত্তরটা দেবে।"
 ].join(" ");
 
 function json(obj) {
@@ -31,7 +31,7 @@ function json(obj) {
   });
 }
 
-const STOPWORDS = ["বইটা", "বই", "আছে", "আছ", "কি", "কী", "কই", "কোথায়", "চাই", "চাইলে", "দাও", "দিন", "পাব", "পাওয়া", "যাবে", "এর", "কোন", "কে", "কেমন", "কিভাবে", "কীভাবে", "সম্পর্কে", "জানতে", "জানো", "বলুন", "বলো", "বল", "টা", "টি", "খুঁজব", "খুঁজছি", "খুঁজে", "দেখাও", "দরকার", "লাগবে", "somporke", "bishoye", "niye", "jano", "bolo", "ache", "boita", "boi", "ta", "ki", "kono", "koi", "kothay", "chai", "dao", "lagbe", "is", "the", "book", "books", "available", "have", "has", "had", "do", "does", "did", "you", "your", "please", "show", "find", "about", "tell", "me", "how", "what", "when", "where", "why", "who", "whom", "are", "was", "were", "can", "could", "will", "would", "should", "i", "he", "she", "it", "we", "they", "my", "him", "her", "us", "them", "a", "an", "of", "to", "in", "on", "at", "for", "with", "today", "now", "know", "want", "need", "looking", "search", "any", "some", "there", "here", "this", "that", "give", "get", "read", "download"];
+const STOPWORDS = ["বইটা", "বই", "আছে", "আছ", "কি", "কী", "কই", "কোথায়", "চাই", "চাইলে", "দাও", "দিন", "পাব", "পাওয়া", "যাবে", "এর", "কোন", "কে", "কেমন", "কিভাবে", "কীভাবে", "সম্পর্কে", "জানতে", "জানো", "বলুন", "বলো", "বল", "টা", "টি", "খুঁজব", "খুঁজছি", "খুঁজে", "দেখাও", "দরকার", "লাগবে", "somporke", "bishoye", "niye", "jano", "bolo", "ache", "boita", "boi", "ta", "ki", "kono", "koi", "kothay", "chai", "dao", "lagbe", "is", "the", "book", "books", "available", "have", "has", "had", "do", "does", "did", "you", "your", "please", "show", "find", "about", "tell", "me", "how", "what", "when", "where", "why", "who", "whom", "are", "was", "were", "can", "could", "will", "would", "should", "i", "he", "she", "it", "we", "they", "my", "him", "her", "us", "them", "a", "an", "of", "to", "in", "on", "at", "for", "with", "today", "now", "know", "want", "need", "looking", "search", "any", "some", "there", "here", "this", "that", "give", "get", "read", "download", "english", "bangla", "bengali", "fantasy", "novel", "fiction", "ইংরেজি", "ফ্যান্টাসি"];
 
 function searchCandidates(message) {
   const clean = String(message || "").replace(/[?？!।"“”'‘’.,;:()\[\]{}]/g, " ").replace(/\s+/g, " ").trim();
@@ -52,7 +52,7 @@ function searchCandidates(message) {
     if (stem && cands.indexOf(stem) === -1) cands.push(stem);
   }
   let longest = "";
-  words.forEach(function (w) { if (w.length > longest.length) longest = w; });
+  words.forEach(function (w) { if (w.length > longest.length && STOPWORDS.indexOf(w.toLowerCase()) === -1) longest = w; });
   if (longest && cands.indexOf(longest) === -1) cands.push(longest);
   return cands.filter(function (c) { return c.length >= 2; }).slice(0, 5);
 }
@@ -119,6 +119,242 @@ async function searchContext(message) {
   return { text: "", topName: "", topRead: "", results: [] };
 }
 
+// --- Facet questions ("english fantasy আছে?", "বাংলা উপন্যাস আছে?") ------
+// Language and category words are NOT title words. A book only counts as a
+// match when its catalogue FOLDER PATH sits in the asked language tree and
+// category — never because the file NAME happens to contain the word
+// "English" (the old bug: "english" alone matched any file whose name
+// contained that substring, e.g. "...DobelliEnglishbangla...epub").
+// Genre words with no folder of their own (fantasy, sci-fi, horror,
+// romance) get an honest answer: no such category, plus the closest real
+// category with real examples from it.
+const LANG_FACETS = [
+  { words: ["english", "ইংরেজি", "ingreji"], tree: "English", bn: "English", en: "English" },
+  { words: ["bangla", "bengali", "বাংলা"], tree: "Bangla", bn: "বাংলা", en: "Bangla" }
+];
+
+const CAT_FACETS = [
+  { id: "fantasy", words: ["fantasy", "ফ্যান্টাসি", "sci-fi", "science fiction", "সায়েন্স ফিকশন", "রূপকথা"], segs: [], genreOnly: true, closest: "novel", bn: "fantasy", en: "fantasy" },
+  { id: "horror", words: ["horror", "ভৌতিক", "ভূতের"], segs: [], genreOnly: true, closest: "thriller", bn: "ভৌতিক", en: "horror" },
+  { id: "romance", words: ["romance", "romantic", "রোমান্টিক", "প্রেমের"], segs: [], genreOnly: true, closest: "novel", bn: "রোমান্টিক", en: "romantic" },
+  { id: "novel", words: ["উপন্যাস", "novel", "fiction"], segs: ["উপন্যাস", "Novel"], bn: "উপন্যাস", en: "novels" },
+  { id: "stories", words: ["ছোটগল্প", "short stories", "short story"], segs: ["ছোটগল্প", "Short Stories"], bn: "ছোটগল্প", en: "short stories" },
+  { id: "poetry", words: ["কবিতা", "poetry", "poem", "poems"], segs: ["কবিতা", "Poetry"], bn: "কবিতা", en: "poetry" },
+  { id: "thriller", words: ["গোয়েন্দা", "থ্রিলার", "detective", "thriller", "mystery", "রহস্য"], segs: ["গোয়েন্দা ও থ্রিলার", "Detective & Thriller"], bn: "গোয়েন্দা ও থ্রিলার", en: "detective & thriller" },
+  { id: "history", words: ["ইতিহাস", "history"], segs: ["ইতিহাস", "History"], bn: "ইতিহাস", en: "history" },
+  { id: "islamic", words: ["ইসলামিক", "ইসলাম", "islamic"], segs: ["Islamic"], bn: "ইসলামিক", en: "Islamic" },
+  { id: "children", words: ["শিশু", "কিশোর", "children", "kids", "শিশুতোষ"], segs: ["শিশু ও কিশোর", "Children & Young Adult"], bn: "শিশু ও কিশোর", en: "children & young-adult" },
+  { id: "biography", words: ["জীবনী", "biography", "biographies"], segs: ["জীবনী", "Biography"], bn: "জীবনী", en: "biographies" },
+  { id: "selfdev", words: ["আত্মউন্নয়ন", "self-development", "self development", "self-help", "self help"], segs: ["আত্মউন্নয়ন", "Self-development"], bn: "আত্মউন্নয়ন", en: "self-development" },
+  { id: "nonfiction", words: ["প্রবন্ধ", "নন-ফিকশন", "non-fiction", "nonfiction", "non fiction"], segs: ["প্রবন্ধ ও নন-ফিকশন", "Non-fiction"], bn: "প্রবন্ধ ও নন-ফিকশন", en: "non-fiction" }
+];
+
+function facetById(id) {
+  for (let i = 0; i < CAT_FACETS.length; i++) if (CAT_FACETS[i].id === id) return CAT_FACETS[i];
+  return null;
+}
+
+// Returns { lang, cat, rest } or null when the message carries no
+// language/category facet at all. `rest` = the remaining title/author words.
+function parseFacets(message) {
+  const raw = String(message || "").replace(/[?？!।"“”'‘’.,;:()\[\]{}]/g, " ").replace(/\s+/g, " ").trim();
+  const tokens = raw.split(" ").filter(Boolean);
+  const lower = raw.toLowerCase();
+  const consumed = {};
+  let lang = null;
+  for (let i = 0; i < LANG_FACETS.length; i++) {
+    const f = LANG_FACETS[i];
+    for (let w = 0; w < f.words.length; w++) {
+      if (lower.indexOf(f.words[w]) !== -1) {
+        lang = f;
+        tokens.forEach(function (t) { if (t.toLowerCase().indexOf(f.words[w]) !== -1) consumed[t] = true; });
+        break;
+      }
+    }
+    if (lang) break;
+  }
+  let cat = null;
+  for (let i = 0; i < CAT_FACETS.length; i++) {
+    const f = CAT_FACETS[i];
+    for (let w = 0; w < f.words.length; w++) {
+      if (lower.indexOf(f.words[w]) !== -1) {
+        cat = f;
+        tokens.forEach(function (t) { if (t.toLowerCase().indexOf(f.words[w]) !== -1) consumed[t] = true; });
+        break;
+      }
+    }
+    if (cat) break;
+  }
+  if (!lang && !cat) return null;
+  const rest = tokens.filter(function (t) {
+    return !consumed[t] && STOPWORDS.indexOf(t.toLowerCase()) === -1;
+  });
+  return { lang: lang, cat: cat, rest: rest };
+}
+
+function pathSegs(book) {
+  return String(book.folder || book.path || "").split("/").filter(Boolean);
+}
+
+function bookInTree(book, tree) {
+  const s = pathSegs(book);
+  return s.length > 0 && s[0] === tree;
+}
+
+function bookInCat(book, facet) {
+  if (!facet || !facet.segs.length) return true;
+  const s = pathSegs(book);
+  return facet.segs.some(function (seg) { return s.indexOf(seg) !== -1; });
+}
+
+function nameMatchesRest(book, rest) {
+  if (!rest.length) return true;
+  const name = String(book.name || "").replace(/[_✪★]/g, " ").replace(/\.(pdf|epub|mobi)$/i, "").toLowerCase();
+  return rest.some(function (w) { return w.length >= 3 && name.indexOf(w.toLowerCase()) !== -1; });
+}
+
+async function fetchPool(terms) {
+  const seen = {};
+  const out = [];
+  for (let i = 0; i < terms.length; i++) {
+    try {
+      const r = await fetch(SITE_SEARCH + encodeURIComponent(terms[i]) + "&nocount=1", {
+        headers: { "User-Agent": "Mozilla/5.0 BoiAranyaChat/1.0" },
+        signal: AbortSignal.timeout(6000)
+      });
+      if (!r.ok) continue;
+      const j = await r.json();
+      const results = (j && j.results) || [];
+      for (let k = 0; k < results.length; k++) {
+        const key = results[k].name || "";
+        if (key && !seen[key]) { seen[key] = true; out.push(results[k]); }
+      }
+    } catch (e) { /* next term */ }
+  }
+  return out;
+}
+
+function facetBookLine(b) {
+  const read = b.read ? ("https://boi-aranya.pages.dev" + b.read) : "";
+  return "- " + (b.name || "") + (read ? " — পড়ুন: " + read : "");
+}
+
+function facetLabel(f, lang) {
+  const parts = [];
+  if (f.lang) parts.push(lang === "en" ? f.lang.en : f.lang.bn);
+  if (f.cat) parts.push(lang === "en" ? f.cat.en : f.cat.bn);
+  return parts.join(" ");
+}
+
+// Segment counts in the live stats are per-tree already (the Bangla tree's
+// novel folder is "উপন্যাস", the English tree's is "Novel"), so a facet's
+// count for one language is just that tree's segment.
+function facetCount(facet, langFacet, stats) {
+  if (!stats || !stats.categories || !facet || !facet.segs.length) return 0;
+  let segs = facet.segs;
+  if (langFacet && langFacet.tree === "English") segs = facet.segs.filter(function (s) { return /[A-Za-z]/.test(s); });
+  if (langFacet && langFacet.tree === "Bangla") segs = facet.segs.filter(function (s) { return !/[A-Za-z]/.test(s) || s === "Islamic"; });
+  let sum = 0;
+  segs.forEach(function (s) { sum += Number(stats.categories[s]) || 0; });
+  return sum;
+}
+
+// Handles a facet question end to end. Returns a reply string, or null
+// when the message has no facet (the normal flow then takes over).
+async function facetReply(message, lang, stats) {
+  const f = parseFacets(message);
+  if (!f) return null;
+  const en = lang === "en";
+  const label = facetLabel(f, lang);
+  const effCat = f.cat && f.cat.genreOnly ? facetById(f.cat.closest) : f.cat;
+
+  let pool = [];
+  if (f.rest.length) pool = await fetchPool([f.rest.join(" "), f.rest[0]]);
+  else if (effCat) pool = await fetchPool(effCat.segs.slice(0, 2));
+  else if (f.lang) pool = await fetchPool(f.lang.tree === "English" ? ["Novel", "Poetry"] : ["উপন্যাস", "কবিতা"]);
+
+  const langOk = function (b) { return !f.lang || bookInTree(b, f.lang.tree); };
+  // Genre-only words never produce a direct "yes": there is no such folder.
+  if (!(f.cat && f.cat.genreOnly)) {
+    const strict = pool.filter(function (b) {
+      return langOk(b) && bookInCat(b, f.cat) && nameMatchesRest(b, f.rest);
+    });
+    if (strict.length) {
+      const head = f.rest.length
+        ? (en ? "Yes, it's in the collection:" : "হ্যাঁ, সংগ্রহে আছে:")
+        : (en ? "Yes — " + label + " books in the collection include:" : "হ্যাঁ — " + label + " বইয়ের মধ্যে সংগ্রহে আছে:");
+      return head + "\n" + strict.slice(0, 3).map(facetBookLine).join("\n");
+    }
+    // A specific title/author was asked: a genuine name match still counts
+    // as found, even if the book is not filed under the asked facet yet.
+    if (f.rest.length) {
+      const loose = pool.filter(function (b) { return nameMatchesRest(b, f.rest); });
+      if (loose.length) {
+        return (en ? "Yes, it's in the collection:" : "হ্যাঁ, সংগ্রহে আছে:") + "\n"
+          + loose.slice(0, 3).map(facetBookLine).join("\n");
+      }
+    }
+  }
+
+  // Honest miss — say plainly what is not there, then offer the closest
+  // REAL category with real examples from the catalogue.
+  let closestFacet = null;
+  if (f.cat && f.cat.genreOnly) closestFacet = effCat;
+  else if (f.cat) closestFacet = f.cat;
+  let exPool = pool;
+  if (closestFacet && !(f.cat && f.cat.genreOnly) && f.rest.length) {
+    exPool = await fetchPool(closestFacet.segs.slice(0, 2));
+  }
+  let examples = [];
+  if (closestFacet) {
+    examples = exPool.filter(function (b) { return langOk(b) && bookInCat(b, closestFacet); }).slice(0, 3);
+    if (!examples.length && f.lang) {
+      // Nothing in the asked language — show the same category in the
+      // other tree if it genuinely has some, and say so.
+      examples = exPool.filter(function (b) { return bookInCat(b, closestFacet); }).slice(0, 3);
+      if (examples.length) {
+        const other = f.lang.tree === "English" ? (en ? "Bangla" : "বাংলা") : "English";
+        const catName = en ? closestFacet.en : closestFacet.bn;
+        return en
+          ? "There are no " + label + " books in the collection yet. In the " + other + " section there are " + catName + " books, for example:\n" + examples.map(facetBookLine).join("\n")
+          : label + " বই আপাতত সংগ্রহে নেই। তবে " + other + " অংশে " + catName + " বই আছে, যেমন:\n" + examples.map(facetBookLine).join("\n");
+      }
+    }
+  }
+  const cnt = closestFacet ? facetCount(closestFacet, f.lang, stats) : 0;
+  const closestName = closestFacet
+    ? ((f.lang ? (en ? f.lang.en : f.lang.bn) + " " : "") + (en ? closestFacet.en : closestFacet.bn))
+    : "";
+  let msg;
+  if (f.cat && f.cat.genreOnly) {
+    msg = en
+      ? "There's no separate " + label + " category in the collection."
+      : "আমাদের সংগ্রহে আলাদা করে " + label + " category নেই।";
+  } else if (f.rest.length) {
+    msg = en
+      ? "I couldn't find that in the collection" + (label ? " (" + label + ")" : "") + "."
+      : "সংগ্রহে " + (label ? "(" + label + ") " : "") + "এই বইটা পাইনি।";
+  } else {
+    msg = en
+      ? "There are no " + label + " books in the collection yet."
+      : label + " বই আপাতত সংগ্রহে নেই।";
+  }
+  if (closestFacet && examples.length) {
+    msg += en
+      ? " The closest is " + closestName + (cnt ? " (" + cnt + " books)" : "") + " — for example:\n" + examples.map(facetBookLine).join("\n")
+      : " কাছাকাছি " + closestName + (cnt ? " category-তে " + cnt + "টি বই আছে" : "") + " — যেমন:\n" + examples.map(facetBookLine).join("\n");
+  } else if (closestFacet && cnt > 0) {
+    msg += en
+      ? " The closest category, " + closestName + ", has " + cnt + " books — try searching a title from it, or request a book in the 'Book Request' section."
+      : " কাছাকাছি " + closestName + " category-তে " + cnt + "টি বই আছে — search-এ নাম লিখে খুঁজুন, অথবা 'বইয়ের অনুরোধ' অংশে বইটা request করুন।";
+  } else {
+    msg += en
+      ? " You can request it in the 'Book Request' section and we'll try to add it."
+      : " চাইলে 'বইয়ের অনুরোধ' অংশে বইটা request করতে পারেন — আমরা যোগ করার চেষ্টা করব।";
+  }
+  return msg;
+}
+
 // When the catalogue finds the book, the FUNCTION writes the reply with
 // the exact sealed links — the model must never copy the long tokens
 // itself, because it garbles them and the links land on "Book unavailable".
@@ -140,7 +376,6 @@ function composedAnswer(ctx, lang) {
   }
   return "হ্যাঁ, সংগ্রহে আছে — " + ctx.topName + "।" + (ctx.topRead ? " পড়ুন: " + ctx.topRead : "");
 }
-
 
 // --- Live collection stats: counts questions ("মোট কয়টা বই আছে?") are
 // answered by the FUNCTION from the same live stats the site's Totals tab
@@ -321,6 +556,13 @@ export async function onRequestPost(context) {
   // How-to questions get the fixed factual answers.
   const faq = faqReply(message, lang);
   if (faq) return json({ reply: faq });
+
+  // Language/category questions are answered from the catalogue's folder
+  // paths by the facet handler — strictly, and honestly when there is no
+  // genuine match.
+  const facetStats = await statsPromise;
+  const facet = await facetReply(message, lang, facetStats);
+  if (facet) return json({ reply: facet });
 
   const both = await Promise.all([statsPromise, searchContext(message)]);
   const stats = both[0];
