@@ -224,12 +224,28 @@
   .rev-stars{display:flex; gap:4px; margin:4px 0 10px;}
   .rev-star{background:none; border:none; font-size:1.7rem; line-height:1; cursor:pointer; color:var(--muted); padding:0;}
   .rev-star.on{color:#f5a623;}
+  #reviewCard{max-width:720px; margin:26px auto 0; text-align:left;}
+  #revOpen{margin:2px 0 8px;}
   .rev-avg{color:var(--ink); font-size:.98rem; margin-bottom:10px;}
   .rev-item{border-top:1px solid var(--border); padding:10px 0;}
   .rev-item .rev-head{color:var(--ink); font-size:.95rem; margin-bottom:2px;}
   .rev-item .rev-stars-txt{color:#f5a623;}
   .rev-item .rev-date{color:var(--muted); font-size:.8rem;}
   .rev-item p{color:var(--muted); font-size:.93rem; margin:0; white-space:pre-wrap;}
+  /* Review modal — same popup pattern as the book-request modal. */
+  #revModal{position:fixed; inset:0; z-index:66; display:none; align-items:center; justify-content:center; background:rgba(16,24,15,.55); backdrop-filter:blur(3px); padding:18px;}
+  #revModal.open{display:flex; animation:reqFade .22s ease;}
+  #revPop{background:var(--card); color:var(--ink); width:min(94vw,520px); max-height:88vh; overflow-y:auto; border:1px solid var(--border); border-radius:18px; padding:24px 24px 20px; box-shadow:0 22px 60px rgba(0,0,0,.4); animation:reqUp .28s cubic-bezier(.2,.9,.3,1.2);}
+  #revPop .req-head{display:flex; align-items:flex-start; justify-content:space-between; gap:12px;}
+  #revPop h3{color:var(--accent); font-size:1.15rem; margin:0;}
+  #revPop .req-sub{color:var(--muted); font-size:.93rem; margin:4px 0 6px;}
+  #revClose{background:transparent; border:none; color:var(--muted); font-size:1.45rem; cursor:pointer; line-height:1; padding:2px 6px; flex-shrink:0;}
+  #revForm label{display:block; margin:12px 0 5px; font-size:.93rem; color:var(--ink);}
+  #revForm input, #revForm textarea{width:100%; padding:11px 13px; border:1.5px solid var(--border); border-radius:10px; background:var(--card); color:var(--ink); font:inherit; font-size:.98rem;}
+  #revForm input:focus, #revForm textarea:focus{border-color:var(--accent); outline:none;}
+  #revForm textarea{min-height:74px; resize:vertical;}
+  #rvSubmit{margin-top:16px; width:100%;}
+  #rvStatus{margin-top:10px; font-size:.93rem; color:var(--accent); min-height:1.3em; text-align:center;}
 
   #contribForm{display:none; margin-top:6px; text-align:left;}
   #contribForm label{display:block; font-size:.9rem; color:var(--muted); margin:10px 0 4px;}
@@ -533,22 +549,7 @@
     <section class="comm-card" id="reviewCard">
     <h3 data-bn="⭐ পাঠকের review" data-en="⭐ Reader reviews">⭐ পাঠকের review</h3>
     <p class="rev-avg" id="revAvg"></p>
-    <div id="revForm">
-      <label data-bn="আপনার rating *" data-en="Your rating *">আপনার rating *</label>
-      <div class="rev-stars" id="revStars">
-        <button type="button" class="rev-star" data-v="1" aria-label="1 star">☆</button>
-        <button type="button" class="rev-star" data-v="2" aria-label="2 stars">☆</button>
-        <button type="button" class="rev-star" data-v="3" aria-label="3 stars">☆</button>
-        <button type="button" class="rev-star" data-v="4" aria-label="4 stars">☆</button>
-        <button type="button" class="rev-star" data-v="5" aria-label="5 stars">☆</button>
-      </div>
-      <label data-bn="আপনার নাম *" data-en="Your name *">আপনার নাম *</label>
-      <input id="rvName" type="text">
-      <label data-bn="Website সম্পর্কে আপনার মতামত *" data-en="Your thoughts on the website *">Website সম্পর্কে আপনার মতামত *</label>
-      <textarea id="rvText" data-bn-ph="এখানে লিখুন" data-en-ph="Write here" placeholder="এখানে লিখুন"></textarea>
-      <button class="comm-btn" id="rvSubmit" type="button" data-bn="Review পাঠান" data-en="Send review">Review পাঠান</button>
-      <p id="rvStatus"></p>
-    </div>
+    <button class="comm-btn" id="revOpen" type="button" data-bn="Review দিন" data-en="Write a review">Review দিন</button>
     <div id="revList"></div>
   </section>
 
@@ -568,6 +569,34 @@
     </div>
   </section>
 </main>
+
+<div id="revModal" role="dialog" aria-modal="true">
+  <div id="revPop">
+    <div class="req-head">
+      <div>
+        <h3 data-bn="⭐ Review দিন" data-en="⭐ Write a review">⭐ Review দিন</h3>
+        <p class="req-sub" data-bn="Website-টা কেমন লাগল, star আর দু-এক কথায় জানান।" data-en="Tell us how you like the website, with stars and a few words.">Website-টা কেমন লাগল, star আর দু-এক কথায় জানান।</p>
+      </div>
+      <button id="revClose" type="button" aria-label="Close">✕</button>
+    </div>
+    <div id="revForm">
+      <label data-bn="আপনার rating *" data-en="Your rating *">আপনার rating *</label>
+      <div class="rev-stars" id="revStars">
+        <button type="button" class="rev-star" data-v="1" aria-label="1 star">☆</button>
+        <button type="button" class="rev-star" data-v="2" aria-label="2 stars">☆</button>
+        <button type="button" class="rev-star" data-v="3" aria-label="3 stars">☆</button>
+        <button type="button" class="rev-star" data-v="4" aria-label="4 stars">☆</button>
+        <button type="button" class="rev-star" data-v="5" aria-label="5 stars">☆</button>
+      </div>
+      <label data-bn="আপনার নাম *" data-en="Your name *">আপনার নাম *</label>
+      <input id="rvName" type="text">
+      <label data-bn="Website সম্পর্কে আপনার মতামত *" data-en="Your thoughts on the website *">Website সম্পর্কে আপনার মতামত *</label>
+      <textarea id="rvText" data-bn-ph="এখানে লিখুন" data-en-ph="Write here" placeholder="এখানে লিখুন"></textarea>
+      <button class="comm-btn" id="rvSubmit" type="button" data-bn="Review পাঠান" data-en="Send review">Review পাঠান</button>
+      <p id="rvStatus"></p>
+    </div>
+  </div>
+</div>
 
 <div id="reqModal" role="dialog" aria-modal="true">
   <div id="reqCard">
@@ -1333,6 +1362,7 @@
         revRating = 0;
         document.querySelectorAll(".rev-star").forEach(function(x){ x.classList.remove("on"); x.textContent = "☆"; });
         loadReviews();
+        setTimeout(closeRev, 1200);
       } else {
         st.textContent = t("দুঃখিত, পাঠানো যায়নি। আবার চেষ্টা করুন।", "Sorry, it couldn't be sent. Please try again.");
       }
@@ -1341,6 +1371,19 @@
       st.textContent = t("দুঃখিত, পাঠানো যায়নি। আবার চেষ্টা করুন।", "Sorry, it couldn't be sent. Please try again.");
     });
   });
+  var revModal = document.getElementById("revModal");
+  function openRev(){
+    revModal.classList.add("open");
+    document.body.style.overflow = "hidden";
+  }
+  function closeRev(){
+    revModal.classList.remove("open");
+    document.body.style.overflow = "";
+  }
+  document.getElementById("revOpen").addEventListener("click", openRev);
+  document.getElementById("revClose").addEventListener("click", closeRev);
+  revModal.addEventListener("click", function(e){ if (e.target === revModal) closeRev(); });
+  document.addEventListener("keydown", function(e){ if (e.key === "Escape" && revModal.classList.contains("open")) closeRev(); });
   document.getElementById("langToggle").addEventListener("click", function(){ setTimeout(renderReviews, 0); });
   loadReviews();
 
