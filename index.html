@@ -221,6 +221,16 @@
   .comm-card p{color:var(--muted); font-size:.95rem; margin-bottom:12px;}
   .comm-btn{display:inline-block; background:var(--accent); color:#fff; border:none; border-radius:10px; padding:9px 18px; cursor:pointer; font-size:.95rem; text-decoration:none; font-family:inherit;}
   .comm-btn:disabled{opacity:.6; cursor:default;}
+  .rev-stars{display:flex; gap:4px; margin:4px 0 10px;}
+  .rev-star{background:none; border:none; font-size:1.7rem; line-height:1; cursor:pointer; color:var(--muted); padding:0;}
+  .rev-star.on{color:#f5a623;}
+  .rev-avg{color:var(--ink); font-size:.98rem; margin-bottom:10px;}
+  .rev-item{border-top:1px solid var(--border); padding:10px 0;}
+  .rev-item .rev-head{color:var(--ink); font-size:.95rem; margin-bottom:2px;}
+  .rev-item .rev-stars-txt{color:#f5a623;}
+  .rev-item .rev-date{color:var(--muted); font-size:.8rem;}
+  .rev-item p{color:var(--muted); font-size:.93rem; margin:0; white-space:pre-wrap;}
+
   #contribForm{display:none; margin-top:6px; text-align:left;}
   #contribForm label{display:block; font-size:.9rem; color:var(--muted); margin:10px 0 4px;}
   #contribForm input[type="text"]{width:100%; padding:9px 10px; border:1px solid var(--border); border-radius:9px; font:inherit; background:var(--card); color:var(--ink);}
@@ -518,6 +528,28 @@
     <p data-bn="এটা অরণ্য আবীরের ব্যক্তিগত বইয়ের সংগ্রহ। বছরের পর বছর ধরে জমানো বইগুলো এখানে ভাষা, দেশ, বিষয় আর লেখক অনুযায়ী সাজানো আছে। খুঁজে পাওয়া বই সরাসরি ডাউনলোড করা যায়। নতুন বই নিয়মিত যোগ হচ্ছে, তাই মাঝে মাঝে এসে ঘুরে যাবেন।"
        data-en="This is Aranya Abir's personal book collection, gathered over the years and arranged here by language, country, category and author. Any book you find can be downloaded directly. New books are added regularly, so do drop by now and then.">
        এটা অরণ্য আবীরের ব্যক্তিগত বইয়ের সংগ্রহ। বছরের পর বছর ধরে জমানো বইগুলো এখানে ভাষা, দেশ, বিষয় আর লেখক অনুযায়ী সাজানো আছে। খুঁজে পাওয়া বই সরাসরি ডাউনলোড করা যায়। নতুন বই নিয়মিত যোগ হচ্ছে, তাই মাঝে মাঝে এসে ঘুরে যাবেন।</p>
+  </section>
+
+    <section class="comm-card" id="reviewCard">
+    <h3 data-bn="⭐ পাঠকের review" data-en="⭐ Reader reviews">⭐ পাঠকের review</h3>
+    <p class="rev-avg" id="revAvg"></p>
+    <div id="revForm">
+      <label data-bn="আপনার rating *" data-en="Your rating *">আপনার rating *</label>
+      <div class="rev-stars" id="revStars">
+        <button type="button" class="rev-star" data-v="1" aria-label="1 star">☆</button>
+        <button type="button" class="rev-star" data-v="2" aria-label="2 stars">☆</button>
+        <button type="button" class="rev-star" data-v="3" aria-label="3 stars">☆</button>
+        <button type="button" class="rev-star" data-v="4" aria-label="4 stars">☆</button>
+        <button type="button" class="rev-star" data-v="5" aria-label="5 stars">☆</button>
+      </div>
+      <label data-bn="আপনার নাম *" data-en="Your name *">আপনার নাম *</label>
+      <input id="rvName" type="text">
+      <label data-bn="Website সম্পর্কে আপনার মতামত *" data-en="Your thoughts on the website *">Website সম্পর্কে আপনার মতামত *</label>
+      <textarea id="rvText" data-bn-ph="এখানে লিখুন" data-en-ph="Write here" placeholder="এখানে লিখুন"></textarea>
+      <button class="comm-btn" id="rvSubmit" type="button" data-bn="Review পাঠান" data-en="Send review">Review পাঠান</button>
+      <p id="rvStatus"></p>
+    </div>
+    <div id="revList"></div>
   </section>
 
   <section class="comm-card" id="contactCard">
@@ -1229,6 +1261,88 @@
       st.textContent = t("দুঃখিত, পাঠানো যায়নি। আবার চেষ্টা করুন।", "Sorry, it couldn't be sent. Please try again.");
     });
   });
+
+    // --- Reader reviews (rating + short opinion about the website) ---
+  var revData = null;
+  var revRating = 0;
+  function revStarsTxt(n){
+    var s = "";
+    for (var i = 1; i <= 5; i++) s += (i <= n) ? "★" : "☆";
+    return s;
+  }
+  function revEsc(s){
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  function renderReviews(){
+    var avgEl = document.getElementById("revAvg");
+    var listEl = document.getElementById("revList");
+    if (!avgEl || !listEl) return;
+    if (!revData || !revData.count){
+      avgEl.textContent = t("এখনো কোনো review আসেনি — প্রথম review-টা আপনিই দিন!", "No reviews yet — be the first to leave one!");
+      listEl.innerHTML = "";
+      return;
+    }
+    avgEl.textContent = revStarsTxt(Math.round(revData.avg)) + " " + revData.avg.toFixed(1) + " / 5 — " + t("মোট " + revData.count + "টা review", revData.count + " reviews in total");
+    var html = "";
+    revData.reviews.forEach(function(r){
+      html += '<div class="rev-item"><div class="rev-head"><strong>' + revEsc(r.name) + '</strong> <span class="rev-stars-txt">' + revStarsTxt(r.rating) + '</span> <span class="rev-date">' + revEsc(r.date || "") + '</span></div><p>' + revEsc(r.text) + "</p></div>";
+    });
+    listEl.innerHTML = html;
+  }
+  function loadReviews(){
+    fetch("/api/reviews").then(function(r){ return r.json(); }).then(function(j){
+      if (j && j.ok){ revData = j; renderReviews(); }
+    }).catch(function(){});
+  }
+  document.querySelectorAll(".rev-star").forEach(function(b){
+    b.addEventListener("click", function(){
+      revRating = parseInt(b.getAttribute("data-v"), 10) || 0;
+      document.querySelectorAll(".rev-star").forEach(function(x){
+        var v = parseInt(x.getAttribute("data-v"), 10) || 0;
+        x.classList.toggle("on", v <= revRating);
+        x.textContent = (v <= revRating) ? "★" : "☆";
+      });
+    });
+  });
+  document.getElementById("rvSubmit").addEventListener("click", function(){
+    var name = document.getElementById("rvName").value.trim();
+    var text = document.getElementById("rvText").value.trim();
+    var st = document.getElementById("rvStatus");
+    var btn = document.getElementById("rvSubmit");
+    if (!revRating){
+      st.textContent = t("আগে star দিয়ে rating দিন।", "Please tap the stars to give a rating first.");
+      return;
+    }
+    if (!name || !text){
+      st.textContent = t("নাম আর মতামত — দুটোই লিখুন।", "Please write both your name and your review.");
+      return;
+    }
+    btn.disabled = true;
+    st.textContent = t("পাঠানো হচ্ছে… একটু অপেক্ষা করুন।", "Sending… please wait.");
+    fetch("/api/reviews", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "review", name: name, rating: revRating, text: text })
+    }).then(function(r){ return r.json(); }).then(function(j){
+      btn.disabled = false;
+      if (j && j.ok){
+        track("site_review", { rating: revRating });
+        st.textContent = t("ধন্যবাদ! আপনার review যোগ হয়ে গেছে।", "Thank you! Your review has been added.");
+        document.getElementById("rvName").value = "";
+        document.getElementById("rvText").value = "";
+        revRating = 0;
+        document.querySelectorAll(".rev-star").forEach(function(x){ x.classList.remove("on"); x.textContent = "☆"; });
+        loadReviews();
+      } else {
+        st.textContent = t("দুঃখিত, পাঠানো যায়নি। আবার চেষ্টা করুন।", "Sorry, it couldn't be sent. Please try again.");
+      }
+    }).catch(function(){
+      btn.disabled = false;
+      st.textContent = t("দুঃখিত, পাঠানো যায়নি। আবার চেষ্টা করুন।", "Sorry, it couldn't be sent. Please try again.");
+    });
+  });
+  document.getElementById("langToggle").addEventListener("click", function(){ setTimeout(renderReviews, 0); });
+  loadReviews();
 
   // --- Chat assistant (book questions only) ---
   var chatHistory = [];
