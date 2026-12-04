@@ -234,6 +234,42 @@ async function fetchPool(terms) {
   return out;
 }
 
+// The whole catalogue (names + folder paths + read links), cached in the
+// function instance for 10 minutes like the stats. Facet questions are
+// filtered from THIS list, exactly — the search endpoint caps at 20
+// results and ranks name matches first, so filed books under a Bengali
+// category (whose names rarely contain the category word) never surfaced.
+const SITE_ALL = "https://boi-aranya.pages.dev/api/all";
+let allCache = { at: 0, items: null };
+
+async function fetchAllBooks() {
+  if (allCache.items && (Date.now() - allCache.at) < 10 * 60 * 1000) return allCache.items;
+  try {
+    const r = await fetch(SITE_ALL, {
+      headers: { "User-Agent": "Mozilla/5.0 BoiAranyaChat/1.0" },
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!r.ok) return allCache.items;
+    const j = await r.json();
+    const items = (j && j.results) || [];
+    if (!items.length) return allCache.items;
+    allCache = { at: Date.now(), items: items };
+    return items;
+  } catch (e) { return allCache.items; }
+}
+
+// Prefer presentable example names (skip raw dump-site filenames when a
+// cleaner title from the same shelf exists).
+function pickExamples(list, n) {
+  const scored = list.slice().sort(function (a, b) {
+    const ax = /^(ilide\.info|www\.|http)/i.test(a.name || "") ? 1 : 0;
+    const bx = /^(ilide\.info|www\.|http)/i.test(b.name || "") ? 1 : 0;
+    if (ax !== bx) return ax - bx;
+    return String(a.name || "").length - String(b.name || "").length;
+  });
+  return scored.slice(0, n);
+}
+
 function facetBookLine(b) {
   const read = b.read ? ("https://boi-aranya.pages.dev" + b.read) : "";
   return "- " + (b.name || "") + (read ? " — পড়ুন: " + read : "");
@@ -259,80 +295,79 @@ function facetCount(facet, langFacet, stats) {
   return sum;
 }
 
-// Handles a facet question end to end. Returns a reply string, or null
-// when the message has no facet (the normal flow then takes over).
+// Handles a facet question end to end, filtering the full catalogue by
+// folder path. Returns a reply string, or null when the message has no
+// facet (the normal flow then takes over).
 async function facetReply(message, lang, stats) {
   const f = parseFacets(message);
   if (!f) return null;
   const en = lang === "en";
   const label = facetLabel(f, lang);
   const effCat = f.cat && f.cat.genreOnly ? facetById(f.cat.closest) : f.cat;
-
-  let pool = [];
-  if (f.rest.length) pool = await fetchPool([f.rest.join(" "), f.rest[0]]);
-  else if (effCat) pool = await fetchPool(effCat.segs.slice(0, 2));
-  else if (f.lang) pool = await fetchPool(f.lang.tree === "English" ? ["Novel", "Poetry"] : ["উপন্যাস", "কবিতা"]);
-
+  const all = (await fetchAllBooks()) || [];
   const langOk = function (b) { return !f.lang || bookInTree(b, f.lang.tree); };
+  const num = function (n) { return fmtNum(n, lang); };
+
   // Genre-only words never produce a direct "yes": there is no such folder.
   if (!(f.cat && f.cat.genreOnly)) {
-    const strict = pool.filter(function (b) {
+    const strict = all.filter(function (b) {
       return langOk(b) && bookInCat(b, f.cat) && nameMatchesRest(b, f.rest);
     });
     if (strict.length) {
       const head = f.rest.length
         ? (en ? "Yes, it's in the collection:" : "হ্যাঁ, সংগ্রহে আছে:")
-        : (en ? "Yes — " + label + " books in the collection include:" : "হ্যাঁ — " + label + " বইয়ের মধ্যে সংগ্রহে আছে:");
-      return head + "\n" + strict.slice(0, 3).map(facetBookLine).join("\n");
+        : (en
+          ? "Yes — there are " + num(strict.length) + " " + label + " books in the collection, for example:"
+          : "হ্যাঁ — সংগ্রহে " + label + " বই আছে " + num(strict.length) + "টি, যেমন:");
+      return head + "\n" + pickExamples(strict, 3).map(facetBookLine).join("\n");
     }
     // A specific title/author was asked: a genuine name match still counts
     // as found, even if the book is not filed under the asked facet yet.
     if (f.rest.length) {
-      const loose = pool.filter(function (b) { return nameMatchesRest(b, f.rest); });
+      const loose = all.filter(function (b) { return nameMatchesRest(b, f.rest); });
       if (loose.length) {
         return (en ? "Yes, it's in the collection:" : "হ্যাঁ, সংগ্রহে আছে:") + "\n"
-          + loose.slice(0, 3).map(facetBookLine).join("\n");
+          + pickExamples(loose, 3).map(facetBookLine).join("\n");
       }
     }
   }
 
   // Honest miss — say plainly what is not there, then offer the closest
   // REAL category with real examples from the catalogue.
-  let closestFacet = null;
-  if (f.cat && f.cat.genreOnly) closestFacet = effCat;
-  else if (f.cat) closestFacet = f.cat;
-  let exPool = pool;
-  if (closestFacet && !(f.cat && f.cat.genreOnly) && f.rest.length) {
-    exPool = await fetchPool(closestFacet.segs.slice(0, 2));
-  }
+  const closestFacet = effCat || null;
   let examples = [];
+  let otherTreeNote = "";
   if (closestFacet) {
-    examples = exPool.filter(function (b) { return langOk(b) && bookInCat(b, closestFacet); }).slice(0, 3);
+    examples = pickExamples(all.filter(function (b) { return langOk(b) && bookInCat(b, closestFacet); }), 3);
     if (!examples.length && f.lang) {
-      // Nothing in the asked language — show the same category in the
-      // other tree if it genuinely has some, and say so.
-      examples = exPool.filter(function (b) { return bookInCat(b, closestFacet); }).slice(0, 3);
-      if (examples.length) {
-        const other = f.lang.tree === "English" ? (en ? "Bangla" : "বাংলা") : "English";
-        const catName = en ? closestFacet.en : closestFacet.bn;
-        return en
-          ? "There are no " + label + " books in the collection yet. In the " + other + " section there are " + catName + " books, for example:\n" + examples.map(facetBookLine).join("\n")
-          : label + " বই আপাতত সংগ্রহে নেই। তবে " + other + " অংশে " + catName + " বই আছে, যেমন:\n" + examples.map(facetBookLine).join("\n");
+      const other = all.filter(function (b) { return bookInCat(b, closestFacet); });
+      if (other.length) {
+        examples = pickExamples(other, 3);
+        otherTreeNote = f.lang.tree === "English" ? (en ? "Bangla" : "বাংলা") : "English";
       }
     }
   }
-  const cnt = closestFacet ? facetCount(closestFacet, f.lang, stats) : 0;
+  const cnt = closestFacet
+    ? (all.length
+      ? all.filter(function (b) { return langOk(b) && bookInCat(b, closestFacet); }).length
+      : facetCount(closestFacet, f.lang, stats))
+    : 0;
   const closestName = closestFacet
-    ? ((f.lang ? (en ? f.lang.en : f.lang.bn) + " " : "") + (en ? closestFacet.en : closestFacet.bn))
+    ? ((f.lang && !otherTreeNote ? (en ? f.lang.en : f.lang.bn) + " " : "") + (en ? closestFacet.en : closestFacet.bn))
     : "";
   let msg;
+  if (otherTreeNote && examples.length) {
+    return en
+      ? "There are no " + label + " books in the collection yet. In the " + otherTreeNote + " section there are " + closestName + " books, for example:\n" + examples.map(facetBookLine).join("\n")
+      : label + " বই আপাতত সংগ্রহে নেই। তবে " + otherTreeNote + " অংশে " + closestName + " বই আছে, যেমন:\n" + examples.map(facetBookLine).join("\n");
+  }
   if (f.cat && f.cat.genreOnly) {
     msg = en
       ? "There's no separate " + label + " category in the collection."
       : "আমাদের সংগ্রহে আলাদা করে " + label + " category নেই।";
   } else if (f.rest.length) {
     msg = en
-      ? "I couldn't find that in the collection" + (label ? " (" + label + ")" : "") + "."
+      ? "I couldn't find that book in the collection" + (label ? " (" + label + ")" : "") + "."
       : "সংগ্রহে " + (label ? "(" + label + ") " : "") + "এই বইটা পাইনি।";
   } else {
     msg = en
@@ -341,12 +376,12 @@ async function facetReply(message, lang, stats) {
   }
   if (closestFacet && examples.length) {
     msg += en
-      ? " The closest is " + closestName + (cnt ? " (" + cnt + " books)" : "") + " — for example:\n" + examples.map(facetBookLine).join("\n")
-      : " কাছাকাছি " + closestName + (cnt ? " category-তে " + cnt + "টি বই আছে" : "") + " — যেমন:\n" + examples.map(facetBookLine).join("\n");
+      ? " The closest is " + closestName + (cnt ? " (" + num(cnt) + " books)" : "") + " — for example:\n" + examples.map(facetBookLine).join("\n")
+      : " কাছাকাছি " + closestName + (cnt ? " category-তে " + num(cnt) + "টি বই আছে" : "") + " — যেমন:\n" + examples.map(facetBookLine).join("\n");
   } else if (closestFacet && cnt > 0) {
     msg += en
-      ? " The closest category, " + closestName + ", has " + cnt + " books — try searching a title from it, or request a book in the 'Book Request' section."
-      : " কাছাকাছি " + closestName + " category-তে " + cnt + "টি বই আছে — search-এ নাম লিখে খুঁজুন, অথবা 'বইয়ের অনুরোধ' অংশে বইটা request করুন।";
+      ? " The closest category, " + closestName + ", has " + num(cnt) + " books — try searching a title from it, or request a book in the 'Book Request' section."
+      : " কাছাকাছি " + closestName + " category-তে " + num(cnt) + "টি বই আছে — search-এ নাম লিখে খুঁজুন, অথবা 'বইয়ের অনুরোধ' অংশে বইটা request করুন।";
   } else {
     msg += en
       ? " You can request it in the 'Book Request' section and we'll try to add it."
