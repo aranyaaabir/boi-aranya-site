@@ -235,7 +235,10 @@
   .rev-item .rev-date{color:var(--muted); font-size:.8rem;}
   .rev-item p.rev-txt{color:var(--muted); font-size:.93rem; margin:0; white-space:pre-wrap; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;}
   .rev-item p.rev-txt.open{display:block;}
-  .rev-more{background:none; border:none; color:var(--ink); font-size:.85rem; font-weight:600; text-decoration:underline; cursor:pointer; padding:5px 0 0;}
+  .rev-more{background:none; border:none; color:var(--ink); font-size:.85rem; font-weight:600; text-decoration:underline; cursor:pointer; padding:5px 0 0;}   
+    .rev-item.rev-extra{display:none;}   
+    .rev-item.rev-extra.show{display:block;}   
+    #revAllBtn{display:block; width:100%; margin-top:12px; padding:9px; background:none; border:1px solid var(--border); border-radius:10px; color:var(--ink); font-size:.92rem; cursor:pointer;}
   /* Review modal — same popup pattern as the book-request modal. */
   #revModal{position:fixed; inset:0; z-index:66; display:none; align-items:center; justify-content:center; background:rgba(16,24,15,.55); backdrop-filter:blur(3px); padding:18px;}
   #revModal.open{display:flex; animation:reqFade .22s ease;}
@@ -1306,34 +1309,57 @@
   function revEsc(s){
     return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
+    function wireRevOverflow(el){
+    if (el.getAttribute("data-wired")) return;
+    el.setAttribute("data-wired", "1");
+    if (el.scrollHeight > el.clientHeight + 2){
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "rev-more";
+      btn.textContent = t("আরও দেখুন", "See more");
+      btn.addEventListener("click", function(){
+        var open = el.classList.toggle("open");
+        btn.textContent = open ? t("কম দেখুন", "See less") : t("আরও দেখুন", "See more");
+      });
+      el.parentNode.appendChild(btn);
+    }
+  }
   function renderReviews(){
     var avgEl = document.getElementById("revAvg");
     var listEl = document.getElementById("revList");
     if (!avgEl || !listEl) return;
+    var oldBtn = document.getElementById("revAllBtn");
+    if (oldBtn) oldBtn.remove();
     if (!revData || !revData.count){
       avgEl.textContent = t("এখনো কোনো review আসেনি — প্রথম review-টা আপনিই দিন!", "No reviews yet — be the first to leave one!");
       listEl.innerHTML = "";
       return;
     }
     avgEl.textContent = revStarsTxt(Math.round(revData.avg)) + " " + revData.avg.toFixed(1) + " / 5 — " + t("মোট " + revData.count + "টা review", revData.count + " reviews in total");
+    var revs = revData.reviews.slice().sort(function(a, b){
+      var da = a.date || "", db = b.date || "";
+      return da < db ? 1 : (da > db ? -1 : 0);
+    });
     var html = "";
-    revData.reviews.forEach(function(r){
-      html += '<div class="rev-item"><div class="rev-head"><strong>' + revEsc(r.name) + '</strong> <span class="rev-stars-txt">' + revStarsTxt(r.rating) + '</span> <span class="rev-date">' + revEsc(r.date || "") + '</span></div><p class="rev-txt">' + revEsc(r.text) + "</p></div>";
+    revs.forEach(function(r, idx){
+      html += '<div class="rev-item' + (idx >= 2 ? " rev-extra" : "") + '"><div class="rev-head"><strong>' + revEsc(r.name) + '</strong> <span class="rev-stars-txt">' + revStarsTxt(r.rating) + '</span> <span class="rev-date">' + revEsc(r.date || "") + '</span></div><p class="rev-txt">' + revEsc(r.text) + "</p></div>";
     });
     listEl.innerHTML = html;
-    listEl.querySelectorAll(".rev-txt").forEach(function(el){
-      if (el.scrollHeight > el.clientHeight + 2){
-        var btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "rev-more";
-        btn.textContent = t("আরও দেখুন", "See more");
-        btn.addEventListener("click", function(){
-          var open = el.classList.toggle("open");
-          btn.textContent = open ? t("কম দেখুন", "See less") : t("আরও দেখুন", "See more");
-        });
-        el.parentNode.appendChild(btn);
-      }
-    });
+    listEl.querySelectorAll(".rev-item:not(.rev-extra) .rev-txt").forEach(wireRevOverflow);
+    if (revs.length > 2){
+      var allBtn = document.createElement("button");
+      allBtn.type = "button";
+      allBtn.id = "revAllBtn";
+      allBtn.textContent = t("আরও review দেখুন", "See more reviews");
+      allBtn.addEventListener("click", function(){
+        var extras = listEl.querySelectorAll(".rev-extra");
+        var show = extras.length && !extras[0].classList.contains("show");
+        extras.forEach(function(x){ x.classList.toggle("show", show); });
+        if (show) listEl.querySelectorAll(".rev-extra .rev-txt").forEach(wireRevOverflow);
+        allBtn.textContent = show ? t("কম দেখুন", "See less") : t("আরও review দেখুন", "See more reviews");
+      });
+      listEl.parentNode.insertBefore(allBtn, listEl.nextSibling);
+    }
   }
   function loadReviews(){
     fetch("/api/reviews").then(function(r){ return r.json(); }).then(function(j){
