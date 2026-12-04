@@ -227,11 +227,15 @@
   #reviewCard{max-width:720px; margin:26px auto 0; text-align:left;}
   #revOpen{margin:2px 0 8px;}
   .rev-avg{color:var(--ink); font-size:.98rem; margin-bottom:10px;}
-  .rev-item{border-top:1px solid var(--border); padding:10px 0;}
+    #revList{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+  @media (max-width:600px){ #revList{grid-template-columns:1fr;} }
+  .rev-item{border:1px solid var(--border); border-radius:12px; padding:12px 14px;}
   .rev-item .rev-head{color:var(--ink); font-size:.95rem; margin-bottom:2px;}
   .rev-item .rev-stars-txt{color:#f5a623;}
   .rev-item .rev-date{color:var(--muted); font-size:.8rem;}
-  .rev-item p{color:var(--muted); font-size:.93rem; margin:0; white-space:pre-wrap;}
+  .rev-item p.rev-txt{color:var(--muted); font-size:.93rem; margin:0; white-space:pre-wrap; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;}
+  .rev-item p.rev-txt.open{display:block;}
+  .rev-more{background:none; border:none; color:var(--ink); font-size:.85rem; font-weight:600; text-decoration:underline; cursor:pointer; padding:5px 0 0;}
   /* Review modal — same popup pattern as the book-request modal. */
   #revModal{position:fixed; inset:0; z-index:66; display:none; align-items:center; justify-content:center; background:rgba(16,24,15,.55); backdrop-filter:blur(3px); padding:18px;}
   #revModal.open{display:flex; animation:reqFade .22s ease;}
@@ -1314,9 +1318,22 @@
     avgEl.textContent = revStarsTxt(Math.round(revData.avg)) + " " + revData.avg.toFixed(1) + " / 5 — " + t("মোট " + revData.count + "টা review", revData.count + " reviews in total");
     var html = "";
     revData.reviews.forEach(function(r){
-      html += '<div class="rev-item"><div class="rev-head"><strong>' + revEsc(r.name) + '</strong> <span class="rev-stars-txt">' + revStarsTxt(r.rating) + '</span> <span class="rev-date">' + revEsc(r.date || "") + '</span></div><p>' + revEsc(r.text) + "</p></div>";
+      html += '<div class="rev-item"><div class="rev-head"><strong>' + revEsc(r.name) + '</strong> <span class="rev-stars-txt">' + revStarsTxt(r.rating) + '</span> <span class="rev-date">' + revEsc(r.date || "") + '</span></div><p class="rev-txt">' + revEsc(r.text) + "</p></div>";
     });
     listEl.innerHTML = html;
+    listEl.querySelectorAll(".rev-txt").forEach(function(el){
+      if (el.scrollHeight > el.clientHeight + 2){
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "rev-more";
+        btn.textContent = t("আরও দেখুন", "See more");
+        btn.addEventListener("click", function(){
+          var open = el.classList.toggle("open");
+          btn.textContent = open ? t("কম দেখুন", "See less") : t("আরও দেখুন", "See more");
+        });
+        el.parentNode.appendChild(btn);
+      }
+    });
   }
   function loadReviews(){
     fetch("/api/reviews").then(function(r){ return r.json(); }).then(function(j){
