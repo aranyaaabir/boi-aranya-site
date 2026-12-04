@@ -74,36 +74,47 @@ function isRelevant(candidate, message, book, totalResults) {
   return false;
 }
 
+async function tryCandidate(cand, message) {
+  try {
+    const r = await fetch(SITE_SEARCH + encodeURIComponent(cand) + "&nocount=1", {
+      headers: { "User-Agent": "Mozilla/5.0 BoiAranyaChat/1.0" },
+      signal: AbortSignal.timeout(6000)
+    });
+    if (!r.ok) return null;
+    const j = await r.json();
+    const results = (j && j.results) || [];
+    if (!results.length) return null;
+    const relevant = results.filter(function (b) { return isRelevant(cand, message, b, results.length); });
+    if (!relevant.length) return null;
+    const lines = relevant.slice(0, 3).map(function (b) {
+      const name = b.name || b.n || "";
+      const path = b.folder || b.path || b.p || "";
+      const read = b.read ? ("https://boi-aranya.pages.dev" + b.read) : "";
+      return "- " + name + (path ? " (" + path + ")" : "") + (read ? " — পড়ুন: " + read : "");
+    });
+    const top = relevant[0] || {};
+    return {
+      text: "সংগ্রহের তথ্য (এই প্রশ্নের সাথে মিলিয়ে আমাদের লাইব্রেরিতে পাওয়া বই):\n" + lines.join("\n"),
+      topName: top.name || "",
+      topRead: top.read ? ("https://boi-aranya.pages.dev" + top.read) : "",
+      results: relevant.slice(0, 3).map(function (b) {
+        return { name: b.name || "", read: b.read ? ("https://boi-aranya.pages.dev" + b.read) : "" };
+      })
+    };
+  } catch (e) { return null; }
+}
+
 async function searchContext(message) {
   const cands = searchCandidates(message);
-  for (let i = 0; i < cands.length; i++) {
-    try {
-      const r = await fetch(SITE_SEARCH + encodeURIComponent(cands[i]) + "&nocount=1", {
-        headers: { "User-Agent": "Mozilla/5.0 BoiAranyaChat/1.0" },
-        signal: AbortSignal.timeout(8000)
-      });
-      if (!r.ok) continue;
-      const j = await r.json();
-      const results = (j && j.results) || [];
-      if (!results.length) continue;
-      const relevant = results.filter(function (b) { return isRelevant(cands[i], message, b, results.length); });
-      if (!relevant.length) continue;
-      const lines = relevant.slice(0, 3).map(function (b) {
-        const name = b.name || b.n || "";
-        const path = b.folder || b.path || b.p || "";
-        const read = b.read ? ("https://boi-aranya.pages.dev" + b.read) : "";
-        return "- " + name + (path ? " (" + path + ")" : "") + (read ? " — পড়ুন: " + read : "");
-      });
-      const top = relevant[0] || {};
-      return {
-        text: "সংগ্রহের তথ্য (এই প্রশ্নের সাথে মিলিয়ে আমাদের লাইব্রেরিতে পাওয়া বই):\n" + lines.join("\n"),
-        topName: top.name || "",
-        topRead: top.read ? ("https://boi-aranya.pages.dev" + top.read) : "",
-        results: relevant.slice(0, 3).map(function (b) {
-          return { name: b.name || "", read: b.read ? ("https://boi-aranya.pages.dev" + b.read) : "" };
-        })
-      };
-    } catch (e) { /* try next candidate */ }
+  // Candidates run in parallel pairs: the common case (first or second
+  // candidate hits) now costs ONE search round-trip instead of two
+  // sequential ones, which was the bot's biggest delay.
+  for (let i = 0; i < cands.length; i += 2) {
+    const pair = cands.slice(i, i + 2);
+    const found = await Promise.all(pair.map(function (c) { return tryCandidate(c, message); }));
+    for (let k = 0; k < found.length; k++) {
+      if (found[k]) return found[k];
+    }
   }
   return { text: "", topName: "", topRead: "", results: [] };
 }
@@ -136,17 +147,24 @@ function composedAnswer(ctx, lang) {
 // shows — the model never invents numbers.
 const SITE_STATS = "https://boi-aranya.pages.dev/api/stats";
 
+// Stats are cached in the function instance for 10 minutes: the figures
+// barely change within a day, and re-fetching them from the backend on
+// every chat message was pure delay.
+let statsCache = { at: 0, data: null };
+
 async function fetchStats() {
+  if (statsCache.data && (Date.now() - statsCache.at) < 10 * 60 * 1000) return statsCache.data;
   try {
     const r = await fetch(SITE_STATS, {
       headers: { "User-Agent": "Mozilla/5.0 BoiAranyaChat/1.0" },
       signal: AbortSignal.timeout(6000)
     });
-    if (!r.ok) return null;
+    if (!r.ok) return statsCache.data;
     const j = await r.json();
-    if (!j || j.total == null) return null;
+    if (!j || j.total == null) return statsCache.data;
+    statsCache = { at: Date.now(), data: j };
     return j;
-  } catch (e) { return null; }
+  } catch (e) { return statsCache.data; }
 }
 
 function fmtNum(n, lang) {
@@ -292,7 +310,21 @@ export async function onRequestPost(context) {
   if (!message) return json({ reply: lang === "en" ? "Type something — I'll help you with books." : "কিছু লিখে পাঠান — বইয়ের ব্যাপারে সাহায্য করছি।" });
   const history = Array.isArray(body.history) ? body.history.slice(-6) : [];
 
-  const stats = await fetchStats(); if (stats && isStatsQuestion(message)) { return json({ reply: statsReply(message, stats, lang) }); } const faq = faqReply(message, lang); if (faq) return json({ reply: faq }); const ctx = await searchContext(message);
+  // Stats and the catalogue search now run CONCURRENTLY (they used to be
+  // sequential, so every reply paid both round-trips one after another).
+  const statsPromise = fetchStats();
+  // Counts questions are answered straight from the live stats.
+  if (isStatsQuestion(message)) {
+    const s = await statsPromise;
+    if (s) return json({ reply: statsReply(message, s, lang) });
+  }
+  // How-to questions get the fixed factual answers.
+  const faq = faqReply(message, lang);
+  if (faq) return json({ reply: faq });
+
+  const both = await Promise.all([statsPromise, searchContext(message)]);
+  const stats = both[0];
+  const ctx = both[1];
   // Catalogue hit: answer directly with the exact links, no model involved.
   const directHit = catalogueReply(ctx, lang);
   if (directHit) return json({ reply: directHit });
