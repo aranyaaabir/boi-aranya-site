@@ -141,7 +141,11 @@
   .all-head h3{color:var(--accent); font-size:1.15rem;}
   .all-back{background:var(--accent); color:#fff; border:none; border-radius:999px; padding:8px 16px; font:inherit; font-weight:600; cursor:pointer; flex-shrink:0;}
   #allStatus{color:var(--muted); text-align:center; margin:10px 0;}
-  .all-row{background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px 14px; margin-bottom:10px; display:flex; gap:12px;}   .all-row .cover{width:46px; height:64px; flex-shrink:0; overflow:hidden; border-radius:6px; border:1.5px solid var(--border); background:var(--accent-soft); display:flex; align-items:center; justify-content:center;}   .all-row .cover img{width:100%; height:100%; object-fit:cover; display:block;}   .all-row .cover .ph{font-size:1.15rem; line-height:1;}   .all-row .info{flex:1; min-width:0;}
+  .all-row{background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px 14px; margin-bottom:10px; display:flex; gap:12px;}
+  .all-row .cover{width:46px; height:64px; flex-shrink:0; overflow:hidden; border-radius:6px; border:1.5px solid var(--border); background:var(--accent-soft); display:flex; align-items:center; justify-content:center;}
+  .all-row .cover img{width:100%; height:100%; object-fit:cover; display:block;}
+  .all-row .cover .ph{font-size:1.15rem; line-height:1;}
+  .all-row .info{flex:1; min-width:0;}
   .all-row .name{font-weight:600; color:var(--ink);}
   .all-row .path{color:var(--muted); font-size:.85rem; margin-top:2px;}
   .fmt{display:inline-block; background:var(--accent-soft); color:var(--accent); border:1px solid var(--border); border-radius:6px; padding:0 6px; font-size:.72rem; font-weight:700; letter-spacing:.4px; margin-left:8px; vertical-align:1px;}
@@ -227,7 +231,7 @@
   #reviewCard{max-width:720px; margin:26px auto 0; text-align:left;}
   #revOpen{margin:2px 0 8px;}
   .rev-avg{color:var(--ink); font-size:.98rem; margin-bottom:10px;}
-    #revList{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+  #revList{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
   @media (max-width:600px){ #revList{grid-template-columns:1fr;} }
   .rev-item{border:1px solid var(--border); border-radius:12px; padding:12px 14px;}
   .rev-item .rev-head{color:var(--ink); font-size:.95rem; margin-bottom:2px;}
@@ -235,10 +239,10 @@
   .rev-item .rev-date{color:var(--muted); font-size:.8rem;}
   .rev-item p.rev-txt{color:var(--muted); font-size:.93rem; margin:0; white-space:pre-wrap; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;}
   .rev-item p.rev-txt.open{display:block;}
-  .rev-more{background:none; border:none; color:var(--ink); font-size:.85rem; font-weight:600; text-decoration:underline; cursor:pointer; padding:5px 0 0;}   
-    .rev-item.rev-extra{display:none;}   
-    .rev-item.rev-extra.show{display:block;}   
-    #revAllBtn{display:block; width:100%; margin-top:12px; padding:9px; background:none; border:1px solid var(--border); border-radius:10px; color:var(--ink); font-size:.92rem; cursor:pointer;}
+  .rev-more{background:none; border:none; color:var(--ink); font-size:.85rem; font-weight:600; text-decoration:underline; cursor:pointer; padding:5px 0 0;}
+  .rev-item.rev-extra{display:none;}
+  .rev-item.rev-extra.show{display:block;}
+  #revAllBtn{display:block; width:100%; margin-top:12px; padding:9px; background:none; border:1px solid var(--border); border-radius:10px; color:var(--ink); font-size:.92rem; cursor:pointer;}
   /* Review modal — same popup pattern as the book-request modal. */
   #revModal{position:fixed; inset:0; z-index:66; display:none; align-items:center; justify-content:center; background:rgba(16,24,15,.55); backdrop-filter:blur(3px); padding:18px;}
   #revModal.open{display:flex; animation:reqFade .22s ease;}
@@ -253,7 +257,6 @@
   #revForm textarea{min-height:74px; resize:vertical;}
   #rvSubmit{margin-top:16px; width:100%;}
   #rvStatus{margin-top:10px; font-size:.93rem; color:var(--accent); min-height:1.3em; text-align:center;}
-
   #contribForm{display:none; margin-top:6px; text-align:left;}
   #contribForm label{display:block; font-size:.9rem; color:var(--muted); margin:10px 0 4px;}
   #contribForm input[type="text"]{width:100%; padding:9px 10px; border:1px solid var(--border); border-radius:9px; font:inherit; background:var(--card); color:var(--ink);}
@@ -553,7 +556,7 @@
        এটা অরণ্য আবীরের ব্যক্তিগত বইয়ের সংগ্রহ। বছরের পর বছর ধরে জমানো বইগুলো এখানে ভাষা, দেশ, বিষয় আর লেখক অনুযায়ী সাজানো আছে। খুঁজে পাওয়া বই সরাসরি ডাউনলোড করা যায়। নতুন বই নিয়মিত যোগ হচ্ছে, তাই মাঝে মাঝে এসে ঘুরে যাবেন।</p>
   </section>
 
-    <section class="comm-card" id="reviewCard">
+  <section class="comm-card" id="reviewCard">
     <h3 data-bn="⭐ পাঠকের review" data-en="⭐ Reader reviews">⭐ পাঠকের review</h3>
     <p class="rev-avg" id="revAvg"></p>
     <button class="comm-btn" id="revOpen" type="button" data-bn="Review দিন" data-en="Write a review">Review দিন</button>
@@ -1120,12 +1123,27 @@
     var end = Math.min(allShown + ALL_PAGE, allBooks.length);
     for (var i = allShown; i < end; i++){
       var r = allBooks[i];
-      var row = document.createElement("div"); row.className = "all-row"; var coverBox = document.createElement("div"); coverBox.className = "cover"; var ph2 = document.createElement("span"); ph2.className = "ph"; ph2.textContent = "🌳"; if (r.cover){ var cimg = document.createElement("img"); cimg.src = r.cover; cimg.alt = ""; cimg.loading = "lazy"; cimg.onerror = function(){ cimg.replaceWith(ph2); }; coverBox.appendChild(cimg); } else { coverBox.appendChild(ph2); } row.appendChild(coverBox); var info = document.createElement("div"); info.className = "info";
+      var row = document.createElement("div"); row.className = "all-row";
+      var coverBox = document.createElement("div");
+      coverBox.className = "cover";
+      var ph2 = document.createElement("span");
+      ph2.className = "ph"; ph2.textContent = "🌳";
+      if (r.cover){
+        var cimg = document.createElement("img");
+        cimg.src = r.cover; cimg.alt = ""; cimg.loading = "lazy";
+        cimg.onerror = function(){ cimg.replaceWith(ph2); };
+        coverBox.appendChild(cimg);
+      } else {
+        coverBox.appendChild(ph2);
+      }
+      row.appendChild(coverBox);
+      var info = document.createElement("div"); info.className = "info";
       var nm = document.createElement("div"); nm.className = "name";
       nm.textContent = String(r.name || "").replace(/_/g, " ").replace(/[✪★]/g, "").replace(/\s+/g, " ").trim();
       var fb2 = fmtBadge(r.name); if (fb2) nm.appendChild(fb2);
       var pt = document.createElement("div"); pt.className = "path"; pt.textContent = r.folder || "";
-      info.appendChild(nm); info.appendChild(pt); row.appendChild(info);
+      info.appendChild(nm); info.appendChild(pt);
+      row.appendChild(info);
       if (r.dl){
         var actions = document.createElement("div"); actions.className = "actions";
         var rb = document.createElement("button"); rb.className = "read"; rb.textContent = t("পড়ুন", "Read");
@@ -1298,7 +1316,7 @@
     });
   });
 
-    // --- Reader reviews (rating + short opinion about the website) ---
+  // --- Reader reviews (rating + short opinion about the website) ---
   var revData = null;
   var revRating = 0;
   function revStarsTxt(n){
@@ -1309,7 +1327,7 @@
   function revEsc(s){
     return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
-    function wireRevOverflow(el){
+  function wireRevOverflow(el){
     if (el.getAttribute("data-wired")) return;
     el.setAttribute("data-wired", "1");
     if (el.scrollHeight > el.clientHeight + 2){
@@ -1678,5 +1696,6 @@
     (function loop() { step(); draw(); requestAnimationFrame(loop); })();
   })();
 </script>
+<!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "8c1dc04b94a74ad6952769a917bbfc42"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
