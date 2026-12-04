@@ -154,6 +154,42 @@ function facetById(id) {
   return null;
 }
 
+// Curated title/author patterns for genre-only facets. A genre has no folder
+// of its own, so the only honest way to surface genre books is to recognise
+// the well-known genre titles/authors actually present in the catalogue —
+// never random examples from the closest category (the old behaviour showed
+// "demons.pdf" and "3.10 am.pdf" as the face of "english fantasy" while the
+// real fantasy book, Martin's A Song of Ice & Fire, sat unshown).
+const GENRE_PATTERNS = {
+  fantasy: [/song of ice/i, /george r\.? ?r\.? ?martin/i, /tolkien/i, /hobbit/i, /lord of the rings/i, /rowling/i, /harry potter/i, /narnia/i, /eragon/i, /percy jackson/i, /tripathi/i, /meluha/i, /nagas/i, /vayuputras/i, /ready player one/i, /alice/i, /fantasy/i, /mistborn/i, /sanderson/i, /wheel of time/i],
+  horror: [/dracula/i, /frankenstein/i, /stephen king/i, /lovecraft/i, /horror/i],
+  romance: [/nicholas sparks/i, /the notebook/i, /pride and prejudice/i, /jane austen/i, /romance/i]
+};
+
+// Real books of a genre-only facet. When a language was asked, a FILED book
+// must sit in that tree; an unfiled book (no folder yet) still counts — it is
+// a real collection item. Duplicates (same title, other format) collapse.
+function genreHits(all, facetId, langFacet) {
+  const pats = GENRE_PATTERNS[facetId];
+  if (!pats || !all || !all.length) return [];
+  const seen = {};
+  const out = [];
+  for (let i = 0; i < all.length; i++) {
+    const b = all[i];
+    const name = String(b.name || "");
+    if (!pats.some(function (p) { return p.test(name); })) continue;
+    if (langFacet && b.folder) {
+      const tree = String(b.folder).split("/")[0];
+      if (tree !== langFacet.tree) continue;
+    }
+    const key = name.toLowerCase().replace(/\.(pdf|epub|mobi)$/i, "").trim();
+    if (seen[key]) continue;
+    seen[key] = 1;
+    out.push(b);
+  }
+  return out;
+}
+
 // Returns { lang, cat, rest } or null when the message carries no
 // language/category facet at all. `rest` = the remaining title/author words.
 function parseFacets(message) {
@@ -329,6 +365,19 @@ async function facetReply(message, lang, stats) {
         return (en ? "Yes, it's in the collection:" : "হ্যাঁ, সংগ্রহে আছে:") + "\n"
           + pickExamples(loose, 3).map(facetBookLine).join("\n");
       }
+    }
+  }
+
+  // Genre-only ask (fantasy, horror, romance): no folder exists, but the
+  // collection may still hold books OF that genre. Surface the real genre
+  // matches before falling back to the closest category.
+  if (f.cat && f.cat.genreOnly) {
+    const hits = genreHits(all, f.cat.id, f.lang);
+    if (hits.length) {
+      const head = en
+        ? "There's no separate " + label + " category, but the collection does have books of this kind — for example:"
+        : "আলাদা করে " + label + " category নেই, তবে এই ধরনের বই সংগ্রহে আছে — যেমন:";
+      return head + "\n" + pickExamples(hits, 3).map(facetBookLine).join("\n");
     }
   }
 
