@@ -36,7 +36,17 @@ function b64urlDecode(str) {
 
 export async function seal(id) {
   const key = await getKey();
-  const iv = crypto.getRandomValues(new Uint8Array(12));
+  // Deterministic IV derived from the key material + the id itself:
+  // the same book always seals to the SAME token, so tokens stored by
+  // visitors (shelf marks, shared links, reading positions) keep
+  // matching the catalogue across requests. A random IV here made
+  // every /api/all response carry fresh tokens and silently broke
+  // the shelf (bug found 2026-12-05). Forgery is still impossible:
+  // the GCM tag requires the key, and unseal() is unchanged (old
+  // random-IV tokens still decrypt fine).
+  const ivDigest = await crypto.subtle.digest("SHA-256",
+    new TextEncoder().encode(KEY_MATERIAL + "::iv::" + id));
+  const iv = new Uint8Array(ivDigest).slice(0, 12);
   const ct = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv }, key, new TextEncoder().encode(id));
   const ctBytes = new Uint8Array(ct);
