@@ -191,6 +191,15 @@
   #shelfStatus{color:var(--muted); text-align:center; margin:10px 0;}
   .shelf-group{color:var(--accent); font-size:1.05rem; margin:18px 0 10px;}
   .shelf-group:first-child{margin-top:2px;}
+  /* Author pages (লেখকের পাতা): same full-view pattern as shelf. */
+  main.author-mode > *:not(#authorView){display:none !important;}
+  #authorView{max-width:760px; margin:26px auto 0; text-align:left; display:none;}
+  main.author-mode #authorView{display:block;}
+  #authorStatus{color:var(--muted); text-align:center; margin:10px 0;}
+  .author-intro{color:var(--muted); margin:0 0 14px; line-height:1.6;}
+  .author-line{color:var(--muted); font-size:.86rem; margin-top:2px;}
+  .author-link{background:none; border:none; padding:0; font:inherit; color:var(--accent); cursor:pointer; text-align:left;}
+  .author-link:hover{text-decoration:underline;}
   #installBar{
     position:fixed; left:12px; right:12px; bottom:12px; z-index:40;
     background:var(--card); border:1px solid var(--border); border-radius:14px;
@@ -378,6 +387,71 @@
     .book .actions{flex:1 1 100%; margin-top:12px; display:flex; gap:8px;}
     .book .actions > *{flex:1; text-align:center;}
   }
+  /* Reader accounts: small sign-in control in the header + the
+     resume-reading notice inside the reader. Hidden until configured.
+     Signed in, only a small round avatar shows in the header; clicking
+     it opens the account menu (identity, bookshelf, continue reading). */
+  #acctBox{
+    position:absolute; top:18px; right:128px;
+    display:flex; align-items:center; gap:8px;
+  }
+  #acctBox[hidden]{display:none;}
+  .acct-btn{
+    border:1px solid var(--border); background:var(--card); color:var(--ink);
+    border-radius:999px; padding:6px 14px; cursor:pointer; font-size:.9rem; font-family:inherit;
+  }
+  .acct-btn:hover{border-color:var(--accent); color:var(--accent);}
+  #acctUser{position:relative; display:flex; align-items:center;}
+  #acctUser[hidden]{display:none;}
+  #acctAvatarBtn{
+    width:32px; height:32px; padding:0; border-radius:50%; cursor:pointer;
+    border:2px solid var(--border); background:var(--card); overflow:hidden;
+    display:flex; align-items:center; justify-content:center; flex:0 0 auto;
+    font-family:inherit;
+  }
+  #acctAvatarBtn:hover{border-color:var(--accent);}
+  #acctAvatar{width:100%; height:100%; border-radius:50%; object-fit:cover; display:none;}
+  #acctInitial{
+    width:100%; height:100%; border-radius:50%; display:none;
+    background:var(--accent); color:#fff; font-size:.95rem; font-weight:700;
+    align-items:center; justify-content:center; line-height:1;
+  }
+  #acctMenu{
+    position:absolute; top:calc(100% + 8px); right:0; z-index:60;
+    width:260px; max-width:calc(100vw - 20px);
+    background:var(--card); color:var(--ink);
+    border:1px solid var(--border); border-radius:14px;
+    box-shadow:0 12px 32px rgba(0,0,0,.22);
+    padding:8px; text-align:left;
+  }
+  #acctMenu[hidden]{display:none;}
+  .acct-menu-head{padding:8px 10px 10px; border-bottom:1px solid var(--border); margin-bottom:6px;}
+  #acctMenuName{font-weight:700; font-size:.98rem; overflow-wrap:anywhere;}
+  #acctMenuEmail{font-size:.85rem; color:var(--muted); overflow-wrap:anywhere;}
+  .acct-menu-item{
+    display:block; width:100%; text-align:left; background:none; border:none;
+    color:var(--ink); font-family:inherit; font-size:.94rem; cursor:pointer;
+    padding:9px 10px; border-radius:9px;
+  }
+  .acct-menu-item:hover{background:var(--bg);}
+  .acct-menu-sec{
+    font-size:.8rem; font-weight:700; color:var(--muted);
+    padding:10px 10px 4px; letter-spacing:.02em;
+  }
+  .acct-continue-item .ci-title{display:block; overflow-wrap:anywhere;}
+  .acct-continue-item .ci-page{display:block; font-size:.82rem; color:var(--muted);}
+  .acct-menu-empty{font-size:.88rem; color:var(--muted); padding:2px 10px 8px;}
+  #acctSignOut{border-top:1px solid var(--border); border-radius:0 0 9px 9px; margin-top:6px; padding-top:11px;}
+  @media (max-width:640px){
+    #acctBox{top:60px; right:26px;}
+  }
+  #readerPosNotice{
+    display:none; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap;
+    background:#243520; color:#eef3ea; padding:10px 16px; font-size:.95rem; text-align:center;
+  }
+  #readerPosNotice.show{display:flex;}
+  #readerPosNotice .rbtn{padding:6px 13px;}
+  #readerPosClose{background:transparent; border:none; color:#eef3ea; font-size:1.15rem; cursor:pointer; line-height:1; padding:2px 6px;}
   /* Night theme — flipped by the pull cord (and remembered). */
   :root[data-night="1"]{
     --bg:#10160f; --card:#1a231a; --ink:#e4edde; --muted:#9db098;
@@ -511,12 +585,33 @@
   gtag("js", new Date());
   gtag("config", "G-NETG4V8BWY");
 </script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
 <div id="cordWrap" aria-hidden="false"><canvas id="cordCanvas" width="72" height="212"></canvas><button id="cordKnob" type="button" aria-pressed="false" title="টান দিন — রাত/দিন বদলান"></button></div>
 <header>
   <a class="brand" href="./"><span data-bn="বই অরণ্য" data-en="Boi Aranya">বই অরণ্য</span><small data-bn="বইয়ের এক সবুজ বন" data-en="BOI ARANYA — A FOREST OF BOOKS">বইয়ের এক সবুজ বন</small></a>
   <button class="lang-toggle" id="langToggle" onclick="toggleLang()">English</button>
+  <div id="acctBox" hidden>
+    <button id="acctSignIn" class="acct-btn" type="button" data-bn="সাইন ইন" data-en="Sign in">সাইন ইন</button>
+    <span id="acctUser" hidden>
+      <button id="acctAvatarBtn" type="button" aria-haspopup="true" aria-expanded="false">
+        <img id="acctAvatar" alt="" referrerpolicy="no-referrer">
+        <span id="acctInitial"></span>
+      </button>
+      <div id="acctMenu" hidden role="menu">
+        <div class="acct-menu-head">
+          <div id="acctMenuName"></div>
+          <div id="acctMenuEmail"></div>
+        </div>
+        <button id="acctMenuShelf" class="acct-menu-item" type="button" data-bn="আমার বইয়ের তাক" data-en="My bookshelf">আমার বইয়ের তাক</button>
+        <div class="acct-menu-sec" data-bn="পড়া চালিয়ে যান" data-en="Continue reading">পড়া চালিয়ে যান</div>
+        <div id="acctMenuContinue"></div>
+        <button id="acctSignOut" class="acct-menu-item" type="button" data-bn="সাইন আউট" data-en="Sign out">সাইন আউট</button>
+      </div>
+    </span>
+    <div id="acctGsiHidden" style="display:none"></div>
+  </div>
 </header>
 
 <main>
@@ -658,6 +753,16 @@
     <div id="shelfList"></div>
   </section>
 
+  <section id="authorView">
+    <div class="all-head">
+      <h3><span id="authorName"></span> <span id="authorCount"></span></h3>
+      <button class="all-back" type="button" onclick="exitAuthor()"><span data-bn="← ফিরে যান" data-en="← Back">← ফিরে যান</span></button>
+    </div>
+    <p id="authorIntro" class="author-intro"></p>
+    <p id="authorStatus"></p>
+    <div id="authorList"></div>
+  </section>
+
   <p id="status"></p>
   <section id="results"></section>
 
@@ -688,9 +793,9 @@
 
   <section class="about">
     <h2 data-bn="এই অরণ্য সম্পর্কে" data-en="About this forest">এই অরণ্য সম্পর্কে</h2>
-    <p data-bn="এটা অরণ্য আবীরের ব্যক্তিগত বইয়ের সংগ্রহ। বছরের পর বছর ধরে জমানো বইগুলো এখানে ভাষা, দেশ, বিষয় আর লেখক অনুযায়ী সাজানো আছে। খুঁজে পাওয়া বই সরাসরি ডাউনলোড করা যায়। নতুন বই নিয়মিত যোগ হচ্ছে, তাই মাঝে মাঝে এসে ঘুরে যাবেন।"
-       data-en="This is Aranya Abir's personal book collection, gathered over the years and arranged here by language, country, category and author. Any book you find can be downloaded directly. New books are added regularly, so do drop by now and then.">
-       এটা অরণ্য আবীরের ব্যক্তিগত বইয়ের সংগ্রহ। বছরের পর বছর ধরে জমানো বইগুলো এখানে ভাষা, দেশ, বিষয় আর লেখক অনুযায়ী সাজানো আছে। খুঁজে পাওয়া বই সরাসরি ডাউনলোড করা যায়। নতুন বই নিয়মিত যোগ হচ্ছে, তাই মাঝে মাঝে এসে ঘুরে যাবেন।</p>
+    <p data-bn="এটা ক্রিয়েটরের ব্যক্তিগত বইয়ের অরণ্য। বছরের পর বছর ধরে জমানো বইগুলো এখানে ভাষা, দেশ, বিষয় আর লেখক অনুযায়ী সাজানো আছে। খুঁজে পাওয়া বই সরাসরি ডাউনলোড করা যায়। নতুন বই নিয়মিত যোগ হচ্ছে, তাই মাঝে মাঝে এসে ঘুরে যাবেন।"
+       data-en="This is the creator's personal book collection, gathered over the years and arranged here by language, country, category and author. Any book you find can be downloaded directly. New books are added regularly, so do drop by now and then.">
+       এটা ক্রিয়েটরের ব্যক্তিগত বইয়ের অরণ্য। বছরের পর বছর ধরে জমানো বইগুলো এখানে ভাষা, দেশ, বিষয় আর লেখক অনুযায়ী সাজানো আছে। খুঁজে পাওয়া বই সরাসরি ডাউনলোড করা যায়। নতুন বই নিয়মিত যোগ হচ্ছে, তাই মাঝে মাঝে এসে ঘুরে যাবেন।</p>
   </section>
 
   <section class="comm-card" id="reviewCard">
@@ -785,6 +890,11 @@
     <button id="readerNight" onclick="toggleNight()">🌙 রাতের মোড</button>
     <button id="readerClose" onclick="closeReader()">বন্ধ করুন</button>
   </div>
+  <div id="readerPosNotice">
+    <span id="readerPosText"></span>
+    <button class="rbtn" id="readerPosGo" type="button"></button>
+    <button id="readerPosClose" type="button" aria-label="Close">×</button>
+  </div>
   <div id="readerPages"><p id="readerMsg"></p></div>
 </div>
 
@@ -839,6 +949,7 @@
     if (typeof statsData !== "undefined" && statsData) renderStats();
     if (typeof allBooks !== "undefined" && allBooks) rebuildAllList();
     if (document.querySelector("main").classList.contains("shelf-mode")) renderShelf();
+    if (document.querySelector("main").classList.contains("author-mode")) renderAuthorPage();
   }
 
   function loadPopular(){
@@ -864,6 +975,7 @@
 
   function openReader(name, readUrl, opts){
     if (!readUrl) return;
+    baAcctReaderOpened(name, readUrl);
     track("read_book", { book_name: name });
     document.getElementById("readerTitle").textContent = name;
     document.getElementById("readerClose").textContent = t("বন্ধ করুন", "Close");
@@ -915,6 +1027,7 @@
           });
         }, { root: box, rootMargin: "600px 0px" });
         canvases.forEach(function(c){ pageObserver.observe(c); });
+        baAcctBookLoaded("pdf", doc.numPages);
       })
       .catch(function(){
         msg.textContent = t("বইটা এখানে খোলা যাচ্ছে না — ডাউনলোড করে পড়ুন।", "This book can't open here — please use Download.");
@@ -1020,7 +1133,7 @@
             return f.async("text").then(function (html) { return renderEpubSection(ctx.zip, path, html, box); });
           });
         });
-        return chain;
+        return chain.then(function(){ baAcctBookLoaded("epub", spinePaths.length); });
       })
       .catch(function () {
         box.textContent = t("বইটা এখানে খোলা যাচ্ছে না — ডাউনলোড করে পড়ুন।", "This book can't open here — please use Download.");
@@ -1062,6 +1175,7 @@
   }
 
   function closeReader(){
+    baAcctReaderClosed();
     document.getElementById("readerOverlay").classList.remove("open");
     document.body.style.overflow = "";
     if (pageObserver){ pageObserver.disconnect(); pageObserver = null; }
@@ -1104,6 +1218,7 @@
     return Number(n || 0).toLocaleString(lang === "en" ? "en-US" : "bn-BD");
   }
   function showBrowse(which){
+    document.querySelector("main").classList.remove("author-mode");
     ["Total", "Cat", "Writer"].forEach(function(k){
       var on = k.toLowerCase() === which;
       document.getElementById("panel" + k).classList.toggle("show", on);
@@ -1127,18 +1242,33 @@
     });
     var wl = document.getElementById("writerList");
     wl.innerHTML = "";
+    // The writer panel is the author list: junk entries (format words,
+    // title fragments) are dropped, Bengali/Latin spellings of one
+    // writer are merged with summed counts, the list is alphabetical,
+    // and a chip opens that writer's page instead of a plain search.
+    var mergedWriters = {};
     (statsData.writersList || []).forEach(function(w){
-      var b = document.createElement("button");
-      b.className = "chip";
-      b.type = "button";
-      b.textContent = w.name;
-      var c = document.createElement("span");
-      c.className = "cnt";
-      c.textContent = " · " + fmtNum(w.count);
-      b.appendChild(c);
-      b.addEventListener("click", function(){ chipSearch(w.name); });
-      wl.appendChild(b);
+      if (!w || !w.name) return;
+      if (JUNK_WRITERS.indexOf(w.name) !== -1) return;
+      if (/\s[-–]\s/.test(w.name)) return;
+      var key = authorKey(w.name);
+      if (!mergedWriters[key]) mergedWriters[key] = { name: authorDisplayName(w.name), count: 0 };
+      mergedWriters[key].count += w.count || 0;
     });
+    Object.keys(mergedWriters).map(function(k){ return mergedWriters[k]; })
+      .sort(function(a, b){ return a.name.localeCompare(b.name, "bn"); })
+      .forEach(function(w){
+        var b = document.createElement("button");
+        b.className = "chip";
+        b.type = "button";
+        b.textContent = w.name;
+        var c = document.createElement("span");
+        c.className = "cnt";
+        c.textContent = " · " + fmtNum(w.count);
+        b.appendChild(c);
+        b.addEventListener("click", function(){ showAuthorPage(w.name); });
+        wl.appendChild(b);
+      });
   }
   fetch("/api/stats?h=" + Math.floor(Date.now() / 1800000)).then(function(r){ return r.json(); }).then(function(j){
     if (j && j.total != null){ statsData = j; renderStats(); }
@@ -1203,6 +1333,7 @@
         var pt = document.createElement("div");
         pt.className = "path"; pt.textContent = r.folder || "";
         left.appendChild(nm); left.appendChild(pt);
+        appendAuthorLine(left, r);
         div.appendChild(left);
         appendCardTools(left, r);
         if (r.dl){
@@ -1288,6 +1419,7 @@
   function showAllBooks(){
     document.querySelector("main").classList.add("all-mode");
     document.querySelector("main").classList.remove("shelf-mode");
+    document.querySelector("main").classList.remove("author-mode");
     window.scrollTo(0, 0);
     track("view_all_books", {});
     if (allBooks) { if (allRenderedLang !== curLang) rebuildAllList(); return; }
@@ -1328,6 +1460,7 @@
       var fb2 = fmtBadge(r.name); if (fb2) nm.appendChild(fb2);
       var pt = document.createElement("div"); pt.className = "path"; pt.textContent = r.folder || "";
       info.appendChild(nm); info.appendChild(pt);
+      appendAuthorLine(info, r);
       row.appendChild(info);
       if (r.dl){
         var actions = document.createElement("div"); actions.className = "actions";
@@ -1444,6 +1577,7 @@
     if (m[token] === val) delete m[token];
     else m[token] = val;
     shelfSave(m);
+    baAcctShelfChanged();
     paintShelfMarks(token);
     if (document.querySelector("main").classList.contains("shelf-mode")) renderShelf();
   }
@@ -1504,13 +1638,22 @@
     function present(rec){
       if (rec && (rec.read || rec.dl)) openReader(rec.name, rec.read || rec.dl);
     }
+    function presentOrResolve(rec){
+      if (rec){ present(rec); return; }
+      // Tokens issued before deterministic sealing no longer match the
+      // catalogue; /api/resolve maps any still-valid token to its book.
+      fetch("/api/resolve?t=" + encodeURIComponent(token))
+        .then(function(res){ return res.json(); })
+        .then(function(d){ if (d && d.ok && d.result) present(d.result); })
+        .catch(function(){});
+    }
     if (typeof allBooks !== "undefined" && allBooks && allBooks.length){
-      present(findIn(allBooks));
+      presentOrResolve(findIn(allBooks));
       return;
     }
     fetch("/api/all").then(function(res){ return res.json(); }).then(function(d){
-      present(findIn((d && d.results) || []));
-    }).catch(function(){});
+      presentOrResolve(findIn((d && d.results) || []));
+    }).catch(function(){ presentOrResolve(null); });
   }
 
   // --- My Shelf view (mirrors the All-books view pattern) ---
@@ -1518,6 +1661,7 @@
   function showShelf(){
     var main = document.querySelector("main");
     main.classList.remove("all-mode");
+    main.classList.remove("author-mode");
     main.classList.add("shelf-mode");
     ["Total", "Cat", "Writer", "All"].forEach(function(k){
       var b = document.getElementById("tab" + k);
@@ -1537,7 +1681,7 @@
     });
     window.scrollTo(0, 0);
   }
-  function buildShelfRow(r){
+  function buildShelfRow(r, opts){
     var row = document.createElement("div"); row.className = "all-row";
     var coverBox = document.createElement("div");
     coverBox.className = "cover";
@@ -1558,6 +1702,7 @@
     var fb = fmtBadge(r.name); if (fb) nm.appendChild(fb);
     var pt = document.createElement("div"); pt.className = "path"; pt.textContent = r.folder || "";
     info.appendChild(nm); info.appendChild(pt);
+    appendAuthorLine(info, r, opts && opts.hideAuthor);
     if (r.dl){
       var actions = document.createElement("div"); actions.className = "actions";
       var rb = document.createElement("button"); rb.className = "read"; rb.textContent = t("পড়ুন", "Read");
@@ -1573,6 +1718,13 @@
     row.appendChild(info);
     return row;
   }
+  // Stored tokens can predate deterministic sealing: a mark whose token
+  // no longer matches any catalogue record is healed through
+  // /api/resolve, which maps any still-valid token to the book's record
+  // carrying its CURRENT token; the mark is then re-keyed in storage so
+  // it never needs healing again. Unresolvable marks stay in storage
+  // untouched (the book may only be temporarily unindexed).
+  var shelfHealSeq = 0;
   function renderShelf(){
     var marks = shelfLoad();
     var tokens = Object.keys(marks);
@@ -1605,21 +1757,245 @@
         group.forEach(function(tk){ listEl.appendChild(buildShelfRow(byToken[tk])); });
       });
       stEl.textContent = any ? "" : t("আপনার তাকে এখনো কোনো বই নেই", "Your shelf is empty");
+      return any;
     }
-    if (shelfCache){ draw(shelfCache); return; }
+    function drawAndHeal(records){
+      var rendered = draw(records);
+      var known = {};
+      (records || []).forEach(function(r){
+        var tk = bookToken(r);
+        if (tk) known[tk] = true;
+      });
+      var missing = tokens.filter(function(tk){ return !known[tk]; });
+      if (!missing.length) return;
+      if (!rendered) stEl.textContent = t("তাকের বই আসছে…", "Loading your shelf…");
+      var seq = ++shelfHealSeq;
+      Promise.all(missing.map(function(oldTk){
+        return fetch("/api/resolve?t=" + encodeURIComponent(oldTk))
+          .then(function(r){ return r.json(); })
+          .then(function(d){ return (d && d.ok && d.result) ? { oldTk: oldTk, rec: d.result } : null; })
+          .catch(function(){ return null; });
+      })).then(function(found){
+        if (seq !== shelfHealSeq) return; // a newer render superseded this pass
+        var healed = [];
+        found.forEach(function(f){
+          if (!f) return;
+          healed.push(f.rec);
+          var newTk = bookToken(f.rec);
+          if (newTk && newTk !== f.oldTk && marks[f.oldTk]){
+            if (!marks[newTk]) marks[newTk] = marks[f.oldTk];
+            delete marks[f.oldTk];
+          }
+        });
+        if (healed.length){
+          shelfSave(marks);
+          tokens = Object.keys(marks);
+          cntEl.textContent = tokens.length ? "(" + fmtNum(tokens.length) + ")" : "";
+        }
+        draw((records || []).concat(healed));
+      });
+    }
+    if (shelfCache){ drawAndHeal(shelfCache); return; }
     if (typeof allBooks !== "undefined" && allBooks && allBooks.length){
       shelfCache = allBooks;
-      draw(shelfCache);
+      drawAndHeal(shelfCache);
       return;
     }
     stEl.textContent = t("তাকের বই আসছে…", "Loading your shelf…");
     fetch("/api/all").then(function(r){ return r.json(); }).then(function(d){
       shelfCache = (d && d.results) || [];
-      draw(shelfCache);
+      drawAndHeal(shelfCache);
     }).catch(function(){
       stEl.textContent = t("তাক লোড করা যায়নি — আবার চেষ্টা করুন।", "Could not load your shelf — please try again.");
     });
   }
+  // --- Author pages (লেখকের পাতা) ---
+  // A book's author is read from its own file name ("Title - Author
+  // (Year)") first, falling back to the writer folder in its path.
+  // The same writer written in Bengali and in Latin (হুমায়ূন আহমেদ /
+  // Humayun Ahmed) is one author: the pairs below merge them, and the
+  // Bengali spelling is shown. Nothing biographical is ever invented —
+  // the intro line only counts the author's books and top categories.
+  var AUTHOR_PAIRS = [
+    ["হুমায়ূন আহমেদ", "Humayun Ahmed"],
+    ["রবীন্দ্রনাথ ঠাকুর", "Rabindranath Tagore"],
+    ["সুনীল গঙ্গোপাধ্যায়", "Sunil Gangopadhyay"],
+    ["শীর্ষেন্দু মুখোপাধ্যায়", "Shirshendu Mukhopadhyay"],
+    ["শরদিন্দু বন্দ্যোপাধ্যায়", "Sharodindu Bandopadhyay"],
+    ["শরৎচন্দ্র চট্টোপাধ্যায়", "Sarat Chandra Chattopadhyay"],
+    ["কাজী নজরুল ইসলাম", "Kazi Nazrul Islam"],
+    ["কার্ল মার্ক্স", "Karl Marx"],
+    ["হেমেন্দ্রকুমার রায়", "Hemendra Kumar Roy"],
+    ["সঞ্জীব চট্টোপাধ্যায়", "Sanjib Chattopadhyay"],
+    ["জীবনানন্দ দাশ", "Jibanananda Das"],
+    ["সমরেশ মজুমদার", "Samaresh Majumdar"],
+    ["নারায়ণ গঙ্গোপাধ্যায়", "Narayan Gangopadhyay"],
+    ["ইন্দ্রনীল সান্যাল", "Indranil Sanyal"],
+    ["তারাশঙ্কর বন্দ্যোপাধ্যায়", "Tarashankar Bandyopadhyay"],
+    ["রাহুল সাংকৃত্যায়ন", "Rahul Sankrityayan"],
+    ["প্রবীর ঘোষ", "Probir Ghosh"],
+    ["হুমায়ুন আজাদ", "Humayun Azad"],
+    ["জর্জ অরওয়েল", "George Orwell"],
+    ["বার্ট্রান্ড রাসেল", "Bertrand Russell"],
+    ["সায়ক আমান", "Sayak Aman"]
+  ];
+  // Folder segments that are never a writer: categories, formats, etc.
+  var NON_WRITER = ["উপন্যাস","ছোটগল্প","কবিতা","গোয়েন্দা","গোয়েন্দা ও থ্রিলার","শিশু ও কিশোর","জীবনী","প্রবন্ধ ও নন-ফিকশন","নন-ফিকশন","আত্মউন্নয়ন","ইতিহাস","ধর্ম","Islamic","Novel","Short Story","Poetry","Mystery & Thriller","Children & Young Adult","Biography","Non-fiction","Self-development","History","Religion","IELTS","BCS","EPUB","Others","সংকলন","সিরিজ","কাগজপত্র"];
+  // Writer-list entries from /api/stats that are not people at all.
+  var JUNK_WRITERS = ["EPUB","হিন্দুধর্ম","ভৌতিক","প্রাচীন কবি","জুলাই ২৪ বিপ্লবের শহীদ স্মারক"];
+  function normName(s){
+    return String(s || "").replace(/\./g, "").replace(/\s+/g, " ").trim().toLowerCase();
+  }
+  var AUTHOR_ALIASES = {}, AUTHOR_DISPLAY = {};
+  AUTHOR_PAIRS.forEach(function(p){
+    var key = normName(p[0]);
+    AUTHOR_ALIASES[key] = key;
+    AUTHOR_ALIASES[normName(p[1])] = key;
+    AUTHOR_DISPLAY[key] = p[0];
+  });
+  function authorKey(name){
+    var k = normName(name);
+    if (!k) return "";
+    return AUTHOR_ALIASES[k] || k;
+  }
+  function authorDisplayName(name){
+    var k = authorKey(name);
+    return AUTHOR_DISPLAY[k] || String(name || "").trim();
+  }
+  function parseFileAuthor(name){
+    var n = String(name || "").replace(/\.[a-zA-Z0-9]+$/, "").replace(/_/g, " ");
+    var m = /^.*\s[-–]\s(.+)$/.exec(n);
+    if (!m) return "";
+    var a = m[1].replace(/\(\d{4}\)\s*$/, "").replace(/\s+boimate\s+com\s*$/i, "").trim();
+    if (!a || a.length > 60 || NON_WRITER.indexOf(a) !== -1) return "";
+    return a;
+  }
+  function folderWriter(folder){
+    if (!folder) return "";
+    var segs = String(folder).split("/");
+    var cand = "";
+    if (segs.length >= 4) cand = segs[3];
+    else if (segs.length === 3) cand = segs[2];
+    else return "";
+    cand = (cand || "").trim();
+    if (!cand || NON_WRITER.indexOf(cand) !== -1) return "";
+    var m = /^.*\s[-–]\s(.+)$/.exec(cand); // a book folder, e.g. "রবীন্দ্র রচনাবলী - রবীন্দ্রনাথ ঠাকুর"
+    if (m) return m[1].replace(/\(\d{4}\)\s*$/, "").trim();
+    return cand;
+  }
+  function authorOf(r){
+    if (!r) return "";
+    return parseFileAuthor(r.name) || folderWriter(r.folder);
+  }
+  function appendAuthorLine(infoEl, r, hideAuthor){
+    if (hideAuthor) return;
+    var a = authorOf(r);
+    if (!a) return;
+    var line = document.createElement("div");
+    line.className = "author-line";
+    line.appendChild(document.createTextNode(t("লেখক: ", "Author: ")));
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "author-link";
+    b.textContent = authorDisplayName(a);
+    b.addEventListener("click", function(){ showAuthorPage(a); });
+    line.appendChild(b);
+    infoEl.appendChild(line);
+  }
+  function categoryOf(r){
+    if (!r || !r.folder) return "";
+    var segs = String(r.folder).split("/");
+    if (segs.length < 4) return "";
+    var c = (segs[2] || "").trim();
+    return NON_WRITER.indexOf(c) !== -1 ? c : "";
+  }
+  function authorIntro(books){
+    if (!books.length) return "";
+    var cats = {};
+    books.forEach(function(r){
+      var c = categoryOf(r);
+      if (c) cats[c] = (cats[c] || 0) + 1;
+    });
+    var top = Object.keys(cats).sort(function(a, b){ return cats[b] - cats[a]; }).slice(0, 3);
+    var n = fmtNum(books.length);
+    if (curLang === "bn"){
+      var s = "বই অরণ্যে " + currentAuthorName + "-এর " + n + "টি বই আছে";
+      if (top.length) s += "। প্রধান বিষয়: " + top.join(", ");
+      return s + "।";
+    }
+    var s2 = currentAuthorName + " has " + n + " books in Boi Aranya";
+    if (top.length) s2 += " — mostly " + top.join(", ");
+    return s2 + ".";
+  }
+  var authorCache = null, currentAuthorKey = "", currentAuthorName = "";
+  function showAuthorPage(name){
+    var key = authorKey(name);
+    currentAuthorKey = key;
+    currentAuthorName = authorDisplayName(name);
+    // The category browser lives in its own IIFE outside <main>, so close
+    // its overlay directly (its cbClose is not reachable from here).
+    var ov = document.getElementById("catBrowseOverlay");
+    if (ov && ov.classList.contains("open")){
+      ov.classList.remove("open");
+      ov.setAttribute("aria-hidden", "true");
+    }
+    var main = document.querySelector("main");
+    main.classList.remove("all-mode");
+    main.classList.remove("shelf-mode");
+    main.classList.add("author-mode");
+    ["Total", "Cat", "Writer", "All", "Shelf"].forEach(function(k){
+      var b = document.getElementById("tab" + k);
+      if (b) b.classList.remove("active");
+    });
+    window.scrollTo(0, 0);
+    track("view_author", { author_name: currentAuthorName });
+    renderAuthorPage();
+  }
+  function exitAuthor(){
+    document.querySelector("main").classList.remove("author-mode");
+    ["Total", "Cat", "Writer"].forEach(function(k){
+      document.getElementById("tab" + k).classList.toggle("active",
+        document.getElementById("panel" + k).classList.contains("show"));
+    });
+    window.scrollTo(0, 0);
+  }
+  function renderAuthorPage(){
+    var listEl = document.getElementById("authorList");
+    var stEl = document.getElementById("authorStatus");
+    var nameEl = document.getElementById("authorName");
+    var cntEl = document.getElementById("authorCount");
+    var introEl = document.getElementById("authorIntro");
+    if (!listEl || !stEl) return;
+    nameEl.textContent = currentAuthorName;
+    function draw(records){
+      var books = currentAuthorKey ? (records || []).filter(function(r){
+        return authorKey(authorOf(r)) === currentAuthorKey;
+      }) : [];
+      books.sort(function(a, b){ return String(a.name || "").localeCompare(String(b.name || ""), "bn"); });
+      cntEl.textContent = books.length ? "(" + fmtNum(books.length) + ")" : "";
+      introEl.textContent = authorIntro(books);
+      listEl.innerHTML = "";
+      if (!books.length){
+        stEl.textContent = t("এই লেখকের কোনো বই পাওয়া যায়নি।", "No books by this author were found.");
+        return;
+      }
+      stEl.textContent = "";
+      books.forEach(function(r){ listEl.appendChild(buildShelfRow(r, { hideAuthor: true })); });
+    }
+    if (authorCache){ draw(authorCache); return; }
+    if (typeof allBooks !== "undefined" && allBooks && allBooks.length){
+      authorCache = allBooks;
+      draw(authorCache);
+      return;
+    }
+    stEl.textContent = t("লেখকের বই আসছে…", "Loading the author's books…");
+    fetch("/api/all").then(function(r){ return r.json(); }).then(function(d){
+      authorCache = (d && d.results) || [];
+      draw(authorCache);
+    }).catch(function(){
+      stEl.textContent = t("লেখকের বই আনতে সমস্যা হয়েছে — একটু পরে আবার চেষ্টা করুন।", "Could not load the author's books — please try again shortly.");
+    });
+  }
+
   openSharedBook();
 
   // --- Request & contribute ---
@@ -2140,6 +2516,404 @@
     }
     (function loop() { step(); draw(); requestAnimationFrame(loop); })();
   })();
+
+  // --- Reader accounts: Google sign-in, cross-device shelf + position ---
+  // OFF until the two placeholders below are replaced with real values at
+  // deploy time (the accounts web-app URL from accounts-backend.gs and the
+  // Google OAuth client id). While unfilled: no button, no calls, no errors,
+  // and signed-out behaviour is exactly the site as it was before.
+  var BOI_ACCOUNTS_ENDPOINT = "PASTE_ACCOUNTS_WEBAPP_URL";
+  var BOI_OAUTH_CLIENT_ID = "PASTE_OAUTH_CLIENT_ID";
+  var BA_POS_KEY = "boiAranyaPositions";
+
+  // State is created lazily: openSharedBook() can call openReader() (and
+  // therefore the baAcct hooks) before this block has run.
+  var baAcct = null;
+  function baAcctState(){
+    if (!baAcct){
+      baAcct = {
+        user: null, idToken: "", positions: baAcctPositionsLoad(),
+        session: null, page: 0, observer: null,
+        saveTimer: null, shelfTimer: null, noticeTarget: 0, gsiReady: false
+      };
+    }
+    return baAcct;
+  }
+  function baAcctConfigured(){
+    return !!BOI_ACCOUNTS_ENDPOINT && BOI_ACCOUNTS_ENDPOINT.indexOf("PASTE_") !== 0
+        && !!BOI_OAUTH_CLIENT_ID && BOI_OAUTH_CLIENT_ID.indexOf("PASTE_") !== 0;
+  }
+  function baAcctPositionsLoad(){
+    try {
+      var m = JSON.parse(localStorage.getItem(BA_POS_KEY) || "{}");
+      return (m && typeof m === "object") ? m : {};
+    } catch(e){ return {}; }
+  }
+  function baAcctPositionsSave(){
+    try { localStorage.setItem(BA_POS_KEY, JSON.stringify(baAcctState().positions)); } catch(e){}
+  }
+  function baAcctTokenFromUrl(url){
+    var m = /[?&]t=([^&]+)/.exec(url || "");
+    if (!m) return "";
+    try { return decodeURIComponent(m[1]); } catch(e){ return m[1]; }
+  }
+  function baAcctApi(payload){
+    payload.idToken = baAcctState().idToken;
+    return fetch(BOI_ACCOUNTS_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    }).then(function(r){ return r.json(); });
+  }
+
+  // --- Sign-in UI (Google Identity Services) ---
+  function baAcctInit(){
+    if (!baAcctConfigured()) return; // placeholders unfilled: feature off
+    var box = document.getElementById("acctBox");
+    if (!box) return;
+    document.getElementById("acctSignIn").addEventListener("click", baAcctSignInClick);
+    document.getElementById("acctSignOut").addEventListener("click", function(){
+      baAcctCloseMenu();
+      baAcctSignOut();
+    });
+    document.getElementById("acctAvatarBtn").addEventListener("click", function(){
+      baAcctToggleMenu();
+    });
+    document.getElementById("acctMenuShelf").addEventListener("click", function(){
+      baAcctCloseMenu();
+      showShelf();
+    });
+    // The menu closes on any click outside the header account box, and
+    // on Escape. Clicks inside the box are left to the items themselves.
+    document.addEventListener("click", function(ev){
+      var menu = document.getElementById("acctMenu");
+      if (!menu || menu.hidden) return;
+      if (box.contains(ev.target)) return;
+      baAcctCloseMenu();
+    });
+    document.addEventListener("keydown", function(ev){
+      if (ev.key === "Escape") baAcctCloseMenu();
+    });
+    document.getElementById("readerPosGo").addEventListener("click", baAcctJumpToSaved);
+    document.getElementById("readerPosClose").addEventListener("click", baAcctHideNotice);
+    var tries = 0;
+    (function waitGsi(){
+      if (window.google && google.accounts && google.accounts.id){
+        try {
+          google.accounts.id.initialize({ client_id: BOI_OAUTH_CLIENT_ID, callback: baAcctOnCredential });
+          google.accounts.id.renderButton(document.getElementById("acctGsiHidden"),
+            { type: "standard", theme: "outline", size: "medium", text: "signin" });
+          baAcctState().gsiReady = true;
+          box.hidden = false; // reveal only once sign-in can actually work
+        } catch(e){}
+        return;
+      }
+      if (++tries < 40) setTimeout(waitGsi, 250);
+    })();
+  }
+  function baAcctSignInClick(){
+    if (!baAcctState().gsiReady) return;
+    // Our visible button is bilingual (t()/data-bn); the real GSI button
+    // sits hidden next to it and receives the click.
+    var hidden = document.getElementById("acctGsiHidden");
+    var btn = hidden && hidden.querySelector("div[role=button]");
+    if (btn){ btn.click(); return; }
+    try { google.accounts.id.prompt(); } catch(e){}
+  }
+  function baAcctDecodeJwt(tok){
+    try {
+      var part = String(tok).split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+      while (part.length % 4) part += "=";
+      return JSON.parse(decodeURIComponent(escape(window.atob(part))));
+    } catch(e){ return {}; }
+  }
+  function baAcctOnCredential(resp){
+    if (!resp || !resp.credential) return;
+    var st = baAcctState();
+    st.idToken = resp.credential;
+    var p = baAcctDecodeJwt(resp.credential);
+    st.user = {
+      email: p.email || "",
+      name: p.name || "",
+      given: p.given_name || "",
+      picture: p.picture || ""
+    };
+    baAcctPaintUser();
+    baAcctSyncFromServer();
+  }
+  function baAcctPaintUser(){
+    var st = baAcctState();
+    var signInBtn = document.getElementById("acctSignIn");
+    var userBox = document.getElementById("acctUser");
+    if (!signInBtn || !userBox) return;
+    if (!st.user){
+      baAcctCloseMenu();
+      signInBtn.hidden = false;
+      userBox.hidden = true;
+      return;
+    }
+    signInBtn.hidden = true;
+    userBox.hidden = false;
+    // Signed in, the header shows ONLY the round avatar; the name and
+    // email live in the menu it opens.
+    var first = st.user.given || String(st.user.name || "?").split(" ")[0] || "?";
+    document.getElementById("acctMenuName").textContent = st.user.name || first;
+    document.getElementById("acctMenuEmail").textContent = st.user.email || "";
+    var img = document.getElementById("acctAvatar");
+    var ini = document.getElementById("acctInitial");
+    if (st.user.picture){
+      img.src = st.user.picture; img.style.display = "block"; ini.style.display = "none";
+    } else {
+      img.style.display = "none";
+      ini.textContent = first.charAt(0).toUpperCase();
+      ini.style.display = "flex";
+    }
+  }
+
+  // --- Account menu (opened from the header avatar) ---
+  function baAcctToggleMenu(force){
+    var menu = document.getElementById("acctMenu");
+    var btn = document.getElementById("acctAvatarBtn");
+    if (!menu || !btn) return;
+    var open = (typeof force === "boolean") ? force : menu.hidden;
+    if (open) baAcctRenderContinue(); // fresh list (and language) per open
+    menu.hidden = !open;
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  function baAcctCloseMenu(){
+    var menu = document.getElementById("acctMenu");
+    var btn = document.getElementById("acctAvatarBtn");
+    if (menu) menu.hidden = true;
+    if (btn) btn.setAttribute("aria-expanded", "false");
+  }
+  function baAcctRenderContinue(){
+    var wrap = document.getElementById("acctMenuContinue");
+    if (!wrap) return;
+    wrap.innerHTML = "";
+    var st = baAcctState();
+    var rows = Object.keys(st.positions || {}).map(function(token){
+      return { token: token, pos: st.positions[token] || {} };
+    }).filter(function(r){ return r.pos.page && r.pos.page > 0; });
+    // Most recently read first; position stamps are ISO strings, which
+    // sort chronologically as plain text.
+    rows.sort(function(a, b){
+      return String(b.pos.updated || "").localeCompare(String(a.pos.updated || ""));
+    });
+    rows = rows.slice(0, 5);
+    if (!rows.length){
+      var empty = document.createElement("div");
+      empty.className = "acct-menu-empty";
+      empty.textContent = t("এখনো কিছু শুরু করেননি", "Nothing started yet");
+      wrap.appendChild(empty);
+      return;
+    }
+    rows.forEach(function(r){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "acct-menu-item acct-continue-item";
+      var title = document.createElement("span");
+      title.className = "ci-title";
+      title.textContent = String(r.pos.title || "").replace(/_/g, " ")
+        .replace(/[✪★]/g, "").replace(/\s+/g, " ").trim()
+        || t("নামহীন বই", "Untitled book");
+      var page = document.createElement("span");
+      page.className = "ci-page";
+      page.textContent = t("পৃষ্ঠা ", "Page ") + r.pos.page
+        + (r.pos.pages ? " / " + r.pos.pages : "");
+      b.appendChild(title);
+      b.appendChild(page);
+      b.addEventListener("click", function(){ baAcctOpenPosition(r.token); });
+      wrap.appendChild(b);
+    });
+  }
+  function baAcctOpenPosition(token){
+    baAcctCloseMenu();
+    if (!token) return;
+    // Go through the ?book= share-link path exactly: point the URL at
+    // the book, then let openSharedBook() find it and open the reader —
+    // which is also what makes the saved-position restore notice appear.
+    try {
+      window.history.replaceState(null, "",
+        "?book=" + encodeURIComponent(token));
+    } catch(e){}
+    openSharedBook();
+  }
+  function baAcctSignOut(){
+    var st = baAcctState();
+    st.user = null;
+    st.idToken = "";
+    try {
+      if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
+    } catch(e){}
+    baAcctPaintUser();
+    // Local shelf + positions stay exactly as they are locally.
+  }
+
+  // --- Sync: getState on sign-in; shelf merge; position cache ---
+  function baAcctSyncFromServer(){
+    baAcctApi({ action: "getState" }).then(function(j){
+      if (!j || !j.ok || !j.data) return;
+      var st = baAcctState();
+      // Positions: the server copy becomes the cache (memory + localStorage).
+      st.positions = (j.data.positions && typeof j.data.positions === "object") ? j.data.positions : {};
+      baAcctPositionsSave();
+      // Shelf: UNION of server + local. Shelf entries carry no timestamps,
+      // so on a conflicting token the LOCAL mark wins. The merged shelf is
+      // applied locally, then pushed back so account and device converge.
+      var serverShelf = (j.data.shelf && typeof j.data.shelf === "object") ? j.data.shelf : {};
+      var local = shelfLoad();
+      var merged = {};
+      Object.keys(serverShelf).forEach(function(k){ merged[k] = serverShelf[k]; });
+      Object.keys(local).forEach(function(k){ merged[k] = local[k]; });
+      shelfSave(merged);
+      Object.keys(merged).forEach(function(k){ paintShelfMarks(k); });
+      if (document.querySelector("main").classList.contains("shelf-mode")) renderShelf();
+      baAcctPushShelf();
+    }).catch(function(){});
+  }
+  function baAcctPushShelf(){
+    var st = baAcctState();
+    if (!st.user) return;
+    if (st.shelfTimer) clearTimeout(st.shelfTimer);
+    st.shelfTimer = setTimeout(function(){
+      st.shelfTimer = null;
+      if (!baAcctState().user) return;
+      baAcctApi({ action: "saveShelf", shelf: shelfLoad() }).catch(function(){});
+    }, 600);
+  }
+  // Called (one line) from toggleShelf() whenever a mark changes.
+  function baAcctShelfChanged(){ baAcctPushShelf(); }
+
+  // --- Reading position ---
+  // "Page" in this reader: for a PDF it is the pdf.js page number (pages
+  // are canvases in one continuous scroll); for an EPUB it is the spine
+  // section index (each chapter renders as one .epub-sec block, also in
+  // one continuous scroll). The current page is whichever page/section
+  // crosses a thin band near the middle of the scroll box.
+  function baAcctReaderOpened(name, readUrl){
+    var st = baAcctState();
+    baAcctHideNotice();
+    st.session = { token: baAcctTokenFromUrl(readUrl), title: name || "", kind: "", pages: 0 };
+    st.page = 0;
+    st.noticeTarget = 0;
+  }
+  function baAcctBookLoaded(kind, totalPages){
+    var st = baAcctState();
+    if (!st.session) return;
+    st.session.kind = kind;
+    st.session.pages = totalPages || 0;
+    baAcctWatchPages(kind);
+    if (!st.user || !st.session.token) return; // signed out: nothing new
+    var pos = st.positions[st.session.token];
+    if (!pos || !pos.page) return;
+    var target = pos.page;
+    if (pos.pages && totalPages && pos.pages !== totalPages){
+      // The book's page count changed since the position was saved:
+      // land at the same proportion through the book.
+      target = Math.round(pos.page * totalPages / pos.pages);
+    }
+    target = Math.max(1, Math.min(target, totalPages || target));
+    if (target <= 1) return;
+    st.noticeTarget = target;
+    var txt = document.getElementById("readerPosText");
+    var go = document.getElementById("readerPosGo");
+    var notice = document.getElementById("readerPosNotice");
+    if (!txt || !go || !notice) return;
+    txt.textContent = t("আপনি এই বইয়ের " + pos.page + " পৃষ্ঠা পর্যন্ত পড়েছিলেন",
+                        "You had read up to page " + pos.page + " of this book");
+    go.textContent = t("সেখান থেকে শুরু করুন", "Start from there");
+    notice.classList.add("show");
+  }
+  function baAcctWatchPages(kind){
+    var st = baAcctState();
+    baAcctUnwatch();
+    if (typeof IntersectionObserver === "undefined") return;
+    var box = document.getElementById("readerPages");
+    if (!box) return;
+    var els = (kind === "epub") ? box.querySelectorAll(".epub-sec") : box.querySelectorAll("canvas");
+    if (!els.length) return;
+    st.observer = new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if (!en.isIntersecting) return;
+        var p = (kind === "epub")
+          ? (Array.prototype.indexOf.call(els, en.target) + 1)
+          : parseInt(en.target.getAttribute("data-page") || "0", 10);
+        if (p > 0 && p !== st.page){
+          st.page = p;
+          baAcctQueueSave();
+        }
+      });
+    }, { root: box, rootMargin: "-40% 0px -50% 0px", threshold: 0 });
+    Array.prototype.forEach.call(els, function(el){ st.observer.observe(el); });
+  }
+  function baAcctUnwatch(){
+    var st = baAcctState();
+    if (st.observer){ try { st.observer.disconnect(); } catch(e){} st.observer = null; }
+  }
+  function baAcctQueueSave(){
+    var st = baAcctState();
+    if (!st.user || !st.session) return;
+    if (st.saveTimer) clearTimeout(st.saveTimer);
+    st.saveTimer = setTimeout(function(){
+      st.saveTimer = null;
+      baAcctSaveNow();
+    }, 2500);
+  }
+  function baAcctSaveNow(){
+    var st = baAcctState();
+    if (!st.user || !st.session || !st.session.token || st.page < 1) return;
+    var pos = {
+      page: st.page,
+      pages: st.session.pages || 0,
+      title: st.session.title,
+      updated: new Date().toISOString()
+    };
+    st.positions[st.session.token] = pos;
+    baAcctPositionsSave();
+    baAcctApi({
+      action: "savePosition",
+      bookToken: st.session.token,
+      position: { page: pos.page, pages: pos.pages, title: pos.title }
+    }).catch(function(){});
+  }
+  // Called (one line) at the top of closeReader(): flush the last page.
+  function baAcctReaderClosed(){
+    var st = baAcctState();
+    if (st.saveTimer){ clearTimeout(st.saveTimer); st.saveTimer = null; }
+    baAcctSaveNow();
+    baAcctUnwatch();
+    baAcctHideNotice();
+    st.session = null;
+    st.page = 0;
+    st.noticeTarget = 0;
+  }
+  function baAcctHideNotice(){
+    var n = document.getElementById("readerPosNotice");
+    if (n) n.classList.remove("show");
+  }
+  function baAcctJumpToSaved(){
+    var st = baAcctState();
+    var box = document.getElementById("readerPages");
+    if (!box || !st.session || !st.noticeTarget) return;
+    var target = st.noticeTarget;
+    function findEl(){
+      if (st.session && st.session.kind === "epub"){
+        return box.querySelectorAll(".epub-sec")[target - 1] || null;
+      }
+      return box.querySelector('canvas[data-page="' + target + '"]');
+    }
+    var el = findEl();
+    if (el) box.scrollTop = Math.max(0, el.offsetTop - 12);
+    baAcctHideNotice();
+    // Page heights settle as nearby pages render; re-align once shortly.
+    setTimeout(function(){
+      if (!baAcctState().session) return;
+      var el2 = findEl();
+      if (el2) box.scrollTop = Math.max(0, el2.offsetTop - 12);
+    }, 900);
+  }
+
+  baAcctInit();
 </script>
 <!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "8c1dc04b94a74ad6952769a917bbfc42"}'></script><!-- End Cloudflare Web Analytics -->
 <button class="catbrowse-tab" id="catBrowseTab" type="button" aria-label="বইয়ের রকম — Browse by category" title="বইয়ের রকম — Browse by category">
@@ -2991,6 +3765,7 @@ function cbRow(b){
   var fb=fmtBadge(b.name); if(fb) nm.appendChild(fb);
   var pt=document.createElement("div"); pt.className="path"; pt.textContent=b.folder||"";
   info.appendChild(nm); info.appendChild(pt);
+  appendAuthorLine(info, b);
   if(b.dl){
     var actions=document.createElement("div"); actions.className="actions";
     var rb=document.createElement("button"); rb.className="read"; rb.textContent=t("পড়ুন","Read");
