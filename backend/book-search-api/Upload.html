@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>বই contribute করুন — বই অরণ্য</title>
+<style>
+body{font-family:system-ui,Arial,sans-serif;background:#f4f8f4;color:#222;margin:0;padding:24px}
+.card{max-width:560px;margin:0 auto;background:#fff;border:1px solid #dfe8df;border-radius:12px;padding:24px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+h1{color:#2e5d33;font-size:22px;margin:0 0 8px}
+p{color:#555}
+label{display:block;font-weight:600;margin:14px 0 6px}
+input[type=text],input[type=file]{width:100%;box-sizing:border-box;padding:10px;border:1px solid #b9cbb9;border-radius:8px;font-size:15px}
+button{margin-top:20px;background:#2e5d33;color:#fff;border:0;border-radius:8px;padding:12px 20px;font-size:16px;cursor:pointer;width:100%}
+button:disabled{opacity:.6}
+#msg{margin-top:16px;font-weight:600;color:#2e5d33}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>বই contribute করুন — বই অরণ্য</h1>
+<p>আপনার প্রিয় বইটি আমাদের লাইব্রেরিতে যোগ করতে ফর্মটি পূরণ করুন।</p>
+<form id="upForm">
+<label for="title">বইয়ের নাম *</label>
+<input type="text" id="title" required>
+<label for="author">লেখক *</label>
+<input type="text" id="author" required>
+<label for="name">আপনার নাম</label>
+<input type="text" id="name">
+<label for="file">বইয়ের ফাইল (.pdf, .epub, .mobi) *</label>
+<input type="file" id="file" accept=".pdf,.epub,.mobi" required>
+<button type="submit" id="btn">পাঠান</button>
+</form>
+<div id="msg"></div>
+</div>
+<script>
+document.getElementById('upForm').addEventListener('submit', function(ev){
+ ev.preventDefault();
+  var file=document.getElementById('file').files[0];
+   if(!file){return;}
+    var btn=document.getElementById('btn'); btn.disabled=true; btn.textContent='পাঠানো হচ্ছে…';
+     var reader=new FileReader();
+      reader.onload=function(){
+         var base64=reader.result.split(',')[1];
+            var meta={title:document.getElementById('title').value.trim(),author:document.getElementById('author').value.trim(),name:document.getElementById('name').value.trim()};
+               google.script.run.withSuccessHandler(function(){
+                    document.getElementById('msg').textContent='ধন্যবাদ! আপনার বইটি পৌঁছেছে — আমরা সাজিয়ে লাইব্রেরিতে যোগ করে দেব।';
+                         document.getElementById('upForm').reset(); btn.disabled=false; btn.textContent='পাঠান';
+                            }).withFailureHandler(function(err){
+                                 document.getElementById('msg').textContent='দুঃখিত, আপলোড হয়নি: '+err.message;
+                                      btn.disabled=false; btn.textContent='পাঠান';
+                                         }).uploadBook(JSON.stringify(meta), base64, file.name);
+                                          };
+                                           reader.readAsDataURL(file);
+                                           });
+                                           </script>
+                                           </body>
+                                           </html>>
