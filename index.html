@@ -169,6 +169,28 @@
   .all-row a.dl{background:var(--accent); color:#fff; text-decoration:none; padding:9px 18px; border-radius:10px; font-size:.95rem;}
   .all-row button.read{background:var(--card); color:var(--accent); border:1.5px solid var(--accent); padding:9px 18px; border-radius:10px; font-size:.95rem; cursor:pointer;}
   #allMore{display:block; margin:14px auto; background:#fff; color:var(--accent); border:1.5px solid var(--accent); border-radius:999px; padding:9px 22px; font:inherit; font-weight:600; cursor:pointer;}
+  /* Share + My Shelf (আমার তাক): small tool row on every book card. */
+  .card-tools{display:flex; flex-wrap:wrap; gap:6px; margin-top:10px;}
+  .tool-btn{
+    border:1px solid var(--border); background:var(--card); color:var(--muted);
+    border-radius:999px; padding:4px 12px; font-size:.82rem; cursor:pointer; font-family:inherit;
+  }
+  .tool-btn:hover{border-color:var(--accent); color:var(--accent); background:var(--accent-soft);}
+  .tool-btn.on{background:var(--accent); border-color:var(--accent); color:#fff;}
+  .share-toast{
+    position:fixed; left:50%; bottom:26px; z-index:80; pointer-events:none;
+    transform:translateX(-50%) translateY(16px); opacity:0;
+    background:var(--accent); color:#fff; padding:10px 20px; border-radius:999px;
+    font-size:.92rem; box-shadow:0 8px 24px rgba(34,48,31,.3);
+    transition:opacity .25s ease, transform .25s ease;
+  }
+  .share-toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+  main.shelf-mode > *:not(#shelfView){display:none !important;}
+  #shelfView{max-width:760px; margin:26px auto 0; text-align:left; display:none;}
+  main.shelf-mode #shelfView{display:block;}
+  #shelfStatus{color:var(--muted); text-align:center; margin:10px 0;}
+  .shelf-group{color:var(--accent); font-size:1.05rem; margin:18px 0 10px;}
+  .shelf-group:first-child{margin-top:2px;}
   #installBar{
     position:fixed; left:12px; right:12px; bottom:12px; z-index:40;
     background:var(--card); border:1px solid var(--border); border-radius:14px;
@@ -579,6 +601,7 @@
       <button class="tab-btn" id="tabCat" type="button" onclick="showBrowse('cat')"><span data-bn="বিষয়" data-en="Category">বিষয়</span></button>
       <button class="tab-btn" id="tabWriter" type="button" onclick="showBrowse('writer')"><span data-bn="লেখক" data-en="Writers">লেখক</span></button>
       <button class="tab-btn" id="tabAll" type="button" onclick="showAllBooks()"><span data-bn="সব বই" data-en="All books">সব বই</span></button>
+      <button class="tab-btn" id="tabShelf" type="button" onclick="showShelf()"><span data-bn="আমার তাক" data-en="My shelf">আমার তাক</span></button>
     </div>
 
     <div class="chips browse-panel show searchx-home" id="panelTotal">
@@ -624,6 +647,15 @@
     <p id="allStatus"></p>
     <div id="allList"></div>
     <button id="allMore" type="button" style="display:none" onclick="renderAllChunk()"></button>
+  </section>
+
+  <section id="shelfView">
+    <div class="all-head">
+      <h3><span data-bn="📚 আমার তাক" data-en="📚 My shelf">📚 আমার তাক</span> <span id="shelfCount"></span></h3>
+      <button class="all-back" type="button" onclick="exitShelf()"><span data-bn="← ফিরে যান" data-en="← Back">← ফিরে যান</span></button>
+    </div>
+    <p id="shelfStatus"></p>
+    <div id="shelfList"></div>
   </section>
 
   <p id="status"></p>
@@ -806,6 +838,7 @@
     applyLang();
     if (typeof statsData !== "undefined" && statsData) renderStats();
     if (typeof allBooks !== "undefined" && allBooks) rebuildAllList();
+    if (document.querySelector("main").classList.contains("shelf-mode")) renderShelf();
   }
 
   function loadPopular(){
@@ -1076,6 +1109,8 @@
       document.getElementById("panel" + k).classList.toggle("show", on);
       document.getElementById("tab" + k).classList.toggle("active", on);
     });
+    var tsb = document.getElementById("tabShelf");
+    if (tsb) tsb.classList.remove("active");
   }
   function renderStats(){
     if (!statsData) return;
@@ -1169,6 +1204,7 @@
         pt.className = "path"; pt.textContent = r.folder || "";
         left.appendChild(nm); left.appendChild(pt);
         div.appendChild(left);
+        appendCardTools(left, r);
         if (r.dl){
           var actions = document.createElement("div");
           actions.className = "actions";
@@ -1251,6 +1287,7 @@
   var ALL_PAGE = 300;
   function showAllBooks(){
     document.querySelector("main").classList.add("all-mode");
+    document.querySelector("main").classList.remove("shelf-mode");
     window.scrollTo(0, 0);
     track("view_all_books", {});
     if (allBooks) { if (allRenderedLang !== curLang) rebuildAllList(); return; }
@@ -1303,6 +1340,7 @@
         actions.appendChild(a);
         info.appendChild(actions);
       }
+      appendCardTools(info, r);
       list.appendChild(row);
     }
     allShown = end;
@@ -1324,6 +1362,265 @@
     document.querySelector("main").classList.remove("all-mode");
     window.scrollTo(0, 0);
   }
+
+  // --- Share links + My Shelf (আমার তাক) ---
+  // A book's stable identity is the t= token in its read/dl URL — share
+  // links and shelf marks are both keyed by it, never by name or position.
+  function bookToken(r){
+    var urls = [r && r.read, r && r.dl];
+    for (var i = 0; i < urls.length; i++){
+      var m = /[?&]t=([^&]+)/.exec(urls[i] || "");
+      if (m){ try { return decodeURIComponent(m[1]); } catch(e){ return m[1]; } }
+    }
+    return "";
+  }
+  function shareUrlFor(token){
+    return "https://boi-aranya.pages.dev/?book=" + encodeURIComponent(token);
+  }
+  var shareToastTimer = null;
+  function showShareToast(msg){
+    var el = document.getElementById("shareToast");
+    if (!el){
+      el = document.createElement("div");
+      el.id = "shareToast"; el.className = "share-toast";
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.classList.add("show");
+    if (shareToastTimer) clearTimeout(shareToastTimer);
+    shareToastTimer = setTimeout(function(){ el.classList.remove("show"); }, 2200);
+  }
+  function legacyCopyText(text){
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand("copy");
+      ta.remove();
+      return !!ok;
+    } catch(e){ return false; }
+  }
+  function copyShareLink(url){
+    function done(){ showShareToast(t("Link copy হয়েছে ✓", "Link copied ✓")); }
+    function fail(){ window.prompt(t("Link-টা copy করে নিন:", "Copy this link:"), url); }
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(url).then(done, function(){
+        if (legacyCopyText(url)) done(); else fail();
+      });
+    } else if (legacyCopyText(url)) done();
+    else fail();
+  }
+  function shareBook(r){
+    var token = bookToken(r);
+    if (!token) return;
+    var url = shareUrlFor(token);
+    track("share_book", { book_name: r.name });
+    if (navigator.share){
+      navigator.share({ title: String(r.name || "বই অরণ্য"), url: url }).catch(function(err){
+        if (err && err.name === "AbortError") return;
+        copyShareLink(url);
+      });
+      return;
+    }
+    copyShareLink(url);
+  }
+
+  // Shelf state: one localStorage object { token: "want" | "read" }.
+  var SHELF_KEY = "boiAranyaShelf";
+  function shelfLoad(){
+    try {
+      var m = JSON.parse(localStorage.getItem(SHELF_KEY) || "{}");
+      return (m && typeof m === "object") ? m : {};
+    } catch(e){ return {}; }
+  }
+  function shelfSave(m){
+    try { localStorage.setItem(SHELF_KEY, JSON.stringify(m)); } catch(e){}
+  }
+  function shelfGet(token){ return shelfLoad()[token] || ""; }
+  function toggleShelf(token, val){
+    var m = shelfLoad();
+    if (m[token] === val) delete m[token];
+    else m[token] = val;
+    shelfSave(m);
+    paintShelfMarks(token);
+    if (document.querySelector("main").classList.contains("shelf-mode")) renderShelf();
+  }
+  function paintShelfMarks(token){
+    var cur = shelfGet(token);
+    document.querySelectorAll(".card-tools").forEach(function(wrap){
+      if (wrap.getAttribute("data-token") !== token) return;
+      wrap.querySelectorAll(".mark-btn").forEach(function(b){
+        b.classList.toggle("on", b.getAttribute("data-mark") === cur);
+      });
+    });
+  }
+  function buildCardTools(r){
+    var token = bookToken(r);
+    if (!token) return null;
+    var wrap = document.createElement("div");
+    wrap.className = "card-tools";
+    wrap.setAttribute("data-token", token);
+    var share = document.createElement("button");
+    share.type = "button"; share.className = "tool-btn share-btn";
+    share.textContent = "🔗 " + t("শেয়ার", "Share");
+    share.addEventListener("click", function(){ shareBook(r); });
+    wrap.appendChild(share);
+    [["want", t("পড়তে চাই", "Want to read")], ["read", t("পড়েছি", "Read it")]].forEach(function(pair){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "tool-btn mark-btn";
+      b.setAttribute("data-mark", pair[0]);
+      b.textContent = pair[1];
+      b.addEventListener("click", function(){ toggleShelf(token, pair[0]); });
+      wrap.appendChild(b);
+    });
+    var cur = shelfGet(token);
+    wrap.querySelectorAll(".mark-btn").forEach(function(b){
+      b.classList.toggle("on", b.getAttribute("data-mark") === cur);
+    });
+    return wrap;
+  }
+  function appendCardTools(infoEl, r){
+    var tools = buildCardTools(r);
+    if (tools) infoEl.appendChild(tools);
+  }
+
+  // A ?book=<TOKEN> link opens that book directly in the reader; an
+  // unknown token simply leaves the normal homepage untouched.
+  function openSharedBook(){
+    var m = /[?&]book=([^&]+)/.exec(window.location.search || "");
+    if (!m) return;
+    var token = "";
+    try { token = decodeURIComponent(m[1]); } catch(e){ token = m[1]; }
+    if (!token) return;
+    function findIn(list){
+      if (!list) return null;
+      for (var i = 0; i < list.length; i++){
+        if (bookToken(list[i]) === token) return list[i];
+      }
+      return null;
+    }
+    function present(rec){
+      if (rec && (rec.read || rec.dl)) openReader(rec.name, rec.read || rec.dl);
+    }
+    if (typeof allBooks !== "undefined" && allBooks && allBooks.length){
+      present(findIn(allBooks));
+      return;
+    }
+    fetch("/api/all").then(function(res){ return res.json(); }).then(function(d){
+      present(findIn((d && d.results) || []));
+    }).catch(function(){});
+  }
+
+  // --- My Shelf view (mirrors the All-books view pattern) ---
+  var shelfCache = null;
+  function showShelf(){
+    var main = document.querySelector("main");
+    main.classList.remove("all-mode");
+    main.classList.add("shelf-mode");
+    ["Total", "Cat", "Writer", "All"].forEach(function(k){
+      var b = document.getElementById("tab" + k);
+      if (b) b.classList.remove("active");
+    });
+    document.getElementById("tabShelf").classList.add("active");
+    window.scrollTo(0, 0);
+    track("view_shelf", {});
+    renderShelf();
+  }
+  function exitShelf(){
+    document.querySelector("main").classList.remove("shelf-mode");
+    document.getElementById("tabShelf").classList.remove("active");
+    ["Total", "Cat", "Writer"].forEach(function(k){
+      document.getElementById("tab" + k).classList.toggle("active",
+        document.getElementById("panel" + k).classList.contains("show"));
+    });
+    window.scrollTo(0, 0);
+  }
+  function buildShelfRow(r){
+    var row = document.createElement("div"); row.className = "all-row";
+    var coverBox = document.createElement("div");
+    coverBox.className = "cover";
+    var ph = document.createElement("span");
+    ph.className = "ph"; ph.textContent = "🌳";
+    if (r.cover){
+      var cimg = document.createElement("img");
+      cimg.src = r.cover; cimg.alt = ""; cimg.loading = "lazy";
+      cimg.onerror = function(){ cimg.replaceWith(ph); };
+      coverBox.appendChild(cimg);
+    } else {
+      coverBox.appendChild(ph);
+    }
+    row.appendChild(coverBox);
+    var info = document.createElement("div"); info.className = "info";
+    var nm = document.createElement("div"); nm.className = "name";
+    nm.textContent = String(r.name || "").replace(/_/g, " ").replace(/[✪★]/g, "").replace(/\s+/g, " ").trim();
+    var fb = fmtBadge(r.name); if (fb) nm.appendChild(fb);
+    var pt = document.createElement("div"); pt.className = "path"; pt.textContent = r.folder || "";
+    info.appendChild(nm); info.appendChild(pt);
+    if (r.dl){
+      var actions = document.createElement("div"); actions.className = "actions";
+      var rb = document.createElement("button"); rb.className = "read"; rb.textContent = t("পড়ুন", "Read");
+      rb.onclick = (function(n, u){ return function(){ openReader(n, u); }; })(r.name, r.read || "");
+      actions.appendChild(rb);
+      var a = document.createElement("a"); a.className = "dl"; a.href = r.dl; a.target = "_blank"; a.rel = "noopener";
+      a.textContent = t("ডাউনলোড", "Download");
+      a.addEventListener("click", (function(n){ return function(){ track("download_book", { book_name: n }); }; })(r.name));
+      actions.appendChild(a);
+      info.appendChild(actions);
+    }
+    appendCardTools(info, r);
+    row.appendChild(info);
+    return row;
+  }
+  function renderShelf(){
+    var marks = shelfLoad();
+    var tokens = Object.keys(marks);
+    var listEl = document.getElementById("shelfList");
+    var stEl = document.getElementById("shelfStatus");
+    var cntEl = document.getElementById("shelfCount");
+    if (!listEl || !stEl) return;
+    cntEl.textContent = tokens.length ? "(" + fmtNum(tokens.length) + ")" : "";
+    if (!tokens.length){
+      listEl.innerHTML = "";
+      stEl.textContent = t("আপনার তাকে এখনো কোনো বই নেই", "Your shelf is empty");
+      return;
+    }
+    function draw(records){
+      var byToken = {};
+      (records || []).forEach(function(r){
+        var tk = bookToken(r);
+        if (tk) byToken[tk] = r;
+      });
+      listEl.innerHTML = "";
+      var any = false;
+      [["want", t("📌 পড়তে চাই", "📌 Want to read")], ["read", t("✅ পড়েছি", "✅ Read")]].forEach(function(pair){
+        var group = tokens.filter(function(tk){ return marks[tk] === pair[0] && byToken[tk]; });
+        if (!group.length) return;
+        any = true;
+        var h = document.createElement("h4");
+        h.className = "shelf-group";
+        h.textContent = pair[1] + " (" + fmtNum(group.length) + ")";
+        listEl.appendChild(h);
+        group.forEach(function(tk){ listEl.appendChild(buildShelfRow(byToken[tk])); });
+      });
+      stEl.textContent = any ? "" : t("আপনার তাকে এখনো কোনো বই নেই", "Your shelf is empty");
+    }
+    if (shelfCache){ draw(shelfCache); return; }
+    if (typeof allBooks !== "undefined" && allBooks && allBooks.length){
+      shelfCache = allBooks;
+      draw(shelfCache);
+      return;
+    }
+    stEl.textContent = t("তাকের বই আসছে…", "Loading your shelf…");
+    fetch("/api/all").then(function(r){ return r.json(); }).then(function(d){
+      shelfCache = (d && d.results) || [];
+      draw(shelfCache);
+    }).catch(function(){
+      stEl.textContent = t("তাক লোড করা যায়নি — আবার চেষ্টা করুন।", "Could not load your shelf — please try again.");
+    });
+  }
+  openSharedBook();
 
   // --- Request & contribute ---
   document.getElementById("contribToggle").addEventListener("click", function(){
@@ -2705,6 +3002,7 @@ function cbRow(b){
     actions.appendChild(a);
     info.appendChild(actions);
   }
+  appendCardTools(info, b);
   row.appendChild(info);
   return row;
 }
