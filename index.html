@@ -363,6 +363,67 @@
   #cordKnob:focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
   :root[data-night="1"] #cordKnob{background:radial-gradient(circle at 35% 30%, #ffe9a8, #e8b64c 70%, #b57f22); border-color:rgba(0,0,0,.4);}
   @media (max-width:560px){ #cordWrap{height:180px;} }
+
+/* ---------- category browser (catbrowse) ---------- */
+.catbrowse-btn{position:absolute;top:18px;right:130px;width:42px;height:42px;border-radius:50%;
+  border:1px solid var(--border);background:var(--card);color:var(--ink);cursor:pointer;
+  font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 4px 14px rgba(60,45,10,.10);transition:transform .25s ease,background .25s ease}
+.catbrowse-btn:hover{transform:rotate(90deg);background:var(--accent-soft)}
+.catbrowse-overlay{position:fixed;inset:0;z-index:58;background:rgba(24,19,8,.48);
+  opacity:0;visibility:hidden;transition:opacity .35s ease,visibility .35s}
+.catbrowse-overlay.open{opacity:1;visibility:visible}
+.catbrowse-panel{position:relative;max-width:900px;margin:4.5vh auto;max-height:90vh;overflow-y:auto;
+  background:var(--bg);border:1px solid var(--border);border-radius:20px;padding:0 22px 26px;
+  box-shadow:0 30px 70px rgba(0,0,0,.35);transform-origin:50% -4%;
+  transform:perspective(1100px) rotateX(-16deg) translateY(-18px) scale(.97);opacity:0;
+  transition:transform .5s cubic-bezier(.22,1.2,.36,1),opacity .35s ease}
+.catbrowse-overlay.open .catbrowse-panel{transform:perspective(1100px) rotateX(0) translateY(0) scale(1);opacity:1}
+.catbrowse-spine{height:12px;margin:0 -22px 14px;border-radius:20px 20px 0 0;
+  background:repeating-linear-gradient(90deg,var(--accent) 0 30px,var(--accent-soft) 30px 34px,var(--card) 34px 64px,var(--accent-soft) 64px 68px)}
+.catbrowse-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.catbrowse-crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px}
+.catbrowse-crumb{border:1px solid var(--border);background:var(--card);color:var(--ink);border-radius:999px;
+  padding:5px 13px;cursor:pointer;font:inherit;font-size:13.5px;transition:background .2s}
+.catbrowse-crumb:hover{background:var(--accent-soft)}
+.catbrowse-crumb.cur{background:var(--accent);color:#fff;border-color:var(--accent);cursor:default}
+.catbrowse-crumb-sep{color:var(--muted)}
+.catbrowse-close{flex:none;width:36px;height:36px;border-radius:50%;border:1px solid var(--border);
+  background:var(--card);color:var(--ink);cursor:pointer;font-size:15px;line-height:1}
+.catbrowse-close:hover{background:var(--accent-soft)}
+.catbrowse-body.flip{animation:catbrowseFlip .45s ease}
+@keyframes catbrowseFlip{0%{opacity:.25;transform:perspective(900px) rotateY(7deg)}100%{opacity:1;transform:none}}
+.catbrowse-title{font-size:19px;font-weight:700;margin:2px 0 4px}
+.catbrowse-sub{color:var(--muted);font-size:13.5px;margin-bottom:14px}
+.catbrowse-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.catbrowse-card{position:relative;text-align:left;border:1px solid var(--border);background:var(--card);
+  border-radius:14px;padding:16px 14px 13px;cursor:pointer;font:inherit;color:var(--ink);overflow:hidden;
+  transition:transform .2s ease,box-shadow .2s ease,border-color .2s;animation:catbrowseIn .5s both;animation-delay:calc(var(--i,0)*55ms)}
+.catbrowse-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--accent);opacity:.75}
+.catbrowse-card:hover{transform:translateY(-3px);box-shadow:0 10px 22px rgba(60,45,10,.14);border-color:var(--accent)}
+.catbrowse-card .cb-name{font-size:16.5px;font-weight:700;line-height:1.35}
+.catbrowse-card .cb-count{margin-top:6px;font-size:12.5px;color:var(--muted)}
+.catbrowse-card .cb-count b{color:var(--accent);font-size:15px}
+@keyframes catbrowseIn{from{opacity:0;transform:translateY(18px) rotateX(38deg)}to{opacity:1;transform:none}}
+.catbrowse-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:4px 0 14px}
+.catbrowse-filters select{font:inherit;font-size:14px;padding:8px 10px;border-radius:10px;
+  border:1px solid var(--border);background:var(--card);color:var(--ink);max-width:100%}
+.catbrowse-fmt{border:1px solid var(--border);background:var(--card);color:var(--ink);border-radius:999px;
+  padding:6px 14px;cursor:pointer;font:inherit;font-size:13.5px}
+.catbrowse-fmt.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.catbrowse-empty{color:var(--muted);text-align:center;padding:26px 0}
+@media (max-width:640px){
+  .catbrowse-btn{right:126px;top:16px;width:40px;height:40px}
+  .catbrowse-panel{margin:2.5vh 10px;max-height:94vh;padding:0 14px 20px}
+  .catbrowse-spine{margin:0 -14px 12px}
+  .catbrowse-grid{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}
+}
+@media (prefers-reduced-motion:reduce){
+  .catbrowse-panel,.catbrowse-overlay,.catbrowse-btn{transition:opacity .2s ease}
+  .catbrowse-panel{transform:none}
+  .catbrowse-card{animation:none}
+  .catbrowse-body.flip{animation:none}
+}
 </style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2e5d33">
@@ -393,6 +454,7 @@
 <header>
   <a class="brand" href="./"><span data-bn="বই অরণ্য" data-en="Boi Aranya">বই অরণ্য</span><small data-bn="বইয়ের এক সবুজ বন" data-en="BOI ARANYA — A FOREST OF BOOKS">বইয়ের এক সবুজ বন</small></a>
   <button class="lang-toggle" id="langToggle" onclick="toggleLang()">English</button>
+  <button class="catbrowse-btn" id="catBrowseBtn" type="button" aria-label="Browse by category" title="Browse by category">⋮</button>
 </header>
 
 <main>
@@ -1698,5 +1760,904 @@
   })();
 </script>
 <!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "8c1dc04b94a74ad6952769a917bbfc42"}'></script><!-- End Cloudflare Web Analytics -->
+<div class="catbrowse-overlay" id="catBrowseOverlay" aria-hidden="true">
+  <div class="catbrowse-panel" role="dialog" aria-modal="true" aria-label="Browse by category">
+    <div class="catbrowse-spine"></div>
+    <div class="catbrowse-head">
+      <div class="catbrowse-crumbs" id="cbCrumbs"></div>
+      <button class="catbrowse-close" id="cbClose" type="button" aria-label="Close">✕</button>
+    </div>
+    <div class="catbrowse-body" id="cbBody"></div>
+  </div>
+</div>
+<script>
+/* ================= Category browser (⋮) — client-side, reuses /api/all data ================= */
+(function(){
+"use strict";
+var CB_GEN={Bangla:"সাধারণ",English:"General"};
+var CB_CATS={
+ Bangla:["উপন্যাস","গোয়েন্দা ও থ্রিলার","ছোটগল্প","কবিতা","ইতিহাস","জীবনী","Islamic","প্রবন্ধ ও নন-ফিকশন","আত্মউন্নয়ন","শিশু ও কিশোর","দর্শন","ধর্ম","বিজ্ঞান"],
+ English:["Novel","Detective & Thriller","Biography","History","Non-fiction","Self-development","Poetry","Islamic"]};
+var CB_KNOWN={}; CB_CATS.Bangla.concat(CB_CATS.English).forEach(function(c){CB_KNOWN[c]=1;});
+var CB_SUBRULES={
+ "উপন্যাস": [
+  [
+   "মুক্তিযুদ্ধভিত্তিক",
+   [
+    "জোছনা ও জননীর",
+    "আগুনের পরশমণি",
+    "aguner poroshmoni",
+    "রাইফেল, রোটি",
+    "ক্রাচের কর্নেল",
+    "একাত্তর এবং আমার বাবা"
+   ],
+   []
+  ],
+  [
+   "ঐতিহাসিক",
+   [
+    "প্রথম আলো",
+    "বাদশাহ নামদার",
+    "crusade",
+    "লক্ষ্মণ সেন"
+   ],
+   [
+    "inayatullah altamash",
+    "wilbur smith"
+   ]
+  ],
+  [
+   "রাজনৈতিক",
+   [
+    "চিলেকোঠার সেপাই",
+    "খোয়াবনামা",
+    "পথের দাবী",
+    "অলাতচক্র",
+    "কালবেলা",
+    "কালপুরুষ",
+    "উত্তরাধিকার",
+    "অ্যানিমেল ফার্ম"
+   ],
+   []
+  ],
+  [
+   "গ্রামীণ জীবন",
+   [
+    "পথের পাঁচালী",
+    "পল্লী সমাজ",
+    "হাঁসুলী বাঁকের",
+    "গণদেবতা",
+    "লালসালু",
+    "পল্লীবালা"
+   ],
+   [
+    "বিভূতিভূষণ বন্দ্যোপাধ্যায়",
+    "তারাশঙ্কর বন্দ্যোপাধ্যায়"
+   ]
+  ],
+  [
+   "কিশোর উপন্যাস",
+   [
+    "চাঁদের পাহাড়",
+    "অ্যাডভেঞ্চার সমগ্র",
+    "যখের ধন"
+   ],
+   [
+    "হেমেন্দ্রকুমার রায়"
+   ]
+  ],
+  [
+   "রোমান্টিক",
+   [
+    "দেবদাস",
+    "পরিণীতা",
+    "futonto golap",
+    "নরওয়েজিয়ান উড",
+    "আমি পদ্মজা",
+    "ভালোবাসা",
+    "ভালোবাসি"
+   ],
+   [
+    "kasem bin abubakar"
+   ]
+  ],
+  [
+   "মনস্তাত্ত্বিক",
+   [
+    "মেটামরফোসিস",
+    "crime and punishment",
+    "মিসির আলি",
+    "misir aali"
+   ],
+   [
+    "franz kafka"
+   ]
+  ],
+  [
+   "সামাজিক",
+   [
+    "সাতকাহন",
+    "চরিত্রহীন",
+    "গৃহদাহ",
+    "শ্রীকান্ত",
+    "চৌরঙ্গী",
+    "নন্দিত নরকে"
+   ],
+   [
+    "শরৎচন্দ্র চট্টোপাধ্যায়",
+    "আশাপূর্ণা দেবী",
+    "সমরেশ মজুমদার",
+    "সুনীল গঙ্গোপাধ্যায়",
+    "humayun ahmed"
+   ]
+  ]
+ ],
+ "গোয়েন্দা ও থ্রিলার": [
+  [
+   "ভৌতিক",
+   [
+    "প্রেত",
+    "ডাইনি",
+    "হাকিনী",
+    "আতঙ্ক",
+    "bhoot"
+   ],
+   []
+  ],
+  [
+   "গোয়েন্দা",
+   [
+    "ফেলুদা",
+    "feluda",
+    "ব্যোমকেশ",
+    "byomkesh",
+    "শার্লক",
+    "sherlock",
+    "হোমস",
+    "গোয়েন্দা",
+    "কাকাবাবু",
+    "sotyaneshi"
+   ],
+   [
+    "satyajit ray",
+    "শরদিন্দু বন্দ্যোপাধ্যায়",
+    "sharodindu",
+    "arthur conan doyle",
+    "conan doyle",
+    "agatha christie"
+   ]
+  ],
+  [
+   "থ্রিলার",
+   [
+    "সাইকো",
+    "অরফান এক্স",
+    "ক্যাট অ্যান্ড মাউস"
+   ],
+   [
+    "james patterson",
+    "gregg hurwitz",
+    "robert bloch",
+    "james rollins",
+    "mohammad nazim uddin"
+   ]
+  ],
+  [
+   "রহস্য",
+   [
+    "রহস্য",
+    "rahasya",
+    "rhsy",
+    "সাসপেন্স"
+   ],
+   [
+    "keigo higashino"
+   ]
+  ]
+ ],
+ "Islamic": [
+  [
+   "কুরআন ও তাফসীর",
+   [
+    "কুরআন",
+    "কোরআন",
+    "quran"
+   ],
+   []
+  ],
+  [
+   "হাদীস",
+   [
+    "hadis"
+   ],
+   []
+  ],
+  [
+   "সীরাত",
+   [
+    "সীরাত",
+    "রাহীকুল",
+    "আসহাবে রাসূল",
+    "মহানবীর",
+    "রাসূলের জীবন",
+    "নবি মুহাম্মদের"
+   ],
+   []
+  ],
+  [
+   "ফিকহ",
+   [
+    "ফিকহ",
+    "মাযহাব",
+    "নামায",
+    "তাওহীদ"
+   ],
+   []
+  ],
+  [
+   "ইসলামী সাহিত্য",
+   [
+    "দাস্তান",
+    "saimum",
+    "paradoxical sajid",
+    "বেলা ফুরাবার আগে",
+    "বন্দিনী"
+   ],
+   []
+  ]
+ ],
+ "ইতিহাস": [
+  [
+   "মুক্তিযুদ্ধ",
+   [
+    "একাত্তর",
+    "স্বাধীনতা যুদ্ধ",
+    "রেইপ অব বাংলাদেশ",
+    "সারেন্ডার অ্যাট ঢাকা",
+    "মূলধারা ৭১"
+   ],
+   []
+  ],
+  [
+   "বাংলাদেশ",
+   [
+    "বাংলাদেশ"
+   ],
+   []
+  ],
+  [
+   "বিশ্ব",
+   [
+    "পৃথিবীর ইতিহাস",
+    "মানুষের ইতিহাস"
+   ],
+   []
+  ]
+ ],
+ "প্রবন্ধ ও নন-ফিকশন": [
+  [
+   "ভ্রমণ",
+   [
+    "ভ্রমণ",
+    "jatri",
+    "দেশে বিদেশে",
+    "palamou"
+   ],
+   []
+  ],
+  [
+   "স্মৃতিকথা",
+   [
+    "ছেলেবেলা",
+    "যদ্যপি আমার গুরু"
+   ],
+   []
+  ],
+  [
+   "সাহিত্য সমালোচনা",
+   [
+    "সমালোচনা",
+    "সেমিয়টিকস"
+   ],
+   []
+  ],
+  [
+   "প্রবন্ধ",
+   [
+    "প্রবন্ধ",
+    "রচনা সমগ্র",
+    "রচনাসমগ্র"
+   ],
+   [
+    "বার্ট্রান্ড রাসেল",
+    "জগদীশচন্দ্র বসু"
+   ]
+  ]
+ ],
+ "জীবনী": [
+  [
+   "আত্মজীবনী",
+   [
+    "স্মৃতিকথা",
+    "আমি সিরাজুল"
+   ],
+   []
+  ],
+  [
+   "ধর্মীয় ব্যক্তিত্ব",
+   [
+    "বিবেকানন্দ"
+   ],
+   []
+  ],
+  [
+   "সাহিত্যিক",
+   [
+    "বিদ্যাসাগর",
+    "মার্কেজ"
+   ],
+   []
+  ]
+ ],
+ "ছোটগল্প": [
+  [
+   "ভৌতিক",
+   [
+    "ভূত",
+    "ভৌতিক",
+    "অলৌকিক"
+   ],
+   []
+  ],
+  [
+   "রহস্য",
+   [
+    "রহস্য"
+   ],
+   []
+  ]
+ ],
+ "শিশু ও কিশোর": [
+  [
+   "কমিকস",
+   [
+    "টিনটিন",
+    "স্পাইডারম্যান",
+    "সুপারম্যান",
+    "ফ্যান্টম",
+    "কমিকস"
+   ],
+   [
+    "hergé"
+   ]
+  ],
+  [
+   "বিজ্ঞান ও কল্পকাহিনি",
+   [
+    "প্রফেসর শঙ্কু",
+    "শঙ্কু",
+    "professor shanku",
+    "মহাকাশ",
+    "ক্যালকুলাস"
+   ],
+   [
+    "মুহম্মদ জাফর ইকবাল",
+    "জাফর ইকবাল"
+   ]
+  ],
+  [
+   "রূপকথা ও লোককথা",
+   [
+    "rupkotha",
+    "ঈশপ",
+    "aesop",
+    "গোপাল ভাঁড়"
+   ],
+   []
+  ],
+  [
+   "গোয়েন্দা ও রহস্য",
+   [
+    "রহস্য"
+   ],
+   []
+  ]
+ ],
+ "Novel": [
+  [
+   "Science Fiction",
+   [
+    "fahrenheit"
+   ],
+   [
+    "ray bradbury"
+   ]
+  ],
+  [
+   "Fantasy",
+   [
+    "song of ice",
+    "meluha",
+    "nagas",
+    "vayuputras"
+   ],
+   [
+    "george r. r. martin",
+    "amish tripathi"
+   ]
+  ],
+  [
+   "Mystery & Thriller",
+   [
+    "feluda",
+    "deception point"
+   ],
+   [
+    "dan brown",
+    "nick pirog"
+   ]
+  ],
+  [
+   "Romance",
+   [
+    "the notebook"
+   ],
+   [
+    "nicholas sparks",
+    "chetan bhagat"
+   ]
+  ],
+  [
+   "Historical Fiction",
+   [
+    "forty rules of love",
+    "cleoparta",
+    "the black coat"
+   ],
+   []
+  ],
+  [
+   "Classics",
+   [
+    "pickwick",
+    "kreutzer",
+    "gilgamesh"
+   ],
+   [
+    "charles dickens",
+    "fyodor dostoyevsky",
+    "dostoyevsky",
+    "leo tolstoy",
+    "tolstoy",
+    "victor hugo",
+    "mark twain"
+   ]
+  ],
+  [
+   "Literary Fiction",
+   [],
+   [
+    "gabriel garcía márquez",
+    "garcía márquez",
+    "elif shafak"
+   ]
+  ]
+ ],
+ "Biography": [
+  [
+   "Memoir",
+   [
+    "own life",
+    "doglapan"
+   ],
+   []
+  ],
+  [
+   "Historical Figures",
+   [
+    "steves brain"
+   ],
+   []
+  ]
+ ],
+ "Non-fiction": [
+  [
+   "Language & Study",
+   [
+    "spoken english",
+    "ielts",
+    "vocabulary",
+    "learn english",
+    "english language",
+    "english conversation",
+    "english speaking",
+    "english grammar",
+    "grammar in use",
+    "fluent forever",
+    "english book",
+    "spoken"
+   ],
+   []
+  ],
+  [
+   "Business & Work",
+   [
+    "business",
+    "entrepreneurship",
+    "human resource",
+    "management",
+    "six sigma"
+   ],
+   []
+  ],
+  [
+   "Science & Math",
+   [
+    "statistical",
+    "quantitative",
+    "puzzle",
+    "logic puzzles"
+   ],
+   []
+  ],
+  [
+   "Essays & Ideas",
+   [
+    "nationalism",
+    "creative unity",
+    "sadhana",
+    "upanishads"
+   ],
+   [
+    "rabindranath tagore"
+   ]
+  ]
+ ],
+ "Self-development": [
+  [
+   "Habits & Productivity",
+   [
+    "atomic habits",
+    "eat that frog",
+    "5 second rule",
+    "time management"
+   ],
+   []
+  ],
+  [
+   "Money & Business",
+   [
+    "money",
+    "millions",
+    "marketing"
+   ],
+   []
+  ],
+  [
+   "Mind & Psychology",
+   [
+    "body language",
+    "analyze people",
+    "hypnotize",
+    "memory",
+    "brain",
+    "dopamin",
+    "depression",
+    "calm"
+   ],
+   []
+  ],
+  [
+   "Relationships & Communication",
+   [
+    "win friends",
+    "difficult conversations",
+    "conversation",
+    "fall in love",
+    "like you",
+    "difficult people",
+    "powerful questions"
+   ],
+   []
+  ],
+  [
+   "Motivation & Success",
+   [
+    "48 laws of power",
+    "you can win",
+    "motivational",
+    "inspirational",
+    "success",
+    "the secret"
+   ],
+   []
+  ]
+ ],
+ "Detective & Thriller": [
+  [
+   "Mystery",
+   [],
+   [
+    "arthur conan doyle",
+    "conan doyle",
+    "agatha christie"
+   ]
+  ]
+ ]
+};
+var CB_SUBORDER={
+ "উপন্যাস":["সামাজিক","ঐতিহাসিক","রোমান্টিক","মনস্তাত্ত্বিক","রাজনৈতিক","গ্রামীণ জীবন","মুক্তিযুদ্ধভিত্তিক","কিশোর উপন্যাস"],
+ "গোয়েন্দা ও থ্রিলার":["গোয়েন্দা","থ্রিলার","রহস্য","ভৌতিক"],
+ "Islamic":["কুরআন ও তাফসীর","হাদীস","সীরাত","ফিকহ","ইসলামী সাহিত্য"],
+ "ইতিহাস":["বাংলাদেশ","ভারত","মুক্তিযুদ্ধ","বিশ্ব"],
+ "প্রবন্ধ ও নন-ফিকশন":["প্রবন্ধ","ভ্রমণ","স্মৃতিকথা","সাহিত্য সমালোচনা"],
+ "জীবনী":["আত্মজীবনী","সাহিত্যিক","ধর্মীয় ব্যক্তিত্ব"],
+ "ছোটগল্প":["ভৌতিক","রহস্য"],
+ "শিশু ও কিশোর":["কমিকস","গোয়েন্দা ও রহস্য","বিজ্ঞান ও কল্পকাহিনি","রূপকথা ও লোককথা"],
+ "Novel":["Literary Fiction","Romance","Historical Fiction","Mystery & Thriller","Science Fiction","Fantasy","Horror","Classics"],
+ "Biography":["Memoir","Literary","Historical Figures"],
+ "Non-fiction":["Language & Study","Essays & Ideas","Business & Work","Science & Math","Memoir"],
+ "Self-development":["Habits & Productivity","Motivation & Success","Mind & Psychology","Relationships & Communication","Money & Business"],
+ "Detective & Thriller":["Mystery","Thriller"]};
+var CB={raw:null,books:null,lang:null,cat:null,sub:null,writer:"",fmt:"all",loading:false};
+var overlay=document.getElementById("catBrowseOverlay"),
+    bodyEl=document.getElementById("cbBody"),
+    crumbsEl=document.getElementById("cbCrumbs"),
+    btn=document.getElementById("catBrowseBtn");
+
+function cbEsc(x){return String(x==null?"":x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+function cbNorm(s){return String(s||"").toLowerCase().replace(/_/g," ").replace(/-/g," ").replace(/\s+/g," ").trim();}
+function cbCleanName(name){
+  var n=String(name||"").replace(/\.[a-z0-9]+$/i,"");
+  n=n.replace(/_/g," ").replace(/-/g," ").replace(/\s+/g," ").trim();
+  var parts=n.split(" - ");
+  if(parts.length>1){
+    var a=parts[parts.length-1].trim();
+    if(/^\(?\d{4}\)?$/.test(a)) parts.pop();
+    else if(/\((19|20)\d{2}\)\s*$/.test(a)) parts[parts.length-1]=a.replace(/\s*\((19|20)\d{2}\)\s*$/,"").trim();
+  }
+  return parts.join(" - ").trim();
+}
+function cbNameAuthor(name){
+  var cl=cbCleanName(name), parts=cl.split(" - ");
+  if(parts.length>1) return parts[parts.length-1].trim();
+  var m=cl.match(/\bby\s+(.+)$/i); if(m) return m[1].trim();
+  m=cl.match(/\(([^()]{2,60})\)\s*$/); if(m) return m[1].trim();
+  return "";
+}
+function cbParse(b){
+  var segs=String(b.folder||"").split("/").map(function(s){return s.trim();}).filter(Boolean);
+  if(segs.length<2) return null;
+  var lang=segs[0]; if(lang!=="Bangla"&&lang!=="English") return null;
+  var country=segs.length>1?segs[1]:"";
+  var cat=null,writer=null,lastCat=-1,i,s;
+  for(i=2;i<segs.length;i++){ if(CB_KNOWN[segs[i]]){cat=segs[i];lastCat=i;break;} }
+  if(cat){
+    var rest=segs.slice(lastCat+1).filter(function(x){return x!=="EPUB";});
+    if(rest.length){
+      if(cat==="Islamic"){
+        var lf=rest[rest.length-1], pp=lf.split(" - ");
+        if(pp.length>1) writer=pp[pp.length-1].replace(/\s*\((19|20)\d{2}\)\s*$/,"").trim();
+      } else writer=rest[0];
+    }
+  } else if(segs.length>=3){
+    var w=segs[2];
+    if(w!=="Others"&&w!=="EPUB"&&w.length<=60&&!/^\(/.test(w)&&!/\.(pdf|epub|mobi)$/i.test(w)) writer=w;
+  }
+  if(!writer) writer=cbNameAuthor(b.name);
+  return {book:b,lang:lang,country:country,cat:cat,writer:writer||"",sub:null};
+}
+function cbTag(p){
+  var gen=CB_GEN[p.lang], rules=CB_SUBRULES[p.cat];
+  var nm=cbNorm(cbCleanName(p.book.name)), wr=cbNorm(p.writer), i,j,r;
+  if(p.cat==="ইতিহাস"){
+    if(rules) for(i=0;i<rules.length;i++){ r=rules[i];
+      for(j=0;j<r[1].length;j++) if(nm.indexOf(r[1][j])>-1) return r[0]; }
+    if(p.country==="Bangladesh") return "বাংলাদেশ";
+    if(p.country==="India") return "ভারত";
+    return "বিশ্ব";
+  }
+  if(!rules) return gen;
+  for(i=0;i<rules.length;i++){ r=rules[i];
+    for(j=0;j<r[1].length;j++) if(r[1][j]&&nm.indexOf(r[1][j])>-1) return r[0]; }
+  for(i=0;i<rules.length;i++){ r=rules[i];
+    for(j=0;j<r[2].length;j++) if(r[2][j]&&wr.indexOf(r[2][j])>-1) return r[0]; }
+  return gen;
+}
+function cbBuild(raw){
+  var parsed=[],i,p;
+  for(i=0;i<raw.length;i++){ p=cbParse(raw[i]); if(p) parsed.push(p); }
+  var am={},a,c;
+  parsed.forEach(function(p){
+    if(p.cat&&p.writer){ am[p.writer]=am[p.writer]||{}; am[p.writer][p.cat]=(am[p.writer][p.cat]||0)+1; }});
+  var strong={};
+  for(a in am){ var tot=0,top="",tn=0;
+    for(c in am[a]){ tot+=am[a][c]; if(am[a][c]>tn){tn=am[a][c];top=c;} }
+    if(tot>=3&&tn/tot>=0.7) strong[a]=top; }
+  parsed.forEach(function(p){ if(!p.cat&&p.writer&&strong[p.writer]) p.cat=strong[p.writer]; });
+  CB.books=parsed.filter(function(p){ return !!p.cat; });
+  CB.books.forEach(function(p){ p.sub=cbTag(p); });
+}
+function cbEnsure(cb){
+  if(CB.books){ cb(); return; }
+  if(typeof allBooks!=="undefined"&&allBooks&&allBooks.length){ CB.raw=allBooks; cbBuild(CB.raw); cb(); return; }
+  if(CB.raw){ cbBuild(CB.raw); cb(); return; }
+  if(CB.loading) return; CB.loading=true;
+  bodyEl.innerHTML='<div class="catbrowse-empty">'+t("লোড হচ্ছে…","Loading…")+"</div>";
+  fetch("/api/all").then(function(r){return r.json();}).then(function(d){
+    CB.loading=false; CB.raw=(d&&d.results)||[]; cbBuild(CB.raw); cb();
+  }).catch(function(){ CB.loading=false;
+    bodyEl.innerHTML='<div class="catbrowse-empty">'+t("লোড করা যায়নি, আবার চেষ্টা করুন।","Could not load. Please try again.")+"</div>"; });
+}
+function cbFlip(){ bodyEl.classList.remove("flip"); void bodyEl.offsetWidth; bodyEl.classList.add("flip"); }
+function cbCrumbs(){
+  var h="",sep='<span class="catbrowse-crumb-sep">›</span>';
+  function crumb(label,level,cur){
+    return '<button type="button" class="catbrowse-crumb'+(cur?" cur":"")+'" data-cb-level="'+level+'">'+cbEsc(label)+"</button>";
+  }
+  h+=crumb(t("ভাষা","Language"),0,!CB.lang);
+  if(CB.lang){ h+=sep+crumb(CB.lang==="Bangla"?"বাংলা":"English",1,!CB.cat); }
+  if(CB.cat){ h+=sep+crumb(CB.cat,2,!CB.sub&&CB.view!=="books"); }
+  if(CB.sub){ h+=sep+crumb(CB.sub,3,true); }
+  else if(CB.cat&&CB.view==="books"){ h+=sep+crumb(t("সব","All"),3,true); }
+  crumbsEl.innerHTML=h;
+  Array.prototype.forEach.call(crumbsEl.querySelectorAll("[data-cb-level]"),function(el){
+    el.addEventListener("click",function(){
+      var lv=+el.getAttribute("data-cb-level");
+      if(lv===0){ CB.lang=null;CB.cat=null;CB.sub=null; cbShowLangs(); }
+      else if(lv===1){ CB.cat=null;CB.sub=null; cbShowCats(); }
+      else if(lv===2){ CB.sub=null; cbShowSubs(); }
+    });
+  });
+}
+function cbCard(name,count,i,onclick){
+  var b=document.createElement("button");
+  b.type="button"; b.className="catbrowse-card"; b.style.setProperty("--i",i);
+  b.innerHTML='<div class="cb-name">'+cbEsc(name)+'</div><div class="cb-count"><b>'+count+"</b> "+t("টি বই","books")+"</div>";
+  b.addEventListener("click",onclick);
+  return b;
+}
+function cbHead(title,sub){
+  return '<div class="catbrowse-title">'+cbEsc(title)+'</div>'+(sub?'<div class="catbrowse-sub">'+cbEsc(sub)+"</div>":"");
+}
+function cbShowLangs(){
+  CB.view="langs"; cbCrumbs(); cbFlip();
+  var counts={Bangla:0,English:0};
+  CB.books.forEach(function(p){ counts[p.lang]++; });
+  bodyEl.innerHTML=cbHead(t("ক্যাটাগরি অনুযায়ী বই","Browse books by category"),
+    t("আগে ভাষা বেছে নিন","Pick a language first"));
+  var g=document.createElement("div"); g.className="catbrowse-grid";
+  g.appendChild(cbCard("বাংলা",counts.Bangla,0,function(){ CB.lang="Bangla"; cbShowCats(); }));
+  g.appendChild(cbCard("English",counts.English,1,function(){ CB.lang="English"; cbShowCats(); }));
+  bodyEl.appendChild(g);
+}
+function cbShowCats(){
+  CB.view="cats"; cbCrumbs(); cbFlip();
+  var counts={};
+  CB.books.forEach(function(p){ if(p.lang===CB.lang) counts[p.cat]=(counts[p.cat]||0)+1; });
+  bodyEl.innerHTML=cbHead(CB.lang==="Bangla"?"বাংলা":"English",
+    t("একটি ক্যাটাগরি বেছে নিন","Choose a category"));
+  var g=document.createElement("div"); g.className="catbrowse-grid"; var i=0;
+  CB_CATS[CB.lang].forEach(function(cat){
+    if(!counts[cat]) return;
+    (function(cat){ g.appendChild(cbCard(cat,counts[cat],i++,function(){ CB.cat=cat; CB.sub=null; cbShowSubs(); })); })(cat);
+  });
+  bodyEl.appendChild(g);
+}
+function cbSubCounts(){
+  var counts={};
+  CB.books.forEach(function(p){ if(p.lang===CB.lang&&p.cat===CB.cat) counts[p.sub]=(counts[p.sub]||0)+1; });
+  return counts;
+}
+function cbShowSubs(){
+  CB.view="subs"; cbCrumbs(); cbFlip();
+  var counts=cbSubCounts(), total=0; for(var k in counts) total+=counts[k];
+  var gen=CB_GEN[CB.lang];
+  bodyEl.innerHTML=cbHead(CB.cat,t("ধরন বেছে নিন, অথবা সব বই দেখুন","Pick a type, or see all books"));
+  var g=document.createElement("div"); g.className="catbrowse-grid"; var i=0;
+  g.appendChild(cbCard(t("সব","All"),total,i++,function(){ CB.sub=null; CB.writer=""; CB.fmt="all"; cbShowBooks(); }));
+  var order=(CB_SUBORDER[CB.cat]||[]).slice();
+  if(counts[gen]) order.push(gen);
+  order.forEach(function(sub){
+    if(!counts[sub]) return;
+    (function(sub){ g.appendChild(cbCard(sub,counts[sub],i++,function(){ CB.sub=sub; CB.writer=""; CB.fmt="all"; cbShowBooks(); })); })(sub);
+  });
+  bodyEl.appendChild(g);
+}
+function cbPool(){
+  return CB.books.filter(function(p){
+    return p.lang===CB.lang&&p.cat===CB.cat&&(!CB.sub||p.sub===CB.sub);
+  });
+}
+function cbFmt(name){
+  var m=String(name||"").toLowerCase().match(/\.(pdf|epub|mobi)$/);
+  return m?m[1].toUpperCase():"";
+}
+function cbRow(b){
+  var row=document.createElement("div"); row.className="all-row";
+  var coverBox=document.createElement("div"); coverBox.className="cover";
+  var ph=document.createElement("span"); ph.className="ph"; ph.textContent="🌳";
+  if(b.cover){
+    var cimg=document.createElement("img"); cimg.src=b.cover; cimg.alt=""; cimg.loading="lazy";
+    cimg.onerror=function(){ cimg.replaceWith(ph); };
+    coverBox.appendChild(cimg);
+  } else coverBox.appendChild(ph);
+  row.appendChild(coverBox);
+  var info=document.createElement("div"); info.className="info";
+  var nm=document.createElement("div"); nm.className="name";
+  nm.textContent=String(b.name||"").replace(/_/g," ").replace(/[✪★]/g,"").replace(/\s+/g," ").trim();
+  var fb=fmtBadge(b.name); if(fb) nm.appendChild(fb);
+  var pt=document.createElement("div"); pt.className="path"; pt.textContent=b.folder||"";
+  info.appendChild(nm); info.appendChild(pt);
+  if(b.dl){
+    var actions=document.createElement("div"); actions.className="actions";
+    var rb=document.createElement("button"); rb.className="read"; rb.textContent=t("পড়ুন","Read");
+    rb.onclick=(function(n,u){ return function(){ openReader(n,u); }; })(b.name,b.read||"");
+    actions.appendChild(rb);
+    var a=document.createElement("a"); a.className="dl"; a.href=b.dl; a.target="_blank"; a.rel="noopener";
+    a.textContent=t("ডাউনলোড","Download");
+    a.addEventListener("click",(function(n){ return function(){ track("download_book",{book_name:n}); }; })(b.name));
+    actions.appendChild(a);
+    info.appendChild(actions);
+  }
+  row.appendChild(info);
+  return row;
+}
+function cbShowBooks(){
+  CB.view="books"; cbCrumbs(); cbFlip();
+  var pool=cbPool();
+  var wc={}; pool.forEach(function(p){ if(p.writer) wc[p.writer]=(wc[p.writer]||0)+1; });
+  var writers=Object.keys(wc).sort(function(a,b){ return wc[b]-wc[a]||a.localeCompare(b); });
+  var h=cbHead(CB.cat+(CB.sub?" › "+CB.sub:""),pool.length+" "+t("টি বই","books"));
+  h+='<div class="catbrowse-filters"><select id="cbWriterSel"><option value="">'+t("সব লেখক","All writers")+"</option>";
+  writers.forEach(function(w){ h+='<option value="'+cbEsc(w)+'"'+(CB.writer===w?" selected":"")+">"+cbEsc(w)+" ("+wc[w]+")</option>"; });
+  h+="</select>";
+  [["all",t("সব","All")],["PDF","PDF"],["EPUB","EPUB"],["MOBI","MOBI"]].forEach(function(f){
+    h+='<button type="button" class="catbrowse-fmt'+(CB.fmt===f[0]?" on":"")+'" data-cb-fmt="'+f[0]+'">'+f[1]+"</button>";
+  });
+  h+='</div><div id="cbList"></div>';
+  bodyEl.innerHTML=h;
+  var list=document.getElementById("cbList");
+  function renderList(){
+    var items=pool.filter(function(p){
+      return (!CB.writer||p.writer===CB.writer)&&
+             (CB.fmt==="all"||cbFmt(p.book.name)===CB.fmt);
+    });
+    list.innerHTML="";
+    if(!items.length){ list.innerHTML='<div class="catbrowse-empty">'+t("এই ফিল্টারে কোনো বই নেই।","No books match this filter.")+"</div>"; return; }
+    items.slice(0,300).forEach(function(p){ list.appendChild(cbRow(p.book)); });
+    if(items.length>300){
+      var more=document.createElement("div"); more.className="catbrowse-empty";
+      more.textContent=t("প্রথম ৩০০টি বই দেখানো হচ্ছে — লেখক বা ফরম্যাট ফিল্টার দিয়ে তালিকা ছোট করুন।","Showing the first 300 books — narrow the list with the writer or format filter.");
+      list.appendChild(more);
+    }
+  }
+  renderList();
+  document.getElementById("cbWriterSel").addEventListener("change",function(){ CB.writer=this.value; renderList(); });
+  Array.prototype.forEach.call(bodyEl.querySelectorAll("[data-cb-fmt]"),function(el){
+    el.addEventListener("click",function(){
+      CB.fmt=el.getAttribute("data-cb-fmt");
+      Array.prototype.forEach.call(bodyEl.querySelectorAll("[data-cb-fmt]"),function(x){ x.classList.toggle("on",x===el); });
+      renderList();
+    });
+  });
+}
+function cbOpen(){
+  overlay.classList.add("open"); overlay.setAttribute("aria-hidden","false");
+  cbEnsure(function(){ CB.lang=null;CB.cat=null;CB.sub=null;CB.writer="";CB.fmt="all"; cbShowLangs(); });
+}
+function cbClose(){ overlay.classList.remove("open"); overlay.setAttribute("aria-hidden","true"); }
+btn.addEventListener("click",function(){ overlay.classList.contains("open")?cbClose():cbOpen(); });
+document.getElementById("cbClose").addEventListener("click",cbClose);
+overlay.addEventListener("click",function(e){ if(e.target===overlay) cbClose(); });
+document.addEventListener("keydown",function(e){ if(e.key==="Escape"&&overlay.classList.contains("open")) cbClose(); });
+if(typeof toggleLang==="function"){
+  var cbOrigToggle=toggleLang;
+  toggleLang=function(){ cbOrigToggle(); if(overlay.classList.contains("open")&&CB.books){
+    if(CB.view==="books") cbShowBooks(); else if(CB.view==="subs") cbShowSubs();
+    else if(CB.view==="cats") cbShowCats(); else cbShowLangs(); } };
+}
+})();
+</script>
 </body>
 </html>
