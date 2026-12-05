@@ -82,6 +82,21 @@
     background:var(--accent); color:#fff; cursor:pointer;
   }
   .searchbox button:hover{opacity:.92;}
+  /* Search UX: while a search is active the browse block (totals /
+     categories / writers / popular) steps aside for the results, and a
+     small ✕ inside the box clears the search and brings it back. */
+  .searchx-wrap{position:relative; flex:1; display:flex; min-width:0;}
+  .searchx-wrap input{flex:1; width:100%; padding-right:46px;}
+  .searchbox button.searchx-clear{
+    position:absolute; right:8px; top:50%; transform:translateY(-50%);
+    width:28px; height:28px; padding:0; border-radius:50%;
+    border:1px solid var(--border); background:var(--card); color:var(--muted);
+    font-size:.82rem; line-height:1; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .searchbox button.searchx-clear:hover{background:var(--accent-soft); color:var(--accent); opacity:1;}
+  .searchbox button.searchx-clear[hidden]{display:none;}
+  body.searchx-on .searchx-home{display:none !important;}
   .hint{text-align:center; color:var(--muted); font-size:.9rem;}
   .chips{
     display:grid; grid-template-columns:repeat(4,1fr); gap:10px;
@@ -546,24 +561,27 @@
        বইয়ের বনে স্বাগতম। পছন্দের বইটা খুঁজুন, এখানেই পড়ুন, চাইলে ডাউনলোডও করে নিন।</p>
 
     <form class="searchbox" onsubmit="return doSearch(event)">
-      <input id="q" type="text" autocomplete="off"
-             data-bn-ph="বই বা লেখকের নাম লিখুন… (বাংলা বা English)"
-             data-en-ph="Type a book or author name… (Bengali or English)"
-             placeholder="বই বা লেখকের নাম লিখুন… (বাংলা বা English)">
+      <span class="searchx-wrap">
+        <input id="q" type="text" autocomplete="off"
+               data-bn-ph="বই বা লেখকের নাম লিখুন… (বাংলা বা English)"
+               data-en-ph="Type a book or author name… (Bengali or English)"
+               placeholder="বই বা লেখকের নাম লিখুন… (বাংলা বা English)">
+        <button type="button" id="searchxClear" class="searchx-clear" aria-label="Clear search" title="Clear search" hidden>✕</button>
+      </span>
       <button type="submit" data-bn="খুঁজুন" data-en="Search">খুঁজুন</button>
     </form>
     <p class="hint" data-bn="বাংলা নাম ইংরেজি শব্দে লিখলেও চলবে — যেমন satkahon, tintin"
        data-en="You can type a Bengali name in English letters too — e.g. satkahon, tintin">
        বাংলা নাম ইংরেজি শব্দে লিখলেও চলবে — যেমন satkahon, tintin</p>
 
-    <div class="browse-tabs">
+    <div class="browse-tabs searchx-home">
       <button class="tab-btn active" id="tabTotal" type="button" onclick="showBrowse('total')"><span data-bn="মোট সংখ্যা" data-en="Totals">মোট সংখ্যা</span></button>
       <button class="tab-btn" id="tabCat" type="button" onclick="showBrowse('cat')"><span data-bn="বিষয়" data-en="Category">বিষয়</span></button>
       <button class="tab-btn" id="tabWriter" type="button" onclick="showBrowse('writer')"><span data-bn="লেখক" data-en="Writers">লেখক</span></button>
       <button class="tab-btn" id="tabAll" type="button" onclick="showAllBooks()"><span data-bn="সব বই" data-en="All books">সব বই</span></button>
     </div>
 
-    <div class="chips browse-panel show" id="panelTotal">
+    <div class="chips browse-panel show searchx-home" id="panelTotal">
       <div class="stat-tile"><b id="stTotal">…</b><span data-bn="মোট বই" data-en="Total books">মোট বই</span></div>
       <div class="stat-tile"><b id="stPdf">…</b><span>PDF</span></div>
       <div class="stat-tile"><b id="stEpub">…</b><span>EPUB</span></div>
@@ -571,7 +589,7 @@
       <div class="stat-tile"><b id="stWriters">…</b><span data-bn="মোট লেখক" data-en="Total writers">মোট লেখক</span></div>
     </div>
 
-    <div class="chips browse-panel" id="panelCat">
+    <div class="chips browse-panel searchx-home" id="panelCat">
       <span class="chips-label" data-bn="বিষয় অনুযায়ী ঘুরে দেখুন" data-en="Browse by category">বিষয় অনুযায়ী ঘুরে দেখুন</span>
       <button class="chip" onclick="chipSearch('উপন্যাস')">উপন্যাস<span class="cnt" data-cnt="উপন্যাস"></span></button>
       <button class="chip" onclick="chipSearch('ছোটগল্প')">ছোটগল্প<span class="cnt" data-cnt="ছোটগল্প"></span></button>
@@ -583,12 +601,12 @@
       <button class="chip" onclick="chipSearch('জীবনী')">জীবনী<span class="cnt" data-cnt="জীবনী"></span></button>
     </div>
 
-    <div class="chips browse-panel" id="panelWriter">
+    <div class="chips browse-panel searchx-home" id="panelWriter">
       <span class="chips-label" data-bn="লেখক অনুযায়ী ঘুরে দেখুন" data-en="Browse by writer">লেখক অনুযায়ী ঘুরে দেখুন</span>
       <span id="writerList" style="display:contents"></span>
     </div>
 
-    <div class="chips popular" id="popularChips">
+    <div class="chips popular searchx-home" id="popularChips">
       <span class="chips-label" data-bn="জনপ্রিয় খোঁজ" data-en="Popular searches">জনপ্রিয় খোঁজ</span>
       <button class="chip" onclick="chipSearch('সাতকাহন')">সাতকাহন</button>
       <button class="chip" onclick="chipSearch('টিনটিন')">টিনটিন</button>
@@ -1108,6 +1126,7 @@
       return;
     }
     status.textContent = t("খুঁজছি…", "Searching…");
+    searchxOn();
     track("search", { search_term: query });
     fetch("/api/search?q=" + encodeURIComponent(query))
       .then(function(res){ return res.json(); })
@@ -1117,10 +1136,11 @@
       });
     function renderResults(data){
       if (!data || !data.results || data.results.length === 0){
-        status.textContent = t("দুঃখিত, এই নামে কোনো বই পাওয়া যায়নি।", "Sorry, no book found by that name.");
+        status.textContent = t("কোনো বই পাওয়া যায়নি। নামটা অন্যভাবে লিখে আবার চেষ্টা করে দেখুন।", "No books found. Try a different spelling and search again.");
+        searchxScroll();
         return;
       }
-      status.textContent = data.results.length + t("টি বই পাওয়া গেছে", " book(s) found");
+      status.textContent = fmtNum(data.results.length) + t(" টি বই পাওয়া গেছে", " books found");
       data.results.forEach(function(r){
         var div = document.createElement("div");
         div.className = "book";
@@ -1168,8 +1188,48 @@
         }
         results.appendChild(div);
       });
+      searchxScroll();
     }
   }
+
+  // --- Search UX: results take the browse block's place; the ✕ inside
+  // the search box clears the search and restores everything. ---
+  var searchxActive = false;
+  var searchxQ = document.getElementById("q");
+  var searchxBtn = document.getElementById("searchxClear");
+  function searchxSync(){
+    if (searchxBtn) searchxBtn.hidden = !(searchxQ.value.length || searchxActive);
+  }
+  function searchxOn(){
+    searchxActive = true;
+    document.body.classList.add("searchx-on");
+    searchxSync();
+  }
+  function searchxOff(refocus){
+    searchxActive = false;
+    document.body.classList.remove("searchx-on");
+    document.getElementById("results").innerHTML = "";
+    document.getElementById("status").textContent = "";
+    searchxSync();
+    if (refocus) searchxQ.focus();
+  }
+  function searchxScroll(){
+    var st = document.getElementById("status");
+    if (st && st.scrollIntoView){
+      try { st.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
+    }
+  }
+  if (searchxBtn){
+    searchxBtn.addEventListener("click", function(){
+      searchxQ.value = "";
+      searchxOff(true);
+    });
+  }
+  searchxQ.addEventListener("input", function(){
+    if (!searchxQ.value && searchxActive) searchxOff(false);
+    else searchxSync();
+  });
+  searchxSync();
 
   function fmtBadge(name){
     var m = /\.([a-z0-9]+)$/i.exec(String(name || ""));
