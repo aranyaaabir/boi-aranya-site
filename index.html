@@ -441,6 +441,13 @@
   .acct-continue-item .ci-title{display:block; overflow-wrap:anywhere;}
   .acct-continue-item .ci-page{display:block; font-size:.82rem; color:var(--muted);}
   .acct-menu-empty{font-size:.88rem; color:var(--muted); padding:2px 10px 8px;}
+  .acct-dob-row{display:flex; gap:6px; align-items:center; padding:2px 10px 4px;}
+  .acct-dob-row input[type="date"]{
+    flex:1; min-width:0; font-family:inherit; font-size:.9rem; color:var(--ink);
+    background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:6px 8px;
+  }
+  .acct-dob-row .acct-menu-item{width:auto; padding:7px 10px; border:1px solid var(--border);}
+  .acct-dob-note{font-size:.82rem; color:var(--muted); padding:0 10px 6px;}
   #acctSignOut{border-top:1px solid var(--border); border-radius:0 0 9px 9px; margin-top:6px; padding-top:11px;}
   @media (max-width:640px){
     #acctBox{top:60px; right:26px;}
@@ -607,6 +614,12 @@
         <button id="acctMenuShelf" class="acct-menu-item" type="button" data-bn="আমার বইয়ের তাক" data-en="My bookshelf">আমার বইয়ের তাক</button>
         <div class="acct-menu-sec" data-bn="পড়া চালিয়ে যান" data-en="Continue reading">পড়া চালিয়ে যান</div>
         <div id="acctMenuContinue"></div>
+        <div class="acct-menu-sec" data-bn="জন্মতারিখ (ঐচ্ছিক)" data-en="Date of birth (optional)">জন্মতারিখ (ঐচ্ছিক)</div>
+        <div class="acct-dob-row">
+          <input type="date" id="acctDobInput" aria-label="Date of birth">
+          <button id="acctDobSave" class="acct-menu-item" type="button" data-bn="রাখুন" data-en="Save">রাখুন</button>
+        </div>
+        <div id="acctDobNote" class="acct-dob-note" data-bn="জন্মদিনে শুভেচ্ছা পাঠাতে শুধু এই তারিখটা রাখা হয়।" data-en="Kept only so we can wish you on your birthday.">জন্মদিনে শুভেচ্ছা পাঠাতে শুধু এই তারিখটা রাখা হয়।</div>
         <button id="acctSignOut" class="acct-menu-item" type="button" data-bn="সাইন আউট" data-en="Sign out">সাইন আউট</button>
       </div>
     </span>
@@ -2522,8 +2535,8 @@
   // deploy time (the accounts web-app URL from accounts-backend.gs and the
   // Google OAuth client id). While unfilled: no button, no calls, no errors,
   // and signed-out behaviour is exactly the site as it was before.
-  var BOI_ACCOUNTS_ENDPOINT = "PASTE_ACCOUNTS_WEBAPP_URL";
-  var BOI_OAUTH_CLIENT_ID = "PASTE_OAUTH_CLIENT_ID";
+  var BOI_ACCOUNTS_ENDPOINT = "https://script.google.com/macros/s/AKfycbwf7pVMZtH28fJVnLMTJXgKTp1t0uYx9Hdq0h7Ye0EUL8WxrR-20L_ulW9UzFf7xST6MQ/exec";
+  var BOI_OAUTH_CLIENT_ID = "164645126107-fllh192c4hq08usridlhro7n1dqnirhn.apps.googleusercontent.com";
   var BA_POS_KEY = "boiAranyaPositions";
 
   // State is created lazily: openSharedBook() can call openReader() (and
@@ -2532,7 +2545,7 @@
   function baAcctState(){
     if (!baAcct){
       baAcct = {
-        user: null, idToken: "", positions: baAcctPositionsLoad(),
+        user: null, idToken: "", positions: baAcctPositionsLoad(), dob: "",
         session: null, page: 0, observer: null,
         saveTimer: null, shelfTimer: null, noticeTarget: 0, gsiReady: false
       };
@@ -2583,6 +2596,7 @@
       baAcctCloseMenu();
       showShelf();
     });
+    document.getElementById("acctDobSave").addEventListener("click", baAcctSaveDob);
     // The menu closes on any click outside the header account box, and
     // on Escape. Clicks inside the box are left to the items themselves.
     document.addEventListener("click", function(ev){
@@ -2757,6 +2771,9 @@
       // Positions: the server copy becomes the cache (memory + localStorage).
       st.positions = (j.data.positions && typeof j.data.positions === "object") ? j.data.positions : {};
       baAcctPositionsSave();
+      // Date of birth (optional): paint the saved value into the menu field.
+      st.dob = (typeof j.data.dob === "string") ? j.data.dob : "";
+      baAcctPaintDob();
       // Shelf: UNION of server + local. Shelf entries carry no timestamps,
       // so on a conflicting token the LOCAL mark wins. The merged shelf is
       // applied locally, then pushed back so account and device converge.
@@ -2783,6 +2800,35 @@
   }
   // Called (one line) from toggleShelf() whenever a mark changes.
   function baAcctShelfChanged(){ baAcctPushShelf(); }
+
+  // --- Date of birth (optional; birthday wishes only) ---
+  function baAcctPaintDob(){
+    var inp = document.getElementById("acctDobInput");
+    if (inp) inp.value = baAcctState().dob || "";
+  }
+  function baAcctSaveDob(){
+    var st = baAcctState();
+    if (!st.user) return;
+    var inp = document.getElementById("acctDobInput");
+    var note = document.getElementById("acctDobNote");
+    var val = inp ? (inp.value || "") : "";
+    baAcctApi({ action: "saveDob", dob: val }).then(function(j){
+      if (j && j.ok){
+        st.dob = j.dob || "";
+        if (note) note.textContent = (document.documentElement.lang === "en")
+          ? "Saved. We will wish you on your birthday."
+          : "রাখা হয়েছে। জন্মদিনে শুভেচ্ছা পাবেন।";
+      } else if (note) {
+        note.textContent = (document.documentElement.lang === "en")
+          ? "Could not save. Please try again."
+          : "রাখা যায়নি। আবার চেষ্টা করুন।";
+      }
+    }).catch(function(){
+      if (note) note.textContent = (document.documentElement.lang === "en")
+        ? "Could not save. Please try again."
+        : "রাখা যায়নি। আবার চেষ্টা করুন।";
+    });
+  }
 
   // --- Reading position ---
   // "Page" in this reader: for a PDF it is the pdf.js page number (pages
