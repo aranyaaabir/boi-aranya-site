@@ -365,19 +365,19 @@
   @media (max-width:560px){ #cordWrap{height:180px;} }
 
 /* ---------- category browser (catbrowse) ---------- */
-.catbrowse-tab{position:fixed;left:0;top:30%;z-index:50;width:46px;height:140px;
-  display:flex;align-items:flex-start;justify-content:center;padding:12px 0 10px;
+.catbrowse-tab{position:fixed;left:0;top:30%;z-index:50;width:46px;height:146px;
+  display:flex;align-items:flex-start;justify-content:center;padding:14px 0 12px;
   background:var(--card);border:1px solid var(--border);border-left:none;
   border-radius:0 16px 16px 0;box-shadow:4px 8px 22px rgba(46,93,51,.20);
   cursor:pointer;font:inherit;color:var(--accent);
   transition:background .25s ease,box-shadow .25s ease}
 .catbrowse-tab:hover{background:var(--accent-soft);box-shadow:5px 10px 26px rgba(46,93,51,.30)}
 .catbrowse-tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.catbrowse-tab-inner{display:flex;flex-direction:column;align-items:center;gap:5px;
+.catbrowse-tab-inner{flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;
   transform-origin:50% 0;animation:catbrowseSway 6.5s ease-in-out infinite}
 .catbrowse-tab:hover .catbrowse-tab-inner{animation-play-state:paused}
 @keyframes catbrowseSway{0%,100%{transform:rotate(-1.2deg)}50%{transform:rotate(1.2deg)}}
-.catbrowse-tab svg{flex:none;display:block;width:36px;height:60px;
+.catbrowse-tab svg{flex:none;display:block;width:34px;height:57px;
   transition:transform .35s ease;transform-origin:50% 0}
 .catbrowse-tab:hover svg{transform:scale(1.08) rotate(-2deg)}
 .catbrowse-tab:active svg{transform:scale(1.13) rotate(-2deg)}
@@ -386,8 +386,8 @@
 .catbrowse-tab .cb-branch{stroke:#7a5a35;fill:none;stroke-linecap:round}
 :root[data-night="1"] .catbrowse-tab .cb-branch{stroke:#a5804f}
 :root[data-night="1"] .catbrowse-tab{box-shadow:4px 8px 22px rgba(0,0,0,.5)}
-.catbrowse-tab-label{writing-mode:vertical-rl;text-orientation:upright;font-size:13.5px;
-  font-weight:700;letter-spacing:.14em;line-height:1;color:var(--accent)}
+.catbrowse-tab-label{flex:none;writing-mode:vertical-rl;text-orientation:upright;font-size:13.5px;
+  font-weight:700;letter-spacing:0;line-height:1.15;color:var(--accent)}
 .catbrowse-overlay{position:fixed;inset:0;z-index:58;background:rgba(24,19,8,.48);
   opacity:0;visibility:hidden;transition:opacity .35s ease,visibility .35s}
 .catbrowse-overlay.open{opacity:1;visibility:visible}
@@ -431,8 +431,8 @@
 .catbrowse-fmt.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .catbrowse-empty{color:var(--muted);text-align:center;padding:26px 0}
 @media (max-width:640px){
-  .catbrowse-tab{top:27%;width:40px;height:110px;padding:9px 0 8px}
-  .catbrowse-tab svg{width:29px;height:49px}
+  .catbrowse-tab{top:27%;width:40px;height:128px;padding:12px 0 10px}
+  .catbrowse-tab svg{width:30px;height:50px}
   .catbrowse-tab-label{font-size:12px}
   .catbrowse-panel{margin:2.5vh 10px;max-height:94vh;padding:0 14px 20px}
   .catbrowse-spine{margin:0 -14px 12px}
@@ -447,8 +447,8 @@
   .catbrowse-tab svg,.catbrowse-tab .cb-leaves{transition:none}
 }
 @media (max-height:520px){
-  .catbrowse-tab{height:112px}
-  .catbrowse-tab svg{height:46px}
+  .catbrowse-tab{height:124px;padding:10px 0 8px}
+  .catbrowse-tab svg{width:26px;height:44px}
 }
 </style>
 <link rel="manifest" href="/manifest.webmanifest">
@@ -1785,9 +1785,9 @@
   })();
 </script>
 <!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "8c1dc04b94a74ad6952769a917bbfc42"}'></script><!-- End Cloudflare Web Analytics -->
-<button class="catbrowse-tab" id="catBrowseTab" type="button" aria-label="বইয়ের ধরন — Browse by category" title="বইয়ের ধরন — Browse by category">
+<button class="catbrowse-tab" id="catBrowseTab" type="button" aria-label="বইয়ের রকম — Browse by category" title="বইয়ের রকম — Browse by category">
   <span class="catbrowse-tab-inner">
-    <svg width="36" height="60" viewBox="0 0 44 74" aria-hidden="true" focusable="false">
+    <svg width="34" height="57" viewBox="0 0 44 74" aria-hidden="true" focusable="false">
       <path class="cb-branch" stroke-width="3.4" d="M25 3 C22 18 27 30 24 46 C22 57 23 65 24 71"/>
       <path class="cb-branch" stroke-width="2.1" d="M24.5 16 C19 19 15.5 24 13.5 30"/>
       <path class="cb-branch" stroke-width="2.1" d="M25 30 C29.5 31.5 32 35 33 40"/>
@@ -1802,7 +1802,7 @@
         <path d="M0 0 C5 -6 13 -8 19 -5 C16 3 8 5 0 0 Z" fill="#4c8a46" transform="translate(24 68) rotate(160) scale(.45)"/>
       </g>
     </svg>
-    <span class="catbrowse-tab-label" data-bn="ধরন" data-en="Type">ধরন</span>
+    <span class="catbrowse-tab-label" data-bn="রকম" data-en="Type">রকম</span>
   </span>
 </button>
 <div class="catbrowse-overlay" id="catBrowseOverlay" aria-hidden="true">
@@ -2598,7 +2598,7 @@ function cbShowSubs(){
   CB.view="subs"; cbCrumbs(); cbFlip();
   var counts=cbSubCounts(), total=0; for(var k in counts) total+=counts[k];
   var gen=CB_GEN[CB.lang];
-  bodyEl.innerHTML=cbHead(CB.cat,t("ধরন বেছে নিন, অথবা সব বই দেখুন","Pick a type, or see all books"));
+  bodyEl.innerHTML=cbHead(CB.cat,t("রকম বেছে নিন, অথবা সব বই দেখুন","Pick a type, or see all books"));
   var g=document.createElement("div"); g.className="catbrowse-grid"; var i=0;
   g.appendChild(cbCard(t("সব","All"),total,i++,function(){ CB.sub=null; CB.writer=""; CB.fmt="all"; cbShowBooks(); }));
   var order=(CB_SUBORDER[CB.cat]||[]).slice();
