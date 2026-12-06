@@ -12,6 +12,20 @@ function idFrom(url, param) {
   return m ? decodeURIComponent(m[1]) : "";
 }
 
+// The catalogue fetch is the one external dependency of every heal;
+// a single transient Apps Script failure used to surface to readers
+// as a shelf that would not load, so try twice before giving up.
+async function fetchAll() {
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const up = await fetch(EXEC + "?all=1", { redirect: "follow" });
+      return await up.json();
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr || new Error("backend");
+}
+
 export async function onRequestGet(context) {
   const headers = {
     "Content-Type": "application/json; charset=utf-8",
@@ -27,8 +41,7 @@ export async function onRequestGet(context) {
       { status: 400, headers });
   }
   try {
-    const up = await fetch(EXEC + "?all=1", { redirect: "follow" });
-    const data = await up.json();
+    const data = await fetchAll();
     const results = (data && Array.isArray(data.results)) ? data.results : [];
     for (const r of results) {
       const bookId = idFrom(r.read, "read") || idFrom(r.dl, "dl");
