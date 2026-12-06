@@ -466,6 +466,12 @@
   }
   .acct-dob-row .acct-menu-item{width:auto; padding:7px 10px; border:1px solid var(--border);}
   .acct-dob-note{font-size:.82rem; color:var(--muted); padding:0 10px 6px;}
+  .acct-dob-note.ok{color:var(--accent); font-weight:700;}
+  .acct-dob-resignin{
+    font:inherit; font-size:.82rem; font-weight:700; color:var(--accent);
+    background:var(--accent-soft); border:1px solid var(--border); border-radius:999px;
+    padding:2px 10px; margin-left:4px; cursor:pointer; white-space:nowrap;
+  }
   /* Birthday popup: built by JS only on the reader's birthday (and only
      for a signed-in reader whose server-saved DOB matches today), so it
      never touches the homepage look for anyone else. */
@@ -1333,6 +1339,10 @@
 
   function closeReader(){
     baAcctReaderClosed();
+    // The visit that opened this book is over: drop any ?book= from
+    // the address bar so a later refresh lands on the library, not
+    // back inside this book.
+    stripBookParam();
     document.getElementById("readerOverlay").classList.remove("open");
     document.body.style.overflow = "";
     if (pageObserver){ pageObserver.disconnect(); pageObserver = null; }
@@ -1807,6 +1817,23 @@
 
   // A ?book=<TOKEN> link opens that book directly in the reader; an
   // unknown token simply leaves the normal homepage untouched.
+  // Once the parameter has done its job it must NOT stay in the
+  // address bar: baAcctOpenPosition() puts it there to reuse this
+  // path, and if it is left behind, every later page refresh reopens
+  // the book (owner report, 2026-12-06). openSharedBook() reads the
+  // token synchronously when called, so stripping right after the
+  // call — and again when the reader closes — is safe and leaves a
+  // genuinely fresh deep-link navigation untouched.
+  function stripBookParam(){
+    try {
+      var cur = window.location.pathname + (window.location.search || "") + (window.location.hash || "");
+      var parts = (window.location.search || "").replace(/^\?/, "").split("&").filter(function(p){
+        return p && p.split("=")[0] !== "book";
+      });
+      var url = window.location.pathname + (parts.length ? "?" + parts.join("&") : "") + (window.location.hash || "");
+      if (url !== cur) window.history.replaceState(null, "", url);
+    } catch(e){}
+  }
   function openSharedBook(){
     var m = /[?&]book=([^&]+)/.exec(window.location.search || "");
     if (!m) return;
@@ -2814,7 +2841,7 @@
     if (!baAcct){
       baAcct = {
         user: null, idToken: "", tokenExp: 0, positions: baAcctPositionsLoad(), dob: "",
-        dobDirty: false, synced: false,
+        dobDirty: false, dobPendingRetry: null, synced: false,
         session: null, page: 0, observer: null,
         posArmed: false, posLoadTop: 0,
         saveTimer: null, shelfTimer: null, marksTimer: null, noticeTarget: 0, gsiReady: false,
@@ -2863,17 +2890,34 @@
   }
   // Ask GSI for a fresh credential without a sign-in click (auto-select).
   // Resolves true when baAcctOnCredential delivers a usable token.
+  // EVERY call resolves within the watchdog window below, whatever GSI
+  // does: a refresh started earlier can sit "in flight" forever when
+  // One Tap is suppressed (no callback ever comes), and waiters queued
+  // behind it used to never resolve at all — a DOB save pressed in
+  // that state hung silently, the note never even changing (live
+  // reproduction, 2026-12-06). The watchdog resolves such a call
+  // false instead, so the caller can surface the re-sign-in offer.
   function baAcctRefreshToken(force){
     var st = baAcctState();
     return new Promise(function(resolve){
+      var done = false;
+      function finish(ok){
+        if (done) return;
+        done = true;
+        resolve(!!ok);
+      }
+      function tokenUsable(){
+        return !!(st.idToken && st.tokenExp && (st.tokenExp * 1000 - Date.now() > 60000));
+      }
+      setTimeout(function(){ finish(tokenUsable()); }, 6000);
       // A token the backend has JUST rejected must never be resent:
       // when force is set (baAcctApi's auth retry), drop the rejected
       // token and fetch a genuinely fresh credential instead of
       // trusting its local exp claim.
       if (force){ st.idToken = ""; st.tokenExp = 0; }
-      if (st.idToken && st.tokenExp && (st.tokenExp * 1000 - Date.now() > 60000)){ resolve(true); return; }
+      if (tokenUsable()){ finish(true); return; }
       st.tokenWaiters = st.tokenWaiters || [];
-      st.tokenWaiters.push(resolve);
+      st.tokenWaiters.push(finish);
       if (st.refreshing){
         // A refresh is already in flight. If it has been stuck for a
         // while (One Tap suppressed at load), nudge GSI with a fresh
@@ -3033,6 +3077,14 @@
     w.forEach(function(fn){ fn(true); });
     baAcctPaintUser();
     baAcctSyncFromServer();
+    // A DOB save that died on an expired sign-in asked for a fresh
+    // credential (baAcctDobAuthOffer); now that one has landed, retry
+    // the pending value once, with the field left as the reader set it.
+    if (st.dobPendingRetry != null){
+      var pendingDob = st.dobPendingRetry;
+      st.dobPendingRetry = null;
+      baAcctAttemptDobSave(pendingDob, true);
+    }
   }
   function baAcctPaintUser(){
     var st = baAcctState();
@@ -3165,6 +3217,10 @@
         "?book=" + encodeURIComponent(token));
     } catch(e){}
     openSharedBook();
+    // openSharedBook() has the token captured by now; remove it from
+    // the address bar so a refresh never reopens this book on its own.
+    // Resuming stays behind this explicit tap, and nothing else.
+    stripBookParam();
   }
   function baAcctSignOut(){
     var st = baAcctState();
@@ -3173,6 +3229,7 @@
     st.tokenExp = 0;
     st.dob = "";
     st.dobDirty = false;
+    st.dobPendingRetry = null;
     st.synced = false;
     baAcctPaintDob();
     try { localStorage.removeItem(BA_SESS_KEY); } catch(e){}
@@ -3238,35 +3295,84 @@
     var inp = document.getElementById("acctDobInput");
     if (inp) inp.value = baAcctState().dob || "";
   }
+  function baAcctDobNote(text, ok){
+    var note = document.getElementById("acctDobNote");
+    if (!note) return;
+    note.textContent = text;
+    if (ok){
+      // Unmissable but brief: the note turns accent-green and bold for
+      // a few seconds, then settles back to the quiet hint style.
+      note.classList.add("ok");
+      setTimeout(function(){ note.classList.remove("ok"); }, 4000);
+    } else {
+      note.classList.remove("ok");
+    }
+  }
+  function baAcctDobFailText(){
+    return (document.documentElement.lang === "en")
+      ? "Could not save. Please try again."
+      : "রাখা যায়নি। আবার চেষ্টা করুন।";
+  }
+  // The save died because the sign-in behind this restored session
+  // could not produce a usable credential (the silent refresh was
+  // suppressed or the token had lapsed): a bare "রাখা যায়নি" is a
+  // dead end, so say what happened and offer a one-tap re-sign-in
+  // right here. The pending value is retried automatically once a
+  // fresh credential lands (see baAcctOnCredential).
+  function baAcctDobAuthOffer(val){
+    var note = document.getElementById("acctDobNote");
+    if (!note) return;
+    var en = (document.documentElement.lang === "en");
+    note.classList.remove("ok");
+    note.textContent = en
+      ? "Your sign-in has expired, so the date could not be saved."
+      : "সাইন ইনের মেয়াদ শেষ, তাই তারিখটা রাখা যায়নি।";
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "acct-dob-resignin";
+    b.textContent = en ? "Sign in again" : "আবার সাইন ইন করুন";
+    b.addEventListener("click", function(){
+      baAcctState().dobPendingRetry = val;
+      baAcctSignInClick();
+    });
+    note.appendChild(document.createTextNode(" "));
+    note.appendChild(b);
+  }
   function baAcctSaveDob(){
     var st = baAcctState();
     if (!st.user) return;
     var inp = document.getElementById("acctDobInput");
-    var note = document.getElementById("acctDobNote");
     var val = inp ? (inp.value || "") : "";
+    baAcctAttemptDobSave(val, false);
+  }
+  function baAcctAttemptDobSave(val, isRetry){
+    var st = baAcctState();
+    if (!st.user) return;
     // Ensure a usable token BEFORE the first attempt: in a restored
     // session the silent refresh may not have delivered one yet (or
     // the token expired), and the old code burned its only attempt on
     // that stale/empty token.
     baAcctRefreshToken().then(function(){
-    baAcctApi({ action: "saveDob", dob: val }).then(function(j){
+      return baAcctApi({ action: "saveDob", dob: val });
+    }).then(function(j){
       if (j && j.ok){
         st.dob = j.dob || "";
         st.dobDirty = false;
         baAcctSessionSave(); // keep the local display cache in step
-        if (note) note.textContent = (document.documentElement.lang === "en")
+        baAcctDobNote((document.documentElement.lang === "en")
           ? "Saved. We will wish you on your birthday."
-          : "রাখা হয়েছে। জন্মদিনে শুভেচ্ছা পাবেন।";
-      } else if (note) {
-        note.textContent = (document.documentElement.lang === "en")
-          ? "Could not save. Please try again."
-          : "রাখা যায়নি। আবার চেষ্টা করুন।";
+          : "রাখা হয়েছে। জন্মদিনে শুভেচ্ছা পাবেন।", true);
+        return;
       }
-    }).catch(function(){
-      if (note) note.textContent = (document.documentElement.lang === "en")
-        ? "Could not save. Please try again."
-        : "রাখা যায়নি। আবার চেষ্টা করুন।";
-    });
+      try { console.warn("Boi Aranya: saveDob failed, backend error:", j && j.error); } catch(e){}
+      if (j && j.error === "auth" && !isRetry){
+        baAcctDobAuthOffer(val);
+      } else {
+        baAcctDobNote(baAcctDobFailText(), false);
+      }
+    }).catch(function(err){
+      try { console.warn("Boi Aranya: saveDob request failed:", err && err.message); } catch(e){}
+      baAcctDobNote(baAcctDobFailText(), false);
     });
   }
 
