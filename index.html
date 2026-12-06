@@ -191,6 +191,23 @@
   #shelfStatus{color:var(--muted); text-align:center; margin:10px 0;}
   .shelf-group{color:var(--accent); font-size:1.05rem; margin:18px 0 10px;}
   .shelf-group:first-child{margin-top:2px;}
+  /* Shelf sections (পড়া চলছে / আমার হাইলাইট): the continue-reading
+     books and the reader's highlights live here now, in tidy sections,
+     instead of loose lists inside the profile dropdown. */
+  .shelf-sec{margin-top:4px;}
+  .shelf-empty{color:var(--muted); font-size:.92rem; margin:2px 0 12px;}
+  .shelf-cont-row,.shelf-mark-row{
+    background:var(--card); border:1px solid var(--border); border-radius:12px;
+    padding:10px 12px; margin-bottom:8px; display:flex; gap:10px; align-items:flex-start;
+  }
+  .shelf-row-btn{
+    flex:1; min-width:0; background:none; border:none; padding:0;
+    text-align:left; font:inherit; color:inherit; cursor:pointer;
+  }
+  .shelf-row-btn .ci-title{display:block; font-size:.96rem; overflow-wrap:anywhere;}
+  .shelf-row-btn .ci-page{display:block; font-size:.82rem; color:var(--muted); margin-top:2px;}
+  .shelf-card-btn{flex-shrink:0; align-self:center;}
+  .mark-dot{display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px;}
   /* Author pages (লেখকের পাতা): same full-view pattern as shelf. */
   main.author-mode > *:not(#authorView){display:none !important;}
   #authorView{max-width:760px; margin:26px auto 0; text-align:left; display:none;}
@@ -500,6 +517,18 @@
     box-shadow:0 8px 24px rgba(0,0,0,.4); transform:translateX(-50%);
   }
   #marksBar.show{display:flex;}
+  /* Bottom mode (touch / small screens): the bar pins to the bottom of
+     the reader instead of floating at the selection, where the phone's
+     native selection menu (Copy / Select all / Web search) would cover
+     it. Full-width, safe-area aware, and the pages box gets matching
+     bottom padding so the bar never covers page content or controls. */
+  #marksBar.bottom{
+    left:0; right:0; bottom:0; top:auto; transform:none;
+    border-radius:0; justify-content:center; flex-wrap:wrap;
+    padding:9px 10px calc(9px + env(safe-area-inset-bottom, 0px));
+    box-shadow:0 -8px 24px rgba(0,0,0,.4);
+  }
+  #readerOverlay.marks-bottom #readerPages{padding-bottom:96px;}
   .marks-dot{width:20px; height:20px; border-radius:50%; border:2px solid rgba(255,255,255,.25); cursor:pointer; padding:0; flex:0 0 auto;}
   .marks-dot.sel{border-color:#fff;}
   .marks-btn{
@@ -689,10 +718,8 @@
           <div id="acctMenuEmail"></div>
         </div>
         <button id="acctMenuShelf" class="acct-menu-item" type="button" data-bn="আমার বইয়ের তাক" data-en="My bookshelf">আমার বইয়ের তাক</button>
-        <div class="acct-menu-sec" data-bn="পড়া চালিয়ে যান" data-en="Continue reading">পড়া চালিয়ে যান</div>
-        <div id="acctMenuContinue"></div>
-        <div class="acct-menu-sec" id="acctMarksSec" data-bn="আমার হাইলাইট" data-en="My highlights">আমার হাইলাইট</div>
-        <div id="acctMenuMarks"></div>
+        <button id="acctMenuContinue" class="acct-menu-item" type="button" data-bn="পড়া চালিয়ে যান" data-en="Continue reading">পড়া চালিয়ে যান</button>
+        <button id="acctMenuMarks" class="acct-menu-item" type="button" data-bn="আমার হাইলাইট" data-en="My highlights">আমার হাইলাইট</button>
         <div class="acct-menu-sec" data-bn="জন্মতারিখ (ঐচ্ছিক)" data-en="Date of birth (optional)">জন্মতারিখ (ঐচ্ছিক)</div>
         <div class="acct-dob-row">
           <input type="date" id="acctDobInput" aria-label="Date of birth">
@@ -841,8 +868,16 @@
       <h3><span data-bn="📚 আমার তাক" data-en="📚 My shelf">📚 আমার তাক</span> <span id="shelfCount"></span></h3>
       <button class="all-back" type="button" onclick="exitShelf()"><span data-bn="← ফিরে যান" data-en="← Back">← ফিরে যান</span></button>
     </div>
+    <div id="shelfSecContinue" class="shelf-sec">
+      <h4 class="shelf-group"><span data-bn="📖 পড়া চলছে" data-en="📖 Continue reading">📖 পড়া চলছে</span></h4>
+      <div id="shelfContinueList"></div>
+    </div>
     <p id="shelfStatus"></p>
     <div id="shelfList"></div>
+    <div id="shelfSecMarks" class="shelf-sec">
+      <h4 class="shelf-group"><span data-bn="✨ আমার হাইলাইট" data-en="✨ My highlights">✨ আমার হাইলাইট</span></h4>
+      <div id="shelfMarksList"></div>
+    </div>
   </section>
 
   <section id="authorView">
@@ -1065,7 +1100,7 @@
     applyLang();
     if (typeof statsData !== "undefined" && statsData) renderStats();
     if (typeof allBooks !== "undefined" && allBooks) rebuildAllList();
-    if (document.querySelector("main").classList.contains("shelf-mode")) renderShelf();
+    if (document.querySelector("main").classList.contains("shelf-mode")){ renderShelf(); renderShelfExtras(); }
     if (document.querySelector("main").classList.contains("author-mode")) renderAuthorPage();
   }
 
@@ -1125,8 +1160,11 @@
     pdfjsLib.GlobalWorkerOptions.workerSrc =
       "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     pdfScale = 1;
-    pdfjsLib.getDocument({ url: readUrl + "&name=" + encodeURIComponent(name),
-                           disableRange: true, disableStream: true }).promise
+    // Range/streaming left ON (pdf.js defaults): /api/book now serves
+    // bytes with Range support, so the first page renders while the
+    // rest streams in. If a book ever comes back as a plain 200 full
+    // body (the Apps Script fallback), pdf.js handles that too.
+    pdfjsLib.getDocument({ url: readUrl + "&name=" + encodeURIComponent(name) }).promise
       .then(function(doc){
         pdfDoc = doc;
         box.innerHTML = "";
@@ -1805,7 +1843,7 @@
 
   // --- My Shelf view (mirrors the All-books view pattern) ---
   var shelfCache = null;
-  function showShelf(){
+  function showShelf(section){
     var main = document.querySelector("main");
     main.classList.remove("all-mode");
     main.classList.remove("author-mode");
@@ -1818,6 +1856,15 @@
     window.scrollTo(0, 0);
     track("view_shelf", {});
     renderShelf();
+    renderShelfExtras();
+    // The profile menu's link entries land on their section: "continue"
+    // scrolls to পড়া চলছে, "marks" to আমার হাইলাইট. Both sections are
+    // painted synchronously from local data, so the anchor is in place
+    // even while the want/read groups are still resolving.
+    if (section){
+      var el = document.getElementById(section === "marks" ? "shelfSecMarks" : "shelfSecContinue");
+      if (el && el.scrollIntoView) el.scrollIntoView();
+    }
   }
   function exitShelf(){
     document.querySelector("main").classList.remove("shelf-mode");
@@ -1896,7 +1943,18 @@
     if (!tokens.length){
       if (cntEl) cntEl.textContent = "";
       listEl.innerHTML = "";
-      stEl.textContent = t("আপনার তাকে এখনো কোনো বই নেই", "Your shelf is empty");
+      // The want/read section keeps its heading and an honest empty
+      // line, like the page's other sections, instead of the whole
+      // shelf reading as empty when only this section is.
+      var gh = document.createElement("h4");
+      gh.className = "shelf-group";
+      gh.textContent = t("📌 পড়তে চাই", "📌 Want to read");
+      listEl.appendChild(gh);
+      var ge = document.createElement("p");
+      ge.className = "shelf-empty";
+      ge.textContent = t("আপনার তাকে এখনো কোনো বই নেই", "Your shelf is empty");
+      listEl.appendChild(ge);
+      stEl.textContent = "";
       return;
     }
     var seq = ++shelfHealSeq;
@@ -2805,9 +2863,14 @@
   }
   // Ask GSI for a fresh credential without a sign-in click (auto-select).
   // Resolves true when baAcctOnCredential delivers a usable token.
-  function baAcctRefreshToken(){
+  function baAcctRefreshToken(force){
     var st = baAcctState();
     return new Promise(function(resolve){
+      // A token the backend has JUST rejected must never be resent:
+      // when force is set (baAcctApi's auth retry), drop the rejected
+      // token and fetch a genuinely fresh credential instead of
+      // trusting its local exp claim.
+      if (force){ st.idToken = ""; st.tokenExp = 0; }
       if (st.idToken && st.tokenExp && (st.tokenExp * 1000 - Date.now() > 60000)){ resolve(true); return; }
       st.tokenWaiters = st.tokenWaiters || [];
       st.tokenWaiters.push(resolve);
@@ -2846,11 +2909,16 @@
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify(payload)
     }).then(function(r){ return r.json(); }).then(function(j){
-      // Token expired mid-session: silently renew once and retry, so a
-      // long reading session never drops the reader back to signed-out.
       if (j && !j.ok && j.error === "auth" && !retried && baAcctSessionLoad()){
-        return baAcctRefreshToken().then(function(ok){
+        return baAcctRefreshToken(true).then(function(ok){
           return ok ? baAcctApi(payload, true) : j;
+        });
+      }
+      // Transient backend states (script lock busy, a spreadsheet
+      // hiccup): one delayed retry instead of an instant failure.
+      if (j && !j.ok && (j.error === "busy" || j.error === "server") && !retried){
+        return new Promise(function(res){ setTimeout(res, 1500); }).then(function(){
+          return baAcctApi(payload, true);
         });
       }
       return j;
@@ -2873,6 +2941,14 @@
     document.getElementById("acctMenuShelf").addEventListener("click", function(){
       baAcctCloseMenu();
       showShelf();
+    });
+    document.getElementById("acctMenuContinue").addEventListener("click", function(){
+      baAcctCloseMenu();
+      showShelf("continue");
+    });
+    document.getElementById("acctMenuMarks").addEventListener("click", function(){
+      baAcctCloseMenu();
+      showShelf("marks");
     });
     document.getElementById("acctDobSave").addEventListener("click", baAcctSaveDob);
     // Unsaved typing in the DOB field is protected: a background sync
@@ -2994,7 +3070,9 @@
     if (!menu || !btn) return;
     var open = (typeof force === "boolean") ? force : menu.hidden;
     if (open){
-      baAcctRenderContinue(); baAcctRenderMarks(); // fresh lists (and language) per open
+      // The menu itself is compact now (links only): the continue-
+      // reading and highlights lists live on the shelf page, so there
+      // is nothing to re-render here per open.
       // DOB repaints per open too (it used to paint only inside the
       // load-time sync, so a missed sync left the field empty for the
       // whole session even though the server had the value). If this
@@ -3015,8 +3093,26 @@
     if (menu) menu.hidden = true;
     if (btn) btn.setAttribute("aria-expanded", "false");
   }
-  function baAcctRenderContinue(){
-    var wrap = document.getElementById("acctMenuContinue");
+  // --- Shelf page sections: পড়া চলছে + আমার হাইলাইট ---
+  // The continue-reading books and the highlights used to sit as loose
+  // lists inside the profile dropdown; the owner asked for them on the
+  // shelf page instead, in tidy sections (2026-12-06). Both sections
+  // paint from the same local stores the menu used — baAcct positions
+  // (localStorage boiAranyaPositions, replaced by the server copy on
+  // sync) and marksLoad() (boiAranyaMarks, union-merged on sync) — so
+  // signed-in readers see their account data and signed-out readers
+  // their local data, with no new storage or backend change.
+  function renderShelfExtras(){
+    renderShelfContinue();
+    renderShelfMarks();
+  }
+  function shelfCleanTitle(raw){
+    return String(raw || "").replace(/_/g, " ")
+      .replace(/[✪★]/g, "").replace(/\s+/g, " ").trim()
+      || t("নামহীন বই", "Untitled book");
+  }
+  function renderShelfContinue(){
+    var wrap = document.getElementById("shelfContinueList");
     if (!wrap) return;
     wrap.innerHTML = "";
     var st = baAcctState();
@@ -3024,35 +3120,38 @@
       return { token: token, pos: st.positions[token] || {} };
     }).filter(function(r){ return r.pos.page && r.pos.page > 0; });
     // Most recently read first; position stamps are ISO strings, which
-    // sort chronologically as plain text.
+    // sort chronologically as plain text. The shelf shows them ALL —
+    // the old menu's 5-item cap went away with the menu list.
     rows.sort(function(a, b){
       return String(b.pos.updated || "").localeCompare(String(a.pos.updated || ""));
     });
-    rows = rows.slice(0, 5);
     if (!rows.length){
-      var empty = document.createElement("div");
-      empty.className = "acct-menu-empty";
-      empty.textContent = t("এখনো কিছু শুরু করেননি", "Nothing started yet");
+      var empty = document.createElement("p");
+      empty.className = "shelf-empty";
+      empty.textContent = t("এখনো কোনো বই পড়া শুরু হয়নি", "You have not started reading anything yet");
       wrap.appendChild(empty);
       return;
     }
     rows.forEach(function(r){
+      var row = document.createElement("div");
+      row.className = "shelf-cont-row";
       var b = document.createElement("button");
       b.type = "button";
-      b.className = "acct-menu-item acct-continue-item";
+      b.className = "shelf-row-btn";
       var title = document.createElement("span");
       title.className = "ci-title";
-      title.textContent = String(r.pos.title || "").replace(/_/g, " ")
-        .replace(/[✪★]/g, "").replace(/\s+/g, " ").trim()
-        || t("নামহীন বই", "Untitled book");
+      title.textContent = shelfCleanTitle(r.pos.title);
       var page = document.createElement("span");
       page.className = "ci-page";
       page.textContent = t("পৃষ্ঠা ", "Page ") + r.pos.page
         + (r.pos.pages ? " / " + r.pos.pages : "");
       b.appendChild(title);
       b.appendChild(page);
+      // Same jump as the old menu item: through the ?book= path, so
+      // the saved-position restore notice appears in the reader.
       b.addEventListener("click", function(){ baAcctOpenPosition(r.token); });
-      wrap.appendChild(b);
+      row.appendChild(b);
+      wrap.appendChild(row);
     });
   }
   function baAcctOpenPosition(token){
@@ -3110,7 +3209,7 @@
       Object.keys(local).forEach(function(k){ merged[k] = local[k]; });
       shelfSave(merged);
       Object.keys(merged).forEach(function(k){ paintShelfMarks(k); });
-      if (document.querySelector("main").classList.contains("shelf-mode")) renderShelf();
+      if (document.querySelector("main").classList.contains("shelf-mode")){ renderShelf(); renderShelfExtras(); }
       baAcctPushShelf();
       // Marks: UNION of server + local by mark id (local wins), saved
       // locally, pushed back once, then re-applied to any open book.
@@ -3145,6 +3244,11 @@
     var inp = document.getElementById("acctDobInput");
     var note = document.getElementById("acctDobNote");
     var val = inp ? (inp.value || "") : "";
+    // Ensure a usable token BEFORE the first attempt: in a restored
+    // session the silent refresh may not have delivered one yet (or
+    // the token expired), and the old code burned its only attempt on
+    // that stale/empty token.
+    baAcctRefreshToken().then(function(){
     baAcctApi({ action: "saveDob", dob: val }).then(function(j){
       if (j && j.ok){
         st.dob = j.dob || "";
@@ -3162,6 +3266,7 @@
       if (note) note.textContent = (document.documentElement.lang === "en")
         ? "Could not save. Please try again."
         : "রাখা যায়নি। আবার চেষ্টা করুন।";
+    });
     });
   }
 
@@ -3549,6 +3654,7 @@
     marksSave(merged);
     baAcctPushMarks();
     marksReapplyAll();
+    if (document.querySelector("main").classList.contains("shelf-mode")) renderShelfExtras();
   }
   // Mirrors baAcctPushShelf exactly: debounced wholesale push.
   function baAcctPushMarks(){
@@ -3905,6 +4011,19 @@
   function marksHideBar(){
     var bar = document.getElementById("marksBar");
     if (bar) bar.classList.remove("show");
+    var ov = document.getElementById("readerOverlay");
+    if (ov) ov.classList.remove("marks-bottom");
+  }
+  // Bottom-bar mode: touch pointers and small screens. There the native
+  // selection menu renders right at the selection and would cover a
+  // floating bar, so the bar pins to the bottom of the reader instead.
+  // Wide screens with a fine pointer keep the floating bar.
+  function marksBottomMode(){
+    if (window.matchMedia){
+      try { if (window.matchMedia("(pointer: coarse)").matches) return true; } catch(e){}
+      try { if (window.matchMedia("(max-width: 820px)").matches) return true; } catch(e){}
+    }
+    return window.innerWidth <= 820;
   }
   function marksSelectionInfo(){
     var sel = window.getSelection ? window.getSelection() : null;
@@ -3945,11 +4064,24 @@
     document.getElementById("marksBtnBm").textContent = t("বুকমার্ক", "Bookmark");
     document.getElementById("marksBtnCard").textContent = t("কার্ড", "Card");
     bar.classList.add("show");
-    var rect = info.range.getBoundingClientRect();
-    var x = rect.left + rect.width / 2;
-    x = Math.max(90, Math.min(x, window.innerWidth - 90));
-    bar.style.left = x + "px";
-    bar.style.top = ((rect.top > 76) ? (rect.top - 54) : (rect.bottom + 12)) + "px";
+    var ov = document.getElementById("readerOverlay");
+    if (marksBottomMode()){
+      // Pin to the bottom of the reader, clear of the native selection
+      // menu; the overlay class gives the pages box room to scroll the
+      // selected text fully clear of the bar.
+      bar.classList.add("bottom");
+      bar.style.left = "";
+      bar.style.top = "";
+      if (ov) ov.classList.add("marks-bottom");
+    } else {
+      bar.classList.remove("bottom");
+      if (ov) ov.classList.remove("marks-bottom");
+      var rect = info.range.getBoundingClientRect();
+      var x = rect.left + rect.width / 2;
+      x = Math.max(90, Math.min(x, window.innerWidth - 90));
+      bar.style.left = x + "px";
+      bar.style.top = ((rect.top > 76) ? (rect.top - 54) : (rect.bottom + 12)) + "px";
+    }
   }
   function marksApplyPending(kind){
     var st = baAcctState();
@@ -4103,10 +4235,15 @@
     if (modal) modal.classList.remove("show");
   }
 
-  // --- Avatar menu: my highlights ---
-  function baAcctRenderMarks(){
-    var wrap = document.getElementById("acctMenuMarks");
-    var sec = document.getElementById("acctMarksSec");
+  // --- Shelf page: my highlights (আমার হাইলাইট section) ---
+  // Every saved highlight/bookmark, newest first — the old avatar-menu
+  // list capped at 8 and hid the section entirely when empty; on the
+  // shelf page the section always shows, with an honest empty line.
+  // Clicking an item jumps into the book at its saved position (the
+  // same baAcctOpenPosition path the menu used); the কার্ড button keeps
+  // the quote-card action the marks UI offers reachable from here.
+  function renderShelfMarks(){
+    var wrap = document.getElementById("shelfMarksList");
     if (!wrap) return;
     wrap.innerHTML = "";
     var map = marksLoad();
@@ -4118,18 +4255,29 @@
       });
     });
     rows.sort(function(a, b){ return (b.mark.ts || 0) - (a.mark.ts || 0); });
-    rows = rows.slice(0, 8);
-    if (sec) sec.style.display = rows.length ? "" : "none";
+    if (!rows.length){
+      var empty = document.createElement("p");
+      empty.className = "shelf-empty";
+      empty.textContent = t("এখনো কোনো হাইলাইট বা বুকমার্ক নেই", "No highlights or bookmarks yet");
+      wrap.appendChild(empty);
+      return;
+    }
     rows.forEach(function(r){
+      var rawTitle = r.mark.title || (st.positions[r.token] ? st.positions[r.token].title : "") || "";
+      var row = document.createElement("div");
+      row.className = "shelf-mark-row marks-item";
       var b = document.createElement("button");
       b.type = "button";
-      b.className = "acct-menu-item marks-item";
-      var rawTitle = r.mark.title || (st.positions[r.token] ? st.positions[r.token].title : "") || "";
+      b.className = "shelf-row-btn";
       var title = document.createElement("span");
       title.className = "ci-title";
-      title.textContent = String(rawTitle).replace(/_/g, " ")
-        .replace(/[✪★]/g, "").replace(/\s+/g, " ").trim()
-        || t("নামহীন বই", "Untitled book");
+      if (r.mark.kind === "hl" && r.mark.color){
+        var dot = document.createElement("span");
+        dot.className = "mark-dot";
+        dot.style.background = r.mark.color;
+        title.appendChild(dot);
+      }
+      title.appendChild(document.createTextNode(shelfCleanTitle(rawTitle)));
       var txt = document.createElement("span");
       txt.className = "ci-text";
       txt.textContent = r.mark.text;
@@ -4141,8 +4289,28 @@
       b.appendChild(txt);
       b.appendChild(page);
       b.addEventListener("click", function(){ baAcctOpenPosition(r.token); });
-      wrap.appendChild(b);
+      row.appendChild(b);
+      var cardBtn = document.createElement("button");
+      cardBtn.type = "button";
+      cardBtn.className = "tool-btn shelf-card-btn";
+      cardBtn.textContent = t("কার্ড", "Card");
+      cardBtn.addEventListener("click", function(){ marksShowCardForMark(r.mark, rawTitle); });
+      row.appendChild(cardBtn);
+      wrap.appendChild(row);
     });
+  }
+  // Quote card for a SAVED mark (the reader-bar card works off the live
+  // selection instead): same modal + canvas pipeline, fed from the mark.
+  function marksShowCardForMark(mark, rawTitle){
+    if (!mark || !mark.text) return;
+    var info = marksParseTitle(rawTitle || mark.title || "");
+    marksCardText = mark.text;
+    marksOpenCardModal();
+    if (document.fonts && document.fonts.ready){
+      document.fonts.ready.then(function(){ marksDrawCard(mark.text, info); });
+    } else {
+      marksDrawCard(mark.text, info);
+    }
   }
 
   // --- Marks wiring (runs once, at script load) ---
@@ -4150,6 +4318,7 @@
     var bar = document.getElementById("marksBar");
     if (!bar) return;
     bar.addEventListener("mousedown", function(ev){ ev.preventDefault(); }); // keep the selection alive
+    bar.addEventListener("pointerdown", function(ev){ ev.preventDefault(); }); // touch equivalent: a tap on the bar must not collapse the selection before the click runs
     bar.querySelectorAll(".marks-dot").forEach(function(dot){
       dot.addEventListener("click", function(){
         marksColor = dot.getAttribute("data-color") || MARKS_COLORS[0];
@@ -4164,6 +4333,11 @@
     document.addEventListener("selectionchange", function(){
       if (marksSelTimer) clearTimeout(marksSelTimer);
       marksSelTimer = setTimeout(marksCheckSelection, 160);
+    });
+    window.addEventListener("resize", function(){
+      // Rotation / viewport change can flip bottom vs floating mode;
+      // re-place the bar while it is open (no-op without a selection).
+      if (bar.classList.contains("show")) marksCheckSelection();
     });
     var box = document.getElementById("readerPages");
     if (box){
