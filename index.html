@@ -449,6 +449,26 @@
   }
   .acct-dob-row .acct-menu-item{width:auto; padding:7px 10px; border:1px solid var(--border);}
   .acct-dob-note{font-size:.82rem; color:var(--muted); padding:0 10px 6px;}
+  /* Birthday popup: built by JS only on the reader's birthday (and only
+     for a signed-in reader whose server-saved DOB matches today), so it
+     never touches the homepage look for anyone else. */
+  .bday-pop{
+    position:fixed; inset:0; z-index:1200; display:flex; align-items:center; justify-content:center;
+    background:rgba(20,30,18,.45); padding:18px;
+  }
+  .bday-card{
+    background:var(--bg); color:var(--ink); border:1px solid var(--border); border-radius:14px;
+    max-width:420px; width:100%; padding:26px 24px 20px; text-align:center;
+    box-shadow:0 18px 50px rgba(0,0,0,.35);
+  }
+  .bday-card .bday-emoji{font-size:2.2rem; line-height:1;}
+  .bday-card h2{margin:10px 0 8px; font-size:1.45rem;}
+  .bday-card p{margin:0 0 10px; font-size:.98rem; line-height:1.55;}
+  .bday-card .bday-close{
+    margin-top:8px; padding:8px 20px; border-radius:9px; cursor:pointer;
+    border:1px solid var(--border); background:var(--surface, transparent);
+    color:var(--ink); font-family:inherit; font-size:.95rem;
+  }
   #acctSignOut{border-top:1px solid var(--border); border-radius:0 0 9px 9px; margin-top:6px; padding-top:11px;}
   @media (max-width:640px){
     #acctBox{top:60px; right:26px;}
@@ -2632,10 +2652,11 @@
     if (!baAcct){
       baAcct = {
         user: null, idToken: "", tokenExp: 0, positions: baAcctPositionsLoad(), dob: "",
+        dobDirty: false, synced: false,
         session: null, page: 0, observer: null,
         posArmed: false, posLoadTop: 0,
         saveTimer: null, shelfTimer: null, marksTimer: null, noticeTarget: 0, gsiReady: false,
-        refreshing: false, tokenWaiters: null,
+        refreshing: false, refreshStartedAt: 0, tokenWaiters: null,
         scrollBox: null, scrollHandler: null, scrollTimer: null, resizeHandler: null
       };
     }
@@ -2666,7 +2687,7 @@
     try {
       if (!st.user){ localStorage.removeItem(BA_SESS_KEY); return; }
       localStorage.setItem(BA_SESS_KEY, JSON.stringify({
-        user: st.user, savedAt: Date.now()
+        user: st.user, dob: st.dob || "", savedAt: Date.now()
       }));
     } catch(e){}
   }
@@ -2686,8 +2707,19 @@
       if (st.idToken && st.tokenExp && (st.tokenExp * 1000 - Date.now() > 60000)){ resolve(true); return; }
       st.tokenWaiters = st.tokenWaiters || [];
       st.tokenWaiters.push(resolve);
-      if (st.refreshing) return;
+      if (st.refreshing){
+        // A refresh is already in flight. If it has been stuck for a
+        // while (One Tap suppressed at load), nudge GSI with a fresh
+        // prompt instead of queueing behind the stuck one — otherwise a
+        // menu-open retry inside that window could never deliver.
+        if (Date.now() - (st.refreshStartedAt || 0) > 3000){
+          st.refreshStartedAt = Date.now();
+          try { google.accounts.id.prompt(); } catch(e){}
+        }
+        return;
+      }
       st.refreshing = true;
+      st.refreshStartedAt = Date.now();
       try { google.accounts.id.prompt(); } catch(e){}
       setTimeout(function(){
         if (!st.refreshing) return;
@@ -2739,6 +2771,13 @@
       showShelf();
     });
     document.getElementById("acctDobSave").addEventListener("click", baAcctSaveDob);
+    // Unsaved typing in the DOB field is protected: a background sync
+    // landing while the reader is picking a date must not wipe it.
+    var dobInp = document.getElementById("acctDobInput");
+    if (dobInp){
+      dobInp.addEventListener("input", function(){ baAcctState().dobDirty = true; });
+      dobInp.addEventListener("change", function(){ baAcctState().dobDirty = true; });
+    }
     // The menu closes on any click outside the header account box, and
     // on Escape. Clicks inside the box are left to the items themselves.
     document.addEventListener("click", function(ev){
@@ -2767,7 +2806,11 @@
           var saved = baAcctSessionLoad();
           if (saved){
             baAcctState().user = saved.user;
+            // Last known DOB (display cache only; the server copy stays
+            // the source of truth and overwrites this when sync lands).
+            if (typeof saved.dob === "string") baAcctState().dob = saved.dob;
             baAcctPaintUser();
+            baAcctPaintDob();
             baAcctRefreshToken().then(function(ok){ if (ok) baAcctSyncFromServer(); });
           }
         } catch(e){}
@@ -2846,7 +2889,19 @@
     var btn = document.getElementById("acctAvatarBtn");
     if (!menu || !btn) return;
     var open = (typeof force === "boolean") ? force : menu.hidden;
-    if (open){ baAcctRenderContinue(); baAcctRenderMarks(); } // fresh lists (and language) per open
+    if (open){
+      baAcctRenderContinue(); baAcctRenderMarks(); // fresh lists (and language) per open
+      // DOB repaints per open too (it used to paint only inside the
+      // load-time sync, so a missed sync left the field empty for the
+      // whole session even though the server had the value). If this
+      // page load never reached the server, retry now: the reader is
+      // looking at the menu, so the saved value must be the server's.
+      baAcctPaintDob();
+      var st = baAcctState();
+      if (st.user && !st.synced){
+        baAcctRefreshToken().then(function(ok){ if (ok) baAcctSyncFromServer(); });
+      }
+    }
     menu.hidden = !open;
     btn.setAttribute("aria-expanded", open ? "true" : "false");
   }
@@ -2913,6 +2968,10 @@
     st.user = null;
     st.idToken = "";
     st.tokenExp = 0;
+    st.dob = "";
+    st.dobDirty = false;
+    st.synced = false;
+    baAcctPaintDob();
     try { localStorage.removeItem(BA_SESS_KEY); } catch(e){}
     try {
       if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
@@ -2926,12 +2985,17 @@
     baAcctApi({ action: "getState" }).then(function(j){
       if (!j || !j.ok || !j.data) return;
       var st = baAcctState();
+      st.synced = true;
       // Positions: the server copy becomes the cache (memory + localStorage).
       st.positions = (j.data.positions && typeof j.data.positions === "object") ? j.data.positions : {};
       baAcctPositionsSave();
       // Date of birth (optional): paint the saved value into the menu field.
       st.dob = (typeof j.data.dob === "string") ? j.data.dob : "";
       baAcctPaintDob();
+      baAcctSessionSave(); // refresh the local display cache with the server value
+      // Birthday popup: driven by the SERVER-saved DOB (j.data.dob), so a
+      // stale local cache can never trigger or suppress it wrongly.
+      baAcctMaybeBirthday(j.data.dob);
       // Shelf: UNION of server + local. Shelf entries carry no timestamps,
       // so on a conflicting token the LOCAL mark wins. The merged shelf is
       // applied locally, then pushed back so account and device converge.
@@ -2964,6 +3028,10 @@
 
   // --- Date of birth (optional; birthday wishes only) ---
   function baAcctPaintDob(){
+    // Never overwrite a value the reader has typed but not yet saved:
+    // a background sync landing mid-typing used to clear the field,
+    // which is exactly the "অটো ক্লিন হয়ে যায়" the owner reported.
+    if (baAcctState().dobDirty) return;
     var inp = document.getElementById("acctDobInput");
     if (inp) inp.value = baAcctState().dob || "";
   }
@@ -2976,6 +3044,8 @@
     baAcctApi({ action: "saveDob", dob: val }).then(function(j){
       if (j && j.ok){
         st.dob = j.dob || "";
+        st.dobDirty = false;
+        baAcctSessionSave(); // keep the local display cache in step
         if (note) note.textContent = (document.documentElement.lang === "en")
           ? "Saved. We will wish you on your birthday."
           : "রাখা হয়েছে। জন্মদিনে শুভেচ্ছা পাবেন।";
@@ -2989,6 +3059,78 @@
         ? "Could not save. Please try again."
         : "রাখা যায়নি। আবার চেষ্টা করুন।";
     });
+  }
+
+  // --- Birthday popup (owner feature, 2026-12-06) ---
+  // Called ONLY from baAcctSyncFromServer with the SERVER-saved DOB.
+  // If that DOB's month+day is today (Asia/Dhaka), show one warm popup,
+  // at most once per day per device (localStorage guard holds the date
+  // it was last shown). The element is built on demand, so visitors
+  // whose birthday it is not never see any change to the page.
+  var BA_BDAY_KEY = "boiAranyaBdayShown";
+  function baAcctDhakaToday(){
+    try {
+      var parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit"
+      }).formatToParts(new Date());
+      var y = "", m = "", d = "";
+      parts.forEach(function(p){
+        if (p.type === "year") y = p.value;
+        if (p.type === "month") m = p.value;
+        if (p.type === "day") d = p.value;
+      });
+      if (y && m && d) return y + "-" + m + "-" + d;
+    } catch(e){}
+    var n = new Date();
+    function p2(x){ return (x < 10 ? "0" : "") + x; }
+    return n.getFullYear() + "-" + p2(n.getMonth() + 1) + "-" + p2(n.getDate());
+  }
+  function baAcctMaybeBirthday(serverDob){
+    if (typeof serverDob !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(serverDob)) return;
+    var today = baAcctDhakaToday();
+    if (serverDob.slice(5) !== today.slice(5)) return; // not their birthday
+    var shown = "";
+    try { shown = localStorage.getItem(BA_BDAY_KEY) || ""; } catch(e){}
+    if (shown === today) return; // already wished today — do not nag
+    try { localStorage.setItem(BA_BDAY_KEY, today); } catch(e){}
+    baAcctShowBirthdayPopup();
+  }
+  function baAcctShowBirthdayPopup(){
+    if (document.querySelector(".bday-pop")) return;
+    var st = baAcctState();
+    var name = (st.user && (st.user.given || st.user.name)) || "";
+    var pop = document.createElement("div");
+    pop.className = "bday-pop";
+    pop.setAttribute("role", "dialog");
+    pop.setAttribute("aria-modal", "true");
+    var card = document.createElement("div");
+    card.className = "bday-card";
+    var em = document.createElement("div");
+    em.className = "bday-emoji";
+    em.textContent = "🎂";
+    var h = document.createElement("h2");
+    h.textContent = t("শুভ জন্মদিন!", "Happy birthday!");
+    var p1 = document.createElement("p");
+    p1.textContent = (name ? name + ", " : "")
+      + t("আজ আপনার বিশেষ দিনে বই অরণ্যের পক্ষ থেকে রইল আন্তরিক শুভেচ্ছা আর ভালোবাসা।",
+          "On your special day, warm wishes and love from everyone at Boi Aranya.");
+    var p2 = document.createElement("p");
+    p2.textContent = t("নতুন বছরটা কাটুক প্রিয় বইয়ের পাতায় পাতায়, গল্পে আর কবিতায়। আজকের দিনে নিজের জন্য একটা ভালো বই বেছে নিন।",
+                       "May your new year be filled with the pages of beloved books, stories and poems. Pick a good book for yourself today.");
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "bday-close";
+    btn.textContent = t("ধন্যবাদ", "Thank you");
+    function close(){ if (pop.parentNode) pop.parentNode.removeChild(pop); }
+    btn.addEventListener("click", close);
+    pop.addEventListener("click", function(ev){ if (ev.target === pop) close(); });
+    card.appendChild(em);
+    card.appendChild(h);
+    card.appendChild(p1);
+    card.appendChild(p2);
+    card.appendChild(btn);
+    pop.appendChild(card);
+    document.body.appendChild(pop);
   }
 
   // --- Reading position ---
