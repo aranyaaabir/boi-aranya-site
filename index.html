@@ -504,6 +504,8 @@
     max-width:430px; width:100%; text-align:center; max-height:92vh; overflow-y:auto;
   }
   #cardImg{max-width:100%; max-height:58vh; border-radius:8px; box-shadow:0 4px 16px rgba(0,0,0,.25);}
+  #cardPreparing{margin:26px 0; color:var(--muted); font-size:.95rem;}
+  #cardDownload.disabled{opacity:.45; pointer-events:none;}
   .card-actions{display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:14px;}
   .card-actions .comm-btn{font-size:.92rem;}
   .card-close-btn{
@@ -981,6 +983,7 @@
   <div id="marksToast"></div>
   <div id="cardModal">
     <div class="card-box">
+      <p id="cardPreparing"></p>
       <img id="cardImg" alt="">
       <div class="card-actions">
         <a class="comm-btn" id="cardDownload" href="#" download="boi-aranya-quote.png" data-bn="ডাউনলোড" data-en="Download">ডাউনলোড</a>
@@ -1069,7 +1072,7 @@
 
   function openReader(name, readUrl, opts){
     if (!readUrl) return;
-    baAcctReaderOpened(name, readUrl);
+    baAcctReaderOpened(name, readUrl, (opts && opts.folder) || "");
     track("read_book", { book_name: name });
     document.getElementById("readerTitle").textContent = name;
     document.getElementById("readerClose").textContent = t("বন্ধ করুন", "Close");
@@ -1438,7 +1441,7 @@
           var rb = document.createElement("button");
           rb.className = "read"; rb.textContent = t("পড়ুন", "Read");
           var readUrl = r.read || "";
-          rb.onclick = (function(nm, ru){ return function(){ openReader(nm, ru); }; })(r.name, readUrl);
+          rb.onclick = (function(nm, ru, fo){ return function(){ openReader(nm, ru, { folder: fo }); }; })(r.name, readUrl, r.folder);
           actions.appendChild(rb);
           var a = document.createElement("a");
           a.className = "dl";
@@ -1561,7 +1564,7 @@
       if (r.dl){
         var actions = document.createElement("div"); actions.className = "actions";
         var rb = document.createElement("button"); rb.className = "read"; rb.textContent = t("পড়ুন", "Read");
-        rb.onclick = (function(n, u){ return function(){ openReader(n, u); }; })(r.name, r.read || "");
+        rb.onclick = (function(n, u, fo){ return function(){ openReader(n, u, { folder: fo }); }; })(r.name, r.read || "", r.folder);
         actions.appendChild(rb);
         var a = document.createElement("a"); a.className = "dl"; a.href = r.dl; a.target = "_blank"; a.rel = "noopener";
         a.textContent = t("ডাউনলোড", "Download");
@@ -1732,7 +1735,7 @@
       return null;
     }
     function present(rec){
-      if (rec && (rec.read || rec.dl)) openReader(rec.name, rec.read || rec.dl);
+      if (rec && (rec.read || rec.dl)) openReader(rec.name, rec.read || rec.dl, { folder: rec.folder });
     }
     function presentOrResolve(rec){
       if (rec){ present(rec); return; }
@@ -1802,7 +1805,7 @@
     if (r.dl){
       var actions = document.createElement("div"); actions.className = "actions";
       var rb = document.createElement("button"); rb.className = "read"; rb.textContent = t("পড়ুন", "Read");
-      rb.onclick = (function(n, u){ return function(){ openReader(n, u); }; })(r.name, r.read || "");
+      rb.onclick = (function(n, u, fo){ return function(){ openReader(n, u, { folder: fo }); }; })(r.name, r.read || "", r.folder);
       actions.appendChild(rb);
       var a = document.createElement("a"); a.className = "dl"; a.href = r.dl; a.target = "_blank"; a.rel = "noopener";
       a.textContent = t("ডাউনলোড", "Download");
@@ -2630,6 +2633,7 @@
       baAcct = {
         user: null, idToken: "", tokenExp: 0, positions: baAcctPositionsLoad(), dob: "",
         session: null, page: 0, observer: null,
+        posArmed: false, posLoadTop: 0,
         saveTimer: null, shelfTimer: null, marksTimer: null, noticeTarget: 0, gsiReady: false,
         refreshing: false, tokenWaiters: null,
         scrollBox: null, scrollHandler: null, scrollTimer: null, resizeHandler: null
@@ -2993,18 +2997,28 @@
   // section index (each chapter renders as one .epub-sec block, also in
   // one continuous scroll). How the current page is derived from the
   // scroll position is documented above baAcctPageEls below.
-  function baAcctReaderOpened(name, readUrl){
+  function baAcctReaderOpened(name, readUrl, folder){
     var st = baAcctState();
     baAcctHideNotice();
-    st.session = { token: baAcctTokenFromUrl(readUrl), title: name || "", kind: "", pages: 0 };
+    st.session = { token: baAcctTokenFromUrl(readUrl), title: name || "", folder: folder || "", kind: "", pages: 0 };
     st.page = 0;
     st.noticeTarget = 0;
+    // Position saving starts disarmed for every new book (see the
+    // posArmed note above baAcctQueueSave).
+    st.posArmed = false;
+    st.posLoadTop = 0;
   }
   function baAcctBookLoaded(kind, totalPages){
     var st = baAcctState();
     if (!st.session) return;
     st.session.kind = kind;
     st.session.pages = totalPages || 0;
+    // A fresh book always starts with position saving disarmed, and the
+    // scroll position at load is the baseline a "genuine scroll" is
+    // measured against.
+    st.posArmed = false;
+    var pagesBox = document.getElementById("readerPages");
+    st.posLoadTop = pagesBox ? pagesBox.scrollTop : 0;
     baAcctWatchPages(kind);
     marksOnBookLoaded(kind);
     if (!st.user || !st.session.token) return; // signed out: nothing new
@@ -3088,6 +3102,9 @@
     if (!baAcctPageEls(kind).length) return;
     st.scrollBox = box;
     st.scrollHandler = function(){
+      // A genuine scroll (the reader actually moved from where the book
+      // loaded) arms position saving for this session.
+      if (!st.posArmed && Math.abs(box.scrollTop - (st.posLoadTop || 0)) > 40) st.posArmed = true;
       if (st.scrollTimer) return; // ~120ms timeout throttle
       st.scrollTimer = setTimeout(function(){
         st.scrollTimer = null;
@@ -3113,9 +3130,24 @@
     }
     if (st.scrollTimer){ clearTimeout(st.scrollTimer); st.scrollTimer = null; }
   }
+  // --- Position-save arming (owner fix, 2026-12-06) ---
+  // Opening a book shows the resume notice while the reader still sits
+  // at page 1. Saving in that state overwrote the stored position with
+  // page 1 (open a book, close it untouched, and the saved page was
+  // gone). So a book session starts with saving SUPPRESSED
+  // (st.posArmed = false, reset in baAcctReaderOpened/baAcctBookLoaded)
+  // and arms only when the reader actually engages:
+  //   (a) baAcctJumpToSaved runs (the "Start from there" button), or
+  //   (b) the scroll handler sees the box scrolled more than ~40px away
+  //       from its load position (st.posLoadTop).
+  // Once armed it stays armed for the session: scrolling back to page 1
+  // afterwards legitimately saves page 1. Both write paths below check
+  // the flag, so the debounced save and the flush on reader close are
+  // both gated; reading the saved position (the notice) is unaffected.
   function baAcctQueueSave(){
     var st = baAcctState();
     if (!st.user || !st.session) return;
+    if (!st.posArmed) return; // reader has not engaged yet: never write
     if (st.saveTimer) clearTimeout(st.saveTimer);
     st.saveTimer = setTimeout(function(){
       st.saveTimer = null;
@@ -3125,6 +3157,7 @@
   function baAcctSaveNow(){
     var st = baAcctState();
     if (!st.user || !st.session || !st.session.token || st.page < 1) return;
+    if (!st.posArmed) return; // gated: see the arming note above
     var pos = {
       page: st.page,
       pages: st.session.pages || 0,
@@ -3159,6 +3192,7 @@
     var st = baAcctState();
     var box = document.getElementById("readerPages");
     if (!box || !st.session || !st.noticeTarget) return;
+    st.posArmed = true; // jumping to the saved page is real engagement
     var target = st.noticeTarget;
     function findEl(){
       if (st.session && st.session.kind === "epub"){
@@ -3299,6 +3333,32 @@
       return { title: s.slice(0, idx).trim(), author: s.slice(idx + 3).trim() };
     }
     return { title: s, author: "" };
+  }
+  // Author fallback for the card when the file name carries none (e.g.
+  // "অপেক্ষা.epub" filed inside হুমায়ূন আহমেদ's writer folder): the
+  // book's folder path is Language / Country / Category / Writer, so
+  // with at least 4 segments the writer is the last one. A trailing
+  // "EPUB" shelf segment is skipped first (it is a format shelf, never
+  // a writer). Shallower paths (Islamic books sit directly under their
+  // category) yield no author.
+  function marksFolderAuthor(folder){
+    if (!folder) return "";
+    var segs = String(folder).split("/").map(function(s){ return s.trim(); })
+      .filter(function(s){ return s; });
+    if (segs.length && /^epub$/i.test(segs[segs.length - 1])) segs.pop();
+    if (segs.length < 4) return "";
+    var cand = segs[segs.length - 1];
+    if (!cand || NON_WRITER.indexOf(cand) !== -1) return "";
+    var m = /^.*\s[-–]\s(.+)$/.exec(cand); // a book subfolder, e.g. "রবীন্দ্র রচনাবলী - রবীন্দ্রনাথ ঠাকুর"
+    if (m) cand = m[1].replace(/\(\d{4}\)\s*$/, "").trim();
+    return cand;
+  }
+  // Title + author for the quote card: file name first, folder fallback.
+  function marksCardInfo(){
+    var st = baAcctState();
+    var info = marksParseTitle(st.session ? st.session.title : "");
+    if (!info.author && st.session) info.author = marksFolderAuthor(st.session.folder);
+    return info;
   }
   // Greedy word wrap for the card canvas (unit-tested). A single word
   // longer than the line is hard-split so it can never loop forever.
@@ -3679,16 +3739,32 @@
   // --- Quote card ---
   function marksShowCard(){
     if (!marksPending) return;
-    var st = baAcctState();
     var quote = marksPending.text;
-    var info = marksParseTitle(st.session ? st.session.title : "");
+    var info = marksCardInfo();
     marksCardText = quote;
     marksHideBar();
+    // Open the modal NOW (with a preparing note and the actions
+    // disabled) so the click always responds instantly; the canvas is
+    // drawn once fonts are ready and swapped in by marksDrawCard.
+    marksOpenCardModal();
     if (document.fonts && document.fonts.ready){
       document.fonts.ready.then(function(){ marksDrawCard(quote, info); });
     } else {
       marksDrawCard(quote, info);
     }
+  }
+  function marksOpenCardModal(){
+    var modal = document.getElementById("cardModal");
+    if (!modal) return;
+    var img = document.getElementById("cardImg");
+    var dl = document.getElementById("cardDownload");
+    var shareBtn = document.getElementById("cardShare");
+    var prep = document.getElementById("cardPreparing");
+    if (img){ img.removeAttribute("src"); img.style.display = "none"; }
+    if (prep){ prep.textContent = t("তৈরি হচ্ছে…", "Preparing…"); prep.style.display = ""; }
+    if (dl){ dl.removeAttribute("href"); dl.classList.add("disabled"); }
+    if (shareBtn) shareBtn.disabled = true;
+    modal.classList.add("show");
   }
   function marksDrawCard(quote, info){
     var cv = document.createElement("canvas");
@@ -3743,6 +3819,13 @@
     if (!modal || !img) return;
     if (marksCardBlobUrl){ try { URL.revokeObjectURL(marksCardBlobUrl); } catch(e){} marksCardBlobUrl = ""; }
     function present(blob){
+      // The card is drawn: swap the preparing note for the image and
+      // enable the actions (marksOpenCardModal disabled them).
+      var prep = document.getElementById("cardPreparing");
+      if (prep) prep.style.display = "none";
+      img.style.display = "";
+      if (dl) dl.classList.remove("disabled");
+      if (shareBtn) shareBtn.disabled = false;
       if (blob){
         marksCardBlobUrl = URL.createObjectURL(blob);
         img.src = marksCardBlobUrl;
@@ -4731,7 +4814,7 @@ function cbRow(b){
   if(b.dl){
     var actions=document.createElement("div"); actions.className="actions";
     var rb=document.createElement("button"); rb.className="read"; rb.textContent=t("পড়ুন","Read");
-    rb.onclick=(function(n,u){ return function(){ openReader(n,u); }; })(b.name,b.read||"");
+    rb.onclick=(function(n,u,fo){ return function(){ openReader(n,u,{ folder: fo }); }; })(b.name,b.read||"",b.folder);
     actions.appendChild(rb);
     var a=document.createElement("a"); a.className="dl"; a.href=b.dl; a.target="_blank"; a.rel="noopener";
     a.textContent=t("ডাউনলোড","Download");
