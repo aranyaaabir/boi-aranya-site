@@ -1020,6 +1020,7 @@
     <span id="readerTitle"></span>
     <button class="rbtn" onclick="zoomPages(-0.2)">−</button>
     <button class="rbtn" onclick="zoomPages(0.2)">+</button>
+    <button id="readerPageCard" class="rbtn" type="button" hidden>🖼️ পেজ কার্ড</button>
     <button id="readerNight" onclick="toggleNight()">🌙 রাতের মোড</button>
     <button id="readerClose" onclick="closeReader()">বন্ধ করুন</button>
   </div>
@@ -1137,6 +1138,13 @@
     track("read_book", { book_name: name });
     document.getElementById("readerTitle").textContent = name;
     document.getElementById("readerClose").textContent = t("বন্ধ করুন", "Close");
+    // Page card is a PDF-only feature: hidden until a PDF has loaded
+    // (baAcctBookLoaded shows it); EPUBs have no fixed pages.
+    var pcBtn = document.getElementById("readerPageCard");
+    if (pcBtn){
+      pcBtn.textContent = t("🖼️ পেজ কার্ড", "🖼️ Page card");
+      pcBtn.hidden = true;
+    }
     document.getElementById("readerOverlay").classList.add("open");
     document.body.style.overflow = "hidden";
     var box = document.getElementById("readerPages");
@@ -2841,7 +2849,7 @@
     if (!baAcct){
       baAcct = {
         user: null, idToken: "", tokenExp: 0, positions: baAcctPositionsLoad(), dob: "",
-        dobDirty: false, dobPendingRetry: null, synced: false,
+        dobDirty: false, dobPendingRetry: null, dobSaveSeq: 0, synced: false,
         session: null, page: 0, observer: null,
         posArmed: false, posLoadTop: 0,
         saveTimer: null, shelfTimer: null, marksTimer: null, noticeTarget: 0, gsiReady: false,
@@ -2897,7 +2905,7 @@
   // that state hung silently, the note never even changing (live
   // reproduction, 2026-12-06). The watchdog resolves such a call
   // false instead, so the caller can surface the re-sign-in offer.
-  function baAcctRefreshToken(force){
+  function baAcctRefreshToken(force, rejectedToken){
     var st = baAcctState();
     return new Promise(function(resolve){
       var done = false;
@@ -2913,8 +2921,27 @@
       // A token the backend has JUST rejected must never be resent:
       // when force is set (baAcctApi's auth retry), drop the rejected
       // token and fetch a genuinely fresh credential instead of
-      // trusting its local exp claim.
-      if (force){ st.idToken = ""; st.tokenExp = 0; }
+      // trusting its local exp claim. BUT the auth verdict can belong
+      // to an OLDER request: background calls (shelf/position/marks
+      // pushes, an earlier getState) are dispatched with whatever
+      // token was current then, and their verdicts land whenever the
+      // backend answers. If a NEWER credential has since landed in
+      // the slot, it is not the rejected one — clearing it destroyed
+      // a perfectly good sign-in and every later save went out with
+      // an empty token (live failure, 2026-12-06 PM round 3: a stale
+      // shelf push's delayed auth verdict wiped the fresh token from
+      // the re-sign-in, and direct saves failed auth from then on).
+      // So: when the slot no longer holds the rejected token and what
+      // it holds is locally usable, keep it and let the caller retry
+      // with it; only clear when the slot still holds the rejected
+      // token itself (or nothing usable).
+      if (force){
+        if (rejectedToken && st.idToken && st.idToken !== rejectedToken && tokenUsable()){
+          finish(true);
+          return;
+        }
+        st.idToken = ""; st.tokenExp = 0;
+      }
       if (tokenUsable()){ finish(true); return; }
       st.tokenWaiters = st.tokenWaiters || [];
       st.tokenWaiters.push(finish);
@@ -2954,7 +2981,7 @@
       body: JSON.stringify(payload)
     }).then(function(r){ return r.json(); }).then(function(j){
       if (j && !j.ok && j.error === "auth" && !retried && baAcctSessionLoad()){
-        return baAcctRefreshToken(true).then(function(ok){
+        return baAcctRefreshToken(true, payload.idToken).then(function(ok){
           return ok ? baAcctApi(payload, true) : j;
         });
       }
@@ -3242,6 +3269,10 @@
 
   // --- Sync: getState on sign-in; shelf merge; position cache ---
   function baAcctSyncFromServer(){
+    // Remember the DOB-save stamp at dispatch: if a save is started
+    // after this getState went out, the snapshot below predates it
+    // and must not rewind the DOB (see the guard in the handler).
+    var seqAtDispatch = baAcctState().dobSaveSeq;
     baAcctApi({ action: "getState" }).then(function(j){
       if (!j || !j.ok || !j.data) return;
       var st = baAcctState();
@@ -3249,9 +3280,19 @@
       // Positions: the server copy becomes the cache (memory + localStorage).
       st.positions = (j.data.positions && typeof j.data.positions === "object") ? j.data.positions : {};
       baAcctPositionsSave();
-      // Date of birth (optional): paint the saved value into the menu field.
-      st.dob = (typeof j.data.dob === "string") ? j.data.dob : "";
-      baAcctPaintDob();
+      // Date of birth (optional): paint the saved value into the menu
+      // field — UNLESS a DOB save was dispatched after this getState.
+      // The re-sign-in flow overlaps the two by construction (the
+      // credential handler starts this sync, then retries the pending
+      // save), and this snapshot can predate that save's write: the
+      // old code adopted it unconditionally, rewinding st.dob, the
+      // field (the save had cleared dobDirty) and the session cache
+      // to the pre-save value — the save reported success while every
+      // visible signal showed the old date (live failure, round 3).
+      if (baAcctState().dobSaveSeq === seqAtDispatch){
+        st.dob = (typeof j.data.dob === "string") ? j.data.dob : "";
+        baAcctPaintDob();
+      }
       baAcctSessionSave(); // refresh the local display cache with the server value
       // Birthday popup: driven by the SERVER-saved DOB (j.data.dob), so a
       // stale local cache can never trigger or suppress it wrongly.
@@ -3348,13 +3389,30 @@
   function baAcctAttemptDobSave(val, isRetry){
     var st = baAcctState();
     if (!st.user) return;
+    // Stamp this save BEFORE anything else: a getState already in
+    // flight (or dispatched during the token wait below) carries a
+    // DOB snapshot from before this save and must not adopt it over
+    // the value being written (see baAcctSyncFromServer).
+    st.dobSaveSeq++;
     // Ensure a usable token BEFORE the first attempt: in a restored
     // session the silent refresh may not have delivered one yet (or
     // the token expired), and the old code burned its only attempt on
     // that stale/empty token.
     baAcctRefreshToken().then(function(){
+      if (!baAcctState().idToken){
+        // No credential at all (a restored session whose silent
+        // refresh was suppressed): a saveDob request could only come
+        // back auth. The old code fired it anyway — and baAcctApi
+        // then repeated it after a forced refresh — two doomed
+        // backend calls and a second watchdog wait before the reader
+        // saw any outcome. Skip straight to the outcome instead.
+        if (!isRetry) baAcctDobAuthOffer(val);
+        else baAcctDobNote(baAcctDobFailText(), false);
+        return null;
+      }
       return baAcctApi({ action: "saveDob", dob: val });
     }).then(function(j){
+      if (!j) return; // no-credential outcome already shown above
       if (j && j.ok){
         st.dob = j.dob || "";
         st.dobDirty = false;
@@ -3478,6 +3536,9 @@
     st.posLoadTop = pagesBox ? pagesBox.scrollTop : 0;
     baAcctWatchPages(kind);
     marksOnBookLoaded(kind);
+    // Page card button: PDF sessions only (EPUB has no fixed pages).
+    var pcBtn = document.getElementById("readerPageCard");
+    if (pcBtn) pcBtn.hidden = kind !== "pdf";
     if (!st.user || !st.session.token) return; // signed out: nothing new
     var pos = st.positions[st.session.token];
     if (!pos || !pos.page) return;
@@ -3922,8 +3983,8 @@
     if (s.scanned) marksShowScanNotice();
   }
   function marksScanText(){
-    return t("এটি স্ক্যান করা কপি — এই বইয়ে লেখা সিলেক্ট, হাইলাইট বা কার্ড করা যাবে না।",
-             "This is a scanned copy — text in this book can't be selected, highlighted or made into a card.");
+    return t("এটি স্ক্যান করা কপি — এই বইয়ে লেখা সিলেক্ট, হাইলাইট বা কার্ড করা যাবে না। তবে যেকোনো পৃষ্ঠা কার্ড আকারে শেয়ার করতে পারবেন।",
+             "This is a scanned copy — text in this book can't be selected, highlighted or made into a card. But any page can be shared as a page card.");
   }
   function marksShowScanNotice(){
     var st = baAcctState();
@@ -4246,7 +4307,9 @@
     var prep = document.getElementById("cardPreparing");
     if (img){ img.removeAttribute("src"); img.style.display = "none"; }
     if (prep){ prep.textContent = t("তৈরি হচ্ছে…", "Preparing…"); prep.style.display = ""; }
-    if (dl){ dl.removeAttribute("href"); dl.classList.add("disabled"); }
+    // The page-card flow overrides this with its own file name; the
+    // quote card always starts from the default again.
+    if (dl){ dl.removeAttribute("href"); dl.classList.add("disabled"); dl.setAttribute("download", "boi-aranya-quote.png"); }
     if (shareBtn) shareBtn.disabled = true;
     modal.classList.add("show");
   }
@@ -4340,6 +4403,181 @@
     var modal = document.getElementById("cardModal");
     if (modal) modal.classList.remove("show");
   }
+
+  // --- Page card: share a whole PDF page as an image card ---
+  // A scanned PDF has no text layer, so the selection-based quote
+  // card can never appear for it (the marks bar needs a selection).
+  // This gives EVERY PDF — scanned or not — a shareable card built
+  // from the rendered page itself: same 1080×1350 canvas, paper and
+  // footer as the quote card, but the page image in the middle.
+  // The reader-bar button (#readerPageCard) is shown only while a
+  // PDF session is loaded (baAcctBookLoaded); EPUBs have no fixed
+  // pages, so the button stays hidden there. No storage, no backend:
+  // the card is composed on the spot and shared/downloaded.
+  var pageCardBusy = false;
+  function pageCardAvailable(){
+    var st = baAcctState();
+    return !!(pdfDoc && st.session && st.session.kind === "pdf");
+  }
+  function pageCardShow(){
+    if (pageCardBusy || !pageCardAvailable()) return;
+    // The tracked page updates on scroll; recompute so the card uses
+    // the page actually at the top of the reader right now.
+    baAcctRecomputePage();
+    var st = baAcctState();
+    var total = st.session.pages || 0;
+    var pageNum = st.page >= 1 ? st.page : 1;
+    if (total && pageNum > total) pageNum = total;
+    var info = marksCardInfo();
+    var shareUrl = st.session.token ? shareUrlFor(st.session.token) : "";
+    var pageLabel = t("পৃষ্ঠা ", "Page ") + fmtNum(pageNum);
+    // The modal's "লেখা কপি" button copies marksCardText: for a page
+    // card that is the book's share text (title, page, ?book= link).
+    marksCardText = (info.title || "") + " — " + pageLabel + (shareUrl ? "\n" + shareUrl : "");
+    // Open the modal NOW (preparing note, actions disabled) so the
+    // tap responds instantly; the canvas swaps in when drawn.
+    marksOpenCardModal();
+    if (document.fonts && document.fonts.ready){
+      document.fonts.ready.then(function(){ pageCardDraw(pageNum, info, pageLabel); });
+    } else {
+      pageCardDraw(pageNum, info, pageLabel);
+    }
+  }
+  function pageCardDraw(pageNum, info, pageLabel){
+    pageCardBusy = true;
+    pdfDoc.getPage(pageNum).then(function(page){
+      var unscaled = page.getViewport({ scale: 1 });
+      // Render the page AFRESH at a high resolution (~1600px wide)
+      // into an offscreen canvas: the on-screen canvas can be far
+      // smaller (phone width, capped device-pixel-ratio).
+      var viewport = page.getViewport({ scale: 1600 / unscaled.width });
+      var off = document.createElement("canvas");
+      off.width = Math.round(viewport.width);
+      off.height = Math.round(viewport.height);
+      var octx = off.getContext("2d");
+      if (!octx){ pageCardBusy = false; return null; }
+      // A page can be transparent where nothing is printed: give the
+      // render a white ground so the card's paper never shows through.
+      octx.fillStyle = "#ffffff";
+      octx.fillRect(0, 0, off.width, off.height);
+      var task = page.render({ canvasContext: octx, viewport: viewport });
+      var done = (task && task.promise) ? task.promise : Promise.resolve();
+      return done.then(function(){
+        pageCardCompose(off, info, pageLabel);
+        pageCardBusy = false;
+      });
+    }).catch(function(){ pageCardBusy = false; });
+  }
+  function pageCardCompose(pageCanvas, info, pageLabel){
+    var cv = document.createElement("canvas");
+    cv.width = 1080; cv.height = 1350;
+    var ctx = cv.getContext("2d");
+    if (!ctx) return;
+    var SERIF = "'Noto Serif Bengali','Hind Siliguri',Georgia,serif";
+    ctx.fillStyle = "#f7f0e1";
+    ctx.fillRect(0, 0, 1080, 1350);
+    ctx.strokeStyle = "#2e5d33";
+    ctx.lineWidth = 6; ctx.strokeRect(36, 36, 1008, 1278);
+    ctx.lineWidth = 2; ctx.strokeRect(56, 56, 968, 1238);
+    ctx.textAlign = "center";
+    // Title (up to 2 lines) + author at the top, page label under.
+    ctx.fillStyle = "#2e5d33";
+    ctx.font = "700 48px " + SERIF;
+    var ty = 148;
+    marksWrapText(ctx, info.title || "", 880).slice(0, 2).forEach(function(ln){
+      ctx.fillText(ln, 540, ty); ty += 64;
+    });
+    if (info.author){
+      ctx.font = "36px " + SERIF;
+      ctx.fillStyle = "#5c6b58";
+      var author = info.author;
+      while (author.length > 4 && ctx.measureText(author).width > 880) author = author.slice(0, -2);
+      if (author !== info.author) author += "…";
+      ctx.fillText(author, 540, ty + 2);
+      ty += 50;
+    }
+    ctx.font = "40px " + SERIF;
+    ctx.fillStyle = "#22301f";
+    ctx.fillText(pageLabel, 540, ty + 38);
+    var imgTop = ty + 78;
+    // The page image, fitted into the remaining frame with its aspect
+    // ratio kept, centred, on a white ground with a thin frame.
+    var maxW = 900, maxH = 1180 - imgTop;
+    var sc = Math.min(maxW / pageCanvas.width, maxH / pageCanvas.height);
+    var dw = pageCanvas.width * sc, dh = pageCanvas.height * sc;
+    var dx = (1080 - dw) / 2, dy = imgTop + (maxH - dh) / 2;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(dx - 6, dy - 6, dw + 12, dh + 12);
+    ctx.strokeStyle = "rgba(46,93,51,.35)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(dx - 6, dy - 6, dw + 12, dh + 12);
+    ctx.drawImage(pageCanvas, dx, dy, dw, dh);
+    // Footer, same as the quote card.
+    ctx.font = "32px " + SERIF;
+    ctx.fillStyle = "#5c6b58";
+    ctx.fillText("বই অরণ্য • boi-aranya.pages.dev", 540, 1246);
+    pageCardPresent(cv, info);
+  }
+  function pageCardPresent(cv, info){
+    var modal = document.getElementById("cardModal");
+    var img = document.getElementById("cardImg");
+    var dl = document.getElementById("cardDownload");
+    var shareBtn = document.getElementById("cardShare");
+    var prep = document.getElementById("cardPreparing");
+    if (!modal || !img) return;
+    if (marksCardBlobUrl){ try { URL.revokeObjectURL(marksCardBlobUrl); } catch(e){} marksCardBlobUrl = ""; }
+    function present(blob){
+      if (prep) prep.style.display = "none";
+      img.style.display = "";
+      if (dl) dl.classList.remove("disabled");
+      if (shareBtn) shareBtn.disabled = false;
+      if (!blob){
+        img.src = cv.toDataURL("image/png");
+        if (dl){ dl.href = img.src; dl.setAttribute("download", "boi-aranya-page.png"); }
+        if (shareBtn) shareBtn.hidden = true;
+        return;
+      }
+      marksCardBlobUrl = URL.createObjectURL(blob);
+      img.src = marksCardBlobUrl;
+      if (dl){ dl.href = marksCardBlobUrl; dl.setAttribute("download", "boi-aranya-page.png"); }
+      var file = null;
+      try { file = new File([blob], "boi-aranya-page.png", { type: "image/png" }); } catch(e){}
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })){
+        // Direct share: the system share sheet hands the PNG itself
+        // to the reader's apps (Facebook etc.).
+        if (shareBtn){
+          shareBtn.hidden = false;
+          shareBtn.onclick = function(){
+            navigator.share({ files: [file], title: info.title || "বই অরণ্য", text: marksCardText }).catch(function(){});
+          };
+        }
+      } else {
+        // No file sharing in this browser (most desktops): download
+        // the PNG right away and say plainly what happened — the
+        // reader attaches it to their post; the book link rides
+        // along via the modal's "লেখা কপি" button (marksCardText).
+        if (shareBtn) shareBtn.hidden = true;
+        var a = document.createElement("a");
+        a.href = marksCardBlobUrl;
+        a.setAttribute("download", "boi-aranya-page.png");
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        if (prep){
+          prep.textContent = t("কার্ডের ছবিটা ডাউনলোড হয়েছে — Facebook-এ পোস্ট করার সময় ছবিটা যোগ করে দিন। বইয়ের লিংক নিচের 'লেখা কপি' দিয়ে কপি হবে।",
+                               "The card image has been downloaded — attach it when you post on Facebook. The 'Copy text' button below copies the book link.");
+          prep.style.display = "";
+        }
+      }
+      modal.classList.add("show");
+    }
+    if (cv.toBlob) cv.toBlob(present, "image/png");
+    else present(null);
+  }
+  (function pageCardInit(){
+    var btn = document.getElementById("readerPageCard");
+    if (btn) btn.addEventListener("click", pageCardShow);
+  })();
 
   // --- Shelf page: my highlights (আমার হাইলাইট section) ---
   // Every saved highlight/bookmark, newest first — the old avatar-menu
