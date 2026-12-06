@@ -2545,9 +2545,10 @@
   function baAcctState(){
     if (!baAcct){
       baAcct = {
-        user: null, idToken: "", positions: baAcctPositionsLoad(), dob: "",
+        user: null, idToken: "", tokenExp: 0, positions: baAcctPositionsLoad(), dob: "",
         session: null, page: 0, observer: null,
-        saveTimer: null, shelfTimer: null, noticeTarget: 0, gsiReady: false
+        saveTimer: null, shelfTimer: null, noticeTarget: 0, gsiReady: false,
+        refreshing: false, tokenWaiters: null
       };
     }
     return baAcct;
@@ -2565,18 +2566,71 @@
   function baAcctPositionsSave(){
     try { localStorage.setItem(BA_POS_KEY, JSON.stringify(baAcctState().positions)); } catch(e){}
   }
+  // --- Durable session (owner order, 2026-12-06): a signed-in reader stays
+  // signed in across refreshes and browser restarts. Only the profile
+  // claims (name/email/photo, shown in the menu anyway) are stored, for
+  // 30 days; the ID token itself is short-lived and is silently renewed
+  // in the background via GSI auto-select. Sign-out clears this record.
+  var BA_SESS_KEY = "boiAranyaAcct";
+  var BA_SESS_TTL = 30 * 24 * 3600 * 1000;
+  function baAcctSessionSave(){
+    var st = baAcctState();
+    try {
+      if (!st.user){ localStorage.removeItem(BA_SESS_KEY); return; }
+      localStorage.setItem(BA_SESS_KEY, JSON.stringify({
+        user: st.user, savedAt: Date.now()
+      }));
+    } catch(e){}
+  }
+  function baAcctSessionLoad(){
+    try {
+      var s = JSON.parse(localStorage.getItem(BA_SESS_KEY) || "null");
+      if (s && s.user && s.user.email && (Date.now() - (+s.savedAt || 0) < BA_SESS_TTL)) return s;
+      if (s) localStorage.removeItem(BA_SESS_KEY); // genuinely expired
+    } catch(e){}
+    return null;
+  }
+  // Ask GSI for a fresh credential without a sign-in click (auto-select).
+  // Resolves true when baAcctOnCredential delivers a usable token.
+  function baAcctRefreshToken(){
+    var st = baAcctState();
+    return new Promise(function(resolve){
+      if (st.idToken && st.tokenExp && (st.tokenExp * 1000 - Date.now() > 60000)){ resolve(true); return; }
+      st.tokenWaiters = st.tokenWaiters || [];
+      st.tokenWaiters.push(resolve);
+      if (st.refreshing) return;
+      st.refreshing = true;
+      try { google.accounts.id.prompt(); } catch(e){}
+      setTimeout(function(){
+        if (!st.refreshing) return;
+        st.refreshing = false;
+        var w = st.tokenWaiters || []; st.tokenWaiters = [];
+        var ok = !!(st.idToken && st.tokenExp && (st.tokenExp * 1000 - Date.now() > 60000));
+        w.forEach(function(fn){ fn(ok); });
+      }, 6000);
+    });
+  }
   function baAcctTokenFromUrl(url){
     var m = /[?&]t=([^&]+)/.exec(url || "");
     if (!m) return "";
     try { return decodeURIComponent(m[1]); } catch(e){ return m[1]; }
   }
-  function baAcctApi(payload){
+  function baAcctApi(payload, retried){
     payload.idToken = baAcctState().idToken;
     return fetch(BOI_ACCOUNTS_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify(payload)
-    }).then(function(r){ return r.json(); });
+    }).then(function(r){ return r.json(); }).then(function(j){
+      // Token expired mid-session: silently renew once and retry, so a
+      // long reading session never drops the reader back to signed-out.
+      if (j && !j.ok && j.error === "auth" && !retried && baAcctSessionLoad()){
+        return baAcctRefreshToken().then(function(ok){
+          return ok ? baAcctApi(payload, true) : j;
+        });
+      }
+      return j;
+    });
   }
 
   // --- Sign-in UI (Google Identity Services) ---
@@ -2614,11 +2668,20 @@
     (function waitGsi(){
       if (window.google && google.accounts && google.accounts.id){
         try {
-          google.accounts.id.initialize({ client_id: BOI_OAUTH_CLIENT_ID, callback: baAcctOnCredential });
+          google.accounts.id.initialize({ client_id: BOI_OAUTH_CLIENT_ID, callback: baAcctOnCredential, auto_select: true });
           google.accounts.id.renderButton(document.getElementById("acctGsiHidden"),
             { type: "standard", theme: "outline", size: "medium", text: "signin" });
           baAcctState().gsiReady = true;
           box.hidden = false; // reveal only once sign-in can actually work
+          // Restore a stored session immediately (avatar, not the sign-in
+          // button), then silently renew the token and re-sync in the
+          // background. A refresh must never look like a log-out.
+          var saved = baAcctSessionLoad();
+          if (saved){
+            baAcctState().user = saved.user;
+            baAcctPaintUser();
+            baAcctRefreshToken().then(function(ok){ if (ok) baAcctSyncFromServer(); });
+          }
         } catch(e){}
         return;
       }
@@ -2646,12 +2709,17 @@
     var st = baAcctState();
     st.idToken = resp.credential;
     var p = baAcctDecodeJwt(resp.credential);
+    st.tokenExp = (+p.exp || 0);
     st.user = {
       email: p.email || "",
       name: p.name || "",
       given: p.given_name || "",
       picture: p.picture || ""
     };
+    baAcctSessionSave();
+    st.refreshing = false;
+    var w = st.tokenWaiters || []; st.tokenWaiters = [];
+    w.forEach(function(fn){ fn(true); });
     baAcctPaintUser();
     baAcctSyncFromServer();
   }
@@ -2756,6 +2824,8 @@
     var st = baAcctState();
     st.user = null;
     st.idToken = "";
+    st.tokenExp = 0;
+    try { localStorage.removeItem(BA_SESS_KEY); } catch(e){}
     try {
       if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
     } catch(e){}
