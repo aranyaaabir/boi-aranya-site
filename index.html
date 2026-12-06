@@ -238,6 +238,7 @@
   }
   #readerPages{
     flex:1; overflow-y:auto; padding:14px 10px 30px; text-align:center;
+    position:relative;
   }
   #readerPages canvas{
     display:block; margin:0 auto 14px; max-width:100%; height:auto;
@@ -459,6 +460,60 @@
   #readerPosNotice.show{display:flex;}
   #readerPosNotice .rbtn{padding:6px 13px;}
   #readerPosClose{background:transparent; border:none; color:#eef3ea; font-size:1.15rem; cursor:pointer; line-height:1; padding:2px 6px;}
+  /* Marks: PDF text layer, selection toolbar, scanned notice, quote card. */
+  .textLayer{position:absolute; overflow:hidden; line-height:1; z-index:2;}
+  .textLayer span{position:absolute; white-space:pre; color:transparent; cursor:text; transform-origin:0 0;}
+  .textLayer ::selection{background:rgba(46,93,51,.32);}
+  .textLayer span::selection{background:rgba(46,93,51,.32);}
+  .epub-sec ::selection{background:rgba(46,93,51,.25);}
+  mark.boi-hl{color:inherit; border-radius:2px;}
+  mark.boi-bm{color:inherit; border-radius:2px; box-shadow:inset 0 -2px 0 rgba(46,93,51,.55);}
+  #readerScanNotice{
+    display:none; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap;
+    background:#4d3d12; color:#fdf6dd; padding:10px 16px; font-size:.95rem; text-align:center;
+  }
+  #readerScanNotice.show{display:flex;}
+  #readerScanClose{background:transparent; border:none; color:#fdf6dd; font-size:1.15rem; cursor:pointer; line-height:1; padding:2px 6px;}
+  #marksBar{
+    position:fixed; z-index:80; display:none; align-items:center; gap:7px;
+    background:#243520; color:#eef3ea; border-radius:999px; padding:6px 9px;
+    box-shadow:0 8px 24px rgba(0,0,0,.4); transform:translateX(-50%);
+  }
+  #marksBar.show{display:flex;}
+  .marks-dot{width:20px; height:20px; border-radius:50%; border:2px solid rgba(255,255,255,.25); cursor:pointer; padding:0; flex:0 0 auto;}
+  .marks-dot.sel{border-color:#fff;}
+  .marks-btn{
+    background:transparent; border:1px solid rgba(238,243,234,.7); color:#eef3ea;
+    border-radius:999px; padding:4px 11px; cursor:pointer; font-family:inherit; font-size:.85rem;
+  }
+  .marks-btn:hover{background:rgba(238,243,234,.14);}
+  #marksToast{
+    position:fixed; left:50%; bottom:26px; transform:translateX(-50%); z-index:95;
+    background:#243520; color:#eef3ea; padding:11px 18px; border-radius:12px;
+    font-size:.92rem; text-align:center; max-width:min(92vw,560px); display:none;
+    box-shadow:0 10px 28px rgba(0,0,0,.45);
+  }
+  #marksToast.show{display:block;}
+  #cardModal{
+    position:fixed; inset:0; z-index:96; background:rgba(10,16,10,.82);
+    display:none; align-items:center; justify-content:center; padding:16px;
+  }
+  #cardModal.show{display:flex;}
+  .card-box{
+    background:var(--card); color:var(--ink); border-radius:16px; padding:18px;
+    max-width:430px; width:100%; text-align:center; max-height:92vh; overflow-y:auto;
+  }
+  #cardImg{max-width:100%; max-height:58vh; border-radius:8px; box-shadow:0 4px 16px rgba(0,0,0,.25);}
+  .card-actions{display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:14px;}
+  .card-actions .comm-btn{font-size:.92rem;}
+  .card-close-btn{
+    background:none; border:1px solid var(--border); color:var(--ink); border-radius:10px;
+    padding:9px 16px; cursor:pointer; font-size:.92rem; font-family:inherit; text-decoration:none;
+  }
+  .marks-item .ci-text{
+    display:block; font-size:.85rem; color:var(--muted); overflow-wrap:anywhere;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+  }
   /* Night theme — flipped by the pull cord (and remembered). */
   :root[data-night="1"]{
     --bg:#10160f; --card:#1a231a; --ink:#e4edde; --muted:#9db098;
@@ -614,6 +669,8 @@
         <button id="acctMenuShelf" class="acct-menu-item" type="button" data-bn="আমার বইয়ের তাক" data-en="My bookshelf">আমার বইয়ের তাক</button>
         <div class="acct-menu-sec" data-bn="পড়া চালিয়ে যান" data-en="Continue reading">পড়া চালিয়ে যান</div>
         <div id="acctMenuContinue"></div>
+        <div class="acct-menu-sec" id="acctMarksSec" data-bn="আমার হাইলাইট" data-en="My highlights">আমার হাইলাইট</div>
+        <div id="acctMenuMarks"></div>
         <div class="acct-menu-sec" data-bn="জন্মতারিখ (ঐচ্ছিক)" data-en="Date of birth (optional)">জন্মতারিখ (ঐচ্ছিক)</div>
         <div class="acct-dob-row">
           <input type="date" id="acctDobInput" aria-label="Date of birth">
@@ -908,7 +965,31 @@
     <button class="rbtn" id="readerPosGo" type="button"></button>
     <button id="readerPosClose" type="button" aria-label="Close">×</button>
   </div>
+  <div id="readerScanNotice">
+    <span id="readerScanText"></span>
+    <button id="readerScanClose" type="button" aria-label="Close">×</button>
+  </div>
   <div id="readerPages"><p id="readerMsg"></p></div>
+  <div id="marksBar" role="toolbar">
+    <button class="marks-dot sel" type="button" data-color="#ffd54a" style="background:#ffd54a" aria-label="Yellow"></button>
+    <button class="marks-dot" type="button" data-color="#a5d6a7" style="background:#a5d6a7" aria-label="Green"></button>
+    <button class="marks-dot" type="button" data-color="#f8bbd0" style="background:#f8bbd0" aria-label="Pink"></button>
+    <button class="marks-btn" id="marksBtnHl" type="button">হাইলাইট</button>
+    <button class="marks-btn" id="marksBtnBm" type="button">বুকমার্ক</button>
+    <button class="marks-btn" id="marksBtnCard" type="button">কার্ড</button>
+  </div>
+  <div id="marksToast"></div>
+  <div id="cardModal">
+    <div class="card-box">
+      <img id="cardImg" alt="">
+      <div class="card-actions">
+        <a class="comm-btn" id="cardDownload" href="#" download="boi-aranya-quote.png" data-bn="ডাউনলোড" data-en="Download">ডাউনলোড</a>
+        <button class="comm-btn" id="cardShare" type="button" hidden data-bn="শেয়ার" data-en="Share">শেয়ার</button>
+        <button class="card-close-btn" id="cardCopy" type="button" data-bn="লেখা কপি" data-en="Copy text">লেখা কপি</button>
+        <button class="card-close-btn" id="cardClose" type="button" data-bn="বন্ধ করুন" data-en="Close">বন্ধ করুন</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <footer>
@@ -1156,6 +1237,7 @@
   function renderPage(canvas, baseWidth){
     if (!pdfDoc || canvas.dataset.done) return;
     canvas.dataset.done = "1";
+    if (canvas._tlDiv){ canvas._tlDiv.remove(); canvas._tlDiv = null; }
     var num = parseInt(canvas.dataset.page, 10);
     pdfDoc.getPage(num).then(function(page){
       var unscaled = page.getViewport({ scale: 1 });
@@ -1169,6 +1251,7 @@
       var ctx = canvas.getContext("2d");
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       page.render({ canvasContext: ctx, viewport: viewport });
+      marksBuildTextLayer(page, canvas, viewport);
     }).catch(function(){ /* page render failed; leave blank */ });
   }
 
@@ -2547,8 +2630,9 @@
       baAcct = {
         user: null, idToken: "", tokenExp: 0, positions: baAcctPositionsLoad(), dob: "",
         session: null, page: 0, observer: null,
-        saveTimer: null, shelfTimer: null, noticeTarget: 0, gsiReady: false,
-        refreshing: false, tokenWaiters: null
+        saveTimer: null, shelfTimer: null, marksTimer: null, noticeTarget: 0, gsiReady: false,
+        refreshing: false, tokenWaiters: null,
+        scrollBox: null, scrollHandler: null, scrollTimer: null, resizeHandler: null
       };
     }
     return baAcct;
@@ -2758,7 +2842,7 @@
     var btn = document.getElementById("acctAvatarBtn");
     if (!menu || !btn) return;
     var open = (typeof force === "boolean") ? force : menu.hidden;
-    if (open) baAcctRenderContinue(); // fresh list (and language) per open
+    if (open){ baAcctRenderContinue(); baAcctRenderMarks(); } // fresh lists (and language) per open
     menu.hidden = !open;
     btn.setAttribute("aria-expanded", open ? "true" : "false");
   }
@@ -2856,6 +2940,9 @@
       Object.keys(merged).forEach(function(k){ paintShelfMarks(k); });
       if (document.querySelector("main").classList.contains("shelf-mode")) renderShelf();
       baAcctPushShelf();
+      // Marks: UNION of server + local by mark id (local wins), saved
+      // locally, pushed back once, then re-applied to any open book.
+      marksSyncMerge(j.data.marks);
     }).catch(function(){});
   }
   function baAcctPushShelf(){
@@ -2904,8 +2991,8 @@
   // "Page" in this reader: for a PDF it is the pdf.js page number (pages
   // are canvases in one continuous scroll); for an EPUB it is the spine
   // section index (each chapter renders as one .epub-sec block, also in
-  // one continuous scroll). The current page is whichever page/section
-  // crosses a thin band near the middle of the scroll box.
+  // one continuous scroll). How the current page is derived from the
+  // scroll position is documented above baAcctPageEls below.
   function baAcctReaderOpened(name, readUrl){
     var st = baAcctState();
     baAcctHideNotice();
@@ -2919,6 +3006,7 @@
     st.session.kind = kind;
     st.session.pages = totalPages || 0;
     baAcctWatchPages(kind);
+    marksOnBookLoaded(kind);
     if (!st.user || !st.session.token) return; // signed out: nothing new
     var pos = st.positions[st.session.token];
     if (!pos || !pos.page) return;
@@ -2940,31 +3028,90 @@
     go.textContent = t("সেখান থেকে শুরু করুন", "Start from there");
     notice.classList.add("show");
   }
+  // --- Current-page computation ---
+  // The current page is computed from the scroll
+  // position: the LAST page whose top has reached a line a little below
+  // the top of the scroll box. (The old IntersectionObserver band near
+  // the middle saved the NEXT page as soon as it peeked into the band:
+  // reading page 10 saved 11. Owner fix, 2026-12-06.)
+  function baAcctPageEls(kind){
+    var box = document.getElementById("readerPages");
+    if (!box) return [];
+    if (kind === "epub") return Array.prototype.slice.call(box.querySelectorAll(".epub-sec"));
+    return Array.prototype.slice.call(box.querySelectorAll("canvas[data-page]"));
+  }
+  // Top of el measured in the scroll box's content coordinates (the
+  // value el.offsetTop would have if the box were its offsetParent).
+  function baAcctElTop(el, box){
+    try {
+      return el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+    } catch(e){ return el.offsetTop || 0; }
+  }
+  // Pure core of the computation (unit-tested): given the page tops in
+  // content coordinates and the reading line, the current page is the
+  // 1-based index of the last top at or above the line (0 if none).
+  function baAcctPageFromTops(tops, limit){
+    var page = 0;
+    for (var i = 0; i < tops.length; i++){
+      if (tops[i] <= limit) page = i + 1;
+      else break;
+    }
+    return page;
+  }
+  function baAcctComputePage(){
+    var st = baAcctState();
+    if (!st.session) return 0;
+    var box = document.getElementById("readerPages");
+    if (!box) return 0;
+    var els = baAcctPageEls(st.session.kind);
+    if (!els.length) return 0;
+    var tops = els.map(function(el){ return baAcctElTop(el, box); });
+    var limit = box.scrollTop + Math.min(120, (box.clientHeight || 0) * 0.2);
+    var idx = baAcctPageFromTops(tops, limit);
+    if (idx <= 0) return 0;
+    if (st.session.kind === "epub") return idx;
+    return parseInt(els[idx - 1].getAttribute("data-page") || "0", 10) || idx;
+  }
+  function baAcctRecomputePage(){
+    var st = baAcctState();
+    var p = baAcctComputePage();
+    if (p > 0 && p !== st.page){
+      st.page = p;
+      baAcctQueueSave();
+    }
+  }
   function baAcctWatchPages(kind){
     var st = baAcctState();
     baAcctUnwatch();
-    if (typeof IntersectionObserver === "undefined") return;
     var box = document.getElementById("readerPages");
     if (!box) return;
-    var els = (kind === "epub") ? box.querySelectorAll(".epub-sec") : box.querySelectorAll("canvas");
-    if (!els.length) return;
-    st.observer = new IntersectionObserver(function(entries){
-      entries.forEach(function(en){
-        if (!en.isIntersecting) return;
-        var p = (kind === "epub")
-          ? (Array.prototype.indexOf.call(els, en.target) + 1)
-          : parseInt(en.target.getAttribute("data-page") || "0", 10);
-        if (p > 0 && p !== st.page){
-          st.page = p;
-          baAcctQueueSave();
-        }
-      });
-    }, { root: box, rootMargin: "-40% 0px -50% 0px", threshold: 0 });
-    Array.prototype.forEach.call(els, function(el){ st.observer.observe(el); });
+    if (!baAcctPageEls(kind).length) return;
+    st.scrollBox = box;
+    st.scrollHandler = function(){
+      if (st.scrollTimer) return; // ~120ms timeout throttle
+      st.scrollTimer = setTimeout(function(){
+        st.scrollTimer = null;
+        baAcctRecomputePage();
+      }, 120);
+    };
+    box.addEventListener("scroll", st.scrollHandler, { passive: true });
+    st.resizeHandler = function(){ baAcctRecomputePage(); };
+    window.addEventListener("resize", st.resizeHandler);
+    baAcctRecomputePage(); // once after load, per the fix brief
   }
   function baAcctUnwatch(){
     var st = baAcctState();
     if (st.observer){ try { st.observer.disconnect(); } catch(e){} st.observer = null; }
+    if (st.scrollBox && st.scrollHandler){
+      try { st.scrollBox.removeEventListener("scroll", st.scrollHandler); } catch(e){}
+    }
+    st.scrollBox = null;
+    st.scrollHandler = null;
+    if (st.resizeHandler){
+      try { window.removeEventListener("resize", st.resizeHandler); } catch(e){}
+      st.resizeHandler = null;
+    }
+    if (st.scrollTimer){ clearTimeout(st.scrollTimer); st.scrollTimer = null; }
   }
   function baAcctQueueSave(){
     var st = baAcctState();
@@ -2999,6 +3146,7 @@
     baAcctSaveNow();
     baAcctUnwatch();
     baAcctHideNotice();
+    marksOnReaderClosed();
     st.session = null;
     st.page = 0;
     st.noticeTarget = 0;
@@ -3030,6 +3178,704 @@
   }
 
   baAcctInit();
+
+  // ============================================================
+  // Marks: quote highlights, bookmarks and share cards
+  // (owner-approved feature, 2026-12-06). Works signed out from
+  // localStorage; signed in, marks also sync through the accounts
+  // backend (action "saveMarks", mirroring the shelf pattern).
+  // Scanned books (no embedded text) get a clear notice instead of
+  // a silently dead feature.
+  // ============================================================
+  var BA_MARKS_KEY = "boiAranyaMarks";
+  var MARKS_CAP = 200; // per reader, across all books (oldest dropped)
+  var MARKS_COLORS = ["#ffd54a", "#a5d6a7", "#f8bbd0"];
+  var marksColor = MARKS_COLORS[0];
+  var marksPending = null; // { text, page, range, layer } for the live selection
+  var marksSelTimer = null;
+  var marksDrag = null;
+  var marksToastTimer = null;
+  var marksCardBlobUrl = "";
+  var marksCardText = "";
+
+  function marksNorm(s){
+    return String(s || "").replace(/\s+/g, " ").trim();
+  }
+  function marksNewId(){
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+  function marksValid(m){
+    return !!m && typeof m === "object" && typeof m.id === "string" && m.id
+      && typeof m.text === "string" && m.text
+      && (m.kind === "hl" || m.kind === "bm");
+  }
+  function marksLoad(){
+    try {
+      var m = JSON.parse(localStorage.getItem(BA_MARKS_KEY) || "{}");
+      return (m && typeof m === "object") ? m : {};
+    } catch(e){ return {}; }
+  }
+  function marksSave(map){
+    // Enforce the total cap: keep the newest MARKS_CAP marks overall.
+    var all = [];
+    Object.keys(map || {}).forEach(function(token){
+      (map[token] || []).forEach(function(m){ all.push({ token: token, mark: m }); });
+    });
+    if (all.length > MARKS_CAP){
+      all.sort(function(a, b){ return (a.mark.ts || 0) - (b.mark.ts || 0); });
+      var drop = {};
+      all.slice(0, all.length - MARKS_CAP).forEach(function(r){ drop[r.mark.id] = 1; });
+      Object.keys(map).forEach(function(token){
+        map[token] = (map[token] || []).filter(function(m){ return !drop[m.id]; });
+        if (!map[token].length) delete map[token];
+      });
+    }
+    try { localStorage.setItem(BA_MARKS_KEY, JSON.stringify(map)); } catch(e){}
+  }
+  function marksForToken(token){
+    if (!token) return [];
+    var map = marksLoad();
+    return (map[token] || []).filter(marksValid);
+  }
+  function marksAddMark(token, mark){
+    if (!token || !marksValid(mark)) return;
+    var map = marksLoad();
+    var list = (map[token] || []).filter(function(m){ return m.id !== mark.id; });
+    list.push(mark);
+    map[token] = list;
+    marksSave(map);
+    baAcctPushMarks();
+  }
+  // Pure merge (unit-tested): union of two marks maps by mark id;
+  // on a conflicting id the LOCAL mark wins.
+  function marksMergeMaps(server, local){
+    var out = {};
+    [server, local].forEach(function(src){
+      if (!src || typeof src !== "object") return;
+      Object.keys(src).forEach(function(token){
+        var byId = {};
+        (out[token] || []).forEach(function(m){ byId[m.id] = m; });
+        (src[token] || []).forEach(function(m){
+          if (marksValid(m)) byId[m.id] = m;
+        });
+        out[token] = Object.keys(byId).map(function(id){ return byId[id]; });
+        out[token].sort(function(a, b){ return (a.ts || 0) - (b.ts || 0); });
+      });
+    });
+    return out;
+  }
+  function marksSyncMerge(serverMarks){
+    var merged = marksMergeMaps(serverMarks, marksLoad());
+    marksSave(merged);
+    baAcctPushMarks();
+    marksReapplyAll();
+  }
+  // Mirrors baAcctPushShelf exactly: debounced wholesale push.
+  function baAcctPushMarks(){
+    var st = baAcctState();
+    if (!st.user) return;
+    if (st.marksTimer) clearTimeout(st.marksTimer);
+    st.marksTimer = setTimeout(function(){
+      st.marksTimer = null;
+      if (!baAcctState().user) return;
+      baAcctApi({ action: "saveMarks", marks: marksLoad() }).catch(function(){});
+    }, 600);
+  }
+  function marksRgba(hex, alpha){
+    var h = String(hex || "").replace("#", "");
+    if (h.length !== 6) return "rgba(255,213,74," + alpha + ")";
+    var r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+    return "rgba(" + r + "," + g + "," + b + "," + alpha + ")";
+  }
+  // "Title - Author (Year).pdf" -> { title, author }. The split is at
+  // the LAST " - " so titles containing " - " survive.
+  function marksParseTitle(raw){
+    var s = String(raw || "").replace(/_/g, " ")
+      .replace(/[✪★]/g, "").replace(/\s+/g, " ").trim();
+    s = s.replace(/\.[a-z0-9]{2,5}$/i, "").trim();      // extension
+    s = s.replace(/\s*\(\d{4}\)\s*$/, "").trim();        // trailing (YYYY)
+    var idx = s.lastIndexOf(" - ");
+    if (idx > 0){
+      return { title: s.slice(0, idx).trim(), author: s.slice(idx + 3).trim() };
+    }
+    return { title: s, author: "" };
+  }
+  // Greedy word wrap for the card canvas (unit-tested). A single word
+  // longer than the line is hard-split so it can never loop forever.
+  function marksWrapText(ctx, text, maxWidth){
+    var words = marksNorm(text).split(" ").filter(function(w){ return w; });
+    var lines = [];
+    var line = "";
+    function fits(s){ return ctx.measureText(s).width <= maxWidth; }
+    words.forEach(function(word){
+      var w = word;
+      while (!fits(w)){
+        var cut = w.length - 1;
+        while (cut > 1 && !fits(w.slice(0, cut))) cut--;
+        if (line){ lines.push(line); line = ""; }
+        lines.push(w.slice(0, cut));
+        w = w.slice(cut);
+      }
+      var trial = line ? line + " " + w : w;
+      if (fits(trial)) line = trial;
+      else { if (line) lines.push(line); line = w; }
+    });
+    if (line) lines.push(line);
+    return lines;
+  }
+
+  // --- PDF text layer ---
+  // 2D affine multiply, same convention as pdf.js Util.transform.
+  function marksXform(a, b){
+    return [
+      a[0] * b[0] + a[2] * b[1],
+      a[1] * b[0] + a[3] * b[1],
+      a[0] * b[2] + a[2] * b[3],
+      a[1] * b[2] + a[3] * b[3],
+      a[0] * b[4] + a[2] * b[5] + a[4],
+      a[1] * b[4] + a[3] * b[5] + a[5]
+    ];
+  }
+  function marksBuildTextLayer(page, canvas, viewport){
+    if (!page || !canvas || !viewport || typeof page.getTextContent !== "function") return;
+    var pageNum = parseInt(canvas.getAttribute("data-page") || "0", 10);
+    page.getTextContent().then(function(tc){
+      var box = document.getElementById("readerPages");
+      if (!box || !canvas.isConnected) return;
+      var layer = document.createElement("div");
+      layer.className = "textLayer";
+      layer.setAttribute("data-page", String(pageNum));
+      layer.style.left = canvas.offsetLeft + "px";
+      layer.style.top = canvas.offsetTop + "px";
+      layer.style.width = viewport.width + "px";
+      layer.style.height = viewport.height + "px";
+      var chars = 0;
+      (tc.items || []).forEach(function(item){
+        if (!item || typeof item.str !== "string") return;
+        chars += item.str.length;
+        if (!item.str) return;
+        var tx = marksXform(viewport.transform, item.transform);
+        var fontHeight = Math.sqrt(tx[2] * tx[2] + tx[3] * tx[3]) || 10;
+        var span = document.createElement("span");
+        span.textContent = item.str;
+        span.style.left = tx[4] + "px";
+        span.style.top = (tx[5] - fontHeight) + "px";
+        span.style.fontSize = fontHeight + "px";
+        var angle = Math.atan2(tx[1], tx[0]);
+        layer.appendChild(span);
+        // Scale the span horizontally so the selection covers the same
+        // width as the printed glyphs (measured now it is in the DOM).
+        var natural = span.offsetWidth;
+        var want = Math.abs(item.width || 0) * (viewport.scale || 1);
+        var tf = "";
+        if (Math.abs(angle) > 0.01) tf = "rotate(" + angle + "rad) ";
+        if (natural > 0 && want > 0) tf += "scaleX(" + (want / natural) + ")";
+        if (tf) span.style.transform = tf;
+      });
+      if (canvas._tlDiv) canvas._tlDiv.remove();
+      canvas._tlDiv = layer;
+      box.appendChild(layer);
+      marksScanFeedPdf(pageNum, chars);
+      marksApplyPdfPage(canvas);
+    }).catch(function(){ /* no text layer for this page */ });
+  }
+
+  // --- Scanned-copy detection + notice ---
+  // Pure decision (unit-tested): null while too few pages checked.
+  function marksScanDecide(checked, totalPages, totalChars){
+    var need = Math.min(5, totalPages || checked);
+    if (!checked || checked < need) return null;
+    return totalChars <= 20;
+  }
+  function marksScanFeedPdf(pageNum, chars){
+    var st = baAcctState();
+    if (!st.session || st.session.kind !== "pdf") return;
+    var s = st.session;
+    if (!s.scanPages){ s.scanPages = {}; s.scanChars = 0; }
+    if (!s.scanPages[pageNum]){
+      s.scanPages[pageNum] = 1;
+      s.scanChars = (s.scanChars || 0) + (chars || 0);
+    }
+    if (s.scanDecided) return;
+    var decided = marksScanDecide(Object.keys(s.scanPages).length, s.pages, s.scanChars);
+    if (decided === null) return;
+    s.scanDecided = true;
+    s.scanned = decided;
+    if (s.scanned) marksShowScanNotice();
+  }
+  function marksScanText(){
+    return t("এটি স্ক্যান করা কপি — এই বইয়ে লেখা সিলেক্ট, হাইলাইট বা কার্ড করা যাবে না।",
+             "This is a scanned copy — text in this book can't be selected, highlighted or made into a card.");
+  }
+  function marksShowScanNotice(){
+    var st = baAcctState();
+    if (!st.session || st.session.scanNoticeShown) return;
+    st.session.scanNoticeShown = true;
+    var txt = document.getElementById("readerScanText");
+    var notice = document.getElementById("readerScanNotice");
+    if (!txt || !notice) return;
+    txt.textContent = marksScanText();
+    notice.classList.add("show");
+  }
+  function marksHideScanNotice(){
+    var notice = document.getElementById("readerScanNotice");
+    if (notice) notice.classList.remove("show");
+  }
+  function marksShowScanToast(){
+    var st = baAcctState();
+    if (!st.session || !st.session.scanned || st.session.scanToastShown) return;
+    st.session.scanToastShown = true;
+    var toast = document.getElementById("marksToast");
+    if (!toast) return;
+    toast.textContent = marksScanText();
+    toast.classList.add("show");
+    if (marksToastTimer) clearTimeout(marksToastTimer);
+    marksToastTimer = setTimeout(function(){ toast.classList.remove("show"); }, 4500);
+  }
+
+  // --- Re-applying stored marks when a book opens ---
+  // Whitespace-normalized text map of a subtree: for every normalized
+  // character, which text node + offset it came from. Nodes already
+  // inside a boi-hl / boi-bm mark are skipped so nothing double-wraps.
+  function marksNormMap(rootEl){
+    var chars = [], nodes = [], offs = [];
+    if (!rootEl || typeof document.createTreeWalker !== "function") return { text: "", nodes: nodes, offs: offs };
+    var walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, {
+      acceptNode: function(n){
+        var p = n.parentNode;
+        if (!p || (p.closest && p.closest("mark.boi-hl, mark.boi-bm, script, style"))) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    var node, pending = null;
+    while ((node = walker.nextNode())){
+      var s = node.nodeValue || "";
+      for (var i = 0; i < s.length; i++){
+        var ch = s[i];
+        if (/\s/.test(ch)){
+          if (chars.length && chars[chars.length - 1] !== " " && !pending) pending = { node: node, off: i };
+          continue;
+        }
+        if (pending){
+          chars.push(" "); nodes.push(pending.node); offs.push(pending.off);
+          pending = null;
+        }
+        chars.push(ch); nodes.push(node); offs.push(i);
+      }
+    }
+    return { text: chars.join(""), nodes: nodes, offs: offs };
+  }
+  function marksStyleEl(el, mark){
+    el.setAttribute("data-mid", mark.id);
+    if (mark.kind === "bm"){
+      el.style.background = marksRgba(mark.color, 0.20);
+      el.style.boxShadow = "inset 0 -2px 0 " + (mark.color || MARKS_COLORS[0]);
+    } else {
+      el.style.background = marksRgba(mark.color, 0.45);
+    }
+  }
+  function marksWrapRange(range, mark){
+    var m = document.createElement("mark");
+    m.className = (mark.kind === "bm") ? "boi-bm" : "boi-hl";
+    marksStyleEl(m, mark);
+    try {
+      range.surroundContents(m);
+      return true;
+    } catch(e){
+      try {
+        var frag = range.extractContents();
+        m.appendChild(frag);
+        range.insertNode(m);
+        return true;
+      } catch(e2){ return false; }
+    }
+  }
+  function marksWrapQuoteIn(rootEl, mark){
+    var map = marksNormMap(rootEl);
+    var quote = marksNorm(mark.text);
+    if (!quote) return false;
+    var at = map.text.indexOf(quote);
+    if (at < 0) return false;
+    var end = at + quote.length;
+    var range = document.createRange();
+    range.setStart(map.nodes[at], map.offs[at]);
+    range.setEnd(map.nodes[end - 1], map.offs[end - 1] + 1);
+    return marksWrapRange(range, mark);
+  }
+  function marksApplyEpub(){
+    var st = baAcctState();
+    if (!st.session || !st.session.token) return;
+    var marks = marksForToken(st.session.token);
+    if (!marks.length) return;
+    var box = document.getElementById("readerPages");
+    if (!box) return;
+    var secs = box.querySelectorAll(".epub-sec");
+    marks.forEach(function(mark){
+      var sec = secs[mark.page - 1];
+      if (sec) { try { marksWrapQuoteIn(sec, mark); } catch(e){} }
+    });
+  }
+  // Find the spans of one PDF page whose text covers the quote, using
+  // the same normalized-map idea over the layer's span texts.
+  function marksColorPdfSpans(layer, mark){
+    var spans = Array.prototype.slice.call(layer.querySelectorAll("span"));
+    if (!spans.length) return;
+    var chars = [], owner = [];
+    spans.forEach(function(span, si){
+      var s = span.textContent || "";
+      var pendingSpace = false;
+      for (var i = 0; i < s.length; i++){
+        var ch = s[i];
+        if (/\s/.test(ch)){ pendingSpace = chars.length && chars[chars.length - 1] !== " "; continue; }
+        if (pendingSpace){ chars.push(" "); owner.push(si); pendingSpace = false; }
+        chars.push(ch); owner.push(si);
+      }
+      // A space between spans reads as a word gap.
+      if (chars.length && chars[chars.length - 1] !== " "){ chars.push(" "); owner.push(si); }
+    });
+    var quote = marksNorm(mark.text);
+    if (!quote) return;
+    var at = chars.join("").indexOf(quote);
+    if (at < 0) return;
+    var end = at + quote.length;
+    var done = {};
+    for (var k = at; k < end; k++){
+      var span = spans[owner[k]];
+      if (span && !done[owner[k]]){
+        done[owner[k]] = 1;
+        marksStyleEl(span, mark);
+      }
+    }
+  }
+  function marksApplyPdfPage(canvas){
+    var st = baAcctState();
+    if (!st.session || !st.session.token || !canvas || !canvas._tlDiv) return;
+    var pageNum = parseInt(canvas.getAttribute("data-page") || "0", 10);
+    marksForToken(st.session.token).forEach(function(mark){
+      if (mark.page === pageNum){
+        try { marksColorPdfSpans(canvas._tlDiv, mark); } catch(e){}
+      }
+    });
+  }
+  function marksReapplyAll(){
+    var st = baAcctState();
+    if (!st.session) return;
+    if (st.session.kind === "epub") marksApplyEpub();
+    else if (st.session.kind === "pdf"){
+      var box = document.getElementById("readerPages");
+      if (box) box.querySelectorAll("canvas[data-page]").forEach(function(c){ marksApplyPdfPage(c); });
+    }
+  }
+  function marksOnBookLoaded(kind){
+    var st = baAcctState();
+    if (!st.session) return;
+    if (kind === "epub"){
+      // Image-only EPUB: sections carry (almost) no text at all.
+      var box = document.getElementById("readerPages");
+      var total = 0;
+      if (box) box.querySelectorAll(".epub-sec").forEach(function(sec){ total += (sec.textContent || "").length; });
+      st.session.scanDecided = true;
+      st.session.scanned = total <= 20;
+      if (st.session.scanned) marksShowScanNotice();
+      marksApplyEpub();
+    }
+    // PDF marks re-apply per page as each text layer is built.
+  }
+  function marksOnReaderClosed(){
+    marksHideBar();
+    marksHideScanNotice();
+    marksHideCard();
+    var toast = document.getElementById("marksToast");
+    if (toast) toast.classList.remove("show");
+    marksPending = null;
+    marksDrag = null;
+  }
+
+  // --- Selection toolbar ---
+  function marksReaderOpen(){
+    var ov = document.getElementById("readerOverlay");
+    return !!(ov && ov.classList.contains("open"));
+  }
+  function marksHideBar(){
+    var bar = document.getElementById("marksBar");
+    if (bar) bar.classList.remove("show");
+  }
+  function marksSelectionInfo(){
+    var sel = window.getSelection ? window.getSelection() : null;
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+    var box = document.getElementById("readerPages");
+    if (!box) return null;
+    var anchor = sel.anchorNode, focus = sel.focusNode;
+    if (!anchor || !focus || !box.contains(anchor) || !box.contains(focus)) return null;
+    var raw = sel.toString();
+    var nonWs = raw.replace(/\s+/g, "").length;
+    if (nonWs < 3 || nonWs > 300) return null;
+    var range = sel.getRangeAt(0);
+    var aEl = (anchor.nodeType === 3) ? anchor.parentElement : anchor;
+    var info = { text: marksNorm(raw), page: 0, range: range.cloneRange(), layer: null, section: null };
+    var layer = aEl && aEl.closest ? aEl.closest(".textLayer") : null;
+    if (layer){
+      info.layer = layer;
+      info.page = parseInt(layer.getAttribute("data-page") || "0", 10);
+      return info.page > 0 ? info : null;
+    }
+    var sec = aEl && aEl.closest ? aEl.closest(".epub-sec") : null;
+    if (sec){
+      info.section = sec;
+      info.page = Array.prototype.indexOf.call(box.querySelectorAll(".epub-sec"), sec) + 1;
+      return info.page > 0 ? info : null;
+    }
+    return null;
+  }
+  function marksCheckSelection(){
+    var st = baAcctState();
+    if (!marksReaderOpen() || !st.session || st.session.scanned){ marksHideBar(); return; }
+    var info = marksSelectionInfo();
+    if (!info){ marksHideBar(); return; }
+    marksPending = info;
+    var bar = document.getElementById("marksBar");
+    if (!bar) return;
+    document.getElementById("marksBtnHl").textContent = t("হাইলাইট", "Highlight");
+    document.getElementById("marksBtnBm").textContent = t("বুকমার্ক", "Bookmark");
+    document.getElementById("marksBtnCard").textContent = t("কার্ড", "Card");
+    bar.classList.add("show");
+    var rect = info.range.getBoundingClientRect();
+    var x = rect.left + rect.width / 2;
+    x = Math.max(90, Math.min(x, window.innerWidth - 90));
+    bar.style.left = x + "px";
+    bar.style.top = ((rect.top > 76) ? (rect.top - 54) : (rect.bottom + 12)) + "px";
+  }
+  function marksApplyPending(kind){
+    var st = baAcctState();
+    if (!marksPending || !st.session) return;
+    var mark = {
+      id: marksNewId(),
+      kind: kind,
+      text: marksPending.text,
+      page: marksPending.page,
+      color: marksColor,
+      ts: Date.now(),
+      title: st.session.title || ""
+    };
+    // Paint it right away, then store it (re-apply uses the store).
+    try {
+      if (marksPending.layer){
+        var spans = marksPending.layer.querySelectorAll("span");
+        Array.prototype.forEach.call(spans, function(span){
+          var hit = false;
+          try { hit = marksPending.range.intersectsNode(span); } catch(e){}
+          if (hit) marksStyleEl(span, mark);
+        });
+      } else if (marksPending.section) {
+        marksWrapRange(marksPending.range, mark);
+      }
+    } catch(e){}
+    if (st.session.token) marksAddMark(st.session.token, mark);
+    marksPending = null;
+    marksHideBar();
+    try { window.getSelection().removeAllRanges(); } catch(e){}
+  }
+
+  // --- Quote card ---
+  function marksShowCard(){
+    if (!marksPending) return;
+    var st = baAcctState();
+    var quote = marksPending.text;
+    var info = marksParseTitle(st.session ? st.session.title : "");
+    marksCardText = quote;
+    marksHideBar();
+    if (document.fonts && document.fonts.ready){
+      document.fonts.ready.then(function(){ marksDrawCard(quote, info); });
+    } else {
+      marksDrawCard(quote, info);
+    }
+  }
+  function marksDrawCard(quote, info){
+    var cv = document.createElement("canvas");
+    cv.width = 1080; cv.height = 1350;
+    var ctx = cv.getContext("2d");
+    if (!ctx) return;
+    var SERIF = "'Noto Serif Bengali','Hind Siliguri',Georgia,serif";
+    ctx.fillStyle = "#f7f0e1";
+    ctx.fillRect(0, 0, 1080, 1350);
+    ctx.strokeStyle = "#2e5d33";
+    ctx.lineWidth = 6; ctx.strokeRect(36, 36, 1008, 1278);
+    ctx.lineWidth = 2; ctx.strokeRect(56, 56, 968, 1238);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#2e5d33";
+    ctx.font = "150px Georgia, serif";
+    ctx.fillText("“", 540, 225);
+    // Quote: shrink the font until the wrapped block fits its area.
+    var size = 58, lines = [];
+    while (size > 32){
+      ctx.font = size + "px " + SERIF;
+      lines = marksWrapText(ctx, quote, 860);
+      if (lines.length * size * 1.75 <= 600) break;
+      size -= 4;
+    }
+    ctx.font = size + "px " + SERIF;
+    ctx.fillStyle = "#22301f";
+    var lh = size * 1.75, y = 350;
+    lines.forEach(function(ln){ ctx.fillText(ln, 540, y); y += lh; });
+    // Title + author under the quote.
+    var ty = Math.max(y + 56, 1000);
+    ctx.fillStyle = "#2e5d33";
+    ctx.font = "700 46px " + SERIF;
+    marksWrapText(ctx, info.title || "", 880).slice(0, 2).forEach(function(ln){
+      ctx.fillText(ln, 540, ty); ty += 62;
+    });
+    if (info.author){
+      ctx.font = "38px " + SERIF;
+      ctx.fillStyle = "#5c6b58";
+      var author = info.author;
+      while (author.length > 4 && ctx.measureText(author).width > 880) author = author.slice(0, -2);
+      if (author !== info.author) author += "…";
+      ctx.fillText(author, 540, ty + 6);
+    }
+    ctx.font = "32px " + SERIF;
+    ctx.fillStyle = "#5c6b58";
+    ctx.fillText("বই অরণ্য • boi-aranya.pages.dev", 540, 1246);
+    // Preview + actions.
+    var modal = document.getElementById("cardModal");
+    var img = document.getElementById("cardImg");
+    var dl = document.getElementById("cardDownload");
+    var shareBtn = document.getElementById("cardShare");
+    if (!modal || !img) return;
+    if (marksCardBlobUrl){ try { URL.revokeObjectURL(marksCardBlobUrl); } catch(e){} marksCardBlobUrl = ""; }
+    function present(blob){
+      if (blob){
+        marksCardBlobUrl = URL.createObjectURL(blob);
+        img.src = marksCardBlobUrl;
+        if (dl) dl.href = marksCardBlobUrl;
+        if (shareBtn){
+          var file = null;
+          try { file = new File([blob], "boi-aranya-quote.png", { type: "image/png" }); } catch(e){}
+          if (file && navigator.canShare && navigator.canShare({ files: [file] })){
+            shareBtn.hidden = false;
+            shareBtn.onclick = function(){
+              navigator.share({ files: [file] }).catch(function(){});
+            };
+          } else {
+            shareBtn.hidden = true;
+          }
+        }
+      } else {
+        img.src = cv.toDataURL("image/png");
+        if (dl) dl.href = img.src;
+        if (shareBtn) shareBtn.hidden = true;
+      }
+      modal.classList.add("show");
+    }
+    if (cv.toBlob) cv.toBlob(present, "image/png");
+    else present(null);
+  }
+  function marksHideCard(){
+    var modal = document.getElementById("cardModal");
+    if (modal) modal.classList.remove("show");
+  }
+
+  // --- Avatar menu: my highlights ---
+  function baAcctRenderMarks(){
+    var wrap = document.getElementById("acctMenuMarks");
+    var sec = document.getElementById("acctMarksSec");
+    if (!wrap) return;
+    wrap.innerHTML = "";
+    var map = marksLoad();
+    var st = baAcctState();
+    var rows = [];
+    Object.keys(map).forEach(function(token){
+      (map[token] || []).forEach(function(m){
+        if (marksValid(m)) rows.push({ token: token, mark: m });
+      });
+    });
+    rows.sort(function(a, b){ return (b.mark.ts || 0) - (a.mark.ts || 0); });
+    rows = rows.slice(0, 8);
+    if (sec) sec.style.display = rows.length ? "" : "none";
+    rows.forEach(function(r){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "acct-menu-item marks-item";
+      var rawTitle = r.mark.title || (st.positions[r.token] ? st.positions[r.token].title : "") || "";
+      var title = document.createElement("span");
+      title.className = "ci-title";
+      title.textContent = String(rawTitle).replace(/_/g, " ")
+        .replace(/[✪★]/g, "").replace(/\s+/g, " ").trim()
+        || t("নামহীন বই", "Untitled book");
+      var txt = document.createElement("span");
+      txt.className = "ci-text";
+      txt.textContent = r.mark.text;
+      var page = document.createElement("span");
+      page.className = "ci-page";
+      page.textContent = (r.mark.kind === "bm" ? t("বুকমার্ক", "Bookmark") : t("হাইলাইট", "Highlight"))
+        + " · " + t("পৃষ্ঠা ", "Page ") + (r.mark.page || "");
+      b.appendChild(title);
+      b.appendChild(txt);
+      b.appendChild(page);
+      b.addEventListener("click", function(){ baAcctOpenPosition(r.token); });
+      wrap.appendChild(b);
+    });
+  }
+
+  // --- Marks wiring (runs once, at script load) ---
+  (function marksInit(){
+    var bar = document.getElementById("marksBar");
+    if (!bar) return;
+    bar.addEventListener("mousedown", function(ev){ ev.preventDefault(); }); // keep the selection alive
+    bar.querySelectorAll(".marks-dot").forEach(function(dot){
+      dot.addEventListener("click", function(){
+        marksColor = dot.getAttribute("data-color") || MARKS_COLORS[0];
+        bar.querySelectorAll(".marks-dot").forEach(function(d){
+          d.classList.toggle("sel", d === dot);
+        });
+      });
+    });
+    document.getElementById("marksBtnHl").addEventListener("click", function(){ marksApplyPending("hl"); });
+    document.getElementById("marksBtnBm").addEventListener("click", function(){ marksApplyPending("bm"); });
+    document.getElementById("marksBtnCard").addEventListener("click", function(){ marksShowCard(); });
+    document.addEventListener("selectionchange", function(){
+      if (marksSelTimer) clearTimeout(marksSelTimer);
+      marksSelTimer = setTimeout(marksCheckSelection, 160);
+    });
+    var box = document.getElementById("readerPages");
+    if (box){
+      box.addEventListener("scroll", function(){ marksHideBar(); }, { passive: true });
+      box.addEventListener("pointerdown", function(ev){
+        marksDrag = { x: ev.clientX, y: ev.clientY };
+      });
+      box.addEventListener("pointerup", function(ev){
+        if (!marksDrag) return;
+        var dx = ev.clientX - marksDrag.x, dy = ev.clientY - marksDrag.y;
+        marksDrag = null;
+        if (dx * dx + dy * dy < 64) return; // not a drag
+        var sel = window.getSelection ? window.getSelection() : null;
+        if (!sel || sel.isCollapsed || !sel.toString().trim()) marksShowScanToast();
+      });
+    }
+    var scanClose = document.getElementById("readerScanClose");
+    if (scanClose) scanClose.addEventListener("click", marksHideScanNotice);
+    var cardClose = document.getElementById("cardClose");
+    if (cardClose) cardClose.addEventListener("click", marksHideCard);
+    var modal = document.getElementById("cardModal");
+    if (modal) modal.addEventListener("click", function(ev){ if (ev.target === modal) marksHideCard(); });
+    var copyBtn = document.getElementById("cardCopy");
+    if (copyBtn) copyBtn.addEventListener("click", function(){
+      var done = function(){
+        copyBtn.textContent = t("কপি হয়েছে", "Copied");
+        setTimeout(function(){ copyBtn.textContent = t("লেখা কপি", "Copy text"); }, 1600);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(marksCardText).then(done).catch(done);
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = marksCardText;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch(e){}
+        ta.remove();
+        done();
+      }
+    });
+  })();
 </script>
 <!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "8c1dc04b94a74ad6952769a917bbfc42"}'></script><!-- End Cloudflare Web Analytics -->
 <button class="catbrowse-tab" id="catBrowseTab" type="button" aria-label="বইয়ের রকম — Browse by category" title="বইয়ের রকম — Browse by category">
