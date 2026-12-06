@@ -1690,11 +1690,39 @@
   function shelfSave(m){
     try { localStorage.setItem(SHELF_KEY, JSON.stringify(m)); } catch(e){}
   }
+  // Sidecar map { token: {n: name, f: folder} } noting WHICH book each
+  // mark was made on. Tokens are opaque and a book's file id can change
+  // (a re-filed copy, a kept duplicate), so the note is the shelf's last
+  // resort for finding a saved book in the catalogue again. It never
+  // replaces the token map — it only helps heal it.
+  var SHELF_NAMES_KEY = "boiAranyaShelfNames";
+  function shelfNamesLoad(){
+    try {
+      var m = JSON.parse(localStorage.getItem(SHELF_NAMES_KEY) || "{}");
+      return (m && typeof m === "object") ? m : {};
+    } catch(e){ return {}; }
+  }
+  function shelfNamesSave(m){
+    try { localStorage.setItem(SHELF_NAMES_KEY, JSON.stringify(m)); } catch(e){}
+  }
+  function shelfNameNote(token, name, folder){
+    if (!token || !name) return;
+    var m = shelfNamesLoad();
+    var v = { n: String(name), f: String(folder || "") };
+    if (m[token] && m[token].n === v.n && m[token].f === v.f) return;
+    m[token] = v;
+    shelfNamesSave(m);
+  }
+  function shelfNameDrop(token){
+    if (!token) return;
+    var m = shelfNamesLoad();
+    if (m[token]){ delete m[token]; shelfNamesSave(m); }
+  }
   function shelfGet(token){ return shelfLoad()[token] || ""; }
-  function toggleShelf(token, val){
+  function toggleShelf(token, val, name, folder){
     var m = shelfLoad();
-    if (m[token] === val) delete m[token];
-    else m[token] = val;
+    if (m[token] === val){ delete m[token]; shelfNameDrop(token); }
+    else { m[token] = val; shelfNameNote(token, name, folder); }
     shelfSave(m);
     baAcctShelfChanged();
     paintShelfMarks(token);
@@ -1725,7 +1753,7 @@
       b.type = "button"; b.className = "tool-btn mark-btn";
       b.setAttribute("data-mark", pair[0]);
       b.textContent = pair[1];
-      b.addEventListener("click", function(){ toggleShelf(token, pair[0]); });
+      b.addEventListener("click", function(){ toggleShelf(token, pair[0], r.name, r.folder); });
       wrap.appendChild(b);
     });
     var cur = shelfGet(token);
@@ -1837,26 +1865,43 @@
     row.appendChild(info);
     return row;
   }
-  // Stored tokens can predate deterministic sealing: a mark whose token
-  // no longer matches any catalogue record is healed through
-  // /api/resolve, which maps any still-valid token to the book's record
-  // carrying its CURRENT token; the mark is then re-keyed in storage so
-  // it never needs healing again. Unresolvable marks stay in storage
-  // untouched (the book may only be temporarily unindexed).
+  // Stored tokens can predate deterministic sealing, and a book's file
+  // id can change under a saved mark (a re-filed copy, a kept
+  // duplicate). The count and the list are therefore painted from ONE
+  // resolved list — the count is written only by the draw step, from
+  // the rows it just rendered, so the two can never disagree. A stored
+  // token is resolved, in order:
+  //   1. exact token match against the catalogue;
+  //   2. /api/resolve, which maps any still-valid token to the book's
+  //      record carrying its CURRENT token (one retry on a transient
+  //      failure);
+  //   3. the name+folder noted in the sidecar map when the mark was
+  //      made, matched against the catalogue.
+  // A resolved mark is re-keyed to the book's current token and the
+  // healed shelf is pushed to the reader's account, so every device
+  // converges instead of re-importing the stale tokens on each sync.
+  // An unresolvable mark stays in storage untouched (the book may only
+  // be temporarily unindexed) — but a FAILED lookup (endpoint error,
+  // network, unparseable reply) is never reported as an empty shelf:
+  // the status line says the books could not be loaded and offers a
+  // retry.
   var shelfHealSeq = 0;
   function renderShelf(){
-    var marks = shelfLoad();
-    var tokens = Object.keys(marks);
     var listEl = document.getElementById("shelfList");
     var stEl = document.getElementById("shelfStatus");
     var cntEl = document.getElementById("shelfCount");
     if (!listEl || !stEl) return;
-    cntEl.textContent = tokens.length ? "(" + fmtNum(tokens.length) + ")" : "";
+    var marks = shelfLoad();
+    var tokens = Object.keys(marks);
     if (!tokens.length){
+      if (cntEl) cntEl.textContent = "";
       listEl.innerHTML = "";
       stEl.textContent = t("আপনার তাকে এখনো কোনো বই নেই", "Your shelf is empty");
       return;
     }
+    var seq = ++shelfHealSeq;
+    // Paint the resolved records, grouped by mark. The header count is
+    // set HERE, from the rows actually painted — nowhere else.
     function draw(records){
       var byToken = {};
       (records || []).forEach(function(r){
@@ -1864,68 +1909,127 @@
         if (tk) byToken[tk] = r;
       });
       listEl.innerHTML = "";
-      var any = false;
+      var painted = 0;
       [["want", t("📌 পড়তে চাই", "📌 Want to read")], ["read", t("✅ পড়েছি", "✅ Read")]].forEach(function(pair){
         var group = tokens.filter(function(tk){ return marks[tk] === pair[0] && byToken[tk]; });
         if (!group.length) return;
-        any = true;
         var h = document.createElement("h4");
         h.className = "shelf-group";
         h.textContent = pair[1] + " (" + fmtNum(group.length) + ")";
         listEl.appendChild(h);
-        group.forEach(function(tk){ listEl.appendChild(buildShelfRow(byToken[tk])); });
+        group.forEach(function(tk){
+          listEl.appendChild(buildShelfRow(byToken[tk]));
+          shelfNameNote(tk, byToken[tk].name, byToken[tk].folder);
+          painted++;
+        });
       });
-      stEl.textContent = any ? "" : t("আপনার তাকে এখনো কোনো বই নেই", "Your shelf is empty");
-      return any;
+      if (cntEl) cntEl.textContent = painted ? "(" + fmtNum(painted) + ")" : "";
+      return painted;
     }
-    function drawAndHeal(records){
-      var rendered = draw(records);
-      var known = {};
+    function statusRetry(msg){
+      stEl.textContent = msg + " ";
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "tool-btn";
+      b.textContent = t("আবার চেষ্টা করুন", "Try again");
+      b.addEventListener("click", function(){ renderShelf(); });
+      stEl.appendChild(b);
+    }
+    // One token through /api/resolve. Outcome: {state:"ok", rec} |
+    // {state:"gone"} (the endpoint answered: not a live book token) |
+    // {state:"fail"} (no trustworthy answer, even after one retry).
+    function resolveToken(tk, isRetry){
+      return fetch("/api/resolve?t=" + encodeURIComponent(tk))
+        .then(function(r){
+          return r.json().then(function(d){ return { status: r.status, d: d }; },
+                                function(){ return { status: r.status, d: null }; });
+        })
+        .then(function(res){
+          if (res.d && res.d.ok && res.d.result) return { state: "ok", rec: res.d.result };
+          if (res.d && (res.status === 404 || res.status === 400)) return { state: "gone" };
+          if (!isRetry) return new Promise(function(done){
+            setTimeout(function(){ resolveToken(tk, true).then(done); }, 800);
+          });
+          return { state: "fail" };
+        })
+        .catch(function(){
+          if (!isRetry) return new Promise(function(done){
+            setTimeout(function(){ resolveToken(tk, true).then(done); }, 800);
+          });
+          return { state: "fail" };
+        });
+    }
+    function settle(records){
+      if (seq !== shelfHealSeq) return;
+      var byToken = {};
       (records || []).forEach(function(r){
         var tk = bookToken(r);
-        if (tk) known[tk] = true;
+        if (tk) byToken[tk] = r;
       });
-      var missing = tokens.filter(function(tk){ return !known[tk]; });
-      if (!missing.length) return;
-      if (!rendered) stEl.textContent = t("তাকের বই আসছে…", "Loading your shelf…");
-      var seq = ++shelfHealSeq;
-      Promise.all(missing.map(function(oldTk){
-        return fetch("/api/resolve?t=" + encodeURIComponent(oldTk))
-          .then(function(r){ return r.json(); })
-          .then(function(d){ return (d && d.ok && d.result) ? { oldTk: oldTk, rec: d.result } : null; })
-          .catch(function(){ return null; });
-      })).then(function(found){
-        if (seq !== shelfHealSeq) return; // a newer render superseded this pass
-        var healed = [];
-        found.forEach(function(f){
-          if (!f) return;
-          healed.push(f.rec);
-          var newTk = bookToken(f.rec);
-          if (newTk && newTk !== f.oldTk && marks[f.oldTk]){
-            if (!marks[newTk]) marks[newTk] = marks[f.oldTk];
-            delete marks[f.oldTk];
+      draw(records);
+      var missing = tokens.filter(function(tk){ return !byToken[tk]; });
+      if (!missing.length){ stEl.textContent = ""; return; }
+      stEl.textContent = t("তাকের বই আসছে…", "Loading your shelf…");
+      Promise.all(missing.map(function(tk){
+        return resolveToken(tk).then(function(out){ return { tk: tk, out: out }; });
+      })).then(function(results){
+        if (seq !== shelfHealSeq) return;
+        var healedRecs = [], failed = 0, changed = false;
+        var notes = shelfNamesLoad();
+        results.forEach(function(item){
+          var rec = null;
+          if (item.out.state === "ok") rec = item.out.rec;
+          if (!rec && notes[item.tk] && notes[item.tk].n){
+            // Last resort: find the noted book in the catalogue again.
+            var want = String(notes[item.tk].n).replace(/\s+/g, " ").trim();
+            var cands = (records || []).filter(function(r){
+              return String(r.name || "").replace(/\s+/g, " ").trim() === want;
+            });
+            if (cands.length > 1 && notes[item.tk].f){
+              var inFolder = cands.filter(function(r){ return r.folder === notes[item.tk].f; });
+              if (inFolder.length) cands = inFolder;
+            }
+            if (cands.length) rec = cands[0];
           }
+          if (!rec){
+            if (item.out.state === "fail") failed++;
+            return;
+          }
+          healedRecs.push(rec);
+          var newTk = bookToken(rec);
+          if (newTk && newTk !== item.tk && marks[item.tk]){
+            if (!marks[newTk]) marks[newTk] = marks[item.tk];
+            delete marks[item.tk];
+            changed = true;
+          }
+          if (newTk) shelfNameNote(newTk, rec.name, rec.folder);
         });
-        if (healed.length){
+        if (changed){
           shelfSave(marks);
           tokens = Object.keys(marks);
-          cntEl.textContent = tokens.length ? "(" + fmtNum(tokens.length) + ")" : "";
+          baAcctShelfChanged(); // the account copy converges on healed tokens
         }
-        draw((records || []).concat(healed));
+        var painted = draw((records || []).concat(healedRecs));
+        if (failed && painted) statusRetry(t("কয়েকটি বই এখন আনা যাচ্ছে না।", "Some books could not be loaded just now."));
+        else if (failed) statusRetry(t("তাকের বই আনা যাচ্ছে না — সংযোগ দেখে আবার চেষ্টা করুন।", "Your shelf books could not be loaded — check your connection and try again."));
+        else if (!painted) stEl.textContent = t("তাকের বইগুলো এখন বইয়ের তালিকায় পাওয়া যাচ্ছে না", "Your saved books are not in the catalogue right now");
+        else stEl.textContent = "";
       });
     }
-    if (shelfCache){ drawAndHeal(shelfCache); return; }
+    if (shelfCache){ settle(shelfCache); return; }
     if (typeof allBooks !== "undefined" && allBooks && allBooks.length){
       shelfCache = allBooks;
-      drawAndHeal(shelfCache);
+      settle(shelfCache);
       return;
     }
     stEl.textContent = t("তাকের বই আসছে…", "Loading your shelf…");
     fetch("/api/all").then(function(r){ return r.json(); }).then(function(d){
       shelfCache = (d && d.results) || [];
-      drawAndHeal(shelfCache);
+      settle(shelfCache);
     }).catch(function(){
-      stEl.textContent = t("তাক লোড করা যায়নি — আবার চেষ্টা করুন।", "Could not load your shelf — please try again.");
+      if (seq !== shelfHealSeq) return;
+      if (cntEl) cntEl.textContent = "";
+      listEl.innerHTML = "";
+      statusRetry(t("তাক লোড করা যায়নি — আবার চেষ্টা করুন।", "Could not load your shelf — please try again."));
     });
   }
   // --- Author pages (লেখকের পাতা) ---
