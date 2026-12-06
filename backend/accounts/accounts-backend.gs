@@ -40,6 +40,7 @@ function doPost(e) {
     if (action === "getState") return baAcct_actionGetState_(body);
     if (action === "savePosition") return baAcct_actionSavePosition_(body);
     if (action === "saveShelf") return baAcct_actionSaveShelf_(body);
+    if (action === "saveMarks") return baAcct_actionSaveMarks_(body);
     if (action === "saveDob") return baAcct_actionSaveDob_(body);
     return baAcct_json_({ ok: false, error: "bad_action" });
   } catch (err) {
@@ -100,6 +101,67 @@ function baAcct_actionSaveShelf_(body) {
   });
 }
 
+/* Reader marks: quote highlights + bookmarks, stored as
+   data.marks = { bookToken: [ {id, kind, text, page, color, ts,
+   title} ] }. Mirrors saveShelf: the client sends its whole merged
+   map and it replaces the stored one. Sanitized hard here (kind,
+   color whitelist, length caps, 200 marks per reader total, newest
+   kept) so a bad client cannot bloat the sheet. */
+var baAcct_MARK_COLORS_ = ["#ffd54a", "#a5d6a7", "#f8bbd0"];
+var baAcct_MARKS_CAP_ = 200;
+
+function baAcct_actionSaveMarks_(body) {
+  var who = baAcct_verifyToken_(body.idToken);
+  if (!who) return baAcct_json_({ ok: false, error: "auth" });
+  var marks = baAcct_sanitizeMarks_(body.marks);
+  return baAcct_withLock_(function () {
+    var sheet = baAcct_getUsersSheet_();
+    var rec = baAcct_readUser_(sheet, who.email);
+    var data = rec ? rec.data : baAcct_emptyData_();
+    data.marks = marks; // wholesale replace, per API contract
+    baAcct_writeUser_(sheet, who.email, data, rec ? rec.row : 0);
+    return baAcct_json_({ ok: true });
+  });
+}
+
+function baAcct_sanitizeMarks_(marksIn) {
+  var out = {};
+  if (!marksIn || typeof marksIn !== "object") return out;
+  var all = [];
+  Object.keys(marksIn).forEach(function (token) {
+    var list = marksIn[token];
+    if (!Array.isArray(list)) return;
+    list.forEach(function (m) {
+      if (!m || typeof m !== "object") return;
+      var id = String(m.id || "").slice(0, 64);
+      var text = String(m.text || "").slice(0, 600);
+      if (!id || !text) return;
+      if (m.kind !== "hl" && m.kind !== "bm") return;
+      var color = String(m.color || "");
+      if (baAcct_MARK_COLORS_.indexOf(color) < 0) color = baAcct_MARK_COLORS_[0];
+      var page = parseInt(m.page, 10);
+      var clean = {
+        id: id,
+        kind: m.kind,
+        text: text,
+        page: isNaN(page) || page < 0 ? 0 : page,
+        color: color,
+        ts: Number(m.ts) || 0,
+        title: String(m.title || "").slice(0, 300)
+      };
+      all.push({ token: String(token).slice(0, 512), mark: clean });
+    });
+  });
+  // Bound storage: keep only the newest baAcct_MARKS_CAP_ marks.
+  all.sort(function (a, b) { return a.mark.ts - b.mark.ts; });
+  if (all.length > baAcct_MARKS_CAP_) all = all.slice(all.length - baAcct_MARKS_CAP_);
+  all.forEach(function (r) {
+    if (!out[r.token]) out[r.token] = [];
+    out[r.token].push(r.mark);
+  });
+  return out;
+}
+
 /* The reader's date of birth — optional, entered by the reader
    themselves in the profile menu (Google sign-in does not provide
    it). Stored as data.dob = "YYYY-MM-DD". Used only to send a
@@ -150,7 +212,7 @@ function baAcct_verifyToken_(idToken) {
 /* ------------------------- storage ------------------------- */
 
 function baAcct_emptyData_() {
-  return { positions: {}, shelf: {} };
+  return { positions: {}, shelf: {}, marks: {} };
 }
 
 /* Run once from the editor: creates the spreadsheet + users tab if
@@ -213,6 +275,7 @@ function baAcct_readUser_(sheet, email) {
         if (parsed && typeof parsed === "object") {
           if (parsed.positions && typeof parsed.positions === "object") data.positions = parsed.positions;
           if (parsed.shelf && typeof parsed.shelf === "object") data.shelf = parsed.shelf;
+          if (parsed.marks && typeof parsed.marks === "object") data.marks = parsed.marks;
           if (typeof parsed.dob === "string") data.dob = parsed.dob;
           if (parsed.lastBdayMail) data.lastBdayMail = parsed.lastBdayMail;
         }
