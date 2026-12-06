@@ -821,7 +821,6 @@
       <button class="tab-btn" id="tabCat" type="button" onclick="showBrowse('cat')"><span data-bn="বিষয়" data-en="Category">বিষয়</span></button>
       <button class="tab-btn" id="tabWriter" type="button" onclick="showBrowse('writer')"><span data-bn="লেখক" data-en="Writers">লেখক</span></button>
       <button class="tab-btn" id="tabAll" type="button" onclick="showAllBooks()"><span data-bn="সব বই" data-en="All books">সব বই</span></button>
-      <button class="tab-btn" id="tabShelf" type="button" onclick="showShelf()"><span data-bn="আমার তাক" data-en="My shelf">আমার তাক</span></button>
     </div>
 
     <div class="chips browse-panel show searchx-home" id="panelTotal">
@@ -1887,7 +1886,7 @@
       var b = document.getElementById("tab" + k);
       if (b) b.classList.remove("active");
     });
-    document.getElementById("tabShelf").classList.add("active");
+    var _ts = document.getElementById("tabShelf"); if (_ts) _ts.classList.add("active");
     window.scrollTo(0, 0);
     track("view_shelf", {});
     renderShelf();
@@ -1903,7 +1902,7 @@
   }
   function exitShelf(){
     document.querySelector("main").classList.remove("shelf-mode");
-    document.getElementById("tabShelf").classList.remove("active");
+    var _ts2 = document.getElementById("tabShelf"); if (_ts2) _ts2.classList.remove("active");
     ["Total", "Cat", "Writer"].forEach(function(k){
       document.getElementById("tab" + k).classList.toggle("active",
         document.getElementById("panel" + k).classList.contains("show"));
