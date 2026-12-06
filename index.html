@@ -4415,6 +4415,11 @@
   // pages, so the button stays hidden there. No storage, no backend:
   // the card is composed on the spot and shared/downloaded.
   var pageCardBusy = false;
+  // The shareable PNG File for the card currently in the modal,
+  // built once when the card is presented (pageCardPresent) — never
+  // inside the share click, so the click can call navigator.share()
+  // synchronously while it still carries the user's tap.
+  var pageCardFile = null;
   function pageCardAvailable(){
     var st = baAcctState();
     return !!(pdfDoc && st.session && st.session.kind === "pdf");
@@ -4518,6 +4523,27 @@
     ctx.fillText("বই অরণ্য • boi-aranya.pages.dev", 540, 1246);
     pageCardPresent(cv, info);
   }
+  // The no-direct-share fallback, shared by both cases that need
+  // it: the browser cannot share files at all, or a share attempt
+  // was made and rejected. Downloads the prepared PNG and says
+  // plainly, in the modal's note line, what happened — the reader
+  // attaches the image to their post; the book link rides along
+  // via the modal's "লেখা কপি" button (marksCardText).
+  function pageCardShareFallback(){
+    if (!marksCardBlobUrl) return;
+    var a = document.createElement("a");
+    a.href = marksCardBlobUrl;
+    a.setAttribute("download", "boi-aranya-page.png");
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    var prep = document.getElementById("cardPreparing");
+    if (prep){
+      prep.textContent = t("কার্ডের ছবিটা ডাউনলোড হয়েছে — Facebook-এ পোস্ট করার সময় ছবিটা যোগ করে দিন। বইয়ের লিংক নিচের 'লেখা কপি' দিয়ে কপি হবে।",
+                           "The card image has been downloaded — attach it when you post on Facebook. The 'Copy text' button below copies the book link.");
+      prep.style.display = "";
+    }
+  }
   function pageCardPresent(cv, info){
     var modal = document.getElementById("cardModal");
     var img = document.getElementById("cardImg");
@@ -4526,6 +4552,7 @@
     var prep = document.getElementById("cardPreparing");
     if (!modal || !img) return;
     if (marksCardBlobUrl){ try { URL.revokeObjectURL(marksCardBlobUrl); } catch(e){} marksCardBlobUrl = ""; }
+    pageCardFile = null;
     function present(blob){
       if (prep) prep.style.display = "none";
       img.style.display = "";
@@ -4540,34 +4567,50 @@
       marksCardBlobUrl = URL.createObjectURL(blob);
       img.src = marksCardBlobUrl;
       if (dl){ dl.href = marksCardBlobUrl; dl.setAttribute("download", "boi-aranya-page.png"); }
+      // Build the shareable File NOW, while the card is being
+      // presented — never inside the share click. The click handler
+      // below calls navigator.share() synchronously with this
+      // ready-made file: any async work first would drop the
+      // click's user activation and the share would reject.
       var file = null;
       try { file = new File([blob], "boi-aranya-page.png", { type: "image/png" }); } catch(e){}
-      if (file && navigator.canShare && navigator.canShare({ files: [file] })){
+      pageCardFile = file;
+      var canShareFiles = false;
+      if (file && navigator.share && navigator.canShare){
+        try { canShareFiles = !!navigator.canShare({ files: [file] }); } catch(e){ canShareFiles = false; }
+      }
+      if (canShareFiles){
         // Direct share: the system share sheet hands the PNG itself
         // to the reader's apps (Facebook etc.).
         if (shareBtn){
           shareBtn.hidden = false;
           shareBtn.onclick = function(){
-            navigator.share({ files: [file], title: info.title || "বই অরণ্য", text: marksCardText }).catch(function(){});
+            var attempt;
+            try {
+              attempt = navigator.share({ files: [pageCardFile], title: info.title || "বই অরণ্য", text: marksCardText });
+            } catch(e){
+              if (e && e.name === "AbortError") return;
+              pageCardShareFallback();
+              return;
+            }
+            Promise.resolve(attempt).catch(function(err){
+              // AbortError means the reader opened the share sheet
+              // and cancelled it themselves — stay silent. Anything
+              // else (NotAllowedError and friends: canShare said yes
+              // but the share itself was refused, as desktop Chrome
+              // on Windows does) means the share never happened, so
+              // fall back to the download + honest note instead of
+              // swallowing the failure.
+              if (err && err.name === "AbortError") return;
+              pageCardShareFallback();
+            });
           };
         }
       } else {
-        // No file sharing in this browser (most desktops): download
-        // the PNG right away and say plainly what happened — the
-        // reader attaches it to their post; the book link rides
-        // along via the modal's "লেখা কপি" button (marksCardText).
+        // No file sharing in this browser: download the PNG right
+        // away and say plainly what happened.
         if (shareBtn) shareBtn.hidden = true;
-        var a = document.createElement("a");
-        a.href = marksCardBlobUrl;
-        a.setAttribute("download", "boi-aranya-page.png");
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        if (prep){
-          prep.textContent = t("কার্ডের ছবিটা ডাউনলোড হয়েছে — Facebook-এ পোস্ট করার সময় ছবিটা যোগ করে দিন। বইয়ের লিংক নিচের 'লেখা কপি' দিয়ে কপি হবে।",
-                               "The card image has been downloaded — attach it when you post on Facebook. The 'Copy text' button below copies the book link.");
-          prep.style.display = "";
-        }
+        pageCardShareFallback();
       }
       modal.classList.add("show");
     }
