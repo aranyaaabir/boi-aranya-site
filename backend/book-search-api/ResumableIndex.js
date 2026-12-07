@@ -25,6 +25,23 @@
 // A script lock prevents two runs (e.g. the 4-hour starter and the 30-minute
 // continuation) from crawling over each other.
 
+// PREVENTION (2026-12-07, owner rules after the 2026-12-07 outage, when the
+// published index expired ~04:04 and the site showed 0 books until a manual
+// rebuild published 6,006 at 12:07):
+//  (1) TTL REFRESH: runIncrementalSync_() republishes the index at the end of
+//      EVERY successful run, even with zero changes, so the 6h cache TTL can
+//      never expire while the 30-minute trigger is alive.
+//  (2) DRIVE BACKUP: publishIndex_() also writes the index JSON to a single
+//      Drive file (id in Script Properties INDEX_BACKUP_FILE_ID); if the cache
+//      is ever empty, getCachedIndex_() restores from that backup in seconds
+//      instead of a multi-hour rebuild.
+//  (3) MONTHLY PAGED VERIFY: startMonthlyVerify() / continueMonthlyVerify()
+//      re-walk the whole tree from the beginning once a month, at most 500
+//      files per run, resumable across runs, ONLY ADDING entries the index is
+//      missing (never deleting). NEVER a full scan in one run: the weekly
+//      full-rebuild trigger was removed (owner decision 2026-12-07).
+// rebuildIndexFull() is kept UNTOUCHED for manual use only.
+
 var INDEX_BUILD_STATE_KEY = 'INDEX_BUILD_STATE';
 var INDEX_BUILD_BULK_PREFIX = 'bld_';
 var INDEX_BUILD_BULK_CHUNK = 25000;
@@ -158,6 +175,40 @@ function publishIndex_(items) {
   var n = Math.ceil(json.length / CHUNK);
   for (var i = 0; i < n; i++) cache.put('idx_' + i, json.slice(i * CHUNK, (i + 1) * CHUNK), 21600);
   cache.put('idx_head', String(n), 21600);
+  backupIndexToDrive_(json); // DRIVE BACKUP (2026-12-07): best-effort only; never breaks publishing.
+}
+
+// DRIVE BACKUP (2026-12-07): keeps ONE Drive file holding the published index
+// JSON (~1 MB). Created once; later publishes overwrite the same file via
+// Drive.Files.update. Every failure is logged and swallowed — the cache
+// publish above is what matters, and this must never break it.
+var INDEX_BACKUP_FILE_ID_KEY = 'INDEX_BACKUP_FILE_ID';
+var INDEX_BACKUP_FILE_NAME = 'Boi Aranya Index Backup.json';
+function backupIndexToDrive_(json) {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var fileId = props.getProperty(INDEX_BACKUP_FILE_ID_KEY);
+    var blob = Utilities.newBlob(json, 'application/json', INDEX_BACKUP_FILE_NAME);
+    if (fileId) {
+      Drive.Files.update({ title: INDEX_BACKUP_FILE_NAME }, fileId, blob);
+    } else {
+      var f = Drive.Files.insert({ title: INDEX_BACKUP_FILE_NAME, mimeType: 'application/json' }, blob);
+      if (f && f.id) props.setProperty(INDEX_BACKUP_FILE_ID_KEY, f.id);
+    }
+  } catch (e) { Logger.log('INDEX_BACKUP: write failed (cache publish unaffected): ' + e); }
+}
+
+// Reads the backup file written by backupIndexToDrive_(). Returns the item
+// list, or null when there is no backup / it cannot be read or parsed.
+function getBackupIndex_() {
+  try {
+    var fileId = PropertiesService.getScriptProperties().getProperty(INDEX_BACKUP_FILE_ID_KEY);
+    if (!fileId) return null;
+    var data = DriveApp.getFileById(fileId).getBlob().getDataAsString();
+    var items = JSON.parse(data);
+    if (!items || typeof items.length !== 'number') return null;
+    return items;
+  } catch (e) { Logger.log('INDEX_BACKUP: read failed: ' + e); return null; }
 }
 
 // Reads the published index from the cache (same keys getIndex() uses).
@@ -165,7 +216,13 @@ function publishIndex_(items) {
 function getCachedIndex_() {
   var cache = CacheService.getScriptCache();
   var head = cache.get('idx_head');
-  if (!head) return null;
+  if (!head) {
+    // DRIVE BACKUP fallback (2026-12-07): cache empty (expired/evicted) — restore
+    // from the Drive backup in seconds instead of a multi-hour rebuild.
+    var backup = getBackupIndex_();
+    if (backup) { publishIndex_(backup); Logger.log('INDEX_BACKUP: restored ' + backup.length + ' entries from Drive backup into cache.'); return backup; }
+    return null;
+  }
   var n = parseInt(head, 10);
   var parts = [];
   for (var i = 0; i < n; i++) { var part = cache.get('idx_' + i); if (!part) return null; parts.push(part); }
@@ -280,7 +337,7 @@ function runIncrementalSync_(token) {
     var newToken = null;
     var touched = 0; var processed = 0; var MAX_CHANGES_PER_RUN = 500; // OWNER DECISION 2026-12-05 22:00: at most 500 changes per refresh run (raised from 100; cover extraction is disabled so runs are fast; the 300s budget still self-limits)
     var guard = 0;
-    while (pageToken && guard++ < 100 && processed < MAX_CHANGES_PER_RUN && new Date().getTime() - started < 300000) {
+    while (pageToken && guard++ < 100 && processed < MAX_CHANGES_PER_RUN && new Date().getTime() - started < 240000) {
       var resp;
       try {
         resp = Drive.Changes.list({ pageToken: pageToken, maxResults: 100, pageSize: 100, includeRemoved: true, includeDeleted: true });
@@ -295,13 +352,13 @@ function runIncrementalSync_(token) {
         throw e;
       }
       var changes = resp.items || resp.changes || [];
-      for (var i = 0; i < changes.length && processed < MAX_CHANGES_PER_RUN && new Date().getTime() - started < 300000; i++) { processed++; try { if (applyChangeToIndex_(index, changes[i])) touched++; } catch (e) { Logger.log('INDEX_SYNC: skipping bad change ' + i + ': ' + e); } }
-      newToken = resp.newStartPageToken || null; if (touched > 0) publishIndex_(index); if (newToken && i >= changes.length) PropertiesService.getScriptProperties().setProperty(INDEX_CHANGE_TOKEN_KEY, newToken);
+      for (var i = 0; i < changes.length && processed < MAX_CHANGES_PER_RUN && new Date().getTime() - started < 240000; i++) { processed++; try { if (applyChangeToIndex_(index, changes[i])) touched++; } catch (e) { Logger.log('INDEX_SYNC: skipping bad change ' + i + ': ' + e); } }
+      newToken = resp.newStartPageToken || null; if (newToken && i >= changes.length) PropertiesService.getScriptProperties().setProperty(INDEX_CHANGE_TOKEN_KEY, newToken);
       pageToken = resp.nextPageToken || null; if (i >= changes.length && pageToken) PropertiesService.getScriptProperties().setProperty(INDEX_CHANGE_TOKEN_KEY, pageToken);
     }
-    if (touched > 0) publishIndex_(index);
+    publishIndex_(index); // TTL REFRESH (2026-12-07): republish on EVERY successful run, even with zero changes, so the 6h cache TTL can never expire (2026-12-07 outage: cache expired ~04:04, site showed 0 books).
     if (newToken && i >= changes.length) PropertiesService.getScriptProperties().setProperty(INDEX_CHANGE_TOKEN_KEY, newToken);
-    Logger.log('INDEX_SYNC: done in ' + (new Date().getTime() - started) + 'ms; processed=' + processed + ' changes=' + touched + ' total=' + index.length + (touched > 0 ? ' published' : ' no publish needed'));
+    Logger.log('INDEX_SYNC: done in ' + (new Date().getTime() - started) + 'ms; processed=' + processed + ' changes=' + touched + ' total=' + index.length + ' published (TTL refresh); feed=' + (pageToken ? 'more pages remain, next run resumes' : 'exhausted'));
   } finally {
     if (!released) { try { lock.releaseLock(); } catch (e) {} }
   }
@@ -319,9 +376,14 @@ function applyChangeToIndex_(index, change) {
   var trashed = isTrashedFile_(file);
   if (mime === 'application/vnd.google-apps.folder') {
     if (deleted || trashed) return removeFolderFromIndex_(index, fileId);
-    var loc = drivePathForFolder_(fileId);
-    if (!loc.inTree) return removeFolderFromIndex_(index, fileId);
-    return upsertFolderContents_(index, fileId, loc.path);
+    // SYNC FIX 2026-12-07: never re-list a folder's subtree here. A folder
+    // change used to call upsertFolderContents_(), which recursively listed
+    // the whole subtree (the Books root = all 6,000+ books) with no time
+    // check, so ONE change could eat the whole 6-minute run and the token
+    // was never saved — every retry died on the same page. File adds/moves
+    // arrive as their own change entries and carry the correct path, so
+    // folder renames/moves are left for the monthly paged verify.
+    return false;
   }
   if (deleted || trashed) return removeIndexEntry_(index, fileId);
   if (name.slice(-4).toLowerCase() === '.zip') return removeIndexEntry_(index, fileId);
@@ -425,25 +487,11 @@ function upsertBookEntry_(index, file, loc) {
 }
 
 function upsertFolderContents_(index, folderId, folderPath) {
-  var changed = false;
-  // COVERS CANCELLED (2026-12-05): setFolderImages_ skipped (it only feeds findCover).
-  var folder = DriveApp.getFolderById(folderId);
-  var files = folder.getFiles();
-  while (files.hasNext()) {
-    var f = files.next();
-    if (f.isTrashed()) continue;
-    var name = f.getName();
-    if (name.slice(-4).toLowerCase() === '.zip') continue;
-    if (/\.(jpg|jpeg|png|webp)$/i.test(name)) continue;
-    if (upsertEntry_(index, makeBookEntry_(name, folderPath, f.getId()))) changed = true;
-  }
-  var subs = folder.getFolders();
-  while (subs.hasNext()) {
-    var s = subs.next();
-    if (s.isTrashed()) continue;
-    if (upsertFolderContents_(index, s.getId(), folderPath ? folderPath + '/' + s.getName() : s.getName())) changed = true;
-  }
-  return changed;
+  // DISABLED 2026-12-07 (see applyChangeToIndex_): recursive subtree
+  // re-listing caused the 6-minute sync timeouts. Kept as a stub so no
+  // caller can accidentally re-enable the slow path.
+  Logger.log('INDEX_SYNC: upsertFolderContents_ disabled; folder ' + folderId + ' skipped.');
+  return false;
 }
 
 function refreshCoversForImage_(index, fileId, file) { return false; /* COVERS CANCELLED (2026-12-05): no cover/thumbnail generation. */
@@ -501,4 +549,177 @@ function countDriveBooks() {
   }
   Logger.log('DRIVE_COUNT: books=' + total + ' images=' + images + ' folders=' + folders + ' dupes=' + dupes);
   return total;
+}
+// ---------------------------------------------------------------------------
+// MONTHLY PAGED VERIFY (added 2026-12-07; owner decision after the 2026-12-07
+// outage). NEVER a full scan in one run: once a month, at a set time, a
+// from-the-beginning re-check starts and walks the Books tree in chunks of
+// at most 500 files per run, resumable across runs, until the whole tree has
+// been checked. It ONLY ADDS index entries that are missing from the live
+// index — it NEVER deletes anything, because a partial walk cannot prove a
+// file is gone; deletions stay with the incremental sync (Drive Changes API).
+// When a run adds entries it republishes the index (which also resets the
+// 6h cache TTL). When the walk finishes it clears its state and stops until
+// the next monthly start. The weekly full-rebuild trigger was REMOVED by the
+// same owner decision; rebuildIndexFull() stays for manual use only.
+// Triggers: monthly, 1st of the month 02:00 -> startMonthlyVerify(); every 30 min
+// -> continueMonthlyVerify() (no-op when no verify is in progress).
+// State: small state in Script Properties under INDEX_VERIFY_STATE; the
+// folder queue lives in Script Cache chunks (ver_0..n), same pattern as the
+// rebuild bulk state. A pass older than 7 days is discarded and restarted.
+// A script lock (the same one the refresh/rebuild use) keeps verify runs
+// from interleaving with refresh or rebuild runs.
+// ---------------------------------------------------------------------------
+
+var INDEX_VERIFY_STATE_KEY = 'INDEX_VERIFY_STATE';
+var INDEX_VERIFY_BULK_PREFIX = 'ver_';
+var INDEX_VERIFY_BULK_CHUNK = 25000;
+var INDEX_VERIFY_MAX_FILES_PER_RUN = 500; // OWNER DECISION 2026-12-07: at most 500 files checked per run, from the beginning, once a month.
+var INDEX_VERIFY_BUDGET_MS = 270000; // ~4.5 minutes per run, same as the rebuild.
+var INDEX_VERIFY_MAX_AGE_MS = 7 * 24 * 3600 * 1000; // a pass older than 7 days restarts from scratch.
+
+// Monthly trigger entry point. Starts a fresh pass, or continues one already
+// in progress (so a late/duplicate trigger can never restart a live pass).
+function startMonthlyVerify() {
+  runVerifyChunk_();
+}
+
+// Continuation trigger entry point. Does nothing unless a verify pass is in progress.
+function continueMonthlyVerify() {
+  if (!loadVerifyState_()) { Logger.log('INDEX_VERIFY: no verify pass in progress; nothing to do.'); return; }
+  runVerifyChunk_();
+}
+
+// Runs one verify chunk: checks up to INDEX_VERIFY_MAX_FILES_PER_RUN files
+// (or until the ~4.5-minute budget runs out), adding any missing entries to
+// the live index. Returns nothing; progress is logged and saved.
+function runVerifyChunk_() {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) { Logger.log('INDEX_VERIFY: another run holds the lock; exiting.'); return; }
+  try {
+    var started = new Date().getTime();
+    var state = loadVerifyState_();
+    var bulk = null;
+    if (state) {
+      if (started - state.startedAt > INDEX_VERIFY_MAX_AGE_MS) {
+        Logger.log('INDEX_VERIFY: saved pass is older than 7 days; discarding and restarting.');
+        clearVerifyState_(state); state = null;
+      } else {
+        bulk = loadVerifyBulk_(state);
+        if (!bulk) { Logger.log('INDEX_VERIFY: saved progress was lost; restarting pass from scratch.'); clearVerifyState_(state); state = null; }
+      }
+    }
+    if (!state) {
+      state = { v: 1, startedAt: started, chunks: 0, checked: 0, added: 0, queueLen: 1 };
+      bulk = { queue: [{ id: ROOT_ID, path: '' }], resume: null };
+      Logger.log('INDEX_VERIFY: starting monthly pass from the beginning; root ' + ROOT_ID);
+    }
+    var index = getCachedIndex_();
+    if (!index) {
+      Logger.log('INDEX_VERIFY: no published index cached; cannot verify — leaving the pass paused for the next run (refresh will rebuild/restore).');
+      saveVerifyState_(state, bulk);
+      return;
+    }
+    var byId = {};
+    for (var b = 0; b < index.length; b++) byId[index[b].id] = true;
+    var res = verifyStep_(bulk, index, byId, started, INDEX_VERIFY_BUDGET_MS);
+    state.checked += res.checked; state.added += res.added; state.queueLen = bulk.queue.length;
+    if (res.added > 0) publishIndex_(index); // also resets the 6h cache TTL
+    saveVerifyState_(state, bulk);
+    if (!res.finished) {
+      Logger.log('INDEX_VERIFY: paused; checked=' + state.checked + ' added=' + state.added + ' foldersLeft=' + bulk.queue.length);
+      return;
+    }
+    clearVerifyState_(state);
+    Logger.log('INDEX_VERIFY: pass complete; checked=' + state.checked + ' added=' + state.added + ' total=' + index.length);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Walks folders from bulk.queue until 500 files have been checked or the
+// time budget runs out. For each book file, adds it to the live index when
+// it is missing (same entry format as the refresh path; covers stay '' per
+// the 2026-12-05 covers-cancelled decision). A folder interrupted mid-listing
+// is pushed back on the queue AND a resume offset (bulk.resume) records how
+// many of its files were already consumed, so the next run skips them and
+// the walk always makes progress — without this, a folder holding more than
+// 500 files could never be finished, because every run would re-walk it from
+// the start and stop at the same 500-file cap. Re-checking a file is harmless
+// (upsert is idempotent). Drive does not guarantee a stable listing order, so
+// if a folder changes between runs a file may be double-checked or skipped
+// until the next monthly pass; the incremental sync covers new files.
+// Returns {finished, checked, added}.
+function verifyStep_(bulk, index, byId, started, budget) {
+  var checked = 0; var added = 0;
+  while (bulk.queue.length > 0) {
+    var cur = bulk.queue.pop();
+    var folder;
+    try { folder = DriveApp.getFolderById(cur.id); } catch (e) { continue; }
+    var files = folder.getFiles();
+    var consumed = 0; // files pulled from this folder's listing (all kinds)
+    var interrupted = false;
+    var skip = (bulk.resume && bulk.resume.id === cur.id) ? bulk.resume.skip : 0;
+    bulk.resume = null;
+    while (files.hasNext()) {
+      var f = files.next(); consumed++;
+      if (skip > 0) { skip--; continue; }
+      if (f.isTrashed()) continue;
+      var name = f.getName();
+      if (name.slice(-4).toLowerCase() === '.zip') continue;
+      if (/\.(jpg|jpeg|png|webp)$/i.test(name)) continue;
+      checked++;
+      if (!byId[f.getId()]) {
+        if (upsertEntry_(index, makeBookEntry_(name, cur.path, f.getId()))) { added++; byId[f.getId()] = true; }
+      }
+      if (checked >= INDEX_VERIFY_MAX_FILES_PER_RUN) { interrupted = true; break; }
+      if ((checked % 50) === 0 && new Date().getTime() - started > budget) { interrupted = true; break; }
+    }
+    if (interrupted) { bulk.resume = { id: cur.id, path: cur.path, skip: consumed }; bulk.queue.push(cur); return { finished: false, checked: checked, added: added }; }
+    var subs = folder.getFolders();
+    var subList = [];
+    while (subs.hasNext()) { var s = subs.next(); if (s.isTrashed()) continue; subList.push({ id: s.getId(), path: cur.path ? cur.path + '/' + s.getName() : s.getName() }); }
+    for (var i = subList.length - 1; i >= 0; i--) bulk.queue.push(subList[i]);
+    if (new Date().getTime() - started > budget) return { finished: false, checked: checked, added: added };
+  }
+  return { finished: true, checked: checked, added: added };
+}
+
+function loadVerifyState_() {
+  var raw = PropertiesService.getScriptProperties().getProperty(INDEX_VERIFY_STATE_KEY);
+  if (!raw) return null;
+  try { var s = JSON.parse(raw); if (s && s.v === 1) return s; } catch (e) {}
+  return null;
+}
+
+function loadVerifyBulk_(state) {
+  var cache = CacheService.getScriptCache();
+  var parts = [];
+  for (var i = 0; i < state.chunks; i++) { var p = cache.get(INDEX_VERIFY_BULK_PREFIX + i); if (!p) return null; parts.push(p); }
+  try { var b = JSON.parse(parts.join('')); if (b && b.queue) return b; } catch (e) {}
+  return null;
+}
+
+function saveVerifyState_(state, bulk) {
+  var json = JSON.stringify(bulk);
+  var cache = CacheService.getScriptCache();
+  var n = Math.ceil(json.length / INDEX_VERIFY_BULK_CHUNK);
+  for (var i = 0; i < n; i++) cache.put(INDEX_VERIFY_BULK_PREFIX + i, json.slice(i * INDEX_VERIFY_BULK_CHUNK, (i + 1) * INDEX_VERIFY_BULK_CHUNK), INDEX_BUILD_TTL_SEC);
+  for (var j = n; j < state.chunks; j++) cache.remove(INDEX_VERIFY_BULK_PREFIX + j);
+  state.chunks = n;
+  state.queueLen = bulk.queue.length;
+  PropertiesService.getScriptProperties().setProperty(INDEX_VERIFY_STATE_KEY, JSON.stringify(state));
+}
+
+function clearVerifyState_(state) {
+  PropertiesService.getScriptProperties().deleteProperty(INDEX_VERIFY_STATE_KEY);
+  var cache = CacheService.getScriptCache();
+  var n = state ? state.chunks : 0;
+  for (var i = 0; i < n; i++) cache.remove(INDEX_VERIFY_BULK_PREFIX + i);
+}
+
+// Manual helper: run this to log whether a verify pass is in progress.
+function logIndexVerifyStatus() {
+  var s = loadVerifyState_();
+  Logger.log(s ? 'INDEX_VERIFY status: ' + JSON.stringify(s) : 'INDEX_VERIFY status: no verify pass in progress');
 }
