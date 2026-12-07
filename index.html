@@ -576,10 +576,41 @@
   #cardDownload.disabled{opacity:.45; pointer-events:none;}
   .card-actions{display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:14px;}
   .card-actions .comm-btn{font-size:.92rem;}
+  /* Book title inside the card modal: only shown for a card opened from
+     a saved highlight/bookmark — tapping it opens that book (bugfix
+     2026-12-07: the card used to offer no way into its book). */
+  .card-open-book{display:block; width:100%; margin:12px 0 0; background:none; border:none; padding:4px 0; cursor:pointer; font:inherit; font-size:1rem; font-weight:700; color:var(--accent); text-align:center; overflow-wrap:anywhere;}
+  .card-open-book:hover{text-decoration:underline;}
   .card-close-btn{
     background:none; border:1px solid var(--border); color:var(--ink); border-radius:10px;
     padding:9px 16px; cursor:pointer; font-size:.92rem; font-family:inherit; text-decoration:none;
   }
+  /* Admin dashboard (owner only, 2026-12-07): block/unblock book
+     downloads. Same fixed-overlay pattern as #cardModal; the panel
+     is never rendered for anyone but the owner (see adminIsOwner). */
+  #adminOverlay{
+    position:fixed; inset:0; z-index:97; background:rgba(10,16,10,.82);
+    display:none; align-items:flex-start; justify-content:center; padding:16px; overflow-y:auto;
+  }
+  #adminOverlay.show{display:flex;}
+  .admin-box{
+    background:var(--card); color:var(--ink); border-radius:16px; padding:18px;
+    max-width:560px; width:100%; margin:24px 0;
+  }
+  .admin-head{display:flex; justify-content:space-between; align-items:center; gap:10px;}
+  .admin-head h3{margin:0; font-size:1.05rem;}
+  .admin-note{font-size:.88rem; color:var(--muted); margin:10px 0;}
+  #adminSearch{
+    width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:10px;
+    font-size:1rem; font-family:inherit; background:var(--bg); color:var(--ink); box-sizing:border-box;
+  }
+  .admin-sec{margin:16px 0 6px; font-size:.95rem;}
+  .admin-row{display:flex; gap:8px; align-items:center; padding:8px 0; border-top:1px solid var(--border);}
+  .admin-row .a-name{flex:1; min-width:0; overflow-wrap:anywhere;}
+  .admin-row .a-name small{display:block; color:var(--muted); font-size:.82rem;}
+  .admin-row .a-state{font-size:.82rem; color:var(--muted); white-space:nowrap;}
+  .admin-warn{font-size:.82rem; color:#b3541e;}
+  .admin-status{font-size:.88rem; color:var(--muted); min-height:1.2em;}
   .marks-item .ci-text{
     display:block; font-size:.85rem; color:var(--muted); overflow-wrap:anywhere;
     display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
@@ -739,6 +770,7 @@
         <button id="acctMenuShelf" class="acct-menu-item" type="button" data-bn="আমার বইয়ের তাক" data-en="My bookshelf">আমার বইয়ের তাক</button>
         <button id="acctMenuContinue" class="acct-menu-item" type="button" data-bn="পড়া চালিয়ে যান" data-en="Continue reading">পড়া চালিয়ে যান</button>
         <button id="acctMenuMarks" class="acct-menu-item" type="button" data-bn="আমার হাইলাইট" data-en="My highlights">আমার হাইলাইট</button>
+        <button id="acctMenuAdmin" class="acct-menu-item" type="button" hidden data-bn="অ্যাডমিন" data-en="Admin">অ্যাডমিন</button>
         <div class="acct-menu-sec" data-bn="জন্মতারিখ (ঐচ্ছিক)" data-en="Date of birth (optional)">জন্মতারিখ (ঐচ্ছিক)</div>
         <div class="acct-dob-row">
           <input type="date" id="acctDobInput" aria-label="Date of birth">
@@ -1055,17 +1087,38 @@
     <button class="marks-btn" id="marksBtnCard" type="button">কার্ড</button>
   </div>
   <div id="marksToast"></div>
-  <div id="cardModal">
-    <div class="card-box">
-      <p id="cardPreparing"></p>
-      <img id="cardImg" alt="">
-      <div class="card-actions">
-        <a class="comm-btn" id="cardDownload" href="#" download="boi-aranya-quote.png" data-bn="ডাউনলোড" data-en="Download">ডাউনলোড</a>
-        <button class="comm-btn" id="cardShare" type="button" hidden data-bn="শেয়ার" data-en="Share">শেয়ার</button>
-        <button class="card-close-btn" id="cardCopy" type="button" data-bn="লেখা কপি" data-en="Copy text">লেখা কপি</button>
-        <button class="card-close-btn" id="cardClose" type="button" data-bn="বন্ধ করুন" data-en="Close">বন্ধ করুন</button>
-      </div>
+</div>
+<!-- Quote card modal: a direct child of <body>, NOT inside #readerOverlay.
+     The overlay is display:none while the reader is closed, so a card
+     opened from the shelf was invisible — the click looked dead, and the
+     still-open modal then appeared over the reader once the book was
+     opened by name (bug 2026-12-07). -->
+<div id="cardModal">
+  <div class="card-box">
+    <p id="cardPreparing"></p>
+    <img id="cardImg" alt="">
+    <button class="card-open-book" id="cardOpenBook" type="button" hidden></button>
+    <div class="card-actions">
+      <a class="comm-btn" id="cardDownload" href="#" download="boi-aranya-quote.png" data-bn="ডাউনলোড" data-en="Download">ডাউনলোড</a>
+      <button class="comm-btn" id="cardShare" type="button" hidden data-bn="শেয়ার" data-en="Share">শেয়ার</button>
+      <button class="card-close-btn" id="cardCopy" type="button" data-bn="লেখা কপি" data-en="Copy text">লেখা কপি</button>
+      <button class="card-close-btn" id="cardClose" type="button" data-bn="বন্ধ করুন" data-en="Close">বন্ধ করুন</button>
     </div>
+  </div>
+</div>
+
+<div id="adminOverlay">
+  <div class="admin-box">
+    <div class="admin-head">
+      <h3 data-bn="অ্যাডমিন — ডাউনলোড বন্ধ" data-en="Admin — Block downloads">অ্যাডমিন — ডাউনলোড বন্ধ</h3>
+      <button id="adminClose" class="card-close-btn" type="button" data-bn="বন্ধ করুন" data-en="Close">বন্ধ করুন</button>
+    </div>
+    <p class="admin-note" data-bn="Block করলে বইয়ের ডাউনলোড বোতাম লুকিয়ে যাবে — পড়া, হাইলাইট আর কার্ড আগের মতোই চলবে।" data-en="Blocking hides a book's download button — reading, highlights and cards keep working.">Block করলে বইয়ের ডাউনলোড বোতাম লুকিয়ে যাবে — পড়া, হাইলাইট আর কার্ড আগের মতোই চলবে।</p>
+    <input id="adminSearch" type="search" autocomplete="off">
+    <div id="adminResults"></div>
+    <h4 class="admin-sec" data-bn="বন্ধ আছে" data-en="Currently blocked">বন্ধ আছে</h4>
+    <div id="adminBlocked"></div>
+    <p id="adminStatus" class="admin-status"></p>
   </div>
 </div>
 
@@ -1166,9 +1219,14 @@
     msg.innerHTML = '<span class="dlspin"></span>' + t("অপেক্ষা করুন, ডাউনলোড হচ্ছে…", "Please wait, downloading…");
     box.appendChild(msg);
     var lowerName = (name || "").toLowerCase();
-    if (lowerName.endsWith(".epub")){ loadEpub(name, readUrl, box, msg); return; }
+    // Download-blocked books never auto-download and never get the
+    // download fallback (admin dashboard, 2026-12-07).
+    var readBlocked = dlBlocked(baAcctTokenFromUrl(readUrl));
+    if (lowerName.endsWith(".epub")){ loadEpub(name, readUrl, box, msg, readBlocked); return; }
     if (!lowerName.endsWith(".pdf")){
-      if (opts && opts.autoDownload){
+      if (readBlocked){
+        msg.textContent = t("এই বইটি site-এ পড়া যায় না, আর এর ডাউনলোড বন্ধ রাখা হয়েছে।", "This book can't be read on the site, and its download is blocked.");
+      } else if (opts && opts.autoDownload){
         // From the chat bot's read link: hand the visitor the file itself.
         var da = document.createElement("a");
         da.href = readUrl; da.setAttribute("download", "");
@@ -1180,7 +1238,9 @@
       return;
     }
     if (typeof pdfjsLib === "undefined"){
-      msg.textContent = t("রিডার লোড হয়নি — ডাউনলোড করে পড়ুন।", "The reader failed to load — please use Download.");
+      msg.textContent = readBlocked
+        ? t("রিডার লোড হয়নি — একটু পরে আবার চেষ্টা করুন।", "The reader failed to load — please try again shortly.")
+        : t("রিডার লোড হয়নি — ডাউনলোড করে পড়ুন।", "The reader failed to load — please use Download.");
       return;
     }
     pdfjsLib.GlobalWorkerOptions.workerSrc =
@@ -1211,7 +1271,9 @@
         baAcctBookLoaded("pdf", doc.numPages);
       })
       .catch(function(){
-        msg.textContent = t("বইটা এখানে খোলা যাচ্ছে না — ডাউনলোড করে পড়ুন।", "This book can't open here — please use Download.");
+        msg.textContent = readBlocked
+          ? t("বইটা এখানে খোলা যাচ্ছে না — একটু পরে আবার চেষ্টা করুন।", "This book can't be opened here — please try again shortly.")
+          : t("বইটা এখানে খোলা যাচ্ছে না — ডাউনলোড করে পড়ুন।", "This book can't open here — please use Download.");
       });
   }
 
@@ -1271,9 +1333,11 @@
       box.appendChild(sec);
     });
   }
-  function loadEpub(name, readUrl, box, msg){
+  function loadEpub(name, readUrl, box, msg, blocked){
     if (typeof JSZip === "undefined"){
-      msg.textContent = t("রিডার লোড হয়নি — ডাউনলোড করে পড়ুন।", "The reader failed to load — please use Download.");
+      msg.textContent = blocked
+        ? t("রিডার লোড হয়নি — একটু পরে আবার চেষ্টা করুন।", "The reader failed to load — please try again shortly.")
+        : t("রিডার লোড হয়নি — ডাউনলোড করে পড়ুন।", "The reader failed to load — please use Download.");
       return;
     }
     epubActive = true;
@@ -1317,7 +1381,9 @@
         return chain.then(function(){ baAcctBookLoaded("epub", spinePaths.length); });
       })
       .catch(function () {
-        box.textContent = t("বইটা এখানে খোলা যাচ্ছে না — ডাউনলোড করে পড়ুন।", "This book can't open here — please use Download.");
+        box.textContent = blocked
+          ? t("বইটা এখানে খোলা যাচ্ছে না — একটু পরে আবার চেষ্টা করুন।", "This book can't be opened here — please try again shortly.")
+          : t("বইটা এখানে খোলা যাচ্ছে না — ডাউনলোড করে পড়ুন।", "This book can't open here — please use Download.");
       });
   }
 
@@ -1531,10 +1597,13 @@
           var readUrl = r.read || "";
           rb.onclick = (function(nm, ru, fo){ return function(){ openReader(nm, ru, { folder: fo }); }; })(r.name, readUrl, r.folder);
           actions.appendChild(rb);
+          var dlTk = bookToken(r);
           var a = document.createElement("a");
           a.className = "dl";
           a.href = r.dl || "#";
           a.target = "_blank"; a.rel = "noopener";
+          a.setAttribute("data-token", dlTk);
+          if (dlBlocked(dlTk)) a.style.display = "none";
           a.textContent = t("ডাউনলোড", "Download");
           a.addEventListener("click", (function(nm){ return function(){ track("download_book", { book_name: nm }); }; })(r.name));
           actions.appendChild(a);
@@ -1654,7 +1723,10 @@
         var rb = document.createElement("button"); rb.className = "read"; rb.textContent = t("পড়ুন", "Read");
         rb.onclick = (function(n, u, fo){ return function(){ openReader(n, u, { folder: fo }); }; })(r.name, r.read || "", r.folder);
         actions.appendChild(rb);
+        var dlTk = bookToken(r);
         var a = document.createElement("a"); a.className = "dl"; a.href = r.dl; a.target = "_blank"; a.rel = "noopener";
+        a.setAttribute("data-token", dlTk);
+        if (dlBlocked(dlTk)) a.style.display = "none";
         a.textContent = t("ডাউনলোড", "Download");
         a.addEventListener("click", (function(n){ return function(){ track("download_book", { book_name: n }); }; })(r.name));
         actions.appendChild(a);
@@ -1687,12 +1759,196 @@
   // A book's stable identity is the t= token in its read/dl URL — share
   // links and shelf marks are both keyed by it, never by name or position.
   function bookToken(r){
-    var urls = [r && r.read, r && r.dl];
-    for (var i = 0; i < urls.length; i++){
-      var m = /[?&]t=([^&]+)/.exec(urls[i] || "");
-      if (m){ try { return decodeURIComponent(m[1]); } catch(e){ return m[1]; } }
+    return baAcctTokenFromUrl((r && r.read) || "") || baAcctTokenFromUrl((r && r.dl) || "");
+  }
+  // --- Download block (owner admin dashboard, 2026-12-07) ---
+  // The blocked set lives server-side (accounts backend, Script
+  // Property DOWNLOAD_BLOCKED) so it works on every device and
+  // survives redeploys. The page seeds from localStorage for a fast
+  // first paint, then refreshes in the background; every visitor
+  // reads it, only the owner can change it (setBlocked verifies the
+  // Google ID token + the owner email server-side).
+  var BA_OWNER_EMAIL = "aranyaaabir@gmail.com";
+  var BA_BLOCKED_KEY = "boiAranyaBlocked";
+  var BA_BLOCKED = {};
+  function dlBlockedLoadLocal(){
+    try {
+      var arr = JSON.parse(localStorage.getItem(BA_BLOCKED_KEY) || "[]");
+      (Array.isArray(arr) ? arr : []).forEach(function(tk){ if (tk) BA_BLOCKED[tk] = true; });
+    } catch(e){}
+  }
+  function dlBlocked(token){ return !!token && !!BA_BLOCKED[token]; }
+  function dlBlockedSave(list){
+    BA_BLOCKED = {};
+    (list || []).forEach(function(tk){ if (tk) BA_BLOCKED[tk] = true; });
+    try { localStorage.setItem(BA_BLOCKED_KEY, JSON.stringify(Object.keys(BA_BLOCKED))); } catch(e){}
+    paintDlButtons();
+  }
+  function dlBlockedFetch(){
+    if (!BOI_ACCOUNTS_ENDPOINT || BOI_ACCOUNTS_ENDPOINT.indexOf("PASTE_") === 0) return;
+    fetch(BOI_ACCOUNTS_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "getBlocked" })
+    }).then(function(r){ return r.json(); }).then(function(j){
+      if (j && j.ok && Array.isArray(j.blocked)) dlBlockedSave(j.blocked);
+    }).catch(function(){});
+  }
+  // Every download anchor carries its book token; a toggle repaints
+  // the visible rows without a page reload.
+  function paintDlButtons(){
+    document.querySelectorAll("a.dl[data-token]").forEach(function(a){
+      a.style.display = dlBlocked(a.getAttribute("data-token")) ? "none" : "";
+    });
+  }
+  dlBlockedLoadLocal();
+  // --- Admin dashboard (owner only): block/unblock downloads ---
+  // The panel renders only for the owner (adminIsOwner checks the
+  // signed-in Google account's email client-side for visibility; the
+  // server re-checks it on every setBlocked call, so a tampered
+  // client still cannot change anything).
+  var adminCatCache = null, adminCatLoading = false;
+  function adminIsOwner(){
+    var st = baAcctState();
+    return !!(st.user && st.user.email && String(st.user.email).toLowerCase() === BA_OWNER_EMAIL);
+  }
+  function adminOpen(){
+    if (!adminIsOwner()) return;
+    baAcctCloseMenu();
+    var ov = document.getElementById("adminOverlay");
+    if (!ov) return;
+    ov.classList.add("show");
+    var inp = document.getElementById("adminSearch");
+    if (inp) inp.placeholder = t("বইয়ের নাম বা লেখক লিখুন…", "Type a book title or author…");
+    adminRenderBlocked();
+    adminLoadCatalogue();
+  }
+  function adminClose(){
+    var ov = document.getElementById("adminOverlay");
+    if (ov) ov.classList.remove("show");
+  }
+  function adminLoadCatalogue(){
+    if (adminCatCache || adminCatLoading) return;
+    adminCatLoading = true;
+    var done = function(list){
+      adminCatCache = list || [];
+      adminCatLoading = false;
+      adminRenderResults();
+      adminRenderBlocked();
+    };
+    if (typeof allBooks !== "undefined" && allBooks && allBooks.length){ done(allBooks); return; }
+    fetch("/api/all").then(function(r){ return r.json(); }).then(function(d){
+      done((d && d.results) || []);
+    }).catch(function(){ adminCatLoading = false; });
+  }
+  function adminNorm(s){ return String(s || "").toLowerCase().replace(/\s+/g, " ").trim(); }
+  function adminIsMobi(r){ return /\.mobi$/i.test(String((r && r.name) || "")); }
+  function adminCleanName(name){
+    return String(name || "").replace(/_/g, " ").replace(/[✪★]/g, "").replace(/\s+/g, " ").trim();
+  }
+  function adminRow(r){
+    var token = bookToken(r);
+    var row = document.createElement("div"); row.className = "admin-row";
+    var nm = document.createElement("div"); nm.className = "a-name";
+    nm.textContent = adminCleanName(r.name);
+    var sm = document.createElement("small"); sm.textContent = r.folder || "";
+    nm.appendChild(sm);
+    row.appendChild(nm);
+    var blocked = dlBlocked(token);
+    var st = document.createElement("span"); st.className = "a-state";
+    st.textContent = blocked ? t("বন্ধ আছে", "Blocked") : t("খোলা আছে", "Allowed");
+    row.appendChild(st);
+    if (adminIsMobi(r)){
+      var w = document.createElement("span"); w.className = "admin-warn";
+      w.textContent = t("⚠️ MOBI — block করলে site-এ পড়াও যাবে না।", "⚠️ MOBI — blocking also stops on-site reading.");
+      row.appendChild(w);
     }
-    return "";
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "tool-btn";
+    b.textContent = blocked ? t("খুলে দিন", "Unblock") : t("বন্ধ করুন", "Block");
+    b.addEventListener("click", function(){ adminToggle(token, !blocked, b); });
+    row.appendChild(b);
+    return row;
+  }
+  function adminRenderResults(){
+    var wrap = document.getElementById("adminResults");
+    if (!wrap) return;
+    wrap.innerHTML = "";
+    var qEl = document.getElementById("adminSearch");
+    var q = adminNorm(qEl ? qEl.value : "");
+    if (!q) return;
+    var hits = [];
+    var pool = adminCatCache || [];
+    for (var i = 0; i < pool.length && hits.length < 20; i++){
+      var r = pool[i];
+      if (adminNorm((r.name || "") + " " + (r.folder || "")).indexOf(q) !== -1) hits.push(r);
+    }
+    if (!hits.length){
+      var p = document.createElement("p"); p.className = "admin-status";
+      p.textContent = t("কোনো বই পাওয়া যায়নি।", "No books found.");
+      wrap.appendChild(p);
+      return;
+    }
+    hits.forEach(function(r){ wrap.appendChild(adminRow(r)); });
+  }
+  function adminRenderBlocked(){
+    var wrap = document.getElementById("adminBlocked");
+    if (!wrap) return;
+    wrap.innerHTML = "";
+    var tokens = Object.keys(BA_BLOCKED);
+    if (!tokens.length){
+      var p = document.createElement("p"); p.className = "admin-status";
+      p.textContent = t("কোনো বইয়ের ডাউনলোড বন্ধ নেই।", "No book downloads are blocked.");
+      wrap.appendChild(p);
+      return;
+    }
+    var byToken = {};
+    (adminCatCache || []).forEach(function(r){ var tk = bookToken(r); if (tk) byToken[tk] = r; });
+    tokens.forEach(function(tk){
+      var r = byToken[tk];
+      var row = document.createElement("div"); row.className = "admin-row";
+      var nm = document.createElement("div"); nm.className = "a-name";
+      if (r){
+        nm.textContent = adminCleanName(r.name);
+        var sm = document.createElement("small"); sm.textContent = r.folder || "";
+        nm.appendChild(sm);
+        if (adminIsMobi(r)){
+          var w = document.createElement("span"); w.className = "admin-warn";
+          w.textContent = t("⚠️ MOBI", "⚠️ MOBI");
+          nm.appendChild(w);
+        }
+      } else {
+        nm.textContent = tk;
+      }
+      row.appendChild(nm);
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "tool-btn";
+      b.textContent = t("খুলে দিন", "Unblock");
+      b.addEventListener("click", function(){ adminToggle(tk, false, b); });
+      row.appendChild(b);
+      wrap.appendChild(row);
+    });
+  }
+  function adminToggle(token, block, btn){
+    if (!token || !adminIsOwner()) return;
+    var status = document.getElementById("adminStatus");
+    if (btn) btn.disabled = true;
+    baAcctApi({ action: "setBlocked", token: token, blocked: block }).then(function(j){
+      if (btn) btn.disabled = false;
+      if (j && j.ok && Array.isArray(j.blocked)){
+        dlBlockedSave(j.blocked);
+        if (status) status.textContent = block
+          ? t("ডাউনলোড বন্ধ করা হয়েছে।", "Download blocked.")
+          : t("ডাউনলোড খুলে দেওয়া হয়েছে।", "Download unblocked.");
+        adminRenderResults();
+        adminRenderBlocked();
+      } else if (status) {
+        status.textContent = t("হয়নি — আবার চেষ্টা করুন।", "That didn't work — please try again.");
+      }
+    }).catch(function(){
+      if (btn) btn.disabled = false;
+      if (status) status.textContent = t("হয়নি — সংযোগ দেখে আবার চেষ্টা করুন।", "That didn't work — check your connection and try again.");
+    });
   }
   function shareUrlFor(token){
     return "https://boi-aranya.pages.dev/?book=" + encodeURIComponent(token);
@@ -1960,7 +2216,10 @@
       var rb = document.createElement("button"); rb.className = "read"; rb.textContent = t("পড়ুন", "Read");
       rb.onclick = (function(n, u, fo){ return function(){ openReader(n, u, { folder: fo }); }; })(r.name, r.read || "", r.folder);
       actions.appendChild(rb);
+      var dlTk = bookToken(r);
       var a = document.createElement("a"); a.className = "dl"; a.href = r.dl; a.target = "_blank"; a.rel = "noopener";
+      a.setAttribute("data-token", dlTk);
+      if (dlBlocked(dlTk)) a.style.display = "none";
       a.textContent = t("ডাউনলোড", "Download");
       a.addEventListener("click", (function(n){ return function(){ track("download_book", { book_name: n }); }; })(r.name));
       actions.appendChild(a);
@@ -3044,6 +3303,21 @@
       baAcctCloseMenu();
       showShelf("marks");
     });
+    var admBtn0 = document.getElementById("acctMenuAdmin");
+    if (admBtn0) admBtn0.addEventListener("click", adminOpen);
+    var admCloseBtn = document.getElementById("adminClose");
+    if (admCloseBtn) admCloseBtn.addEventListener("click", adminClose);
+    var admOv = document.getElementById("adminOverlay");
+    if (admOv) admOv.addEventListener("click", function(ev){ if (ev.target === admOv) adminClose(); });
+    document.addEventListener("keydown", function(ev){ if (ev.key === "Escape") adminClose(); });
+    var admSearch = document.getElementById("adminSearch");
+    if (admSearch){
+      var admSearchTimer = null;
+      admSearch.addEventListener("input", function(){
+        if (admSearchTimer) clearTimeout(admSearchTimer);
+        admSearchTimer = setTimeout(adminRenderResults, 200);
+      });
+    }
     document.getElementById("acctDobSave").addEventListener("click", baAcctSaveDob);
     // Unsaved typing in the DOB field is protected: a background sync
     // landing while the reader is picking a date must not wipe it.
@@ -3145,6 +3419,8 @@
       baAcctCloseMenu();
       signInBtn.hidden = false;
       userBox.hidden = true;
+      var admBtn0 = document.getElementById("acctMenuAdmin");
+      if (admBtn0) admBtn0.hidden = true;
       return;
     }
     signInBtn.hidden = true;
@@ -3154,6 +3430,10 @@
     var first = st.user.given || String(st.user.name || "?").split(" ")[0] || "?";
     document.getElementById("acctMenuName").textContent = st.user.name || first;
     document.getElementById("acctMenuEmail").textContent = st.user.email || "";
+    // Admin entry: visible only to the owner (the server re-checks on
+    // every setBlocked call, so hiding it here is just the UI gate).
+    var admBtn = document.getElementById("acctMenuAdmin");
+    if (admBtn) admBtn.hidden = !(st.user.email && String(st.user.email).toLowerCase() === BA_OWNER_EMAIL);
     var img = document.getElementById("acctAvatar");
     var ini = document.getElementById("acctInitial");
     if (st.user.picture){
@@ -3753,6 +4033,9 @@
   }
 
   baAcctInit();
+  // Download block list: background refresh (seed already loaded from
+  // localStorage above); every visitor reads it, only the owner writes.
+  dlBlockedFetch();
 
   // ============================================================
   // Marks: quote highlights, bookmarks and share cards
@@ -3763,6 +4046,8 @@
   // a silently dead feature.
   // ============================================================
   var BA_MARKS_KEY = "boiAranyaMarks";
+  var BA_MARKS_DELETED_KEY = "boiAranyaMarksDeleted"; // delete tombstones (bugfix 2026-12-07, see marksFilterDeleted)
+  var MARKS_TOMBSTONE_TTL = 7 * 24 * 3600 * 1000; // a stale getState is seconds old; 7 days is ample
   var MARKS_CAP = 200; // per reader, across all books (oldest dropped)
   var MARKS_COLORS = ["#ffd54a", "#a5d6a7", "#f8bbd0"];
   var marksColor = MARKS_COLORS[0];
@@ -3772,6 +4057,7 @@
   var marksToastTimer = null;
   var marksCardBlobUrl = "";
   var marksCardText = "";
+  var marksCardToken = ""; // book token of the card open from a saved mark ("" = reader/page-card flow: no book button)
 
   function marksNorm(s){
     return String(s || "").replace(/\s+/g, " ").trim();
@@ -3819,7 +4105,54 @@
     list.push(mark);
     map[token] = list;
     marksSave(map);
+    // A re-added id is alive again: drop its tombstone (ids are never
+    // reused in practice, but a stale tombstone must never block a mark).
+    var d0 = marksDeletedLoad();
+    if (d0[mark.id]){ delete d0[mark.id]; marksDeletedSave(d0); }
     baAcctPushMarks();
+  }
+  // Delete tombstones (BUGFIX 2026-12-07): a local delete used to be
+  // undone by a getState dispatched BEFORE the delete — sign-in sync or
+  // menu-open sync, left in flight for seconds by slow Apps Script.
+  // The union merge (marksMergeMaps) has no notion of deletion, so the
+  // stale snapshot resurrected the mark, and the merge's own push then
+  // re-saved it server-side. The visible effect: the marks just tapped
+  // came back, while a later delete (after the sync settled) stuck —
+  // the button looked like it cleared the 1st row instead of the one
+  // tapped. A deleted id stays tombstoned until it ages out, so no
+  // snapshot, however stale, can bring it back.
+  function marksDeletedLoad(){
+    try {
+      var m = JSON.parse(localStorage.getItem(BA_MARKS_DELETED_KEY) || "{}");
+      return (m && typeof m === "object") ? m : {};
+    } catch(e){ return {}; }
+  }
+  function marksDeletedSave(map){
+    try { localStorage.setItem(BA_MARKS_DELETED_KEY, JSON.stringify(map || {})); } catch(e){}
+  }
+  function marksNoteDeleted(id){
+    if (!id) return;
+    var d = marksDeletedLoad();
+    d[id] = Date.now();
+    marksDeletedSave(d);
+  }
+  // Drop server marks the reader deleted locally, and age out tombstones
+  // whose window has passed (a snapshot older than the TTL cannot exist:
+  // getState is dispatched live, never stockpiled).
+  function marksFilterDeleted(serverMarks){
+    var d = marksDeletedLoad();
+    var now = Date.now(), pruned = false;
+    Object.keys(d).forEach(function(id){
+      if (!d[id] || (now - (+d[id] || 0) > MARKS_TOMBSTONE_TTL)){ delete d[id]; pruned = true; }
+    });
+    if (pruned) marksDeletedSave(d);
+    if (!serverMarks || typeof serverMarks !== "object") return serverMarks;
+    var out = {};
+    Object.keys(serverMarks).forEach(function(token){
+      var kept = (serverMarks[token] || []).filter(function(m){ return !m || !d[m.id]; });
+      if (kept.length) out[token] = kept;
+    });
+    return out;
   }
   // Delete one saved highlight/bookmark (shelf view): remove it locally,
   // push the wholesale map so the account copy drops it too (saveMarks
@@ -3830,6 +4163,7 @@
     var list = (map[token] || []).filter(function(m){ return m.id !== id; });
     if (list.length) map[token] = list; else delete map[token];
     marksSave(map);
+    marksNoteDeleted(id);
     baAcctPushMarks();
     marksReapplyAll();
     if (document.querySelector("main").classList.contains("shelf-mode")) renderShelfExtras();
@@ -3853,7 +4187,9 @@
     return out;
   }
   function marksSyncMerge(serverMarks){
-    var merged = marksMergeMaps(serverMarks, marksLoad());
+    // Tombstone-filter FIRST: a stale server snapshot must never
+    // resurrect a mark the reader deleted (see marksFilterDeleted).
+    var merged = marksMergeMaps(marksFilterDeleted(serverMarks), marksLoad());
     marksSave(merged);
     baAcctPushMarks();
     marksReapplyAll();
@@ -4341,6 +4677,12 @@
     var dl = document.getElementById("cardDownload");
     var shareBtn = document.getElementById("cardShare");
     var prep = document.getElementById("cardPreparing");
+    // No book button by default: the reader-bar and page-card flows show
+    // a card for the book already open. marksShowCardForMark sets the
+    // token + title for a saved-mark card right after this runs.
+    marksCardToken = "";
+    var openBtn = document.getElementById("cardOpenBook");
+    if (openBtn) openBtn.hidden = true;
     if (img){ img.removeAttribute("src"); img.style.display = "none"; }
     if (prep){ prep.textContent = t("তৈরি হচ্ছে…", "Preparing…"); prep.style.display = ""; }
     // The page-card flow overrides this with its own file name; the
@@ -4438,6 +4780,9 @@
   function marksHideCard(){
     var modal = document.getElementById("cardModal");
     if (modal) modal.classList.remove("show");
+    // Closing the card must never open anything: drop the saved-mark
+    // book token so no stale button can fire later.
+    marksCardToken = "";
   }
 
   // --- Page card: share a whole PDF page as an image card ---
@@ -4717,7 +5062,7 @@
       cardBtn.type = "button";
       cardBtn.className = "tool-btn shelf-card-btn";
       cardBtn.textContent = t("কার্ড", "Card");
-      cardBtn.addEventListener("click", function(){ marksShowCardForMark(r.mark, rawTitle); });
+      cardBtn.addEventListener("click", function(){ marksShowCardForMark(r.mark, rawTitle, r.token); });
       row.appendChild(cardBtn);
       var delBtn = document.createElement("button");
       delBtn.type = "button";
@@ -4730,11 +5075,24 @@
   }
   // Quote card for a SAVED mark (the reader-bar card works off the live
   // selection instead): same modal + canvas pipeline, fed from the mark.
-  function marksShowCardForMark(mark, rawTitle){
+  function marksShowCardForMark(mark, rawTitle, token){
     if (!mark || !mark.text) return;
     var info = marksParseTitle(rawTitle || mark.title || "");
     marksCardText = mark.text;
     marksOpenCardModal();
+    // The card's book title opens the book at this mark's book: the
+    // modal lives outside the reader now, so the reader-bar flow's
+    // "already open" assumption does not apply here.
+    marksCardToken = token || "";
+    var openBtn = document.getElementById("cardOpenBook");
+    if (openBtn){
+      if (marksCardToken && (info.title || info.author)){
+        openBtn.textContent = "📖 " + shelfCleanTitle(info.title || rawTitle || mark.title || "");
+        openBtn.hidden = false;
+      } else {
+        openBtn.hidden = true;
+      }
+    }
     if (document.fonts && document.fonts.ready){
       document.fonts.ready.then(function(){ marksDrawCard(mark.text, info); });
     } else {
@@ -4787,6 +5145,15 @@
     if (scanClose) scanClose.addEventListener("click", marksHideScanNotice);
     var cardClose = document.getElementById("cardClose");
     if (cardClose) cardClose.addEventListener("click", marksHideCard);
+    // The card's book title opens its book (saved-mark cards only; the
+    // button stays hidden for reader/page-card flows). Hide the card
+    // FIRST so closing it can never be mistaken for opening the book.
+    var cardOpenBook = document.getElementById("cardOpenBook");
+    if (cardOpenBook) cardOpenBook.addEventListener("click", function(){
+      var tok = marksCardToken;
+      marksHideCard();
+      if (tok) baAcctOpenPosition(tok);
+    });
     var modal = document.getElementById("cardModal");
     if (modal) modal.addEventListener("click", function(ev){ if (ev.target === modal) marksHideCard(); });
     var copyBtn = document.getElementById("cardCopy");
@@ -5665,7 +6032,10 @@ function cbRow(b){
     var rb=document.createElement("button"); rb.className="read"; rb.textContent=t("পড়ুন","Read");
     rb.onclick=(function(n,u,fo){ return function(){ openReader(n,u,{ folder: fo }); }; })(b.name,b.read||"",b.folder);
     actions.appendChild(rb);
+    var dlTk=bookToken(b);
     var a=document.createElement("a"); a.className="dl"; a.href=b.dl; a.target="_blank"; a.rel="noopener";
+    a.setAttribute("data-token",dlTk);
+    if(dlBlocked(dlTk)) a.style.display="none";
     a.textContent=t("ডাউনলোড","Download");
     a.addEventListener("click",(function(n){ return function(){ track("download_book",{book_name:n}); }; })(b.name));
     actions.appendChild(a);
