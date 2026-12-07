@@ -1272,7 +1272,7 @@
         baAcctBookLoaded("pdf", doc.numPages);
       })
       .catch(function(){
-        msg.textContent = readBlocked
+        msg.textContent = readBlockedNow(readUrl)
           ? t("বইটা এখানে খোলা যাচ্ছে না — একটু পরে আবার চেষ্টা করুন।", "This book can't be opened here — please try again shortly.")
           : t("বইটা এখানে খোলা যাচ্ছে না — ডাউনলোড করে পড়ুন।", "This book can't open here — please use Download.");
       });
@@ -1382,7 +1382,7 @@
         return chain.then(function(){ baAcctBookLoaded("epub", spinePaths.length); });
       })
       .catch(function () {
-        box.textContent = blocked
+        box.textContent = readBlockedNow(readUrl)
           ? t("বইটা এখানে খোলা যাচ্ছে না — একটু পরে আবার চেষ্টা করুন।", "This book can't be opened here — please try again shortly.")
           : t("বইটা এখানে খোলা যাচ্ছে না — ডাউনলোড করে পড়ুন।", "This book can't open here — please use Download.");
       });
@@ -1549,7 +1549,7 @@
         baAcctBookLoaded("mobi", chunks.length);
       })
       .catch(function(){
-        box.textContent = blocked
+        box.textContent = readBlockedNow(readUrl)
           ? t("বইটা এখানে খোলা যাচ্ছে না — একটু পরে আবার চেষ্টা করুন।", "This book can't be opened here — please try again shortly.")
           : t("বইটা এখানে খোলা যাচ্ছে না — ডাউনলোড করে পড়ুন।", "This book can't open here — please use Download.");
       });
@@ -1946,6 +1946,11 @@
     } catch(e){}
   }
   function dlBlocked(token){ return !!token && !!BA_BLOCKED[token]; }
+  // A book blocked AFTER its reader opened must not offer a download
+  // fallback when its load later fails: re-check the blocked set at
+  // failure time instead of the value captured when the reader opened
+  // (the set may have arrived from another tab in the meantime).
+  function readBlockedNow(readUrl){ return dlBlocked(baAcctTokenFromUrl(readUrl)); }
   function dlBlockedSave(list){
     BA_BLOCKED = {};
     (list || []).forEach(function(tk){ if (tk) BA_BLOCKED[tk] = true; });
@@ -1970,6 +1975,33 @@
     });
   }
   dlBlockedLoadLocal();
+  // Cross-tab sync (2026-12-07): the blocked set is fetched once per
+  // page load, so a tab that loaded before a block/unblock kept a stale
+  // set — its download buttons stayed clickable until a reload. The
+  // toggle writes the list to localStorage, so listen for that write
+  // and repaint this tab from it. A storage event fires only in OTHER
+  // tabs, never in the tab that saved, so this cannot loop.
+  window.addEventListener("storage", function(ev){
+    if (!ev || ev.key !== BA_BLOCKED_KEY) return;
+    BA_BLOCKED = {};
+    dlBlockedLoadLocal();
+    paintDlButtons();
+    // The admin panel, if open, shows the same states.
+    var ov = document.getElementById("adminOverlay");
+    if (ov && ov.classList.contains("show")){
+      if (adminCatCache) adminRenderResults();
+      adminRenderBlocked();
+    }
+  });
+  // Coming back to a tab after a block/unblock elsewhere (another
+  // device, or a tab that predates this page's load): refresh the set
+  // in the background so a stale download button does not survive a
+  // tab switch. getBlocked is a public, unauthenticated read, so this
+  // costs one small request per return.
+  document.addEventListener("visibilitychange", function(){
+    if (!document.hidden) dlBlockedFetch();
+  });
+  window.addEventListener("focus", function(){ dlBlockedFetch(); });
   // --- Admin dashboard (owner only): block/unblock downloads ---
   // The panel renders only for the owner (adminIsOwner checks the
   // signed-in Google account's email client-side for visibility; the
@@ -2088,9 +2120,36 @@
   }
   function adminToggle(token, block, btn){
     if (!token || !adminIsOwner()) return;
-    var status = document.getElementById("adminStatus");
     if (btn) btn.disabled = true;
-    baAcctApi({ action: "setBlocked", token: token, blocked: block }).then(function(j){
+    adminAttemptToggle(token, block, btn, false);
+  }
+  // A toggle that died on an expired sign-in used to end at the bare
+  // "হয়নি" with no way forward (live report, 2026-12-07: block worked,
+  // unblock minutes later failed): adminToggle fired setBlocked with
+  // whatever token was in the slot, the auth retry's forced refresh
+  // waited out its watchdog against a suppressed One Tap prompt, and
+  // there was no recovery offer. This follows the proven saveDob
+  // pattern (2026-12-06, three rounds): ensure a usable token BEFORE
+  // the first attempt, skip the doomed call when there is none, and
+  // offer a one-tap re-sign-in that auto-retries the pending toggle
+  // (see baAcctOnCredential) instead of the bare failure.
+  function adminAttemptToggle(token, block, btn, isRetry){
+    var status = document.getElementById("adminStatus");
+    baAcctRefreshToken().then(function(){
+      var st = baAcctState();
+      var usable = !!(st.idToken && st.tokenExp && (st.tokenExp * 1000 - Date.now() > 60000));
+      if (!usable){
+        // No credential at all (or only an expired one the silent
+        // refresh could not renew): a setBlocked request could only
+        // come back auth. Skip it and go straight to the outcome.
+        if (btn) btn.disabled = false;
+        if (!isRetry) adminAuthOffer(token, block);
+        else if (status) status.textContent = t("হয়নি — আবার চেষ্টা করুন।", "That didn't work — please try again.");
+        return null;
+      }
+      return baAcctApi({ action: "setBlocked", token: token, blocked: block });
+    }).then(function(j){
+      if (!j) return; // no-credential outcome already shown above
       if (btn) btn.disabled = false;
       if (j && j.ok && Array.isArray(j.blocked)){
         dlBlockedSave(j.blocked);
@@ -2099,6 +2158,8 @@
           : t("ডাউনলোড খুলে দেওয়া হয়েছে।", "Download unblocked.");
         adminRenderResults();
         adminRenderBlocked();
+      } else if (j && j.error === "auth" && !isRetry){
+        adminAuthOffer(token, block);
       } else if (status) {
         status.textContent = t("হয়নি — আবার চেষ্টা করুন।", "That didn't work — please try again.");
       }
@@ -2106,6 +2167,27 @@
       if (btn) btn.disabled = false;
       if (status) status.textContent = t("হয়নি — সংযোগ দেখে আবার চেষ্টা করুন।", "That didn't work — check your connection and try again.");
     });
+  }
+  // The toggle's sign-in-expired offer (mirrors baAcctDobAuthOffer):
+  // the pending toggle is retried automatically once a fresh
+  // credential lands (see baAcctOnCredential).
+  function adminAuthOffer(token, block){
+    var status = document.getElementById("adminStatus");
+    if (!status) return;
+    var en = (document.documentElement.lang === "en");
+    status.textContent = en
+      ? "Your sign-in has expired, so the change could not be saved."
+      : "সাইন ইনের মেয়াদ শেষ, তাই পরিবর্তনটা রাখা যায়নি।";
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "acct-dob-resignin";
+    b.textContent = en ? "Sign in again" : "আবার সাইন ইন করুন";
+    b.addEventListener("click", function(){
+      baAcctState().adminPendingToggle = { token: token, block: block };
+      baAcctSignInClick();
+    });
+    status.appendChild(document.createTextNode(" "));
+    status.appendChild(b);
   }
   function shareUrlFor(token){
     return "https://boi-aranya.pages.dev/?book=" + encodeURIComponent(token);
@@ -3565,6 +3647,14 @@
       var pendingDob = st.dobPendingRetry;
       st.dobPendingRetry = null;
       baAcctAttemptDobSave(pendingDob, true);
+    }
+    // A block/unblock toggle that died on an expired sign-in asked for
+    // a fresh credential (adminAuthOffer); now that one has landed,
+    // retry the pending toggle once.
+    if (st.adminPendingToggle){
+      var pendingToggle = st.adminPendingToggle;
+      st.adminPendingToggle = null;
+      adminAttemptToggle(pendingToggle.token, pendingToggle.block, null, true);
     }
   }
   function baAcctPaintUser(){
