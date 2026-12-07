@@ -276,6 +276,19 @@
     background:transparent; color:#eef3ea; border:1.5px solid #eef3ea; border-radius:10px;
     padding:8px 13px; cursor:pointer; font-size:.95rem; flex-shrink:0;
   }
+  /* Reader bar on phones (2026-12-07, Close-button fix): the bar holds five
+     flex-shrink:0 buttons (~403px) plus gaps and padding, so on a 360-390px
+     phone the right-most button ("বন্ধ করুন") was pushed off the right edge
+     and unreachable. It overflowed whether or not a selection was active;
+     the user only noticed it while long-pressing to select text. On small
+     screens the title (decorative inside the reader) hides and the bar wraps,
+     so every button, Close included, stays on screen. */
+  @media (max-width:560px){
+    #readerBar{flex-wrap:wrap; padding:10px 12px; gap:8px;}
+    #readerTitle{display:none;}
+    .rbtn{padding:8px 10px;}
+    #readerNight, #readerClose{padding:8px 12px;}
+  }
   @media (max-width:900px){
     .chips{grid-template-columns:repeat(3,1fr);}
     .chips.popular{grid-template-columns:repeat(3,1fr);}
