@@ -23,6 +23,9 @@ var baAcct_CLIENT_ID = "164645126107-fllh192c4hq08usridlhro7n1dqnirhn.apps.googl
 var baAcct_SPREADSHEET_NAME = "Boi Aranya Accounts"; // storage spreadsheet (created by baAcct_setup if missing)
 var baAcct_USERS_TAB = "users";                      // sheet tab: email | dataJSON | updatedAt
 var baAcct_PROP_SHEET_ID = "BA_ACCT_SHEET_ID";       // script property holding the spreadsheet id
+var baAcct_OWNER_EMAIL_ = "aranyaaabir@gmail.com";     // the ONLY account that may change the download block list
+var baAcct_PROP_BLOCKED_ = "DOWNLOAD_BLOCKED";         // script property: JSON array of blocked book tokens
+var baAcct_BLOCKED_CAP_ = 1000;                       // max blocked books
 /* ================== end CONFIG ============================== */
 
 /* Note: doGet / doPost are the fixed entry-point names Apps Script
@@ -42,6 +45,8 @@ function doPost(e) {
     if (action === "saveShelf") return baAcct_actionSaveShelf_(body);
     if (action === "saveMarks") return baAcct_actionSaveMarks_(body);
     if (action === "saveDob") return baAcct_actionSaveDob_(body);
+    if (action === "getBlocked") return baAcct_actionGetBlocked_();
+    if (action === "setBlocked") return baAcct_actionSetBlocked_(body);
     return baAcct_json_({ ok: false, error: "bad_action" });
   } catch (err) {
     return baAcct_json_({ ok: false, error: "server", detail: String(err && err.message || err) });
@@ -188,17 +193,54 @@ function baAcct_actionSaveDob_(body) {
 
 /* ------------------------- auth ------------------------- */
 
+/* Download block list (owner admin dashboard, 2026-12-07).
+   getBlocked is a PUBLIC read — every visitor's page needs the list
+   to hide download buttons. setBlocked is OWNER-ONLY: the Google ID
+   token must verify AND the email must be exactly the owner address;
+   anything else is rejected before any write. Stored as a JSON array
+   of book tokens in a Script Property, so it survives redeploys and
+   needs no sheet. */
+function baAcct_readBlocked_() {
+  var out = [];
+  try {
+    var raw = PropertiesService.getScriptProperties().getProperty(baAcct_PROP_BLOCKED_);
+    var parsed = JSON.parse(raw || "[]");
+    if (Array.isArray(parsed)) {
+      parsed.forEach(function (tk) {
+        var s = String(tk || "").slice(0, 512);
+        if (s && out.indexOf(s) < 0) out.push(s);
+      });
+    }
+  } catch (err) { /* unreadable property -> treat as empty */ }
+  return out.slice(0, baAcct_BLOCKED_CAP_);
+}
+
+function baAcct_actionGetBlocked_() {
+  return baAcct_json_({ ok: true, blocked: baAcct_readBlocked_() });
+}
+
+function baAcct_actionSetBlocked_(body) {
+  var who = baAcct_verifyToken_(body.idToken);
+  if (!who || who.email !== baAcct_OWNER_EMAIL_) return baAcct_json_({ ok: false, error: "forbidden" });
+  var token = String(body.token || "").slice(0, 512);
+  if (!token) return baAcct_json_({ ok: false, error: "bad_token" });
+  var blocked = body.blocked === true;
+  return baAcct_withLock_(function () {
+    var list = baAcct_readBlocked_();
+    var at = list.indexOf(token);
+    if (blocked && at < 0) list.push(token);
+    if (!blocked && at >= 0) list.splice(at, 1);
+    PropertiesService.getScriptProperties().setProperty(baAcct_PROP_BLOCKED_, JSON.stringify(list.slice(0, baAcct_BLOCKED_CAP_)));
+    return baAcct_json_({ ok: true, blocked: list });
+  });
+}
+
 /* Verify a Google ID token via Google's tokeninfo endpoint.
    Returns { email } on success, null on any failure. */
 function baAcct_verifyToken_(idToken) {
   try {
     if (!idToken || typeof idToken !== "string") return null;
-    var res = UrlFetchApp.fetch(
-      "https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(idToken),
-      { muteHttpExceptions: true }
-    );
-    if (res.getResponseCode() !== 200) return null;
-    var info = JSON.parse(res.getContentText());
+    var info = baAcct_tokenInfo_(idToken);
     if (!info || !info.email) return null;
     if (String(info.aud) !== String(baAcct_CLIENT_ID)) return null;
     if (String(info.email_verified) !== "true") return null;
@@ -207,6 +249,23 @@ function baAcct_verifyToken_(idToken) {
   } catch (err) {
     return null;
   }
+}
+
+/* tokeninfo fetch with ONE retry. The endpoint occasionally answers
+   a transient error for a perfectly good token; with a single attempt
+   that surfaced as a random { error: "auth" } and a failed save for a
+   signed-in reader (the intermittent save failure of 2026-12-06). A
+   genuinely bad token fails both attempts, so nothing is weakened. */
+function baAcct_tokenInfo_(idToken) {
+  var url = "https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(idToken);
+  for (var attempt = 0; attempt < 2; attempt++) {
+    try {
+      var res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+      if (res.getResponseCode() === 200) return JSON.parse(res.getContentText());
+    } catch (err) { /* transient fetch/parse failure -> use the retry */ }
+    if (attempt === 0) Utilities.sleep(400);
+  }
+  return null;
 }
 
 /* ------------------------- storage ------------------------- */
@@ -298,7 +357,7 @@ function baAcct_writeUser_(sheet, email, data, row) {
 function baAcct_withLock_(fn) {
   var lock = LockService.getScriptLock();
   try {
-    lock.waitLock(10000);
+    lock.waitLock(30000); // was 10000: brief contention between a reader's own devices (position/shelf/marks saves) could outlast 10s and fail a save as "busy"
   } catch (err) {
     return baAcct_json_({ ok: false, error: "busy" });
   }
