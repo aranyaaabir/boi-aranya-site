@@ -167,9 +167,39 @@ function finishIndex_(bulk, started) {
   return items;
 }
 
+// MANUAL COVERS (2026-12-07, owner decision): covers are added manually only —
+// never generated or extracted (the 2026-12-05 cancellation stands). Two sources:
+// (1) the "Boi Aranya Covers" folder: files named <bookFileId>.jpg/.png are the
+// EPUB covers extracted before the cancellation; (2) the "Covers" tab of the Book
+// Registry workbook: bookFileId -> coverFileId rows written by the matching work
+// (manual tab wins over the folder). Applied inside publishIndex_ so EVERY publish
+// (incremental, rebuild, monthly verify) carries the covers — a rebuild can never
+// wipe them again (2026-12-07 outage lesson: the old preserved-c mechanism died
+// when the cache was empty).
+var COVERS_REGISTRY_ID = '1wAnt7lsyoQPQyUmTaOkJAzugJnGPh1nxr_VYKLBrHts';
+function applyManualCovers_(items) {
+  var map = {};
+  try { var fm = _coversFileMap_(); for (var k in fm) map[k] = fm[k]; } catch (e) { Logger.log('MANUAL_COVERS: covers-folder read failed: ' + e); }
+  try {
+    var sh = SpreadsheetApp.openById(COVERS_REGISTRY_ID).getSheetByName('Covers');
+    if (sh) {
+      var vals = sh.getDataRange().getValues();
+      for (var i = 1; i < vals.length; i++) {
+        var bookId = String(vals[i][0] || '').trim();
+        var coverId = String(vals[i][1] || '').trim();
+        if (bookId && coverId) map[bookId] = coverId;
+      }
+    }
+  } catch (e) { Logger.log('MANUAL_COVERS: registry read failed: ' + e); }
+  var n = 0;
+  for (var j = 0; j < items.length; j++) { var c = map[items[j].id]; if (c) { items[j].c = c; n++; } }
+  Logger.log('MANUAL_COVERS: applied=' + n + ' of ' + items.length);
+}
+
 // Publishes the completed index, byte-for-byte the way buildIndex() did:
 // JSON in CHUNK-sized Script Cache parts plus idx_head, TTL 21600 s.
 function publishIndex_(items) {
+  applyManualCovers_(items); // MANUAL COVERS (2026-12-07): apply on every publish.
   var json = JSON.stringify(items);
   var cache = CacheService.getScriptCache();
   var n = Math.ceil(json.length / CHUNK);
