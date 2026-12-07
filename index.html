@@ -1223,6 +1223,7 @@
     // download fallback (admin dashboard, 2026-12-07).
     var readBlocked = dlBlocked(baAcctTokenFromUrl(readUrl));
     if (lowerName.endsWith(".epub")){ loadEpub(name, readUrl, box, msg, readBlocked); return; }
+    if (lowerName.endsWith(".mobi")){ loadMobi(name, readUrl, box, msg, readBlocked); return; }
     if (!lowerName.endsWith(".pdf")){
       if (readBlocked){
         msg.textContent = t("এই বইটি site-এ পড়া যায় না, আর এর ডাউনলোড বন্ধ রাখা হয়েছে।", "This book can't be read on the site, and its download is blocked.");
@@ -1381,6 +1382,173 @@
         return chain.then(function(){ baAcctBookLoaded("epub", spinePaths.length); });
       })
       .catch(function () {
+        box.textContent = blocked
+          ? t("বইটা এখানে খোলা যাচ্ছে না — একটু পরে আবার চেষ্টা করুন।", "This book can't be opened here — please try again shortly.")
+          : t("বইটা এখানে খোলা যাচ্ছে না — ডাউনলোড করে পড়ুন।", "This book can't open here — please use Download.");
+      });
+  }
+
+  // --- MOBI reading (2026-12-07) ---
+  // Old MOBI (MOBI6) files are PalmDB containers: record 0 holds the
+  // PalmDoc + MOBI headers, records 1..N hold PalmDoc-compressed HTML.
+  // No library is needed: the whole parse is a small hand-rolled reader
+  // (foliate-js's mobi.js was read as a format reference only; this code
+  // is written fresh for this site). KF8-only files (MOBI version 8, no
+  // MOBI6 part) and Huff/CDIC compression are NOT parsed — those fall
+  // back to the download message, as before. Combo MOBI+KF8 files read
+  // their MOBI6 part, which is a complete copy of the book.
+  function mobiU16(buf, off){ return (buf[off] << 8) | buf[off + 1]; }
+  function mobiU32(buf, off){
+    return (buf[off] * 16777216) + (buf[off + 1] << 16) + (buf[off + 2] << 8) + buf[off + 3];
+  }
+  function mobiAscii(buf, off, len){
+    var s = "";
+    for (var i = 0; i < len; i++) s += String.fromCharCode(buf[off + i]);
+    return s;
+  }
+  // PalmDoc LZ77: 0x00 literal zero, 0x01-0x08 copy the next N bytes,
+  // 0x09-0x7F literal byte, 0x80-0xBF a length/distance pair (distance is
+  // the top 11 bits of the low 14, length the bottom 3 bits + 3),
+  // 0xC0-0xFF a space followed by the byte with its top bit cleared.
+  function mobiPalmDoc(data){
+    var out = [];
+    var i = 0;
+    while (i < data.length){
+      var b = data[i];
+      if (b === 0){ out.push(0); i++; }
+      else if (b >= 1 && b <= 8){
+        for (var j = 1; j <= b; j++) out.push(data[i + j]);
+        i += 1 + b;
+      }
+      else if (b <= 0x7f){ out.push(b); i++; }
+      else if (b <= 0xbf){
+        var v = (b << 8) | data[i + 1];
+        var dist = (v & 0x3fff) >>> 3;
+        var len = (v & 7) + 3;
+        if (!dist || dist > out.length) throw new Error("mobi palmdoc");
+        for (var k = 0; k < len; k++) out.push(out[out.length - dist]);
+        i += 2;
+      }
+      else { out.push(32, b ^ 0x80); i++; }
+    }
+    return new Uint8Array(out);
+  }
+  // Trailing bytes at the end of each compressed text record: a few
+  // variable-length entries (count = set bits of trailingFlags >> 1),
+  // then, for multibyte text, (last byte & 3) + 1 bytes.
+  function mobiVarLenFromEnd(a){
+    var value = 0;
+    var start = Math.max(0, a.length - 4);
+    for (var i = start; i < a.length; i++){
+      var by = a[i];
+      if (by & 0x80) value = 0;
+      value = (value << 7) | (by & 0x7f);
+    }
+    return value;
+  }
+  function mobiStripTrailing(rec, trailingFlags){
+    var n = 0, f = trailingFlags >>> 1;
+    while (f){ if (f & 1) n++; f >>>= 1; }
+    for (var i = 0; i < n; i++){
+      var L = mobiVarLenFromEnd(rec);
+      if (L > 0 && L <= rec.length) rec = rec.subarray(0, rec.length - L);
+    }
+    if (trailingFlags & 1){
+      var m = (rec[rec.length - 1] & 3) + 1;
+      if (m > 0 && m <= rec.length) rec = rec.subarray(0, rec.length - m);
+    }
+    return rec;
+  }
+  // Parse a whole .mobi file. Returns { html, image } where image(n)
+  // gives the bytes of image record n (1-based recindex) or null.
+  // Throws on anything this reader does not support.
+  function mobiParse(buf){
+    if (buf.length < 78 || mobiAscii(buf, 60, 8) !== "BOOKMOBI") throw new Error("mobi magic");
+    var nrec = mobiU16(buf, 76);
+    if (!nrec) throw new Error("mobi records");
+    var offs = [];
+    for (var i = 0; i < nrec; i++) offs.push(mobiU32(buf, 78 + i * 8));
+    offs.push(buf.length);
+    var r0 = buf.subarray(offs[0], offs[1]);
+    if (r0.length < 244 || mobiAscii(r0, 16, 4) !== "MOBI") throw new Error("mobi header");
+    var comp = mobiU16(r0, 0);
+    var ntext = mobiU16(r0, 8);
+    var encr = mobiU16(r0, 12);
+    var enc = mobiU32(r0, 28);
+    var ver = mobiU32(r0, 36);
+    var resourceStart = mobiU32(r0, 108);
+    var trailingFlags = mobiU32(r0, 240);
+    if (encr) throw new Error("mobi drm");
+    if (ver >= 8) throw new Error("mobi kf8");
+    if (comp !== 1 && comp !== 2) throw new Error("mobi compression " + comp);
+    if (!ntext) throw new Error("mobi text");
+    var parts = [], total = 0;
+    for (var r = 1; r <= ntext && r < nrec; r++){
+      var rec = mobiStripTrailing(buf.subarray(offs[r], offs[r + 1]), trailingFlags);
+      var dec = comp === 2 ? mobiPalmDoc(rec) : rec;
+      parts.push(dec);
+      total += dec.length;
+    }
+    var all = new Uint8Array(total), at = 0;
+    parts.forEach(function(p){ all.set(p, at); at += p.length; });
+    var decoder;
+    try { decoder = new TextDecoder(enc === 1252 ? "windows-1252" : "utf-8"); }
+    catch (e){ decoder = new TextDecoder("utf-8"); }
+    return {
+      html: decoder.decode(all),
+      image: function(n){
+        var idx = resourceStart + n - 1;
+        if (idx < 0 || idx >= nrec) return null;
+        return buf.subarray(offs[idx], offs[idx + 1]);
+      }
+    };
+  }
+  // One MOBI section, rendered like an EPUB section: images resolved
+  // from recindex, scripts/styles stripped, links made inert.
+  function mobiRenderSection(parsed, chunk, box){
+    var doc = new DOMParser().parseFromString(chunk, "text/html");
+    if (!doc.body) return;
+    doc.querySelectorAll("img").forEach(function(el){
+      var ref = el.getAttribute("recindex");
+      if (!ref) return;
+      var bytes = parsed.image(parseInt(ref, 10) || 0);
+      if (!bytes || !bytes.length) return;
+      var mime = (bytes[0] === 0xff && bytes[1] === 0xd8) ? "image/jpeg"
+        : (bytes[0] === 0x89 && bytes[1] === 0x50) ? "image/png"
+        : (bytes[0] === 0x47 && bytes[1] === 0x49) ? "image/gif"
+        : "application/octet-stream";
+      var url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+      epubBlobUrls.push(url);
+      el.setAttribute("src", url);
+      el.removeAttribute("recindex");
+    });
+    doc.querySelectorAll("script, style, link").forEach(function(el){ el.remove(); });
+    doc.querySelectorAll("a").forEach(function(el){ el.removeAttribute("href"); });
+    var sec = document.createElement("div");
+    sec.className = "epub-sec";
+    while (doc.body.firstChild) sec.appendChild(doc.body.firstChild);
+    box.appendChild(sec);
+  }
+  function loadMobi(name, readUrl, box, msg, blocked){
+    epubActive = true;
+    epubZoomPct = 100;
+    fetch(readUrl + "&name=" + encodeURIComponent(name))
+      .then(function(res){ return res.arrayBuffer(); })
+      .then(function(buf){
+        var parsed = mobiParse(new Uint8Array(buf));
+        // Split at page breaks so the book reads as sections, like EPUB
+        // (continue-reading positions are per section). Each chunk still
+        // parses on its own: DOMParser closes any tag a break cut in half.
+        var chunks = parsed.html.split(/<\s*(?:mbp:)?pagebreak[^>]*>/gi)
+          .map(function(c){ return c.trim(); })
+          .filter(function(c){ return c.length > 40; });
+        if (!chunks.length) throw new Error("mobi empty");
+        box.innerHTML = "";
+        box.style.fontSize = epubZoomPct + "%";
+        chunks.forEach(function(chunk){ mobiRenderSection(parsed, chunk, box); });
+        baAcctBookLoaded("mobi", chunks.length);
+      })
+      .catch(function(){
         box.textContent = blocked
           ? t("বইটা এখানে খোলা যাচ্ছে না — একটু পরে আবার চেষ্টা করুন।", "This book can't be opened here — please try again shortly.")
           : t("বইটা এখানে খোলা যাচ্ছে না — ডাউনলোড করে পড়ুন।", "This book can't open here — please use Download.");
@@ -1842,7 +2010,6 @@
     }).catch(function(){ adminCatLoading = false; });
   }
   function adminNorm(s){ return String(s || "").toLowerCase().replace(/\s+/g, " ").trim(); }
-  function adminIsMobi(r){ return /\.mobi$/i.test(String((r && r.name) || "")); }
   function adminCleanName(name){
     return String(name || "").replace(/_/g, " ").replace(/[✪★]/g, "").replace(/\s+/g, " ").trim();
   }
@@ -1858,11 +2025,6 @@
     var st = document.createElement("span"); st.className = "a-state";
     st.textContent = blocked ? t("বন্ধ আছে", "Blocked") : t("খোলা আছে", "Allowed");
     row.appendChild(st);
-    if (adminIsMobi(r)){
-      var w = document.createElement("span"); w.className = "admin-warn";
-      w.textContent = t("⚠️ MOBI — block করলে site-এ পড়াও যাবে না।", "⚠️ MOBI — blocking also stops on-site reading.");
-      row.appendChild(w);
-    }
     var b = document.createElement("button");
     b.type = "button"; b.className = "tool-btn";
     b.textContent = blocked ? t("খুলে দিন", "Unblock") : t("বন্ধ করুন", "Block");
@@ -1912,11 +2074,6 @@
         nm.textContent = adminCleanName(r.name);
         var sm = document.createElement("small"); sm.textContent = r.folder || "";
         nm.appendChild(sm);
-        if (adminIsMobi(r)){
-          var w = document.createElement("span"); w.className = "admin-warn";
-          w.textContent = t("⚠️ MOBI", "⚠️ MOBI");
-          nm.appendChild(w);
-        }
       } else {
         nm.textContent = tk;
       }
@@ -3872,7 +4029,7 @@
   function baAcctPageEls(kind){
     var box = document.getElementById("readerPages");
     if (!box) return [];
-    if (kind === "epub") return Array.prototype.slice.call(box.querySelectorAll(".epub-sec"));
+    if (kind === "epub" || kind === "mobi") return Array.prototype.slice.call(box.querySelectorAll(".epub-sec"));
     return Array.prototype.slice.call(box.querySelectorAll("canvas[data-page]"));
   }
   // Top of el measured in the scroll box's content coordinates (the
@@ -3904,7 +4061,7 @@
     var limit = box.scrollTop + Math.min(120, (box.clientHeight || 0) * 0.2);
     var idx = baAcctPageFromTops(tops, limit);
     if (idx <= 0) return 0;
-    if (st.session.kind === "epub") return idx;
+    if (st.session.kind === "epub" || st.session.kind === "mobi") return idx;
     return parseInt(els[idx - 1].getAttribute("data-page") || "0", 10) || idx;
   }
   function baAcctRecomputePage(){
@@ -4016,7 +4173,7 @@
     st.posArmed = true; // jumping to the saved page is real engagement
     var target = st.noticeTarget;
     function findEl(){
-      if (st.session && st.session.kind === "epub"){
+      if (st.session && (st.session.kind === "epub" || st.session.kind === "mobi")){
         return box.querySelectorAll(".epub-sec")[target - 1] || null;
       }
       return box.querySelector('canvas[data-page="' + target + '"]');
@@ -4511,7 +4668,7 @@
   function marksReapplyAll(){
     var st = baAcctState();
     if (!st.session) return;
-    if (st.session.kind === "epub") marksApplyEpub();
+    if (st.session.kind === "epub" || st.session.kind === "mobi") marksApplyEpub();
     else if (st.session.kind === "pdf"){
       var box = document.getElementById("readerPages");
       if (box) box.querySelectorAll("canvas[data-page]").forEach(function(c){ marksApplyPdfPage(c); });
@@ -4520,8 +4677,8 @@
   function marksOnBookLoaded(kind){
     var st = baAcctState();
     if (!st.session) return;
-    if (kind === "epub"){
-      // Image-only EPUB: sections carry (almost) no text at all.
+    if (kind === "epub" || kind === "mobi"){
+      // Image-only EPUB/MOBI: sections carry (almost) no text at all.
       var box = document.getElementById("readerPages");
       var total = 0;
       if (box) box.querySelectorAll(".epub-sec").forEach(function(sec){ total += (sec.textContent || "").length; });
