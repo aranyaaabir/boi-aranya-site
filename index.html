@@ -2118,21 +2118,55 @@
       wrap.appendChild(row);
     });
   }
+  // Toggle entry point (a real click on a row button — a user gesture).
+  // Usable token: the ordinary path (the refresh inside
+  // adminAttemptToggle resolves at once; the setBlocked call goes out
+  // with a live credential). NO usable token: do NOT spend this click
+  // on the silent refresh. That refresh is a
+  // google.accounts.id.prompt() — One Tap is suppressed in this
+  // browser (live failure 2026-12-07: the refresh waited out its 6 s
+  // watchdog and the toggle died at the offer), and a refresh started
+  // at boot may still be stuck behind that prompt, queueing this
+  // toggle behind it. This click IS a real user gesture, so spend it
+  // on the interactive sign-in instead — the hidden GSI button, the
+  // same call the re-sign-in offer uses (baAcctSignInClick), but fired
+  // NOW, inside the gesture: no 6 s wait, no queueing behind the
+  // stuck boot refresh. When the fresh credential lands,
+  // baAcctOnCredential retries the pending toggle. If no credential
+  // lands (chooser dismissed, GSI cannot deliver), the timer below
+  // surfaces the manual re-sign-in offer instead of going quiet.
   function adminToggle(token, block, btn){
     if (!token || !adminIsOwner()) return;
+    var st = baAcctState();
+    if (st.idToken && st.tokenExp && (st.tokenExp * 1000 - Date.now() > 60000)){
+      if (btn) btn.disabled = true;
+      adminAttemptToggle(token, block, btn, false);
+      return;
+    }
     if (btn) btn.disabled = true;
-    adminAttemptToggle(token, block, btn, false);
+    var pending = { token: token, block: block, at: Date.now() };
+    st.adminPendingToggle = pending;
+    var status0 = document.getElementById("adminStatus");
+    if (status0) status0.textContent = t("সাইন ইন হচ্ছে, একটু অপেক্ষা করুন…", "Signing in — one moment…");
+    baAcctSignInClick();
+    // Guarded by object identity: a landed credential clears the
+    // pending slot in baAcctOnCredential, so a late timer never
+    // overwrites a completed retry's outcome with the offer.
+    setTimeout(function(){
+      if (baAcctState().adminPendingToggle === pending){
+        if (btn) btn.disabled = false;
+        adminAuthOffer(token, block);
+      }
+    }, 10000);
   }
   // A toggle that died on an expired sign-in used to end at the bare
   // "হয়নি" with no way forward (live report, 2026-12-07: block worked,
-  // unblock minutes later failed): adminToggle fired setBlocked with
-  // whatever token was in the slot, the auth retry's forced refresh
-  // waited out its watchdog against a suppressed One Tap prompt, and
-  // there was no recovery offer. This follows the proven saveDob
-  // pattern (2026-12-06, three rounds): ensure a usable token BEFORE
-  // the first attempt, skip the doomed call when there is none, and
-  // offer a one-tap re-sign-in that auto-retries the pending toggle
-  // (see baAcctOnCredential) instead of the bare failure.
+  // unblock minutes later failed). adminToggle now spends the click's
+  // own gesture on the interactive sign-in instead of the silent
+  // refresh (see above); adminAttemptToggle keeps the pre-flight token
+  // check (skip the doomed setBlocked call when there is no usable
+  // credential) and the offer as the fallback — and a retry that ALSO
+  // fails re-offers re-sign-in instead of dying at the bare failure.
   function adminAttemptToggle(token, block, btn, isRetry){
     var status = document.getElementById("adminStatus");
     baAcctRefreshToken().then(function(){
@@ -2142,9 +2176,14 @@
         // No credential at all (or only an expired one the silent
         // refresh could not renew): a setBlocked request could only
         // come back auth. Skip it and go straight to the outcome.
+        // A retry that still has no usable token must re-offer
+        // re-sign-in, not die at the bare failure: the pending toggle
+        // is already consumed, so without the offer the reader has no
+        // way forward at all. Re-render first on a retry so the row
+        // button is not left disabled (the retry carries btn null).
         if (btn) btn.disabled = false;
-        if (!isRetry) adminAuthOffer(token, block);
-        else if (status) status.textContent = t("হয়নি — আবার চেষ্টা করুন।", "That didn't work — please try again.");
+        if (isRetry){ adminRenderResults(); adminRenderBlocked(); }
+        adminAuthOffer(token, block);
         return null;
       }
       return baAcctApi({ action: "setBlocked", token: token, blocked: block });
@@ -2158,7 +2197,12 @@
           : t("ডাউনলোড খুলে দেওয়া হয়েছে।", "Download unblocked.");
         adminRenderResults();
         adminRenderBlocked();
-      } else if (j && j.error === "auth" && !isRetry){
+      } else if (j && j.error === "auth"){
+        // The backend rejected the credential. A retry that lands
+        // here re-offers re-sign-in instead of dying at the bare
+        // failure (see the no-credential branch above); re-render
+        // first on a retry so the row button is not left disabled.
+        if (isRetry){ adminRenderResults(); adminRenderBlocked(); }
         adminAuthOffer(token, block);
       } else if (status) {
         status.textContent = t("হয়নি — আবার চেষ্টা করুন।", "That didn't work — please try again.");
@@ -2183,7 +2227,7 @@
     b.className = "acct-dob-resignin";
     b.textContent = en ? "Sign in again" : "আবার সাইন ইন করুন";
     b.addEventListener("click", function(){
-      baAcctState().adminPendingToggle = { token: token, block: block };
+      baAcctState().adminPendingToggle = { token: token, block: block, at: Date.now() };
       baAcctSignInClick();
     });
     status.appendChild(document.createTextNode(" "));
@@ -3649,12 +3693,19 @@
       baAcctAttemptDobSave(pendingDob, true);
     }
     // A block/unblock toggle that died on an expired sign-in asked for
-    // a fresh credential (adminAuthOffer); now that one has landed,
-    // retry the pending toggle once.
+    // a fresh credential (adminAuthOffer, or the gesture sign-in in
+    // adminToggle); now that one has landed, retry the pending toggle
+    // once. A pending toggle from long ago (reader left the panel
+    // open, signed in again for something else) must not fire a
+    // toggle the owner no longer means: retry only while it is fresh.
+    // Pending values recorded before this guard carry no timestamp
+    // and are treated as fresh.
     if (st.adminPendingToggle){
       var pendingToggle = st.adminPendingToggle;
       st.adminPendingToggle = null;
-      adminAttemptToggle(pendingToggle.token, pendingToggle.block, null, true);
+      if (!pendingToggle.at || (Date.now() - pendingToggle.at < 10 * 60 * 1000)){
+        adminAttemptToggle(pendingToggle.token, pendingToggle.block, null, true);
+      }
     }
   }
   function baAcctPaintUser(){
