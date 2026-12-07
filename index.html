@@ -585,9 +585,9 @@
     background:none; border:1px solid var(--border); color:var(--ink); border-radius:10px;
     padding:9px 16px; cursor:pointer; font-size:.92rem; font-family:inherit; text-decoration:none;
   }
-  /* Admin dashboard (owner only, 2026-12-07): block/unblock book
+  /* Admin dashboard (admins only, 2026-12-07): block/unblock book
      downloads. Same fixed-overlay pattern as #cardModal; the panel
-     is never rendered for anyone but the owner (see adminIsOwner). */
+     is never rendered for anyone but an admin (see adminIsAdmin). */
   #adminOverlay{
     position:fixed; inset:0; z-index:97; background:rgba(10,16,10,.82);
     display:none; align-items:flex-start; justify-content:center; padding:16px; overflow-y:auto;
@@ -1929,14 +1929,15 @@
   function bookToken(r){
     return baAcctTokenFromUrl((r && r.read) || "") || baAcctTokenFromUrl((r && r.dl) || "");
   }
-  // --- Download block (owner admin dashboard, 2026-12-07) ---
+  // --- Download block (admin dashboard, 2026-12-07; second admin
+  // itsmbillah@gmail.com added 2026-12-07) ---
   // The blocked set lives server-side (accounts backend, Script
   // Property DOWNLOAD_BLOCKED) so it works on every device and
   // survives redeploys. The page seeds from localStorage for a fast
   // first paint, then refreshes in the background; every visitor
-  // reads it, only the owner can change it (setBlocked verifies the
-  // Google ID token + the owner email server-side).
-  var BA_OWNER_EMAIL = "aranyaaabir@gmail.com";
+  // reads it, only the admins can change it (setBlocked verifies the
+  // Google ID token + an admin email server-side).
+  var BA_ADMIN_EMAILS = ["aranyaaabir@gmail.com", "itsmbillah@gmail.com"];
   var BA_BLOCKED_KEY = "boiAranyaBlocked";
   var BA_BLOCKED = {};
   function dlBlockedLoadLocal(){
@@ -2002,18 +2003,18 @@
     if (!document.hidden) dlBlockedFetch();
   });
   window.addEventListener("focus", function(){ dlBlockedFetch(); });
-  // --- Admin dashboard (owner only): block/unblock downloads ---
-  // The panel renders only for the owner (adminIsOwner checks the
+  // --- Admin dashboard (admins only): block/unblock downloads ---
+  // The panel renders only for an admin (adminIsAdmin checks the
   // signed-in Google account's email client-side for visibility; the
   // server re-checks it on every setBlocked call, so a tampered
   // client still cannot change anything).
   var adminCatCache = null, adminCatLoading = false;
-  function adminIsOwner(){
+  function adminIsAdmin(){
     var st = baAcctState();
-    return !!(st.user && st.user.email && String(st.user.email).toLowerCase() === BA_OWNER_EMAIL);
+    return !!(st.user && st.user.email && BA_ADMIN_EMAILS.indexOf(String(st.user.email).toLowerCase()) >= 0);
   }
   function adminOpen(){
-    if (!adminIsOwner()) return;
+    if (!adminIsAdmin()) return;
     baAcctCloseMenu();
     var ov = document.getElementById("adminOverlay");
     if (!ov) return;
@@ -2136,7 +2137,7 @@
   // lands (chooser dismissed, GSI cannot deliver), the timer below
   // surfaces the manual re-sign-in offer instead of going quiet.
   function adminToggle(token, block, btn){
-    if (!token || !adminIsOwner()) return;
+    if (!token || !adminIsAdmin()) return;
     var st = baAcctState();
     if (st.idToken && st.tokenExp && (st.tokenExp * 1000 - Date.now() > 60000)){
       if (btn) btn.disabled = true;
@@ -3728,10 +3729,10 @@
     var first = st.user.given || String(st.user.name || "?").split(" ")[0] || "?";
     document.getElementById("acctMenuName").textContent = st.user.name || first;
     document.getElementById("acctMenuEmail").textContent = st.user.email || "";
-    // Admin entry: visible only to the owner (the server re-checks on
+    // Admin entry: visible only to an admin (the server re-checks on
     // every setBlocked call, so hiding it here is just the UI gate).
     var admBtn = document.getElementById("acctMenuAdmin");
-    if (admBtn) admBtn.hidden = !(st.user.email && String(st.user.email).toLowerCase() === BA_OWNER_EMAIL);
+    if (admBtn) admBtn.hidden = !adminIsAdmin();
     var img = document.getElementById("acctAvatar");
     var ini = document.getElementById("acctInitial");
     if (st.user.picture){
