@@ -1815,6 +1815,17 @@
     wrap.querySelectorAll(".mark-btn").forEach(function(b){
       b.classList.toggle("on", b.getAttribute("data-mark") === cur);
     });
+    // Explicit remove: tapping the active want/read button again also
+    // removes the book (toggleShelf), but that is not discoverable —
+    // a shelved book gets a plain "remove from shelf" button here, in
+    // the shelf view and anywhere else its card tools are shown.
+    if (cur){
+      var rm = document.createElement("button");
+      rm.type = "button"; rm.className = "tool-btn";
+      rm.textContent = "✕ " + t("তাক থেকে সরান", "Remove from shelf");
+      rm.addEventListener("click", function(){ toggleShelf(token, cur, r.name, r.folder); });
+      wrap.appendChild(rm);
+    }
     return wrap;
   }
   function appendCardTools(infoEl, r){
@@ -3797,6 +3808,19 @@
     marksSave(map);
     baAcctPushMarks();
   }
+  // Delete one saved highlight/bookmark (shelf view): remove it locally,
+  // push the wholesale map so the account copy drops it too (saveMarks
+  // replaces server-side), clear it from any open reader, re-render.
+  function marksDeleteMark(token, id){
+    if (!token || !id) return;
+    var map = marksLoad();
+    var list = (map[token] || []).filter(function(m){ return m.id !== id; });
+    if (list.length) map[token] = list; else delete map[token];
+    marksSave(map);
+    baAcctPushMarks();
+    marksReapplyAll();
+    if (document.querySelector("main").classList.contains("shelf-mode")) renderShelfExtras();
+  }
   // Pure merge (unit-tested): union of two marks maps by mark id;
   // on a conflicting id the LOCAL mark wins.
   function marksMergeMaps(server, local){
@@ -4682,6 +4706,12 @@
       cardBtn.textContent = t("কার্ড", "Card");
       cardBtn.addEventListener("click", function(){ marksShowCardForMark(r.mark, rawTitle); });
       row.appendChild(cardBtn);
+      var delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "tool-btn shelf-card-btn";
+      delBtn.textContent = t("মুছুন", "Delete");
+      delBtn.addEventListener("click", function(){ marksDeleteMark(r.token, r.mark.id); });
+      row.appendChild(delBtn);
       wrap.appendChild(row);
     });
   }
