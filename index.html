@@ -6,6 +6,9 @@
 <title>বই অরণ্য — Boi Aranya | অরণ্য</title>
 <meta name="description" content="বই অরণ্য — অরণ্য আবীরের সংগ্রহের বই খুঁজুন আর ডাউনলোড করুন। Search and download books from Aranya Abir's collection.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ccircle cx=%2250%22 cy=%2250%22 r=%2248%22 fill=%22%232e5d33%22/%3E%3Ctext x=%2250%22 y=%2272%22 font-size=%2258%22 text-anchor=%22middle%22%3E%F0%9F%8C%B3%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&amp;family=Noto+Sans+Bengali:wght@400;600;700&amp;display=swap" rel="stylesheet">
 <script>try{ if (localStorage.getItem("boiAranyaNight") === "1") document.documentElement.setAttribute("data-night", "1"); }catch(e){}</script>
 <style>
   :root{
@@ -15,7 +18,7 @@
   *{box-sizing:border-box; margin:0; padding:0;}
   html,body{overflow-x:hidden; max-width:100%;}
   body{
-    font-family:"Hind Siliguri","Noto Serif Bengali",Georgia,serif;
+    font-family:"Hind Siliguri","Noto Sans Bengali","Noto Serif Bengali",Georgia,serif;
     background:
       radial-gradient(1100px 480px at 50% -120px, #dcebdd 0%, rgba(220,235,221,0) 60%),
       linear-gradient(180deg,#eef3ea 0%, var(--bg) 340px);
@@ -724,6 +727,12 @@
   .catbrowse-tab{height:124px;padding:10px 0 8px}
   .catbrowse-tab svg{width:26px;height:44px}
 }
+/* Batch 1: solid centred modals with backdrop; lamp clear of language toggle; install bar clear of chat button */
+#revModal,#reqModal,#cardModal{position:fixed;inset:0;z-index:90;align-items:center;justify-content:center;background:rgba(6,16,9,.68);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#revModal .revPop,#reqModal .reqCard,#cardModal .card-box{background-color:var(--card);opacity:1;max-height:92vh;overflow:auto}
+#cordWrap{right:max(204px,calc((100vw - 980px)/2 + 204px))}
+#installBar{right:92px}
+@media (max-width:640px){#cordWrap{right:150px}}
 </style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2e5d33">
@@ -1139,7 +1148,7 @@
   <div id="chatMsgs"></div>
   <div id="chatChips">
     <button class="chip" type="button" data-q-bn="বই খুঁজব কীভাবে?" data-q-en="How do I find a book?" data-bn="বই খুঁজব কীভাবে?" data-en="How do I find a book?">বই খুঁজব কীভাবে?</button>
-    <button class="chip" type="button" data-q-bn="সাতকাহন বইটা আছে?" data-q-en="Do you have Satkahan?" data-bn="সাতকাহন আছে?" data-en="Do you have Satkahan?">সাতকাহন আছে?</button>
+    <button class="chip" type="button" data-q-bn="সাতকাহন বইটা আছে?" data-q-en="Do you have Satkahon?" data-bn="সাতকাহন আছে?" data-en="Do you have Satkahon?">সাতকাহন আছে?</button>
     <button class="chip" type="button" data-q-bn="বই request করব কীভাবে?" data-q-en="How do I request a book?" data-bn="বই request করব কীভাবে?" data-en="How do I request a book?">বই request করব কীভাবে?</button>
   </div>
   <div id="chatRow">
@@ -1648,9 +1657,13 @@
     var tsb = document.getElementById("tabShelf");
     if (tsb) tsb.classList.remove("active");
   }
-  function renderStats(){
+  /* Batch 1: show only real book files (PDF/EPUB/MOBI); .cfg and telegra.ph entries stay in Drive but are not shown as books */
+function isDisplayBook(r){ if(!r || !r.name) return false; var n=String(r.name).trim().toLowerCase(); if(n.indexOf("telegra.ph")!==-1) return false; return /\.(pdf|epub|mobi)$/.test(n); }
+function filterDisplayBooks(list){ return (list||[]).filter(isDisplayBook); }
+function filteredBookTotal(){ if(!statsData) return 0; return (statsData.pdf||0)+(statsData.epub||0)+(statsData.mobi||0); }
+function renderStats(){
     if (!statsData) return;
-    document.getElementById("stTotal").textContent = fmtNum(statsData.total);
+    document.getElementById("stTotal").textContent = fmtNum(filteredBookTotal());
     document.getElementById("stPdf").textContent = fmtNum(statsData.pdf);
     document.getElementById("stEpub").textContent = fmtNum(statsData.epub);
     document.getElementById("stMobi").textContent = fmtNum(statsData.mobi);
@@ -1720,7 +1733,7 @@
       .catch(function(){
         status.textContent = t("খুঁজতে সমস্যা হয়েছে, আবার চেষ্টা করুন।", "Something went wrong — please try again.");
       });
-    function renderResults(data){
+    function renderResults(data){ if(data) data.results = filterDisplayBooks(data.results);
       if (!data || !data.results || data.results.length === 0){
         status.textContent = t("কোনো বই পাওয়া যায়নি। নামটা অন্যভাবে লিখে আবার চেষ্টা করে দেখুন।", "No books found. Try a different spelling and search again.");
         searchxScroll();
@@ -1850,7 +1863,7 @@
     var st = document.getElementById("allStatus");
     st.textContent = t("বইয়ের তালিকা আসছে…", "Loading the book list…");
     fetch("/api/all").then(function(r){ return r.json(); }).then(function(data){
-      allBooks = (data && data.results) ? data.results.slice() : [];
+      allBooks = filterDisplayBooks(data && data.results);
       allBooks.sort(function(a, b){ return String(a.name || "").localeCompare(String(b.name || ""), "bn"); });
       document.getElementById("allCount").textContent = "(" + fmtNum(allBooks.length) + ")";
       st.textContent = "";
@@ -2682,7 +2695,7 @@
     }
     stEl.textContent = t("তাকের বই আসছে…", "Loading your shelf…");
     fetch("/api/all").then(function(r){ return r.json(); }).then(function(d){
-      shelfCache = (d && d.results) || [];
+      shelfCache = filterDisplayBooks(d && d.results);
       settle(shelfCache);
     }).catch(function(){
       if (seq !== shelfHealSeq) return;
@@ -2871,7 +2884,7 @@
     }
     stEl.textContent = t("লেখকের বই আসছে…", "Loading the author's books…");
     fetch("/api/all").then(function(r){ return r.json(); }).then(function(d){
-      authorCache = (d && d.results) || [];
+      authorCache = filterDisplayBooks(d && d.results);
       draw(authorCache);
     }).catch(function(){
       stEl.textContent = t("লেখকের বই আনতে সমস্যা হয়েছে — একটু পরে আবার চেষ্টা করুন।", "Could not load the author's books — please try again shortly.");
@@ -6221,7 +6234,7 @@ function cbEnsure(cb){
   if(CB.loading) return; CB.loading=true;
   bodyEl.innerHTML='<div class="catbrowse-empty">'+t("লোড হচ্ছে…","Loading…")+"</div>";
   fetch("/api/all").then(function(r){return r.json();}).then(function(d){
-    CB.loading=false; CB.raw=(d&&d.results)||[]; cbBuild(CB.raw); cb();
+    CB.loading=false; CB.raw=filterDisplayBooks(d&&d.results); cbBuild(CB.raw); cb();
   }).catch(function(){ CB.loading=false;
     bodyEl.innerHTML='<div class="catbrowse-empty">'+t("লোড করা যায়নি, আবার চেষ্টা করুন।","Could not load. Please try again.")+"</div>"; });
 }
