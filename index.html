@@ -1680,14 +1680,14 @@ function filteredBookTotal(){ if(!statsData) return 0; return (statsData.pdf||0)
 var filteredCountsData=null, filteredCountsLoading=false;
 function filterWriterPills(){ var input=document.getElementById("writerFilter"); if(!input) return; var q=input.value.trim().toLowerCase(); document.querySelectorAll("#writerList .chip").forEach(function(el){ el.style.display=(!q||el.textContent.toLowerCase().indexOf(q)!==-1)?"":"none"; }); }
 function applyFilteredCounts(){
-  if(!filteredCountsData) return;
+  var sw0=document.getElementById("stWriters"); if(sw0) sw0.textContent=fmtNum(document.querySelectorAll("#writerList .chip").length); if(!filteredCountsData) return;
   var cats=filteredCountsData.cats, chipSum=0;
-  document.querySelectorAll("[data-cnt]").forEach(function(el){ var sum=0; el.getAttribute("data-cnt").split(",").forEach(function(k){ sum+=cats[k.trim()]||0; }); chipSum+=sum; var c=el.querySelector(".cnt"); if(c) c.textContent=" \u00b7 "+fmtNum(sum); });
+  document.querySelectorAll("[data-cnt]").forEach(function(el){ var sum=0; el.getAttribute("data-cnt").split(",").forEach(function(k){ sum+=cats[k.trim()]||0; }); chipSum+=sum; el.textContent=" \u00b7 "+fmtNum(sum); });
   var panel=document.getElementById("panelCat");
   if(panel){ var note=document.getElementById("catRemainder"); if(!note){ note=document.createElement("div"); note.id="catRemainder"; note.style.cssText="grid-column:1/-1;font-size:.85em;opacity:.85;text-align:center"; panel.appendChild(note); } note.textContent="\u0985\u09a8\u09cd\u09af\u09be\u09a8\u09cd\u09af / Other: "+fmtNum(Math.max(0,filteredCountsData.total-chipSum))+" \u00b7 \u09ae\u09cb\u099f / Total: "+fmtNum(filteredCountsData.total); }
-  var sw=document.getElementById("stWriters"); if(sw) sw.textContent=fmtNum(filteredCountsData.writers.length);
-  var wl=document.getElementById("writerList");
-  if(wl){ wl.innerHTML=""; filteredCountsData.writers.forEach(function(w){ var b=document.createElement("button"); b.className="chip"; b.type="button"; b.textContent=w.name; var c=document.createElement("span"); c.className="cnt"; c.textContent=" \u00b7 "+fmtNum(w.count); b.appendChild(c); b.addEventListener("click",function(){ showAuthorPage(w.name); }); wl.appendChild(b); }); filterWriterPills(); }
+  var sw=document.getElementById("stWriters"); if(sw) sw.textContent=fmtNum(document.querySelectorAll("#writerList .chip").length);
+  
+  filterWriterPills();
 }
 function loadFilteredCounts(){
   if(filteredCountsData||filteredCountsLoading) return; filteredCountsLoading=true;
