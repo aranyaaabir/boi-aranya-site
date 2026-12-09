@@ -1695,7 +1695,7 @@ function loadFilteredCounts(){
     var list=filterDisplayBooks(d&&d.results);
     if(typeof allBooks!=="undefined" && (!allBooks||!allBooks.length)) allBooks=list;
     var cats={}, wmap={};
-    list.forEach(function(r){ String(r.folder||"").split("/").forEach(function(seg){ seg=seg.trim(); if(seg) cats[seg]=(cats[seg]||0)+1; }); var a=(typeof authorOf==="function")?authorOf(r):""; if(a) wmap[a]=(wmap[a]||0)+1; });
+    list.forEach(function(r){ var f=String(r.folder||""); document.querySelectorAll("[data-cnt]").forEach(function(el){ el.getAttribute("data-cnt").split(",").forEach(function(k){ k=k.trim(); if(k&&f.indexOf(k)!==-1) cats[k]=(cats[k]||0)+1; }); }); var a=(typeof authorOf==="function")?authorOf(r):""; if(a) wmap[a]=(wmap[a]||0)+1; });
     var writers=Object.keys(wmap).map(function(name){ return {name:name,count:wmap[name]}; }).sort(function(a,b){ return b.count-a.count||a.name.localeCompare(b.name); });
     filteredCountsData={cats:cats,writers:writers,total:list.length};
     applyFilteredCounts();
