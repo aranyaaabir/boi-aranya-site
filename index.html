@@ -5566,8 +5566,8 @@ function renderStats(){
 "use strict";
 var CB_GEN={Bangla:"সাধারণ",English:"General"};
 var CB_CATS={
- Bangla:["উপন্যাস","গোয়েন্দা ও থ্রিলার","ছোটগল্প","কবিতা","ইতিহাস","জীবনী","Islamic","প্রবন্ধ ও নন-ফিকশন","আত্মউন্নয়ন","শিশু ও কিশোর","দর্শন","ধর্ম","বিজ্ঞান"],
- English:["Novel","Detective & Thriller","Biography","History","Non-fiction","Self-development","Poetry","Islamic"]};
+ Bangla:["উপন্যাস","গোয়েন্দা ও থ্রিলার","ছোটগল্প","কবিতা","ইতিহাস","জীবনী","Islamic","প্রবন্ধ ও নন-ফিকশন","আত্মউন্নয়ন","শিশু ও কিশোর","দর্শন","ধর্ম","বিজ্ঞান","শিক্ষা ও ক্যারিয়ার"],
+ English:["Novel","Detective & Thriller","Biography","History","Non-fiction","Self-development","Poetry","Islamic","শিক্ষা ও ক্যারিয়ার"]};
 var CB_KNOWN={}; CB_CATS.Bangla.concat(CB_CATS.English).forEach(function(c){CB_KNOWN[c]=1;});
 var CB_SUBRULES={
  "উপন্যাস": [
@@ -6222,6 +6222,8 @@ function cbParse(b){
   var country=segs.length>1?segs[1]:"";
   var cat=null,writer=null,lastCat=-1,i,s;
   for(i=2;i<segs.length;i++){ if(CB_KNOWN[segs[i]]){cat=segs[i];lastCat=i;break;} }
+    var eduSeg = segs.slice(2).join("/");
+    if(/(^|\/)(চাকরি|BCS|IELTS)(\/|$)/.test(eduSeg) || /ielts|spoken english|english grammar|english learning|vocabulary/i.test(b.name||"")){ cat="শিক্ষা ও ক্যারিয়ার"; lastCat=2; }
   if(cat){
     var rest=segs.slice(lastCat+1).filter(function(x){return x!=="EPUB";});
     if(rest.length){
