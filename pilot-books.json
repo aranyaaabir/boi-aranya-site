@@ -1,0 +1,47 @@
+[
+  {
+    "slug": "satkahon-samaresh-majumdar",
+    "title": "সাতকাহন",
+    "author": "সমরেশ মজুমদার",
+    "genre": "উপন্যাস",
+    "lang": "bn",
+    "year": 1985,
+    "formats": ["PDF", "EPUB"]
+  },
+  {
+    "slug": "pather-panchali-bibhutibhushan",
+    "title": "পথের পাঁচালী",
+    "author": "বিভূতিভূষণ বন্দ্যোপাধ্যায়",
+    "genre": "উপন্যাস",
+    "lang": "bn",
+    "year": "",
+    "formats": ["PDF", "MOBI"]
+  },
+  {
+    "slug": "devdas-sarat-chandra",
+    "title": "দেবদাস",
+    "author": "শরৎচন্দ্র চট্টোপাধ্যায়",
+    "genre": "উপন্যাস",
+    "lang": "bn",
+    "year": "",
+    "formats": ["EPUB"]
+  },
+  {
+    "slug": "chokher-bali-rabindranath",
+    "title": "চোখের বালি",
+    "author": "রবীন্দ্রনাথ ঠাকুর",
+    "genre": "উপন্যাস",
+    "lang": "bn",
+    "year": "",
+    "formats": ["EPUB"]
+  },
+  {
+    "slug": "moyurakkhi-humayun-ahmed",
+    "title": "ময়ূরাক্ষী",
+    "author": "হুমায়ূন আহমেদ",
+    "genre": "উপন্যাস",
+    "lang": "bn",
+    "year": 1990,
+    "formats": ["PDF", "EPUB"]
+  }
+]
