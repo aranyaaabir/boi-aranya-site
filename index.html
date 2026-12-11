@@ -1175,7 +1175,7 @@ html{scrollbar-color:#3f5a3c #121c12}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
-  var curLang = localStorage.getItem("boiAranyaLang") || "bn";
+  var GUEST_MODE = true; /* TEMPORARY GUEST MODE: when true, the shelf, continue-reading and highlights views render from the browser's local store without sign-in, and the accounts endpoint is never called. Flip back to false to restore login gating. Sign-in code stays intact. */ if (GUEST_MODE){ (function(){ var tabs = document.getElementById("browseTabs"); if (!tabs || document.getElementById("tabShelf")) return; var h = document.querySelector("#shelfView h2"); var b = document.createElement("button"); b.className = "tab-btn"; b.id = "tabShelf"; b.type = "button"; b.onclick = function(){ showShelf(); }; var s = document.createElement("span"); var bn = h && h.getAttribute("data-bn"); var en = h && h.getAttribute("data-en"); if (bn) s.setAttribute("data-bn", bn); if (en) s.setAttribute("data-en", en); s.textContent = bn || en || "My shelf"; b.appendChild(s); tabs.appendChild(b); })(); } var curLang = localStorage.getItem("boiAranyaLang") || "bn";
 
   function applyLang(){
     document.querySelectorAll("[data-bn]").forEach(function(el){
@@ -1895,7 +1895,7 @@ function renderStats(){
   var allBooks = null, allShown = 0, allRenderedLang = null;
   var ALL_PAGE = 300;
   function showAllBooks(){
-    document.querySelector("main").classList.add("all-mode");
+    document.querySelector("main").classList.add("all-mode"); var _tsa = document.getElementById("tabShelf"); if (_tsa) _tsa.classList.remove("active");
     document.querySelector("main").classList.remove("shelf-mode");
     document.querySelector("main").classList.remove("author-mode");
     window.scrollTo(0, 0);
@@ -2013,7 +2013,7 @@ function renderStats(){
     paintDlButtons();
   }
   function dlBlockedFetch(){
-    if (!BOI_ACCOUNTS_ENDPOINT || BOI_ACCOUNTS_ENDPOINT.indexOf("PASTE_") === 0) return;
+    if (GUEST_MODE) return; /* guest mode: never call the accounts endpoint */ if (!BOI_ACCOUNTS_ENDPOINT || BOI_ACCOUNTS_ENDPOINT.indexOf("PASTE_") === 0) return;
     fetch(BOI_ACCOUNTS_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -2387,8 +2387,8 @@ function renderStats(){
     else { m[token] = val; shelfNameNote(token, name, folder); }
     shelfSave(m);
     baAcctShelfChanged();
-    paintShelfMarks(token);
-    if (document.querySelector("main").classList.contains("shelf-mode")) renderShelf();
+    paintShelfMarks(token); if (!shelfGet(token)){ document.querySelectorAll(".card-tools").forEach(function(w){ if (w.getAttribute("data-token") === token){ var r = w.querySelector(".remove-btn"); if (r) r.remove(); } }); }
+    if (document.querySelector("main").classList.contains("shelf-mode")){ renderShelf(); renderShelfExtras(); }
   }
   function paintShelfMarks(token){
     var cur = shelfGet(token);
@@ -2428,7 +2428,7 @@ function renderStats(){
     // the shelf view and anywhere else its card tools are shown.
     if (cur){
       var rm = document.createElement("button");
-      rm.type = "button"; rm.className = "tool-btn";
+      rm.type = "button"; rm.className = "tool-btn remove-btn";
       rm.textContent = "✕ " + t("তাক থেকে সরান", "Remove from shelf");
       rm.addEventListener("click", function(){ toggleShelf(token, cur, r.name, r.folder); });
       wrap.appendChild(rm);
@@ -3594,7 +3594,7 @@ function renderStats(){
     try { return decodeURIComponent(m[1]); } catch(e){ return m[1]; }
   }
   function baAcctApi(payload, retried){
-    payload.idToken = baAcctState().idToken;
+    if (GUEST_MODE) return Promise.resolve({ ok: false, error: "guest" }); /* guest mode: never call the accounts endpoint */ payload.idToken = baAcctState().idToken;
     return fetch(BOI_ACCOUNTS_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -4195,7 +4195,7 @@ function renderStats(){
     // Page card button: PDF sessions only (EPUB has no fixed pages).
     var pcBtn = document.getElementById("readerPageCard");
     if (pcBtn) pcBtn.hidden = kind !== "pdf";
-    if (!st.user || !st.session.token) return; // signed out: nothing new
+    if ((!GUEST_MODE && !st.user) || !st.session.token) return; // guest mode: local positions resume without sign-in
     var pos = st.positions[st.session.token];
     if (!pos || !pos.page) return;
     var target = pos.page;
@@ -4320,7 +4320,7 @@ function renderStats(){
   // both gated; reading the saved position (the notice) is unaffected.
   function baAcctQueueSave(){
     var st = baAcctState();
-    if (!st.user || !st.session) return;
+    if ((!GUEST_MODE && !st.user) || !st.session) return;
     if (!st.posArmed) return; // reader has not engaged yet: never write
     if (st.saveTimer) clearTimeout(st.saveTimer);
     st.saveTimer = setTimeout(function(){
@@ -4330,7 +4330,7 @@ function renderStats(){
   }
   function baAcctSaveNow(){
     var st = baAcctState();
-    if (!st.user || !st.session || !st.session.token || st.page < 1) return;
+    if ((!GUEST_MODE && !st.user) || !st.session || !st.session.token || st.page < 1) return;
     if (!st.posArmed) return; // gated: see the arming note above
     var pos = {
       page: st.page,
