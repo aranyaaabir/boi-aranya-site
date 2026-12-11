@@ -899,7 +899,6 @@ html{scrollbar-color:#3f5a3c #121c12}
       <button class="tab-btn" id="tabCat" type="button" onclick="showBrowse('cat')"><span data-bn="বিষয়" data-en="Category">বিষয়</span></button>
       <button class="tab-btn" id="tabWriter" type="button" onclick="showBrowse('writer')"><span data-bn="লেখক" data-en="Writers">লেখক</span></button>
       <button class="tab-btn" id="tabAll" type="button" onclick="showAllBooks()"><span data-bn="সব বই" data-en="All books">সব বই</span></button>
-      <button class="tab-btn" id="tabShelf" type="button" onclick="showShelf()"><span data-bn="আমার তাক" data-en="My shelf">আমার তাক</span></button>
     </div>
 
     <div class="chips browse-panel show searchx-home" id="panelTotal">
@@ -1073,7 +1072,7 @@ html{scrollbar-color:#3f5a3c #121c12}
     <div class="req-head">
       <div>
         <h3 data-bn="📩 বইয়ের অনুরোধ" data-en="📩 Request a book">📩 বইয়ের অনুরোধ</h3>
-        <p class="req-sub" data-bn="যে বইটা খুঁজে পাচ্ছেন না, অনুরোধ রেখে যান — পেলে লাইব্রেরিতে যোগ করে দেব, আর আপনার ইমেইলে জানিয়ে দেব।।" data-en="Can't find a book? Leave a request — we'll add it when we find it, and let you know by email.">যে বইটা খুঁজে পাচ্ছেন না, অনুরোধ রেখে যান — পেলে লাইব্রেরিতে যোগ করে দেব, আর আপনার ইমেইলে জানিয়ে দেব।।</p>
+        <p class="req-sub" data-bn="যে বইটা খুঁজে পাচ্ছেন না, অনুরোধ রেখে যান — পেলে লাইব্রেরিতে যোগ করে দেব, আর আপনার ইমেইলে জানিয়ে দেব।" data-en="Can't find a book? Leave a request — we'll add it when we find it, and let you know by email.">যে বইটা খুঁজে পাচ্ছেন না, অনুরোধ রেখে যান — পেলে লাইব্রেরিতে যোগ করে দেব, আর আপনার ইমেইলে জানিয়ে দেব।</p>
       </div>
       <button id="reqClose" type="button" aria-label="Close">✕</button>
     </div>
@@ -1204,7 +1203,7 @@ html{scrollbar-color:#3f5a3c #121c12}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
-  var GUEST_MODE = false; /* TEMPORARY GUEST MODE: when true, the shelf, continue-reading and highlights views render from the browser's local store without sign-in, and the accounts endpoint is never called. Flip back to false to restore login gating. Sign-in code stays intact. */ if (GUEST_MODE){ (function(){ var tabs = document.getElementById("browseTabs"); if (!tabs || document.getElementById("tabShelf")) return; var h = document.querySelector("#shelfView h2"); var b = document.createElement("button"); b.className = "tab-btn"; b.id = "tabShelf"; b.type = "button"; b.onclick = function(){ showShelf(); }; var s = document.createElement("span"); var bn = h && h.getAttribute("data-bn"); var en = h && h.getAttribute("data-en"); if (bn) s.setAttribute("data-bn", bn); if (en) s.setAttribute("data-en", en); s.textContent = bn || en || "My shelf"; b.appendChild(s); tabs.appendChild(b); })(); } var curLang = localStorage.getItem("boiAranyaLang") || "bn";
+  var GUEST_MODE = false; /* TEMPORARY GUEST MODE: when true, the shelf, continue-reading and highlights views render from the browser's local store without sign-in, and the accounts endpoint is never called. Flip back to false to restore login gating. Sign-in code stays intact. */ var curLang = localStorage.getItem("boiAranyaLang") || "bn";
 
   function applyLang(){
     document.querySelectorAll("[data-bn]").forEach(function(el){
