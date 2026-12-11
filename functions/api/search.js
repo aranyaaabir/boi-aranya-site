@@ -17,6 +17,21 @@ export async function onRequestGet(context) {
     "Access-Control-Allow-Origin": "*",
     "Cache-Control": "public, max-age=60, s-maxage=600"
   };
+  // Recent searches must stay fresh: handle them before the edge cache
+  // so a new search can appear in the list within seconds, not minutes.
+  if (url.searchParams.get("recent")) {
+    try {
+      const up = await fetch(EXEC + "?recent=1", { redirect: "follow" });
+      const data = await up.json();
+      return new Response(JSON.stringify(data), { status: 200, headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Access-Control-Allow-Origin": "*",
+        "Cache-Control": "public, max-age=0, s-maxage=60"
+      } });
+    } catch (e) {
+      return new Response(JSON.stringify({ recent: [] }), { status: 200, headers });
+    }
+  }
   // Edge-cache identical searches for 10 minutes: repeat queries (the
   // popular books everyone asks for) never reach the backend at all,
   // which keeps the backend quota safe from refresh floods and bots.
