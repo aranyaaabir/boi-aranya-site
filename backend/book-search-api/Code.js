@@ -193,17 +193,17 @@ function handleRequest(body) { var title = String(body.title || "").trim(); if (
 }
 }
 
-function sendContributorThanks_(email, title, author, who) { try { MailApp.sendEmail({ to: email, subject: "ধন্যবাদ, বই অরণ্যে বই পাঠানোর জন্য", body: "আসসালামু আলাইকুম" + (who && who !== "unknown" ? " " + who : "") + ",
+function sendContributorThanks_(email, title, author, who) { try { var nl = String.fromCharCode(10); var lines = ["আসসালামু আলাইকুম" + (who && who !== "unknown" ? " " + who : "") + ",", "", "বই অরণ্যে বই পাঠানোর জন্য আপনাকে অনেক ধন্যবাদ।", "", "বই: " + title, "লেখক: " + author, "", "আপনার পাঠানো বইটি আমরা যাচাই করে বই অরণ্যের সংগ্রহে যোগ করার চেষ্টা করছি।", "", "— বই অরণ্য", "https://boi-aranya.pages.dev/"]; MailApp.sendEmail({ to: email, subject: "ধন্যবাদ, বই অরণ্যে বই পাঠানোর জন্য", body: lines.join(nl) }); } catch (e) {} }
 
-বই অরণ্যে বই পাঠানোর জন্য আপনাকে অনেক ধন্যবাদ।
 
-বই: " + title + "
-লেখক: " + author + "
 
-আপনার পাঠানো বইটি আমরা যাচাই করে বই অরণ্যের সংগ্রহে যোগ করার চেষ্টা করছি।
 
-— বই অরণ্য
-https://boi-aranya.pages.dev/" }); } catch (e) {} } function handleContact(req) {
+
+
+
+
+
+function handleContact(req) {
   var name = String(req.name || "").trim();
   var email = String(req.email || "").trim();
   var subject = String(req.subject || "").trim();
