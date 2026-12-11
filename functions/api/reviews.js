@@ -1,7 +1,7 @@
 // Boi Aranya — reader reviews relay. GET returns the published reviews
 // (edge-cached briefly so the backend is not hit on every view); POST
 // forwards a new review to the backend, which stores it.
-import { EXEC } from "../_shared.js";
+import { execUrl, relayJson, oneLine, multiLine } from "../_shared.js";
 
 export async function onRequestGet(context) {
   const headers = {
@@ -16,7 +16,9 @@ export async function onRequestGet(context) {
     if (hit) return hit;
   } catch (e) {}
   try {
-    const up = await fetch(EXEC + "?reviews=1", { redirect: "follow" });
+    const exec = execUrl(context.env);
+    if (!exec) throw new Error("backend not configured");
+    const up = await fetch(exec + "?reviews=1", { redirect: "follow" });
     const text = await up.text();
     const res = new Response(text, { status: 200, headers });
     try { context.waitUntil(cache.put(cacheKey, res.clone())); } catch (e) {}
@@ -27,24 +29,13 @@ export async function onRequestGet(context) {
 }
 
 export async function onRequestPost(context) {
-  const headers = {
-    "Content-Type": "application/json; charset=utf-8",
-    "Access-Control-Allow-Origin": "*"
-  };
-  try {
-    const body = await context.request.text();
-    if (body.length > 16 * 1024) {
-      return new Response(JSON.stringify({ ok: false, error: "too big" }), { status: 200, headers });
-    }
-    const up = await fetch(EXEC, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: body,
-      redirect: "follow"
-    });
-    const text = await up.text();
-    return new Response(text, { status: 200, headers });
-  } catch (e) {
-    return new Response(JSON.stringify({ ok: false, error: "relay failed" }), { status: 200, headers });
-  }
+  return relayJson(context, 16 * 1024, function (b) {
+    const name = oneLine(b.name, 80);
+    const rating = parseInt(b.rating, 10) || 0;
+    const text = multiLine(b.text, 1000);
+    if (!name) return { error: "name required" };
+    if (!text) return { error: "review required" };
+    if (rating < 1 || rating > 5) return { error: "invalid rating" };
+    return { payload: { action: "review", name, rating, text } };
+  });
 }

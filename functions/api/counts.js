@@ -1,7 +1,7 @@
 // Boi Aranya — per-book counts relay. Proxies the backend's ?counts=1 and
 // returns { ok: true, counts: { token: { reads, downloads, shares } } }.
 // Edge-cached briefly because counts change as readers use the site.
-import { EXEC } from "../_shared.js";
+import { execUrl } from "../_shared.js";
 
 export async function onRequestGet(context) {
   const headers = {
@@ -16,7 +16,9 @@ export async function onRequestGet(context) {
     if (hit) return hit;
   } catch (e) {}
   try {
-    const up = await fetch(EXEC + "?counts=1", { redirect: "follow" });
+    const exec = execUrl(context.env);
+    if (!exec) throw new Error("backend not configured");
+    const up = await fetch(exec + "?counts=1", { redirect: "follow" });
     const text = await up.text();
     const res = new Response(text, { status: 200, headers });
     try { context.waitUntil(cache.put(cacheKey, res.clone())); } catch (e) {}

@@ -4,7 +4,7 @@
 // uses this to heal stored shelf marks / shared links whose tokens no
 // longer match the current catalogue tokens: it re-keys the stored
 // entry to the record's current token and renders the book normally.
-import { seal, unseal } from "../_shared.js";
+import { execUrl, seal, unseal } from "../_shared.js";
 
 function idFrom(url, param) {
   if (!url) return "";
@@ -12,15 +12,16 @@ function idFrom(url, param) {
   return m ? decodeURIComponent(m[1]) : "";
 }
 
-// Fetch the catalogue through /api/all so resolve benefits from its
-// Cloudflare edge cache instead of hitting Apps Script directly.
-async function fetchAll(requestUrl) {
-  const allUrl = new URL("/api/all", requestUrl).toString();
+// The catalogue fetch is the one external dependency of every heal;
+// a single transient Apps Script failure used to surface to readers
+// as a shelf that would not load, so try twice before giving up.
+async function fetchAll(env) {
   let lastErr = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const up = await fetch(allUrl, { redirect: "follow" });
-      if (!up.ok) throw new Error("all " + up.status);
+      const exec = execUrl(env);
+    if (!exec) throw new Error("backend not configured");
+    const up = await fetch(exec + "?all=1", { redirect: "follow" });
       return await up.json();
     } catch (e) { lastErr = e; }
   }
@@ -36,24 +37,25 @@ export async function onRequestGet(context) {
   const url = new URL(context.request.url);
   const token = url.searchParams.get("t") || "";
   let id = "";
-  try { id = await unseal(token); } catch (e) { id = ""; }
+  try { id = await unseal(token, context.env); } catch (e) { id = ""; }
   if (!id) {
     return new Response(JSON.stringify({ ok: false, error: "bad token" }),
       { status: 400, headers });
   }
   try {
-    const targetTk = await seal(id);
-    const data = await fetchAll(context.request.url);
+    const data = await fetchAll(context.env);
     const results = (data && Array.isArray(data.results)) ? data.results : [];
     for (const r of results) {
-      const tk = idFrom(r.read, "t") || idFrom(r.dl, "t");
-      if (tk !== targetTk) continue;
+      const bookId = idFrom(r.read, "read") || idFrom(r.dl, "dl");
+      if (bookId !== id) continue;
+      const coverId = idFrom(r.cover, "img");
+      const tk = await seal(bookId, context.env);
       const out = {
         name: r.name || "",
         folder: r.folder || "",
-        read: r.read || "",
-        dl: r.dl || "",
-        cover: r.cover || ""
+        read: "/api/book?t=" + tk + "&name=" + encodeURIComponent(r.name || "book.pdf"),
+        dl: "/api/book?t=" + tk + "&dl=1&name=" + encodeURIComponent(r.name || "book.pdf"),
+        cover: coverId ? ("/api/cover?t=" + await seal(coverId, context.env)) : ""
       };
       return new Response(JSON.stringify({ ok: true, result: out }),
         { status: 200, headers });

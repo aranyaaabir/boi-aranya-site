@@ -1,26 +1,16 @@
-// Boi Aranya — per-book count relay. Proxies POST { action: "count", token, kind }
-// to the backend, which increments reads/downloads/shares in the BookCounts sheet.
-import { EXEC } from "../_shared.js";
+// Boi Aranya — per-book count relay. Proxies ONLY a validated
+// { action: "count", token, kind } payload to the backend, which
+// increments reads/downloads/shares in the BookCounts sheet.
+import { relayJson, oneLine } from "../_shared.js";
 
 export async function onRequestPost(context) {
-  const headers = {
-    "Content-Type": "application/json; charset=utf-8",
-    "Access-Control-Allow-Origin": "*"
-  };
-  try {
-    const body = await context.request.text();
-    if (!body || body.length > 64 * 1024) {
-      return new Response(JSON.stringify({ ok: false, error: "bad request" }), { status: 400, headers });
+  return relayJson(context, 64 * 1024, function (b) {
+    const token = oneLine(b.token, 500);
+    const kind = oneLine(b.kind, 20).toLowerCase();
+    if (!token) return { error: "token required" };
+    if (kind !== "read" && kind !== "download" && kind !== "share") {
+      return { error: "invalid kind" };
     }
-    const up = await fetch(EXEC, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body,
-      redirect: "follow"
-    });
-    const text = await up.text();
-    return new Response(text, { status: 200, headers });
-  } catch (e) {
-    return new Response(JSON.stringify({ ok: false, error: String(e) }), { status: 200, headers });
-  }
+    return { payload: { action: "count", token, kind } };
+  });
 }

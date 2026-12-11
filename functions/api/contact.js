@@ -1,27 +1,20 @@
-// Boi Aranya — contact relay. The site's contact form posts here;
-// this forwards the JSON to the backend server-side, so the backend
-// address never appears on the public site.
-import { EXEC } from "../_shared.js";
+// Boi Aranya — contact form. Validates and allowlists its own fields,
+// then forwards ONLY a rebuilt { action: "contact", ... } payload.
+// The backend mails the owner (fixed address, fixed subject) and sends
+// the sender a fixed acknowledgement that does NOT echo their message,
+// so this endpoint cannot be used to mail arbitrary text to an
+// arbitrary address.
+import { relayJson, validEmail, oneLine, multiLine } from "../_shared.js";
 
 export async function onRequestPost(context) {
-  const headers = {
-    "Content-Type": "application/json; charset=utf-8",
-    "Access-Control-Allow-Origin": "*"
-  };
-  try {
-    const body = await context.request.text();
-    if (body.length > 64 * 1024) {
-      return new Response(JSON.stringify({ ok: false, error: "too big" }), { status: 200, headers });
-    }
-    const up = await fetch(EXEC, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: body,
-      redirect: "follow"
-    });
-    const text = await up.text();
-    return new Response(text, { status: 200, headers });
-  } catch (e) {
-    return new Response(JSON.stringify({ ok: false, error: "relay failed" }), { status: 200, headers });
-  }
+  return relayJson(context, 64 * 1024, function (b) {
+    const name = oneLine(b.name, 100);
+    const email = validEmail(b.email);
+    const subject = oneLine(b.subject, 150);
+    const message = multiLine(b.message, 5000);
+    if (!name) return { error: "name required" };
+    if (!email) return { error: "valid email required" };
+    if (!message) return { error: "message required" };
+    return { payload: { action: "contact", name, email, subject, message } };
+  });
 }

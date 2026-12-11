@@ -11,7 +11,7 @@
 // real bytes from boi-aranya.pages.dev. The fallback runs whenever
 // the Drive secret is absent or the Drive call fails, so deploying
 // this file before the secret lands changes nothing.
-import { EXEC, unseal, decodeBase64 } from "../_shared.js";
+import { execUrl, unseal, decodeBase64 } from "../_shared.js";
 import { driveConfigured, fetchDriveFile } from "../_drive.js";
 
 function typeFor(name) {
@@ -75,7 +75,9 @@ async function serveFromAppsScript(context, url, id, name, dl) {
   } catch (e) {}
   let text;
   try {
-    const upstream = await fetch(EXEC + "?read=" + encodeURIComponent(id), { redirect: "follow" });
+    const exec = execUrl(context.env);
+    if (!exec) return new Response("Book unavailable", { status: 502 });
+    const upstream = await fetch(exec + "?read=" + encodeURIComponent(id), { redirect: "follow" });
     if (!upstream.ok) return new Response("Book unavailable", { status: 502 });
     text = await upstream.text();
   } catch (e) {
@@ -101,10 +103,10 @@ export async function onRequestGet(context) {
   const url = new URL(context.request.url);
   const name = url.searchParams.get("name") || "book.pdf";
   const dl = url.searchParams.get("dl");
-  let id = "";
+  let id = url.searchParams.get("id") || "";
   const token = url.searchParams.get("t");
   if (token) {
-    try { id = await unseal(token); } catch (e) { id = ""; }
+    try { id = await unseal(token, context.env); } catch (e) { id = ""; }
   }
   if (!id) return new Response("Missing id", { status: 400 });
   const viaDrive = await serveFromDrive(context, url, id, name, dl);

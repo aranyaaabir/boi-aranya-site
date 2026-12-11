@@ -1,27 +1,19 @@
-// Boi Aranya — book-request relay. The site's request form posts here;
-// this forwards the JSON to the backend server-side, so the backend
-// address never appears on the public site.
-import { EXEC } from "../_shared.js";
+// Boi Aranya — book-request form. Validates and allowlists its own
+// fields, then forwards ONLY a rebuilt { action: "request", ... }
+// payload. "contact" is free text (many requesters give a phone
+// number, not an email); the backend only sends an acknowledgement
+// when it is a valid email address, with a fixed subject and a fixed
+// body that never echoes the caller's note.
+import { relayJson, oneLine, multiLine } from "../_shared.js";
 
 export async function onRequestPost(context) {
-  const headers = {
-    "Content-Type": "application/json; charset=utf-8",
-    "Access-Control-Allow-Origin": "*"
-  };
-  try {
-    const body = await context.request.text();
-    if (body.length > 64 * 1024) {
-      return new Response(JSON.stringify({ ok: false, error: "too big" }), { status: 200, headers });
-    }
-    const up = await fetch(EXEC, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: body,
-      redirect: "follow"
-    });
-    const text = await up.text();
-    return new Response(text, { status: 200, headers });
-  } catch (e) {
-    return new Response(JSON.stringify({ ok: false, error: "relay failed" }), { status: 200, headers });
-  }
+  return relayJson(context, 64 * 1024, function (b) {
+    const title = oneLine(b.title, 200);
+    const author = oneLine(b.author, 150);
+    const name = oneLine(b.name, 100);
+    const contact = oneLine(b.contact, 150);
+    const note = multiLine(b.note, 2000);
+    if (!title) return { error: "title required" };
+    return { payload: { action: "request", title, author, name, contact, note } };
+  });
 }

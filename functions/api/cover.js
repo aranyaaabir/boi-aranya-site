@@ -1,7 +1,7 @@
 // Boi Aranya — cover image proxy. Accepts an opaque encrypted token
 // (t); the backend returns the cover as base64 TEXT, decoded here and
 // served as a real image from boi-aranya.pages.dev.
-import { EXEC, unseal, decodeBase64 } from "../_shared.js";
+import { execUrl, unseal, decodeBase64 } from "../_shared.js";
 
 function sniff(bytes) {
   if (bytes[0] === 0xFF && bytes[1] === 0xD8) return "image/jpeg";
@@ -13,15 +13,17 @@ function sniff(bytes) {
 
 export async function onRequestGet(context) {
   const url = new URL(context.request.url);
-  let id = "";
+  let id = url.searchParams.get("id") || "";
   const token = url.searchParams.get("t");
   if (token) {
-    try { id = await unseal(token); } catch (e) { id = ""; }
+    try { id = await unseal(token, context.env); } catch (e) { id = ""; }
   }
   if (!id) return new Response("Missing id", { status: 400 });
   let text;
   try {
-    const upstream = await fetch(EXEC + "?img=" + encodeURIComponent(id), { redirect: "follow" });
+    const exec = execUrl(context.env);
+    if (!exec) return new Response("No cover", { status: 404 });
+    const upstream = await fetch(exec + "?img=" + encodeURIComponent(id), { redirect: "follow" });
     if (!upstream.ok) return new Response("No cover", { status: 404 });
     text = await upstream.text();
   } catch (e) {

@@ -1,7 +1,7 @@
 // Boi Aranya — live counts relay. Proxies the backend's ?stats=1 and
 // returns totals (books by format), category counts and writer counts.
 // Edge-cached for an hour so the backend is not hit on every visit.
-import { EXEC } from "../_shared.js";
+import { execUrl } from "../_shared.js";
 
 export async function onRequestGet(context) {
   const headers = {
@@ -16,7 +16,9 @@ export async function onRequestGet(context) {
     if (hit) return hit;
   } catch (e) {}
   try {
-    const up = await fetch(EXEC + "?stats=1", { redirect: "follow" });
+    const exec = execUrl(context.env);
+    if (!exec) throw new Error("backend not configured");
+    const up = await fetch(exec + "?stats=1", { redirect: "follow" });
     const text = await up.text();
     const res = new Response(text, { status: 200, headers });
     try { context.waitUntil(cache.put(cacheKey, res.clone())); } catch (e) {}

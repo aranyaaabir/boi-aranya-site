@@ -2,7 +2,7 @@
 // the real backend address stays server-side. Result links are rewritten
 // to opaque encrypted tokens (/api/book?t=..., /api/cover?t=...) so no
 // storage address or file ID ever reaches a visitor.
-import { EXEC, seal } from "../_shared.js";
+import { execUrl, seal } from "../_shared.js";
 
 function idFrom(url, param) {
   if (!url) return "";
@@ -21,7 +21,9 @@ export async function onRequestGet(context) {
   // so a new search can appear in the list within seconds, not minutes.
   if (url.searchParams.get("recent")) {
     try {
-      const up = await fetch(EXEC + "?recent=1", { redirect: "follow" });
+      const exec = execUrl(context.env);
+      if (!exec) throw new Error("backend not configured");
+      const up = await fetch(exec + "?recent=1", { redirect: "follow" });
       const data = await up.json();
       return new Response(JSON.stringify(data), { status: 200, headers: {
         "Content-Type": "application/json; charset=utf-8",
@@ -43,7 +45,9 @@ export async function onRequestGet(context) {
   } catch (e) {}
   try {
     if (url.searchParams.get("popular")) {
-      const up = await fetch(EXEC + "?popular=1", { redirect: "follow" });
+      const exec = execUrl(context.env);
+      if (!exec) throw new Error("backend not configured");
+      const up = await fetch(exec + "?popular=1", { redirect: "follow" });
       const data = await up.json();
       const res = new Response(JSON.stringify(data), { status: 200, headers });
       try { context.waitUntil(cache.put(cacheKey, res.clone())); } catch (e) {}
@@ -51,18 +55,20 @@ export async function onRequestGet(context) {
     }
     const q = url.searchParams.get("q") || "";
     const nc = url.searchParams.get("nocount") ? "&nocount=1" : "";
-    const up = await fetch(EXEC + "?q=" + encodeURIComponent(q) + nc, { redirect: "follow" });
+    const exec = execUrl(context.env);
+    if (!exec) throw new Error("backend not configured");
+    const up = await fetch(exec + "?q=" + encodeURIComponent(q) + nc, { redirect: "follow" });
     const data = await up.json();
     if (data && Array.isArray(data.results)) {
       for (const r of data.results) {
         const bookId = idFrom(r.read, "read") || idFrom(r.dl, "dl");
         const coverId = idFrom(r.cover, "img");
         if (bookId) {
-          const t = await seal(bookId);
+          const t = await seal(bookId, context.env);
           r.read = "/api/book?t=" + t + "&name=" + encodeURIComponent(r.name || "book.pdf");
           r.dl = "/api/book?t=" + t + "&dl=1&name=" + encodeURIComponent(r.name || "book.pdf");
         }
-        r.cover = coverId ? ("/api/cover?t=" + await seal(coverId)) : "";
+        r.cover = coverId ? ("/api/cover?t=" + await seal(coverId, context.env)) : "";
       }
     }
     const res = new Response(JSON.stringify(data), { status: 200, headers });
