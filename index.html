@@ -87,7 +87,7 @@
   .searchbox button:hover{opacity:.92;}
   /* Search UX: while a search is active the browse block (totals /
      categories / writers / popular) steps aside for the results, and a
-     small × inside the box clears the search and brings it back. */
+     small ✕ inside the box clears the search and brings it back. */
   .searchx-wrap{position:relative; flex:1; display:flex; min-width:0;}
   .searchx-wrap input{flex:1; width:100%; padding-right:46px;}
   .searchbox button.searchx-clear{
@@ -181,7 +181,7 @@
   .tool-btn:hover{border-color:var(--accent); color:var(--accent); background:var(--accent-soft);}
   .tool-btn.on{background:var(--accent); border-color:var(--accent); color:#fff;}
   .share-toast{
-    position:fixed; left:50%; bottom:104px; z-index:120; pointer-events:none;
+    position:fixed; left:50%; bottom:26px; z-index:80; pointer-events:none;
     transform:translateX(-50%) translateY(16px); opacity:0;
     background:var(--accent); color:#fff; padding:10px 20px; border-radius:999px;
     font-size:.92rem; box-shadow:0 8px 24px rgba(34,48,31,.3);
@@ -316,7 +316,7 @@
   @media (max-width:600px){ #revList{grid-template-columns:1fr;} }
   .rev-item{border:1px solid var(--border); border-radius:12px; padding:12px 14px;}
   .rev-item .rev-head{color:var(--ink); font-size:.95rem; margin-bottom:2px;}
-  .rev-stars-txt{color:#f5a623;}
+  .rev-item .rev-stars-txt{color:#f5a623;}
   .rev-item .rev-date{color:var(--muted); font-size:.8rem;}
   .rev-item p.rev-txt{color:var(--muted); font-size:.93rem; margin:0; white-space:pre-wrap; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;}
   .rev-item p.rev-txt.open{display:block;}
@@ -331,7 +331,7 @@
   #revPop .req-head{display:flex; align-items:flex-start; justify-content:space-between; gap:12px;}
   #revPop h3{color:var(--accent); font-size:1.15rem; margin:0;}
   #revPop .req-sub{color:var(--muted); font-size:.93rem; margin:4px 0 6px;}
-  #reqClose, #revClose{ background:var(--card); border:1px solid var(--border); color:var(--ink); font-size:1.5rem; font-weight:700; line-height:1; width:36px; height:36px; padding:0; border-radius:50%; cursor:pointer; flex:none; display:inline-flex; align-items:center; justify-content:center;}
+  #revClose{background:transparent; border:none; color:var(--muted); font-size:1.45rem; cursor:pointer; line-height:1; padding:2px 6px; flex-shrink:0;}
   #revForm label{display:block; margin:12px 0 5px; font-size:.93rem; color:var(--ink);}
   #revForm input, #revForm textarea{width:100%; padding:11px 13px; border:1.5px solid var(--border); border-radius:10px; background:var(--card); color:var(--ink); font:inherit; font-size:.98rem;}
   #revForm input:focus, #revForm textarea:focus{border-color:var(--accent); outline:none;}
@@ -340,8 +340,8 @@
   #rvStatus{margin-top:10px; font-size:.93rem; color:var(--accent); min-height:1.3em; text-align:center;}
   #contribForm{display:none; margin-top:6px; text-align:left;}
   #contribForm label{display:block; font-size:.9rem; color:var(--muted); margin:10px 0 4px;}
-  #contribForm input[type="text"], #contribForm input[type="email"]{width:100%; padding:9px 10px; border:1px solid var(--border); border-radius:9px; font:inherit; background:var(--card); color:var(--ink);}
-  #contribForm input[type="file"]{width:100%; font:inherit; font-size:.9rem; padding:9px 10px; border:1px solid var(--border); border-radius:9px; background:var(--card); color:var(--ink); box-sizing:border-box; cursor:pointer;} #contribForm input[type="file"]::file-selector-button{font:inherit; font-weight:600; color:#fff; background:var(--accent); border:0; border-radius:8px; padding:7px 12px; margin-right:10px; cursor:pointer;}
+  #contribForm input[type="text"]{width:100%; padding:9px 10px; border:1px solid var(--border); border-radius:9px; font:inherit; background:var(--card); color:var(--ink);}
+  #contribForm input[type="file"]{width:100%; font:inherit; font-size:.9rem;}
   #cfSubmit{margin-top:14px;}
   #cfStatus{margin-top:10px; font-size:.92rem; color:var(--ink);}
   #contactCard{max-width:720px; margin:26px auto 0; text-align:left;}
@@ -367,7 +367,7 @@
   #reqCard .req-head{display:flex; align-items:flex-start; justify-content:space-between; gap:12px;}
   #reqCard h3{color:var(--accent); font-size:1.15rem; margin:0;}
   #reqCard .req-sub{color:var(--muted); font-size:.93rem; margin:4px 0 6px;}
-  #reqClose, #revClose{ background:var(--card); border:1px solid var(--border); color:var(--ink); font-size:1.5rem; font-weight:700; line-height:1; width:36px; height:36px; padding:0; border-radius:50%; cursor:pointer; flex:none; display:inline-flex; align-items:center; justify-content:center;}
+  #reqClose{background:transparent; border:none; color:var(--muted); font-size:1.45rem; cursor:pointer; line-height:1; padding:2px 6px; flex-shrink:0;}
   #reqForm label{display:block; margin:12px 0 5px; font-size:.93rem; color:var(--ink);}
   #reqForm input, #reqForm textarea{
     width:100%; padding:11px 13px; border:1.5px solid var(--border); border-radius:10px;
@@ -877,7 +877,7 @@ html{scrollbar-color:#3f5a3c #121c12}
                data-bn-ph="বই বা লেখকের নাম লিখুন… (বাংলা বা English)"
                data-en-ph="Type a book or author name… (Bengali or English)"
                placeholder="বই বা লেখকের নাম লিখুন… (বাংলা বা English)">
-        <button type="button" id="searchxClear" class="searchx-clear" aria-label="Clear search" title="Clear search" hidden>×</button>
+        <button type="button" id="searchxClear" class="searchx-clear" aria-label="Clear search" title="Clear search" hidden>✕</button>
       </span>
       <button type="submit" data-bn="খুঁজুন" data-en="Search">খুঁজুন</button>
     </form>
@@ -920,7 +920,7 @@ html{scrollbar-color:#3f5a3c #121c12}
     </div>
 
     <div class="chips popular searchx-home" id="popularChips">
-      <span class="chips-label" data-bn="জনপ্রিয় খোঁজ" data-en="Popular searches">জনপ্রিয় খোঁজ</span>
+      <span class="chips-label" data-bn="সাম্প্রতিক খোঁজ" data-en="Recent searches">সাম্প্রতিক খোঁজ</span>
       <button class="chip" onclick="chipSearch('সাতকাহন')">সাতকাহন</button>
       <button class="chip" onclick="chipSearch('টিনটিন')">টিনটিন</button>
       <button class="chip" onclick="chipSearch('হুমায়ূন আহমেদ')">হুমায়ূন আহমেদ</button>
@@ -1034,7 +1034,7 @@ html{scrollbar-color:#3f5a3c #121c12}
         <h3 data-bn="⭐ Review দিন" data-en="⭐ Write a review">⭐ Review দিন</h3>
         <p class="req-sub" data-bn="Website-টা কেমন লাগল, star আর দু-এক কথায় জানান।" data-en="Tell us how you like the website, with stars and a few words.">Website-টা কেমন লাগল, star আর দু-এক কথায় জানান।</p>
       </div>
-      <button id="revClose" type="button" aria-label="Close">×</button>
+      <button id="revClose" type="button" aria-label="Close">✕</button>
     </div>
     <div id="revForm">
       <label data-bn="আপনার rating *" data-en="Your rating *">আপনার rating *</label>
@@ -1062,7 +1062,7 @@ html{scrollbar-color:#3f5a3c #121c12}
         <h3 data-bn="📩 বইয়ের অনুরোধ" data-en="📩 Request a book">📩 বইয়ের অনুরোধ</h3>
         <p class="req-sub" data-bn="যে বইটা খুঁজে পাচ্ছেন না, অনুরোধ রেখে যান — পেলে লাইব্রেরিতে যোগ করে দেব।" data-en="Can't find a book? Leave a request — we'll add it when we find it.">যে বইটা খুঁজে পাচ্ছেন না, অনুরোধ রেখে যান — পেলে লাইব্রেরিতে যোগ করে দেব।</p>
       </div>
-      <button id="reqClose" type="button" aria-label="Close">×</button>
+      <button id="reqClose" type="button" aria-label="Close">✕</button>
     </div>
     <div id="reqForm">
       <label data-bn="বইয়ের নাম *" data-en="Book title *">বইয়ের নাম *</label>
@@ -1093,7 +1093,7 @@ html{scrollbar-color:#3f5a3c #121c12}
     <button class="rbtn" onclick="zoomPages(-0.2)">−</button>
     <button class="rbtn" onclick="zoomPages(0.2)">+</button>
     <button id="readerPageCard" class="rbtn" type="button" hidden>🖼️ পেজ কার্ড</button>
-    <button id="readerNight" onclick="toggleNight()">🌙 রাতের মোড</button><button id="readerMarks" type="button" onclick="readerMarksHint()">✨ হাইলাইট / বুকমার্ক</button>
+    <button id="readerNight" onclick="toggleNight()">🌙 রাতের মোড</button>
     <button id="readerClose" onclick="closeReader()">বন্ধ করুন</button>
   </div>
   <div id="readerPosNotice">
@@ -1204,21 +1204,31 @@ html{scrollbar-color:#3f5a3c #121c12}
     if (document.querySelector("main").classList.contains("author-mode")) renderAuthorPage();
   }
 
-  function loadPopular(){
-    fetch("/api/search?popular=1").then(function(res){ return res.json(); })
+  function loadRecent(){
+    fetch("/api/search?recent=1").then(function(res){ return res.json(); })
       .then(function(data){
-        if (!data || !data.popular || data.popular.length < 3) return;
+        var terms = (data && data.recent) || (data && data.popular) || [];
+        if (!terms || terms.length < 3) {
+          // Backend not updated yet: fall back to the old popular list
+          // so the chips never go blank during rollout.
+          return fetch("/api/search?popular=1").then(function(res){ return res.json(); })
+            .then(function(pdata){ terms = (pdata && pdata.popular) || []; renderRecent(terms); });
+        }
+        renderRecent(terms);
+      }).catch(function(){});
+  }
+  function renderRecent(terms){
+        if (!terms || terms.length < 3) return;
         var box = document.getElementById("popularChips");
         var label = box.querySelector(".chips-label");
         box.innerHTML = "";
         if (label) box.appendChild(label);
-        data.popular.slice(0, 8).forEach(function(term){
+        terms.slice(0, 8).forEach(function(term){
           var b = document.createElement("button");
           b.className = "chip"; b.textContent = term;
           b.onclick = function(){ chipSearch(term); };
           box.appendChild(b);
         });
-      }).catch(function(){});
   }
 
   function t(bn, en){ return (curLang === "bn") ? bn : en; }
@@ -1372,9 +1382,9 @@ html{scrollbar-color:#3f5a3c #121c12}
     }
     epubActive = true;
     epubZoomPct = 100;
-    var url = readUrl; if (url.indexOf("name=") === -1) url += "&name=" + encodeURIComponent(name); var ctl = new AbortController(); var timer = setTimeout(function(){ try { ctl.abort(); } catch(e){} }, 120000); fetch(url, { signal: ctl.signal })
-      .then(function (res) { if (!res.ok) throw new Error("epub http " + res.status); return res.arrayBuffer(); })
-      .then(function (buf) { clearTimeout(timer); return JSZip.loadAsync(buf); })
+    fetch(readUrl + "&name=" + encodeURIComponent(name))
+      .then(function (res) { return res.arrayBuffer(); })
+      .then(function (buf) { return JSZip.loadAsync(buf); })
       .then(function (zip) {
         return zip.file("META-INF/container.xml").async("text").then(function (cx) {
           var m = cx.match(/full-path="([^"]+)"/);
@@ -1558,11 +1568,11 @@ html{scrollbar-color:#3f5a3c #121c12}
     while (doc.body.firstChild) sec.appendChild(doc.body.firstChild);
     box.appendChild(sec);
   }
-  function mobiFetchWithProgress(readUrl, name, msg){ var ctrl = new AbortController(); var to = setTimeout(function(){ ctrl.abort(); }, 120000); return fetch(readUrl.indexOf("name=") === -1 ? readUrl + "&name=" + encodeURIComponent(name) : readUrl, { signal: ctrl.signal }).then(function(res){ if (!res.ok) throw new Error("mobi http " + res.status); var total = Number(res.headers.get("content-length")) || 0; if (!res.body || !res.body.getReader) return res.arrayBuffer().then(function(b){ clearTimeout(to); return b; }); var reader = res.body.getReader(); var chunks = []; var got = 0; function pump(r){ if (r.done){ clearTimeout(to); var len = 0; chunks.forEach(function(c){ len += c.length; }); var out = new Uint8Array(len); var off = 0; chunks.forEach(function(c){ out.set(c, off); off += c.length; }); return out.buffer; } chunks.push(r.value); got += r.value.length; if (msg) msg.innerHTML = '<span class="dlspin"></span>' + t("ডাউনলোড হচ্ছে…", "Downloading…") + " " + (total ? Math.round(got / total * 100) + "%" : (got / 1048576).toFixed(1) + " MB"); return reader.read().then(pump); } return reader.read().then(pump); }).catch(function(e){ clearTimeout(to); throw e; }); } function loadMobi(name, readUrl, box, msg, blocked){
+  function loadMobi(name, readUrl, box, msg, blocked){
     epubActive = true;
     epubZoomPct = 100;
-    mobiFetchWithProgress(readUrl, name, msg)
-      .then(function(buf){ if (msg) msg.innerHTML = '<span class="dlspin"></span>' + t("বইটা পড়ার জন্য সাজানো হচ্ছে…", "Preparing the book…"); return new Promise(function(resolve){ setTimeout(function(){ resolve(buf); }, 60); }); })
+    fetch(readUrl + "&name=" + encodeURIComponent(name))
+      .then(function(res){ return res.arrayBuffer(); })
       .then(function(buf){
         var parsed = mobiParse(new Uint8Array(buf));
         // Split at page breaks so the book reads as sections, like EPUB
@@ -1842,7 +1852,7 @@ function renderStats(){
     }
   }
 
-  // --- Search UX: results take the browse block's place; the × inside
+  // --- Search UX: results take the browse block's place; the ✕ inside
   // the search box clears the search and restores everything. ---
   var searchxActive = false;
   var searchxQ = document.getElementById("q");
@@ -1964,7 +1974,7 @@ function renderStats(){
     }).then(function(r){ return r.json(); }).then(function(j){
       if (!j || !j.ok || !j.counts) return;
       if (!boiCounts) boiCounts = {};
-      boiCounts[token] = (j.counts && j.counts[token]) || ((j.counts && (typeof j.counts.reads === "number" || typeof j.counts.r === "number")) ? j.counts : boiCounts[token]);
+      boiCounts[token] = j.counts;
       document.querySelectorAll('[data-boi-counts-for="' + token + '"]').forEach(function(info){
         boiCountsPaintInto(info, token);
       });
@@ -1980,7 +1990,7 @@ function renderStats(){
   });
 
   applyLang();
-  loadPopular();
+  loadRecent();
 
   // --- All books view ---
   var allBooks = null, allShown = 0, allRenderedLang = null;
@@ -2533,7 +2543,7 @@ function renderStats(){
     if (cur){
       var rm = document.createElement("button");
       rm.type = "button"; rm.className = "tool-btn remove-btn";
-      rm.textContent = "× " + t("তাক থেকে সরান", "Remove from shelf");
+      rm.textContent = "✕ " + t("তাক থেকে সরান", "Remove from shelf");
       rm.addEventListener("click", function(){ shelfRemove(token); });
       wrap.appendChild(rm);
     }
@@ -2858,7 +2868,7 @@ function renderStats(){
   // Humayun Ahmed) is one author: the pairs below merge them, and the
   // Bengali spelling is shown. Nothing biographical is ever invented —
   // the intro line only counts the author's books and top categories.
-  var AUTHOR_PAIRS = [ ["অনরে দ্য বালজাক", "অনরে দ্য বালজ্যাক"], ["অনরে দ্য বালজাক", "অনরে দা বালজ্যাক"],
+  var AUTHOR_PAIRS = [
     ["হুমায়ূন আহমেদ", "Humayun Ahmed"],
     ["রবীন্দ্রনাথ ঠাকুর", "Rabindranath Tagore"],
     ["সুনীল গঙ্গোপাধ্যায়", "Sunil Gangopadhyay"],
@@ -3222,7 +3232,7 @@ function renderStats(){
       listEl.innerHTML = "";
       return;
     }
-    avgEl.innerHTML = '<span class="rev-stars-txt">' + revStarsTxt(Math.round(revData.avg)) + '</span> ' + revData.avg.toFixed(1) + " / 5 — " + t("মোট " + revData.count + "টা review", revData.count + " reviews in total");
+    avgEl.textContent = revStarsTxt(Math.round(revData.avg)) + " " + revData.avg.toFixed(1) + " / 5 — " + t("মোট " + revData.count + "টা review", revData.count + " reviews in total");
     var revs = revData.reviews.slice().sort(function(a, b){
       var da = a.date || "", db = b.date || "";
       return da < db ? 1 : (da > db ? -1 : 0);
@@ -5067,7 +5077,7 @@ function renderStats(){
     }
     return null;
   }
-  function readerMarksHint(){ marksPending = null; marksCheckSelection(); if (!marksPending){ var _t = document.getElementById("marksToast"); if (_t){ _t.textContent = t("লেখা সিলেক্ট করুন — তারপর হাইলাইট, বুকমার্ক বা কার্ড বেছে নিন।", "Select some text first — then choose Highlight, Bookmark or Card."); _t.classList.add("show"); if (marksToastTimer) clearTimeout(marksToastTimer); marksToastTimer = setTimeout(function(){ _t.classList.remove("show");}, 4500);}}}function marksCheckSelection(){
+  function marksCheckSelection(){
     var st = baAcctState();
     if (!marksReaderOpen() || !st.session || st.session.scanned){ marksHideBar(); return; }
     var info = marksSelectionInfo();
@@ -5678,7 +5688,7 @@ function renderStats(){
     <div class="catbrowse-spine"></div>
     <div class="catbrowse-head">
       <div class="catbrowse-crumbs" id="cbCrumbs"></div>
-      <button class="catbrowse-close" id="cbClose" type="button" aria-label="Close">×</button>
+      <button class="catbrowse-close" id="cbClose" type="button" aria-label="Close">✕</button>
     </div>
     <div class="catbrowse-body" id="cbBody"></div>
   </div>
