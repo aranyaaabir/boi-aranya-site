@@ -3867,7 +3867,7 @@ function renderStats(){
       setKnobLabel();
       track("pull_cord", {});
     }
-    var dragging = false, dragPos = null, pulled = false, downAt = null, moved = 0, suppressClick = false;
+    var dragging = false, dragPos = null, pulled = false, pullFired = false, downAt = null, moved = 0, suppressClick = false;
     function localPos(e) {
       var r = wrap.getBoundingClientRect();
       return { x: Math.max(14, Math.min(W - 14, e.clientX - r.left)), y: Math.max(18, Math.min(H - 8, e.clientY - r.top)) };
@@ -3886,7 +3886,7 @@ function renderStats(){
     function endDrag() {
       if (!dragging) return;
       dragging = false; dragPos = null;
-      if (moved < 6 && !pulled) { suppressClick = true; toggleNight(); }
+      if (pullFired) { suppressClick = true; pullFired = false; } else if (moved < 6) { suppressClick = true; toggleNight(); } else { suppressClick = true; }
     }
     knob.addEventListener("pointerup", endDrag);
     knob.addEventListener("pointercancel", endDrag);
@@ -3920,7 +3920,7 @@ function renderStats(){
         if (dragging && dragPos) { pts[N - 1].x = dragPos.x; pts[N - 1].y = dragPos.y; }
       }
       var restY = (N - 1) * SEG, endY = pts[N - 1].y;
-      if (!pulled && endY > restY + 24) { pulled = true; toggleNight(); }
+      if (!pulled && endY > restY + 24) { pulled = true; pullFired = true; toggleNight(); }
       if (pulled && endY < restY + 8) pulled = false;
     }
     function draw() {
@@ -6819,7 +6819,7 @@ function cbCrumbs(){
     return '<button type="button" class="catbrowse-crumb'+(cur?" cur":"")+'" data-cb-level="'+level+'">'+cbEsc(label)+"</button>";
   }
   h+=crumb(t("ভাষা","Language"),0,!CB.lang);
-  if(CB.lang){ h+=sep+crumb(CB.lang==="Bangla"?"বাংলা":"English",1,!CB.cat); }
+  if(CB.lang){ h+=sep+crumb(CB.lang==="Bangla"?"বাংলা":CB.lang==="English"?"English":t("সব ভাষা","All languages"),1,!CB.cat); }
   if(CB.cat){ h+=sep+crumb(CB.cat,2,!CB.sub&&CB.view!=="books"); }
   if(CB.sub){ h+=sep+crumb(CB.sub,3,true); }
   else if(CB.cat&&CB.view==="books"){ h+=sep+crumb(t("সব","All"),3,true); }
@@ -6857,11 +6857,11 @@ function cbShowLangs(){
 function cbShowCats(){
   CB.view="cats"; cbCrumbs(); cbFlip();
   var counts={};
-  CB.books.forEach(function(p){ if(p.lang===CB.lang) counts[p.cat]=(counts[p.cat]||0)+1; });
-  bodyEl.innerHTML=cbHead(CB.lang==="Bangla"?"বাংলা":"English",
+  CB.books.forEach(function(p){ if(CB.lang==="all"||p.lang===CB.lang) counts[p.cat]=(counts[p.cat]||0)+1; });
+  bodyEl.innerHTML=cbHead(CB.lang==="all"?t("সব ভাষা","All languages"):CB.lang==="Bangla"?"বাংলা":"English",
     t("একটি ক্যাটাগরি বেছে নিন","Choose a category"));
   var g=document.createElement("div"); g.className="catbrowse-grid"; var i=0;
-  CB_CATS[CB.lang].forEach(function(cat){
+  var cats=CB.lang==="all"?CB_CATS.Bangla.concat(CB_CATS.English).filter(function(c,i,a){return a.indexOf(c)===i;}):CB_CATS[CB.lang]; cats.forEach(function(cat){
     if(!counts[cat]) return;
     (function(cat){ g.appendChild(cbCard(cat,counts[cat],i++,function(){ CB.cat=cat; CB.sub=null; cbShowSubs(); })); })(cat);
   });
@@ -6869,7 +6869,7 @@ function cbShowCats(){
 }
 function cbSubCounts(){
   var counts={};
-  CB.books.forEach(function(p){ if(p.lang===CB.lang&&p.cat===CB.cat) counts[p.sub]=(counts[p.sub]||0)+1; });
+  CB.books.forEach(function(p){ if((CB.lang==="all"||p.lang===CB.lang)&&p.cat===CB.cat) counts[p.sub]=(counts[p.sub]||0)+1; });
   return counts;
 }
 function cbShowSubs(){
@@ -6880,7 +6880,7 @@ function cbShowSubs(){
   var g=document.createElement("div"); g.className="catbrowse-grid"; var i=0;
   g.appendChild(cbCard(t("সব","All"),total,i++,function(){ CB.sub=null; CB.writer=""; CB.fmt="all"; cbShowBooks(); }));
   var order=(CB_SUBORDER[CB.cat]||[]).slice();
-  if(counts[gen]) order.push(gen);
+  if(CB.lang==="all"){ if(counts["সাধারণ"]) order.push("সাধারণ"); if(counts["General"]) order.push("General"); }   else if(counts[gen]) order.push(gen);
   order.forEach(function(sub){
     if(!counts[sub]) return;
     (function(sub){ g.appendChild(cbCard(sub,counts[sub],i++,function(){ CB.sub=sub; CB.writer=""; CB.fmt="all"; cbShowBooks(); })); })(sub);
@@ -6889,7 +6889,7 @@ function cbShowSubs(){
 }
 function cbPool(){
   return CB.books.filter(function(p){
-    return p.lang===CB.lang&&p.cat===CB.cat&&(!CB.sub||p.sub===CB.sub);
+    return (CB.lang==="all"||p.lang===CB.lang)&&p.cat===CB.cat&&(!CB.sub||p.sub===CB.sub);
   });
 }
 function cbFmt(name){
@@ -6974,10 +6974,10 @@ function cbOpen(){
   overlay.classList.add("open"); overlay.setAttribute("aria-hidden","false");
   cbEnsure(function(){ CB.lang=null;CB.cat=null;CB.sub=null;CB.writer="";CB.fmt="all"; cbShowLangs(); });
 }
-/* Homepage বিষয় chip: jump straight to শিক্ষা ও ক্যারিয়ার (IELTS / BCS / চাকরি books) in the current language. */
+/* Homepage বিষয় chip: jump straight to শিক্ষা ও ক্যারিয়ার (IELTS / BCS / চাকরি books) in all languages. */
 window.boiOpenEduCat=function(){
   overlay.classList.add("open"); overlay.setAttribute("aria-hidden","false");
-  cbEnsure(function(){ CB.lang=(typeof curLang!=="undefined"&&curLang==="en")?"English":"Bangla"; CB.cat="শিক্ষা ও ক্যারিয়ার"; CB.sub=null; CB.writer=""; CB.fmt="all"; cbShowSubs(); });
+  cbEnsure(function(){ CB.lang="all"; CB.cat="শিক্ষা ও ক্যারিয়ার"; CB.sub=null; CB.writer=""; CB.fmt="all"; cbShowSubs(); });
 };
 function cbClose(){ overlay.classList.remove("open"); overlay.setAttribute("aria-hidden","true"); }
 tab.addEventListener("click",function(){ overlay.classList.contains("open")?cbClose():cbOpen(); });
