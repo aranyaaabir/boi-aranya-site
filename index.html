@@ -1372,9 +1372,9 @@ html{scrollbar-color:#3f5a3c #121c12}
     }
     epubActive = true;
     epubZoomPct = 100;
-    fetch(readUrl + "&name=" + encodeURIComponent(name))
-      .then(function (res) { return res.arrayBuffer(); })
-      .then(function (buf) { return JSZip.loadAsync(buf); })
+    var url = readUrl; if (url.indexOf("name=") === -1) url += "&name=" + encodeURIComponent(name); var ctl = new AbortController(); var timer = setTimeout(function(){ try { ctl.abort(); } catch(e){} }, 120000); fetch(url, { signal: ctl.signal })
+      .then(function (res) { if (!res.ok) throw new Error("epub http " + res.status); return res.arrayBuffer(); })
+      .then(function (buf) { clearTimeout(timer); return JSZip.loadAsync(buf); })
       .then(function (zip) {
         return zip.file("META-INF/container.xml").async("text").then(function (cx) {
           var m = cx.match(/full-path="([^"]+)"/);
@@ -1558,7 +1558,7 @@ html{scrollbar-color:#3f5a3c #121c12}
     while (doc.body.firstChild) sec.appendChild(doc.body.firstChild);
     box.appendChild(sec);
   }
-  function mobiFetchWithProgress(readUrl, name, msg){ var ctrl = new AbortController(); var to = setTimeout(function(){ ctrl.abort(); }, 120000); return fetch(readUrl + "&name=" + encodeURIComponent(name), { signal: ctrl.signal }).then(function(res){ if (!res.ok) throw new Error("mobi http " + res.status); var total = Number(res.headers.get("content-length")) || 0; if (!res.body || !res.body.getReader) return res.arrayBuffer().then(function(b){ clearTimeout(to); return b; }); var reader = res.body.getReader(); var chunks = []; var got = 0; function pump(r){ if (r.done){ clearTimeout(to); var len = 0; chunks.forEach(function(c){ len += c.length; }); var out = new Uint8Array(len); var off = 0; chunks.forEach(function(c){ out.set(c, off); off += c.length; }); return out.buffer; } chunks.push(r.value); got += r.value.length; if (msg) msg.innerHTML = '<span class="dlspin"></span>' + t("ডাউনলোড হচ্ছে…", "Downloading…") + " " + (total ? Math.round(got / total * 100) + "%" : (got / 1048576).toFixed(1) + " MB"); return reader.read().then(pump); } return reader.read().then(pump); }).catch(function(e){ clearTimeout(to); throw e; }); } function loadMobi(name, readUrl, box, msg, blocked){
+  function mobiFetchWithProgress(readUrl, name, msg){ var ctrl = new AbortController(); var to = setTimeout(function(){ ctrl.abort(); }, 120000); return fetch(readUrl.indexOf("name=") === -1 ? readUrl + "&name=" + encodeURIComponent(name) : readUrl, { signal: ctrl.signal }).then(function(res){ if (!res.ok) throw new Error("mobi http " + res.status); var total = Number(res.headers.get("content-length")) || 0; if (!res.body || !res.body.getReader) return res.arrayBuffer().then(function(b){ clearTimeout(to); return b; }); var reader = res.body.getReader(); var chunks = []; var got = 0; function pump(r){ if (r.done){ clearTimeout(to); var len = 0; chunks.forEach(function(c){ len += c.length; }); var out = new Uint8Array(len); var off = 0; chunks.forEach(function(c){ out.set(c, off); off += c.length; }); return out.buffer; } chunks.push(r.value); got += r.value.length; if (msg) msg.innerHTML = '<span class="dlspin"></span>' + t("ডাউনলোড হচ্ছে…", "Downloading…") + " " + (total ? Math.round(got / total * 100) + "%" : (got / 1048576).toFixed(1) + " MB"); return reader.read().then(pump); } return reader.read().then(pump); }).catch(function(e){ clearTimeout(to); throw e; }); } function loadMobi(name, readUrl, box, msg, blocked){
     epubActive = true;
     epubZoomPct = 100;
     mobiFetchWithProgress(readUrl, name, msg)
