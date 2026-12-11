@@ -630,7 +630,7 @@
   :root[data-night="1"] #allMore{background:var(--card);}
   /* The pull cord (FeralUI-inspired, hand-built): a light-switch cord
      hanging from the top of the page; pull it to switch day/night. */
-  #cordWrap{position:fixed; top:0; right:max(36px, calc((100vw - 980px)/2 + 36px)); width:200px; height:300px; z-index:45; pointer-events:none;}
+  #cordWrap{position:fixed; top:0; right:max(36px, calc((100vw - 980px)/2 + 36px)); width:280px; height:180px; z-index:45; pointer-events:none;}
   #cordCanvas{position:absolute; inset:0;}
   #cordKnob{
     position:absolute; left:0; top:0; width:28px; height:28px; border-radius:50%;
@@ -641,7 +641,7 @@
   #cordKnob:active{cursor:grabbing;}
   #cordKnob:focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
   :root[data-night="1"] #cordKnob{background:radial-gradient(circle at 35% 30%, #ffe9a8, #e8b64c 70%, #b57f22); border-color:rgba(0,0,0,.4);}
-  @media (max-width:560px){ #cordWrap{height:240px;} }
+  @media (max-width:560px){ #cordWrap{height:150px;} }
 
 
   .req-note{font-size:13px; color:var(--muted); margin:2px 0 8px;}
@@ -740,9 +740,9 @@
 /* Batch 1: solid centred modals with backdrop; lamp clear of language toggle; install bar clear of chat button */
 #revModal,#reqModal,#cardModal{position:fixed;inset:0;z-index:90;align-items:center;justify-content:center;background:rgba(6,16,9,.68);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
 #revModal .revPop,#reqModal .reqCard,#cardModal .card-box{background-color:var(--card);opacity:1;max-height:92vh;overflow:auto}
-#cordWrap{right:max(204px,calc((100vw - 980px)/2 + 204px))}
+#cordWrap{right:max(100px,calc((100vw - 980px)/2 + 100px))}
 #installBar{right:92px}
-@media (max-width:640px){#cordWrap{right:150px}}
+@media (max-width:640px){#cordWrap{right:46px}}
 /* Batch 2: inherited Bangla font, solid reader, balanced totals, consistent cards, dark scrollbar */
 button,input,textarea,select{font-family:inherit}
 ::placeholder{font-family:inherit}
@@ -784,7 +784,7 @@ html{scrollbar-color:#3f5a3c #121c12}
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
-<div id="cordWrap" aria-hidden="false"><canvas id="cordCanvas" width="200" height="300"></canvas><button id="cordKnob" type="button" aria-pressed="false" title="টান দিন — রাত/দিন বদলান"></button></div>
+<div id="cordWrap" aria-hidden="false"><canvas id="cordCanvas" width="280" height="180"></canvas><button id="cordKnob" type="button" aria-pressed="false" title="টান দিন — রাত/দিন বদলান"></button></div>
 <header>
   <a class="brand" href="./"><span data-bn="বই অরণ্য" data-en="Boi Aranya">বই অরণ্য</span><small data-bn="বইয়ের এক সবুজ বন" data-en="BOI ARANYA — A FOREST OF BOOKS">বইয়ের এক সবুজ বন</small></a>
   <button class="lang-toggle" id="langToggle" onclick="toggleLang()">English</button>
@@ -3835,15 +3835,17 @@ function renderStats(){
     var canvas = document.getElementById("cordCanvas");
     var knob = document.getElementById("cordKnob");
     var ctx2 = canvas.getContext("2d");
-    var W = 200, H = (window.innerWidth <= 560) ? 240 : 300;
+    var W = 280, H = (window.innerWidth <= 560) ? 150 : 180;
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = W * dpr; canvas.height = H * dpr;
     canvas.style.width = W + "px"; canvas.style.height = H + "px";
     ctx2.scale(dpr, dpr);
-    var N = 19, SEG = 9, GRAV = 0.55, DAMP = 0.94, ITER = 20;
-    // Anchor 36px from the right edge (not W/2): the wrap was widened
-    // leftwards only, so the cord keeps its old screen position.
-    var anchor = { x: W - 36, y: 0 };
+    var N = 13, SEG = 8, GRAV = 0.55, DAMP = 0.94, ITER = 20;
+    // Anchor centred (W/2): the knob now swings equally far left and
+    // right, and the rope itself caps the swing at its own length, so
+    // it can never grow too big. The wrap offsets were shifted to
+    // keep the cord hanging at its old screen position.
+    var anchor = { x: W / 2, y: 0 };
     var pts = [], prev = [];
     for (var i = 0; i < N; i++) {
       var y0 = i * SEG * 0.9; // starts 10% bunched: a little drop-in on load.
