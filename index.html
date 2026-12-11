@@ -1204,7 +1204,7 @@ html{scrollbar-color:#3f5a3c #121c12}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
-  var GUEST_MODE = true; /* TEMPORARY GUEST MODE: when true, the shelf, continue-reading and highlights views render from the browser's local store without sign-in, and the accounts endpoint is never called. Flip back to false to restore login gating. Sign-in code stays intact. */ if (GUEST_MODE){ (function(){ var tabs = document.getElementById("browseTabs"); if (!tabs || document.getElementById("tabShelf")) return; var h = document.querySelector("#shelfView h2"); var b = document.createElement("button"); b.className = "tab-btn"; b.id = "tabShelf"; b.type = "button"; b.onclick = function(){ showShelf(); }; var s = document.createElement("span"); var bn = h && h.getAttribute("data-bn"); var en = h && h.getAttribute("data-en"); if (bn) s.setAttribute("data-bn", bn); if (en) s.setAttribute("data-en", en); s.textContent = bn || en || "My shelf"; b.appendChild(s); tabs.appendChild(b); })(); } var curLang = localStorage.getItem("boiAranyaLang") || "bn";
+  var GUEST_MODE = false; /* TEMPORARY GUEST MODE: when true, the shelf, continue-reading and highlights views render from the browser's local store without sign-in, and the accounts endpoint is never called. Flip back to false to restore login gating. Sign-in code stays intact. */ if (GUEST_MODE){ (function(){ var tabs = document.getElementById("browseTabs"); if (!tabs || document.getElementById("tabShelf")) return; var h = document.querySelector("#shelfView h2"); var b = document.createElement("button"); b.className = "tab-btn"; b.id = "tabShelf"; b.type = "button"; b.onclick = function(){ showShelf(); }; var s = document.createElement("span"); var bn = h && h.getAttribute("data-bn"); var en = h && h.getAttribute("data-en"); if (bn) s.setAttribute("data-bn", bn); if (en) s.setAttribute("data-en", en); s.textContent = bn || en || "My shelf"; b.appendChild(s); tabs.appendChild(b); })(); } var curLang = localStorage.getItem("boiAranyaLang") || "bn";
 
   function applyLang(){
     document.querySelectorAll("[data-bn]").forEach(function(el){
@@ -3948,7 +3948,7 @@ function renderStats(){
   // local stores the site already used. The login system is NOT deleted:
   // the Sign in button, the account menu and server sync all stay, and
   // setting this back to false restores login-only shelf access.
-  var BOI_GUEST_MODE = true;
+  var BOI_GUEST_MODE = false;
   var BOI_ACCOUNTS_ENDPOINT = "https://script.google.com/macros/s/AKfycbwf7pVMZtH28fJVnLMTJXgKTp1t0uYx9Hdq0h7Ye0EUL8WxrR-20L_ulW9UzFf7xST6MQ/exec";
   var BOI_OAUTH_CLIENT_ID = "164645126107-fllh192c4hq08usridlhro7n1dqnirhn.apps.googleusercontent.com";
   var BA_POS_KEY = "boiAranyaPositions";
