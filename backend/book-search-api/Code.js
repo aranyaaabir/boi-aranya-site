@@ -22,7 +22,7 @@ function romanize(s) {
 
                              function doGet(e) {
                               const p = (e && e.parameter) || {};
-    if (p.stats) return handleStats();
+    if (p.stats) return handleStats(); if (p.counts) return jsonOut({ ok: true, counts: readCounts_() });
     if (p.reviews) return jsonOut(listReviews_());
   if (p.all) return handleAll();
   if (p.page === 'upload') { return HtmlService.createHtmlOutputFromFile('Upload').setTitle('বই contribute করুন — বই অরণ্য'); }
@@ -163,7 +163,7 @@ function handleStats() {
   wlist.sort(function (a, b) { return b.count - a.count; });
   return jsonOut({ total: total, pdf: pdf, epub: epub, mobi: mobi, other: other, writers: wlist.length, categories: cats, writersList: wlist });
 }
-function jsonOut(obj) {
+function getOrCreateSheet_(name, headers) { var props = PropertiesService.getScriptProperties(); var ssId = props.getProperty("BOOK_REGISTRY_ID"); if (!ssId) return null; var ss = SpreadsheetApp.openById(ssId); var sheet = ss.getSheetByName(name); if (!sheet) { sheet = ss.insertSheet(name); sheet.appendRow(headers); } return sheet; } function countsSheet_() { return getOrCreateSheet_("BookCounts", ["token", "reads", "downloads", "shares", "updated"]); } function readCounts_() { var sheet = countsSheet_(); var counts = {}; if (!sheet) return counts; var rows = sheet.getDataRange().getValues(); for (var i = 1; i < rows.length; i++) { var token = String(rows[i][0] || "").trim(); if (!token) continue; counts[token] = { reads: parseInt(rows[i][1], 10) || 0, downloads: parseInt(rows[i][2], 10) || 0, shares: parseInt(rows[i][3], 10) || 0 }; } return counts; } function logCount_(body) { var token = String((body && body.token) || "").trim(); if (!token) return { ok: false, error: "token required" }; var kind = String((body && body.kind) || "").trim().toLowerCase(); if (kind !== "read" && kind !== "download" && kind !== "share") return { ok: false, error: "invalid kind" }; var sheet = countsSheet_(); if (!sheet) return { ok: false, error: "registry missing" }; var col = kind === "read" ? 2 : (kind === "download" ? 3 : 4); var rows = sheet.getDataRange().getValues(); for (var i = 1; i < rows.length; i++) { if (String(rows[i][0] || "").trim() === token) { var current = parseInt(rows[i][col - 1], 10) || 0; sheet.getRange(i + 1, col).setValue(current + 1); sheet.getRange(i + 1, 5).setValue(new Date()); return { ok: true, counts: readCounts_() }; } } var values = [token, 0, 0, 0, new Date()]; values[col - 1] = 1; sheet.appendRow(values); return { ok: true, counts: readCounts_() }; } function jsonOut(obj) {
                                                                                                                                                                                                                                                                                                                                                                   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
                                                                                                                                                                                                                                                                                                                                                                   }
 
@@ -172,7 +172,7 @@ function handleRequest(body) { var title = String(body.title || "").trim(); if (
                                                                                                                                                                                                                                                                                                                                                                         var body = JSON.parse(e.postData.contents);
                                                                                                                                                                                                                                                                                                                                                                             if (body.action === "contact") return handleContact(body);
     if (body.action === "request") return handleRequest(body);
-    if (body.action === "review") return jsonOut(handleReview(body)); if (body.action !== "contribute") return jsonOut({ ok: false, error: "unknown action" });
+    if (body.action === "review") return jsonOut(handleReview(body)); if (body.action === "count") return jsonOut(logCount_(body)); if (body.action !== "contribute") return jsonOut({ ok: false, error: "unknown action" });
                                                                                                                                                                                                                                                                  
                                                                                                                                                                                                                                                                                                                                                                                 var folderId = getUploadsFolder_().getId();
                                                                                                                                                                                                                                                                                                                                                                                     if (!folderId) return jsonOut({ ok: false, error: "no folder" });
@@ -186,14 +186,24 @@ function handleRequest(body) { var title = String(body.title || "").trim(); if (
                                                                                                                                                                                                                                                                                                                                                                                                                     var who = String(body.contributor || "").trim() || "unknown";
                                                                                                                                                                                                                                                                                                                                                                                                                         var name = title + " - " + author + " (contributed by " + who + ")." + ext;
                                                                                                                                                                                                                                                                                                                                                                                                                             var blob = Utilities.newBlob(bytes, "application/octet-stream", name);
-                                                                                                                                                                                                                                                                                                                                                                                                                                DriveApp.getFolderById(folderId).createFile(blob);
+                                                                                                                                                                                                                                                                                                                                                                                                                                DriveApp.getFolderById(folderId).createFile(blob); var contribEmail = String(body.contributorEmail || "").trim(); if (contribEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contribEmail)) sendContributorThanks_(contribEmail, title, author, who);
                                                                                                                                                                                                                                                                                                                                                                                                                                     return jsonOut({ ok: true });
                                                                                                                                                                                                                                                                                                                                                                                                                                       } catch (err) {
                                                                                                                                                                                                                                                                                                                                                                                                                                           return jsonOut({ ok: false, error: String(err) });
 }
 }
 
-function handleContact(req) {
+function sendContributorThanks_(email, title, author, who) { try { MailApp.sendEmail({ to: email, subject: "ধন্যবাদ, বই অরণ্যে বই পাঠানোর জন্য", body: "আসসালামু আলাইকুম" + (who && who !== "unknown" ? " " + who : "") + ",
+
+বই অরণ্যে বই পাঠানোর জন্য আপনাকে অনেক ধন্যবাদ।
+
+বই: " + title + "
+লেখক: " + author + "
+
+আপনার পাঠানো বইটি আমরা যাচাই করে বই অরণ্যের সংগ্রহে যোগ করার চেষ্টা করছি।
+
+— বই অরণ্য
+https://boi-aranya.pages.dev/" }); } catch (e) {} } function handleContact(req) {
   var name = String(req.name || "").trim();
   var email = String(req.email || "").trim();
   var subject = String(req.subject || "").trim();
