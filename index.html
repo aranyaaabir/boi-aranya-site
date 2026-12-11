@@ -919,6 +919,7 @@ html{scrollbar-color:#3f5a3c #121c12}
       <button class="chip" onclick="chipSearch('Islamic')"><span data-bn="ইসলামিক" data-en="Islamic">Islamic</span><span class="cnt" data-cnt="Islamic"></span></button>
       <button class="chip" onclick="chipSearch('শিশু ও কিশোর')">শিশু ও কিশোর<span class="cnt" data-cnt="শিশু ও কিশোর"></span></button>
       <button class="chip" onclick="chipSearch('জীবনী')">জীবনী<span class="cnt" data-cnt="জীবনী"></span></button>
+      <button class="chip" onclick="boiOpenEduCat()">শিক্ষা ও ক্যারিয়ার<span class="cnt" data-cnt="শিক্ষা ও ক্যারিয়ার"></span></button>
     </div>
 
     <div class="chips browse-panel searchx-home" id="panelWriter">
@@ -1695,7 +1696,8 @@ html{scrollbar-color:#3f5a3c #121c12}
     "ইতিহাস": ["ইতিহাস", "History"],
     "Islamic": ["Islamic"],
     "শিশু ও কিশোর": ["শিশু ও কিশোর", "Children & Young Adult", "Children"],
-    "জীবনী": ["জীবনী", "Biography"]
+    "জীবনী": ["জীবনী", "Biography"],
+    "শিক্ষা ও ক্যারিয়ার": ["চাকরি", "BCS", "IELTS"]
   };
   function fmtNum(n){
     var lang = "bn";
@@ -6970,6 +6972,11 @@ function cbOpen(){
   overlay.classList.add("open"); overlay.setAttribute("aria-hidden","false");
   cbEnsure(function(){ CB.lang=null;CB.cat=null;CB.sub=null;CB.writer="";CB.fmt="all"; cbShowLangs(); });
 }
+/* Homepage বিষয় chip: jump straight to শিক্ষা ও ক্যারিয়ার (IELTS / BCS / চাকরি books) in the current language. */
+window.boiOpenEduCat=function(){
+  overlay.classList.add("open"); overlay.setAttribute("aria-hidden","false");
+  cbEnsure(function(){ CB.lang=(typeof curLang!=="undefined"&&curLang==="en")?"English":"Bangla"; CB.cat="শিক্ষা ও ক্যারিয়ার"; CB.sub=null; CB.writer=""; CB.fmt="all"; cbShowSubs(); });
+};
 function cbClose(){ overlay.classList.remove("open"); overlay.setAttribute("aria-hidden","true"); }
 tab.addEventListener("click",function(){ overlay.classList.contains("open")?cbClose():cbOpen(); });
 document.getElementById("cbClose").addEventListener("click",cbClose);
