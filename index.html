@@ -1093,7 +1093,7 @@ html{scrollbar-color:#3f5a3c #121c12}
     <button class="rbtn" onclick="zoomPages(-0.2)">−</button>
     <button class="rbtn" onclick="zoomPages(0.2)">+</button>
     <button id="readerPageCard" class="rbtn" type="button" hidden>🖼️ পেজ কার্ড</button>
-    <button id="readerNight" onclick="toggleNight()">🌙 রাতের মোড</button>
+    <button id="readerNight" onclick="toggleNight()">🌙 রাতের মোড</button><button id="readerMarks" type="button" onclick="readerMarksHint()">✨ হাইলাইট / বুকমার্ক</button>
     <button id="readerClose" onclick="closeReader()">বন্ধ করুন</button>
   </div>
   <div id="readerPosNotice">
@@ -2858,7 +2858,7 @@ function renderStats(){
   // Humayun Ahmed) is one author: the pairs below merge them, and the
   // Bengali spelling is shown. Nothing biographical is ever invented —
   // the intro line only counts the author's books and top categories.
-  var AUTHOR_PAIRS = [
+  var AUTHOR_PAIRS = [ ["অনরে দ্য বালজাক", "অনরে দ্য বালজ্যাক"], ["অনরে দ্য বালজাক", "অনরে দা বালজ্যাক"],
     ["হুমায়ূন আহমেদ", "Humayun Ahmed"],
     ["রবীন্দ্রনাথ ঠাকুর", "Rabindranath Tagore"],
     ["সুনীল গঙ্গোপাধ্যায়", "Sunil Gangopadhyay"],
@@ -5067,7 +5067,7 @@ function renderStats(){
     }
     return null;
   }
-  function marksCheckSelection(){
+  function readerMarksHint(){ marksPending = null; marksCheckSelection(); if (!marksPending){ var _t = document.getElementById("marksToast"); if (_t){ _t.textContent = t("লেখা সিলেক্ট করুন — তারপর হাইলাইট, বুকমার্ক বা কার্ড বেছে নিন।", "Select some text first — then choose Highlight, Bookmark or Card."); _t.classList.add("show"); if (marksToastTimer) clearTimeout(marksToastTimer); marksToastTimer = setTimeout(function(){ _t.classList.remove("show");}, 4500);}}}function marksCheckSelection(){
     var st = baAcctState();
     if (!marksReaderOpen() || !st.session || st.session.scanned){ marksHideBar(); return; }
     var info = marksSelectionInfo();
