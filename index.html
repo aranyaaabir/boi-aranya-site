@@ -643,6 +643,14 @@
   :root[data-night="1"] #cordKnob{background:radial-gradient(circle at 35% 30%, #ffe9a8, #e8b64c 70%, #b57f22); border-color:rgba(0,0,0,.4);}
   @media (max-width:560px){ #cordWrap{height:240px;} }
 
+
+  .req-note{font-size:13px; color:var(--muted); margin:2px 0 8px;}
+  #emailOnlyModal{position:fixed; inset:0; z-index:90; display:none; align-items:center; justify-content:center; background:rgba(24,19,8,.5); padding:16px;}
+  #emailOnlyModal.open{display:flex;}
+  #emailOnlyCard{background:var(--card); color:var(--ink); border:1px solid var(--border); border-radius:16px; max-width:420px; width:100%; padding:22px; box-shadow:0 24px 60px rgba(0,0,0,.35); text-align:center;}
+  #emailOnlyCard h3{margin:0 0 10px; font-size:19px;}
+  #emailOnlyCard p{margin:0 0 16px; line-height:1.7; color:var(--muted);}
+
 /* ---------- category browser (catbrowse) ---------- */
 .catbrowse-tab{position:fixed;left:0;top:30%;z-index:50;width:46px;height:146px;
   display:flex;align-items:flex-start;justify-content:center;padding:14px 0 12px;
@@ -1076,13 +1084,24 @@ html{scrollbar-color:#3f5a3c #121c12}
       <input id="rqAuthor" type="text">
       <label data-bn="আপনার নাম" data-en="Your name">আপনার নাম</label>
       <input id="rqName" type="text">
-      <label data-bn="যোগাযোগ (ইমেইল / ফোন)" data-en="Contact (email / phone)">যোগাযোগ (ইমেইল / ফোন)</label>
-      <input id="rqContact" type="text">
+      <label data-bn="আপনার ইমেইল *" data-en="Your email *">আপনার ইমেইল *</label>
+      <input id="rqEmail" type="email" autocomplete="email" placeholder="example@gmail.com">
+      <p class="req-note" data-bn="আমরা শুধু ইমেইলে উত্তর দিই।" data-en="We reply by email only.">আমরা শুধু ইমেইলে উত্তর দিই।</p>
+      <label data-bn="ফোন নম্বর (ঐচ্ছিক)" data-en="Phone number (optional)">ফোন নম্বর (ঐচ্ছিক)</label>
+      <input id="rqPhone" type="tel" autocomplete="tel">
       <label data-bn="মন্তব্য" data-en="Note">মন্তব্য</label>
       <textarea id="rqNote"></textarea>
       <button class="comm-btn" id="rqSubmit" type="button" data-bn="অনুরোধ পাঠান" data-en="Send request">অনুরোধ পাঠান</button>
       <p id="rqStatus"></p>
     </div>
+  </div>
+</div>
+
+<div id="emailOnlyModal" role="dialog" aria-modal="true">
+  <div id="emailOnlyCard">
+    <h3 data-bn="শুধু ইমেইলেই উত্তর দিই" data-en="We reply by email only">শুধু ইমেইলেই উত্তর দিই</h3>
+    <p data-bn="আমরা বইয়ের অনুরোধের উত্তর শুধু ইমেইলেই দিই, ফোনে বা মেসেজে নয়। তাই আপনার ইমেইল ঠিকানাটা ঠিক করে লিখুন, বইটা পেলেই আপনাকে ইমেইলে জানিয়ে দেব।" data-en="We answer book requests by email only, not by phone or message. So please write your email address correctly, and we will email you as soon as we find the book.">আমরা বইয়ের অনুরোধের উত্তর শুধু ইমেইলেই দিই, ফোনে বা মেসেজে নয়। তাই আপনার ইমেইল ঠিকানাটা ঠিক করে লিখুন, বইটা পেলেই আপনাকে ইমেইলে জানিয়ে দেব।</p>
+    <button class="comm-btn" id="emailOnlyOk" type="button" data-bn="ঠিক আছে, ইমেইল দিচ্ছি" data-en="OK, I will give my email">ঠিক আছে, ইমেইল দিচ্ছি</button>
   </div>
 </div>
 
@@ -3426,11 +3445,25 @@ function renderStats(){
   document.getElementById("reqClose").addEventListener("click", closeReq);
   reqModal.addEventListener("click", function(e){ if (e.target === reqModal) closeReq(); });
   document.addEventListener("keydown", function(e){ if (e.key === "Escape" && reqModal.classList.contains("open")) closeReq(); });
+  function showEmailOnlyPopup(){
+    var m = document.getElementById("emailOnlyModal");
+    if (m) m.classList.add("open");
+  }
+  document.getElementById("emailOnlyOk").addEventListener("click", function(){
+    document.getElementById("emailOnlyModal").classList.remove("open");
+    var f = document.getElementById("rqEmail"); if (f) f.focus();
+  });
+  document.getElementById("emailOnlyModal").addEventListener("click", function(e){ if (e.target === this) this.classList.remove("open"); });
+  function looksLikePhone(v){
+    var d = v.replace(/[^0-9]/g, "");
+    return d.length >= 7 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) === false;
+  }
   document.getElementById("rqSubmit").addEventListener("click", function(){
     var title = document.getElementById("rqTitle").value.trim();
     var author = document.getElementById("rqAuthor").value.trim();
     var name = document.getElementById("rqName").value.trim();
-    var contact = document.getElementById("rqContact").value.trim();
+    var contact = document.getElementById("rqEmail").value.trim();
+    var phone = document.getElementById("rqPhone").value.trim();
     var note = document.getElementById("rqNote").value.trim();
     var st = document.getElementById("rqStatus");
     var btn = document.getElementById("rqSubmit");
@@ -3438,6 +3471,24 @@ function renderStats(){
       st.textContent = t("বইয়ের নামটা অন্তত লিখুন।", "Please write at least the book's title.");
       return;
     }
+    if (phone){
+      showEmailOnlyPopup();
+      st.textContent = t("ফোন নম্বর দিলেও উত্তর শুধু ইমেইলেই যাবে — ইমেইলটা ঠিক করে দিন।", "Even if you give a phone number, the reply goes by email only — please give your email correctly.");
+    }
+    if (!contact){
+      st.textContent = t("ইমেইল ঠিকানাটা লিখুন — আমরা শুধু ইমেইলে উত্তর দিই।", "Please write your email address — we reply by email only.");
+      return;
+    }
+    if (looksLikePhone(contact)){
+      showEmailOnlyPopup();
+      st.textContent = t("এটা ফোন নম্বর মনে হচ্ছে। আমরা শুধু ইমেইলে উত্তর দিই — আপনার ইমেইল ঠিকানাটা দিন।", "That looks like a phone number. We reply by email only — please give your email address.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)){
+      st.textContent = t("ইমেইল ঠিকানাটা ঠিক করে লিখুন।", "Please enter a valid email address.");
+      return;
+    }
+    if (phone) note = (note ? note + "\n" : "") + "ফোন: " + phone;
     btn.disabled = true;
     st.textContent = t("পাঠানো হচ্ছে… একটু অপেক্ষা করুন।", "Sending… please wait.");
     fetch("/api/request", {
@@ -3451,6 +3502,8 @@ function renderStats(){
         st.textContent = t("ধন্যবাদ! আপনার অনুরোধ পৌঁছেছে — বইটা পেলেই লাইব্রেরিতে যোগ করে দেব।", "Thank you! Your request has arrived — we'll add the book as soon as we find it.");
         document.getElementById("rqTitle").value = "";
         document.getElementById("rqAuthor").value = "";
+        document.getElementById("rqEmail").value = "";
+        document.getElementById("rqPhone").value = "";
         document.getElementById("rqNote").value = "";
       } else {
         st.textContent = t("দুঃখিত, পাঠানো যায়নি। আবার চেষ্টা করুন।", "Sorry, it couldn't be sent. Please try again.");
