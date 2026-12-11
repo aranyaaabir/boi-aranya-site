@@ -1918,7 +1918,7 @@ function renderStats(){
   function boiCountsFor(token){
     if (!boiCounts || !token) return null;
     var c = boiCounts[token];
-    return c ? { r: c.r || 0, d: c.d || 0, s: c.s || 0 } : { r: 0, d: 0, s: 0 };
+    return c ? { r: c.reads ?? c.r ?? 0, d: c.downloads ?? c.d ?? 0, s: c.shares ?? c.s ?? 0 } : { r: 0, d: 0, s: 0 };
   }
   function boiCountsPaintInto(infoEl, token){
     if (!infoEl || !token) return;
