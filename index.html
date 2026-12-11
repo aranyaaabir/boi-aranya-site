@@ -1201,6 +1201,9 @@ html{scrollbar-color:#3f5a3c #121c12}
 <div id="adminUserList"></div>
 <p id="adminUserStatus" class="admin-status"></p>
 </div>
+    <h4 class="admin-sec" data-bn="প্রোফাইলের তালিকা" data-en="Profiles">প্রোফাইলের তালিকা</h4>
+    <div id="adminUserList"></div>
+    <p id="adminUsersNote" class="admin-stats-note"></p>
     <input id="adminSearch" type="search" autocomplete="off">
     <div id="adminResults"></div>
     <h4 class="admin-sec" data-bn="বন্ধ আছে" data-en="Currently blocked">বন্ধ আছে</h4>
@@ -2364,6 +2367,7 @@ dlRulesLoadLocal();
     adminRenderBlocked();
     adminLoadStats();
   adminBlockRulesRefresh();
+    adminLoadUsers();
     adminLoadCatalogue();
   adminPopulateBlockPickers();
   }
@@ -2384,6 +2388,32 @@ dlRulesLoadLocal();
       if (note) note.textContent = t("আজকের ইউজার আর গত ৭ দিনের হিসাব সাইন-ইন করা ইউজারের ভিজিট থেকে গোনা হয়; আজকের আগে ভিজিট গোনা হয়নি।", "Today and 7-day counts come from signed-in visits; visits before today were not logged.");
     }).catch(function(){
       if (note) note.textContent = t("পরিসংখ্যান এখন দেখা যাচ্ছে না।", "Stats are unavailable right now.");
+    });
+  }
+  function adminLoadUsers(){
+    var list = document.getElementById("adminUserList");
+    var note = document.getElementById("adminUsersNote");
+    if (list) list.innerHTML = "";
+    if (note) note.textContent = "";
+    baAcctApi({ action: "adminUsers" }).then(function(j){
+      if (!j || !j.ok || !j.users) throw new Error("users");
+      if (!list) return;
+      if (!j.users.length) { if (note) note.textContent = t("কোনো প্রোফাইল নেই।", "No profiles yet."); return; }
+      j.users.forEach(function(u){
+        var row = document.createElement("div");
+        row.className = "admin-row";
+        var nm = document.createElement("span");
+        nm.className = "a-name";
+        nm.textContent = u.email || "";
+        var st = document.createElement("span");
+        st.className = "a-state";
+        st.textContent = u.updatedAt || "";
+        row.appendChild(nm);
+        row.appendChild(st);
+        list.appendChild(row);
+      });
+    }).catch(function(){
+      if (note) note.textContent = t("প্রোফাইলের তালিকা দেখা যাচ্ছে না।", "The profile list is unavailable right now.");
     });
   }
   function adminLoadCatalogue(){
