@@ -1558,11 +1558,11 @@ html{scrollbar-color:#3f5a3c #121c12}
     while (doc.body.firstChild) sec.appendChild(doc.body.firstChild);
     box.appendChild(sec);
   }
-  function loadMobi(name, readUrl, box, msg, blocked){
+  function mobiFetchWithProgress(readUrl, name, msg){ var ctrl = new AbortController(); var to = setTimeout(function(){ ctrl.abort(); }, 120000); return fetch(readUrl + "&name=" + encodeURIComponent(name), { signal: ctrl.signal }).then(function(res){ if (!res.ok) throw new Error("mobi http " + res.status); var total = Number(res.headers.get("content-length")) || 0; if (!res.body || !res.body.getReader) return res.arrayBuffer().then(function(b){ clearTimeout(to); return b; }); var reader = res.body.getReader(); var chunks = []; var got = 0; function pump(r){ if (r.done){ clearTimeout(to); var len = 0; chunks.forEach(function(c){ len += c.length; }); var out = new Uint8Array(len); var off = 0; chunks.forEach(function(c){ out.set(c, off); off += c.length; }); return out.buffer; } chunks.push(r.value); got += r.value.length; if (msg) msg.innerHTML = '<span class="dlspin"></span>' + t("ডাউনলোড হচ্ছে…", "Downloading…") + " " + (total ? Math.round(got / total * 100) + "%" : (got / 1048576).toFixed(1) + " MB"); return reader.read().then(pump); } return reader.read().then(pump); }).catch(function(e){ clearTimeout(to); throw e; }); } function loadMobi(name, readUrl, box, msg, blocked){
     epubActive = true;
     epubZoomPct = 100;
-    fetch(readUrl + "&name=" + encodeURIComponent(name))
-      .then(function(res){ return res.arrayBuffer(); })
+    mobiFetchWithProgress(readUrl, name, msg)
+      .then(function(buf){ if (msg) msg.innerHTML = '<span class="dlspin"></span>' + t("বইটা পড়ার জন্য সাজানো হচ্ছে…", "Preparing the book…"); return new Promise(function(resolve){ setTimeout(function(){ resolve(buf); }, 60); }); })
       .then(function(buf){
         var parsed = mobiParse(new Uint8Array(buf));
         // Split at page breaks so the book reads as sections, like EPUB
@@ -1964,7 +1964,7 @@ function renderStats(){
     }).then(function(r){ return r.json(); }).then(function(j){
       if (!j || !j.ok || !j.counts) return;
       if (!boiCounts) boiCounts = {};
-      boiCounts[token] = j.counts;
+      boiCounts[token] = (j.counts && j.counts[token]) || ((j.counts && (typeof j.counts.reads === "number" || typeof j.counts.r === "number")) ? j.counts : boiCounts[token]);
       document.querySelectorAll('[data-boi-counts-for="' + token + '"]').forEach(function(info){
         boiCountsPaintInto(info, token);
       });
