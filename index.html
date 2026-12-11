@@ -615,12 +615,21 @@
   .admin-row .a-name small{display:block; color:var(--muted); font-size:.82rem;}
   .admin-row .a-state{font-size:.82rem; color:var(--muted); white-space:nowrap;}
   .admin-stats{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0 4px;}
-  .admin-stat{background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:10px 12px;}
+  .admin-stat{cursor:pointer;background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:10px 12px;}
   .admin-stat b{display:block; font-size:1.25rem;}
   .admin-stat span{font-size:.82rem; color:var(--muted);}
   .admin-stats-note{font-size:.82rem; color:var(--muted); margin:6px 0 0;}
   .admin-warn{font-size:.82rem; color:#b3541e;}
   .admin-status{font-size:.88rem; color:var(--muted); min-height:1.2em;}
+.admin-sub{font-weight:700; margin:12px 0 6px;}
+.admin-user-filters{display:flex; gap:6px; flex-wrap:wrap; margin:8px 0;}
+.admin-user-filters .catbrowse-fmt{padding:6px 12px; border:1px solid var(--border); border-radius:999px; background:var(--bg); color:var(--ink); font:inherit; font-size:.88rem; cursor:pointer;}
+.admin-user-filters .catbrowse-fmt.on{background:var(--accent); color:#fff; border-color:var(--accent);}
+#adminUserSearch{width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:10px; font-size:1rem; font-family:inherit; background:var(--bg); color:var(--ink); box-sizing:border-box; margin-bottom:8px;}
+#adminAuthorPick, #adminCategoryPick{width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:10px; font-size:1rem; font-family:inherit; background:var(--bg); color:var(--ink); box-sizing:border-box; margin-bottom:8px;}
+.admin-user-row{padding:8px 10px; border:1px solid var(--border); border-radius:10px; margin-bottom:6px; background:var(--bg);}
+.admin-user-row .a-name{display:block; font-weight:700; overflow-wrap:anywhere;}
+.admin-user-row .a-meta{display:block; font-size:.82rem; color:var(--muted); overflow-wrap:anywhere;}
   .marks-item .ci-text{
     display:block; font-size:.85rem; color:var(--muted); overflow-wrap:anywhere;
     display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
@@ -1174,12 +1183,24 @@ html{scrollbar-color:#3f5a3c #121c12}
     <p class="admin-note" data-bn="Block করলে বইয়ের ডাউনলোড বোতাম লুকিয়ে যাবে — পড়া, হাইলাইট আর কার্ড আগের মতোই চলবে।" data-en="Blocking hides a book's download button — reading, highlights and cards keep working.">Block করলে বইয়ের ডাউনলোড বোতাম লুকিয়ে যাবে — পড়া, হাইলাইট আর কার্ড আগের মতোই চলবে।</p>
     <h4 class="admin-sec" data-bn="ব্যবহারকারী" data-en="Users">ব্যবহারকারী</h4>
     <div class="admin-stats">
-      <div class="admin-stat"><b id="adminStatProfiles">–</b><span data-bn="মোট প্রোফাইল" data-en="Total profiles">মোট প্রোফাইল</span></div>
-      <div class="admin-stat"><b id="adminStatToday">–</b><span data-bn="আজকের ইউজার" data-en="Users today">আজকের ইউজার</span></div>
-      <div class="admin-stat"><b id="adminStatActive7">–</b><span data-bn="গত ৭ দিনে অ্যাকটিভ" data-en="Active, last 7 days">গত ৭ দিনে অ্যাকটিভ</span></div>
-      <div class="admin-stat"><b id="adminStatVisitors">–</b><span data-bn="মোট ভিজিটর" data-en="Total visitors">মোট ভিজিটর</span></div>
+      <div class="admin-stat" onclick="adminOpenUserList('profiles')"><b id="adminStatProfiles">–</b><span data-bn="মোট প্রোফাইল" data-en="Total profiles">মোট প্রোফাইল</span></div>
+      <div class="admin-stat" onclick="adminOpenUserList('today')"><b id="adminStatToday">–</b><span data-bn="আজকের ইউজার" data-en="Users today">আজকের ইউজার</span></div>
+      <div class="admin-stat" onclick="adminOpenUserList('active7')"><b id="adminStatActive7">–</b><span data-bn="গত ৭ দিনে অ্যাকটিভ" data-en="Active, last 7 days">গত ৭ দিনে অ্যাকটিভ</span></div>
+      <div class="admin-stat" onclick="adminOpenUserList('visitors')"><b id="adminStatVisitors">–</b><span data-bn="মোট ভিজিটর" data-en="Total visitors">মোট ভিজিটর</span></div>
     </div>
     <p id="adminStatsNote" class="admin-stats-note"></p>
+<div id="adminUserPanel" style="display:none">
+<h4 class="admin-sec">ইউজার তালিকা <span id="adminUserPanelTitle"></span></h4>
+<div class="admin-user-filters">
+<button class="catbrowse-fmt on" type="button" onclick="adminUserFilterSet('all', this)">সব</button>
+<button class="catbrowse-fmt" type="button" onclick="adminUserFilterSet('today', this)">আজকে</button>
+<button class="catbrowse-fmt" type="button" onclick="adminUserFilterSet('7d', this)">গত ৭ দিন</button>
+<button class="catbrowse-fmt" type="button" onclick="adminUserFilterSet('30d', this)">গত ৩০ দিন</button>
+</div>
+<input id="adminUserSearch" type="search" autocomplete="off" placeholder="নাম বা ইমেইল খুঁজুন" oninput="adminUserSearchInput(this.value)">
+<div id="adminUserList"></div>
+<p id="adminUserStatus" class="admin-status"></p>
+</div>
     <h4 class="admin-sec" data-bn="প্রোফাইলের তালিকা" data-en="Profiles">প্রোফাইলের তালিকা</h4>
     <div id="adminUserList"></div>
     <p id="adminUsersNote" class="admin-stats-note"></p>
@@ -1188,6 +1209,22 @@ html{scrollbar-color:#3f5a3c #121c12}
     <h4 class="admin-sec" data-bn="বন্ধ আছে" data-en="Currently blocked">বন্ধ আছে</h4>
     <div id="adminBlocked"></div>
     <p id="adminStatus" class="admin-status"></p>
+<h4 class="admin-sec">ডাউনলোড নিয়ন্ত্রণ</h4>
+<div class="admin-sub">লেখক অনুযায়ী বন্ধ</div>
+<input id="adminAuthorPick" list="adminAuthorList" type="text" autocomplete="off" placeholder="লেখকের নাম লিখুন বা বেছে নিন">
+<datalist id="adminAuthorList"></datalist>
+<button class="tool-btn" type="button" onclick="adminBlockAuthor()">লেখকের সব বই বন্ধ</button>
+<div class="admin-sub">বিভাগ অনুযায়ী বন্ধ</div>
+<select id="adminCategoryPick"></select>
+<button class="tool-btn" type="button" onclick="adminBlockCategory()">বিভাগের সব বই বন্ধ</button>
+<div class="admin-sub">সব বই</div>
+<button class="tool-btn" type="button" onclick="adminBlockAllArm()">সব বইয়ের ডাউনলোড বন্ধ</button>
+<div id="adminAllConfirm" style="display:none">
+<p class="admin-warn">সব বইয়ের ডাউনলোড বন্ধ হবে। নিশ্চিত করতে নিচের বোতামে চাপ দিন।</p>
+<button class="tool-btn" type="button" onclick="adminBlockAllConfirm()">হ্যাঁ, সব বন্ধ করুন</button>
+<button class="tool-btn" type="button" onclick="adminBlockAllCancel()">বাতিল</button>
+</div>
+<p class="admin-status" id="adminRuleStatus"></p>
   </div>
 </div>
 
@@ -1897,7 +1934,7 @@ function renderStats(){
           a.href = r.dl || "#";
           a.target = "_blank"; a.rel = "noopener";
           a.setAttribute("data-token", dlTk);
-          if (dlBlocked(dlTk)) a.style.display = "none";
+          if (dlBlockedForBook(r)) a.style.display = "none";
           a.textContent = t("ডাউনলোড", "Download");
           a.addEventListener("click", (function(nm){ return function(){ track("download_book", { book_name: nm }); }; })(r.name));
           actions.appendChild(a);
@@ -2146,7 +2183,7 @@ function renderStats(){
         var dlTk = bookToken(r);
         var a = document.createElement("a"); a.className = "dl"; a.href = r.dl; a.target = "_blank"; a.rel = "noopener";
         a.setAttribute("data-token", dlTk);
-        if (dlBlocked(dlTk)) a.style.display = "none";
+        if (dlBlockedForBook(r)) a.style.display = "none";
         a.textContent = t("ডাউনলোড", "Download");
         a.addEventListener("click", (function(n){ return function(){ track("download_book", { book_name: n }); }; })(r.name));
         actions.appendChild(a);
@@ -2204,31 +2241,83 @@ function renderStats(){
   // fallback when its load later fails: re-check the blocked set at
   // failure time instead of the value captured when the reader opened
   // (the set may have arrived from another tab in the meantime).
-  function readBlockedNow(readUrl){ return dlBlocked(baAcctTokenFromUrl(readUrl)); }
+  function readBlockedNow(readUrl){ var tk = baAcctTokenFromUrl(readUrl); return dlBlocked(tk) || dlRuleBlocksToken(tk); }
   function dlBlockedSave(list){
     BA_BLOCKED = {};
     (list || []).forEach(function(tk){ if (tk) BA_BLOCKED[tk] = true; });
     try { localStorage.setItem(BA_BLOCKED_KEY, JSON.stringify(Object.keys(BA_BLOCKED))); } catch(e){}
     paintDlButtons();
   }
-  function dlBlockedFetch(){
+  var BA_RULES = [];
+var BA_RULES_KEY = "boiAranyaBlockRules";
+var BA_BOOK_META = {};
+function dlRulesLoadLocal(){
+  try {
+    var arr = JSON.parse(localStorage.getItem(BA_RULES_KEY) || "[]");
+    BA_RULES = (Array.isArray(arr) ? arr : []).filter(function(x){ return x && (x.type === "author" || x.type === "category" || x.type === "all"); });
+  } catch(e){}
+}
+function dlRulesSave(rules){
+  BA_RULES = (Array.isArray(rules) ? rules : []).filter(function(x){ return x && (x.type === "author" || x.type === "category" || x.type === "all"); });
+  try { localStorage.setItem(BA_RULES_KEY, JSON.stringify(BA_RULES)); } catch(e){}
+  paintDlButtons();
+}
+function dlRuleBlocksRecord(r){
+  for (var i = 0; i < BA_RULES.length; i++){
+    var ru = BA_RULES[i];
+    if (ru.type === "all") return true;
+    if (ru.type === "author" && authorKey(authorOf(r)) === authorKey(ru.value)) return true;
+    if (ru.type === "category" && categoryOf(r) && categoryOf(r) === ru.value) return true;
+  }
+  return false;
+}
+function dlBlockedForBook(r){ return dlBlocked(bookToken(r)) || dlRuleBlocksRecord(r); }
+function dlIndexBooks(list){
+  if (!Array.isArray(list)) return;
+  for (var i = 0; i < list.length; i++){
+    var r = list[i];
+    if (!r) continue;
+    BA_BOOK_META[bookToken(r)] = { a: authorKey(authorOf(r)), c: categoryOf(r) };
+  }
+}
+function dlEnsureMeta(){
+  dlIndexBooks(adminCatCache);
+  dlIndexBooks(allBooks);
+  dlIndexBooks(shelfCache);
+  dlIndexBooks(authorCache);
+}
+function dlRuleBlocksToken(token){
+  if (!BA_RULES.length) return false;
+  for (var i = 0; i < BA_RULES.length; i++){ if (BA_RULES[i].type === "all") return true; }
+  dlEnsureMeta();
+  var m = BA_BOOK_META[token];
+  if (!m) return false;
+  for (var j = 0; j < BA_RULES.length; j++){
+    var ru = BA_RULES[j];
+    if (ru.type === "author" && m.a && m.a === authorKey(ru.value)) return true;
+    if (ru.type === "category" && m.c && m.c === ru.value) return true;
+  }
+  return false;
+}
+function dlBlockedFetch(){
     if (GUEST_MODE) return; /* guest mode: never call the accounts endpoint */ if (!BOI_ACCOUNTS_ENDPOINT || BOI_ACCOUNTS_ENDPOINT.indexOf("PASTE_") === 0) return;
     fetch(BOI_ACCOUNTS_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify({ action: "getBlocked" })
     }).then(function(r){ return r.json(); }).then(function(j){
-      if (j && j.ok && Array.isArray(j.blocked)) dlBlockedSave(j.blocked);
+      if (j && j.ok && Array.isArray(j.blocked)) dlBlockedSave(j.blocked); if (j && j.ok && Array.isArray(j.rules)) dlRulesSave(j.rules);
     }).catch(function(){});
   }
   // Every download anchor carries its book token; a toggle repaints
   // the visible rows without a page reload.
   function paintDlButtons(){
     document.querySelectorAll("a.dl[data-token]").forEach(function(a){
-      a.style.display = dlBlocked(a.getAttribute("data-token")) ? "none" : "";
+      a.style.display = (dlBlocked(a.getAttribute("data-token")) || dlRuleBlocksToken(a.getAttribute("data-token"))) ? "none" : "";
     });
   }
   dlBlockedLoadLocal();
+dlRulesLoadLocal();
   // Cross-tab sync (2026-12-07): the blocked set is fetched once per
   // page load, so a tab that loaded before a block/unblock kept a stale
   // set — its download buttons stayed clickable until a reload. The
@@ -2236,9 +2325,10 @@ function renderStats(){
   // and repaint this tab from it. A storage event fires only in OTHER
   // tabs, never in the tab that saved, so this cannot loop.
   window.addEventListener("storage", function(ev){
-    if (!ev || ev.key !== BA_BLOCKED_KEY) return;
+    if (!ev || (ev.key !== BA_BLOCKED_KEY && ev.key !== BA_RULES_KEY)) return;
     BA_BLOCKED = {};
     dlBlockedLoadLocal();
+dlRulesLoadLocal();
     paintDlButtons();
     // The admin panel, if open, shows the same states.
     var ov = document.getElementById("adminOverlay");
@@ -2276,8 +2366,10 @@ function renderStats(){
     if (inp) inp.placeholder = t("বইয়ের নাম বা লেখক লিখুন…", "Type a book title or author…");
     adminRenderBlocked();
     adminLoadStats();
+  adminBlockRulesRefresh();
     adminLoadUsers();
     adminLoadCatalogue();
+  adminPopulateBlockPickers();
   }
   function adminClose(){
     var ov = document.getElementById("adminOverlay");
@@ -2329,6 +2421,7 @@ function renderStats(){
     adminCatLoading = true;
     var done = function(list){
       adminCatCache = list || [];
+    adminPopulateBlockPickers();
       adminCatLoading = false;
       adminRenderResults();
       adminRenderBlocked();
@@ -2350,14 +2443,14 @@ function renderStats(){
     var sm = document.createElement("small"); sm.textContent = r.folder || "";
     nm.appendChild(sm);
     row.appendChild(nm);
-    var blocked = dlBlocked(token);
+    var blocked = dlBlockedForBook(r); var tokenBlocked = dlBlocked(token); var ruleBlocked = !tokenBlocked && dlRuleBlocksRecord(r);
     var st = document.createElement("span"); st.className = "a-state";
     st.textContent = blocked ? t("বন্ধ আছে", "Blocked") : t("খোলা আছে", "Allowed");
     row.appendChild(st);
     var b = document.createElement("button");
     b.type = "button"; b.className = "tool-btn";
-    b.textContent = blocked ? t("খুলে দিন", "Unblock") : t("বন্ধ করুন", "Block");
-    b.addEventListener("click", function(){ adminToggle(token, !blocked, b); });
+    b.textContent = ruleBlocked ? t("নিয়মে বন্ধ", "Blocked by rule") : (blocked ? t("খুলে দিন", "Unblock") : t("বন্ধ করুন", "Block"));
+    if (ruleBlocked) b.disabled = true; else b.addEventListener("click", function(){ adminToggle(token, !blocked, b); });
     row.appendChild(b);
     return row;
   }
@@ -2382,18 +2475,129 @@ function renderStats(){
     }
     hits.forEach(function(r){ wrap.appendChild(adminRow(r)); });
   }
-  function adminRenderBlocked(){
+  // Admin user list: live lifetime data from adminUsers (2026-12-12).
+var adminUserListKind = "profiles";
+var adminUserFilter = "all";
+var adminUserQuery = "";
+var adminUsersCache = null;
+function adminDateStr(d){
+  var m = d.getMonth() + 1, day = d.getDate();
+  return d.getFullYear() + "-" + (m < 10 ? "0" + m : m) + "-" + (day < 10 ? "0" + day : day);
+}
+function adminOpenUserList(kind){
+  adminUserListKind = kind;
+  adminUserFilter = "all";
+  adminUserQuery = "";
+  var panel = document.getElementById("adminUserPanel");
+  if (panel) panel.style.display = "block";
+  var title = document.getElementById("adminUserPanelTitle");
+  if (title) title.textContent = kind === "today" ? t("আজকের ইউজার", "Users today") : (kind === "active7" ? t("গত ৭ দিনে অ্যাকটিভ", "Active, last 7 days") : (kind === "visitors" ? t("মোট ভিজিটর", "Total visitors") : t("মোট প্রোফাইল", "Total profiles")));
+  var qEl = document.getElementById("adminUserSearch");
+  if (qEl) qEl.value = "";
+  var chips = document.querySelectorAll("#adminUserFilters .catbrowse-fmt");
+  for (var i = 0; i < chips.length; i++) chips[i].classList.toggle("on", i === 0);
+  adminFetchUsers();
+}
+function adminFetchUsers(){
+  var st = document.getElementById("adminUserStatus");
+  if (st) st.textContent = t("লোড হচ্ছে…", "Loading…");
+  baAcctApi({ action: "adminUsers" }).then(function(j){
+    if (j && j.ok && Array.isArray(j.users)){
+      adminUsersCache = j.users;
+      adminRenderUsers();
+    } else if (st){
+      st.textContent = t("তালিকা লোড করা যায়নি।", "The list could not be loaded.");
+    }
+  }).catch(function(){
+    if (st) st.textContent = t("তালিকা লোড করা যায়নি।", "The list could not be loaded.");
+  });
+}
+function adminRenderUsers(){
+  var el = document.getElementById("adminUserList");
+  var st = document.getElementById("adminUserStatus");
+  if (!el) return;
+  el.innerHTML = "";
+  var list = adminUsersCache || [];
+  var today = adminDateStr(new Date());
+  var from7 = adminDateStr(new Date(Date.now() - 6 * 24 * 3600 * 1000));
+  var from30 = adminDateStr(new Date(Date.now() - 29 * 24 * 3600 * 1000));
+  var kind = adminUserListKind;
+  var rows = list.filter(function(u){
+    var ls = u.lastSeen || "";
+    if (kind === "profiles") return true;
+    if (kind === "today") return ls === today;
+    if (kind === "active7") return ls >= from7;
+    if (kind === "visitors") return !!ls;
+    return true;
+  });
+  rows = rows.filter(function(u){
+    var ls = u.lastSeen || "";
+    if (adminUserFilter === "today") return ls === today;
+    if (adminUserFilter === "7d") return ls >= from7;
+    if (adminUserFilter === "30d") return ls >= from30;
+    return true;
+  });
+  var q = (adminUserQuery || "").toLowerCase();
+  if (q) rows = rows.filter(function(u){ return ((u.name || "") + " " + (u.email || "")).toLowerCase().indexOf(q) !== -1; });
+  rows.sort(function(a, b){
+    var x = a.lastSeen || "", y = b.lastSeen || "";
+    return x < y ? 1 : (x > y ? -1 : 0);
+  });
+  if (!rows.length){
+    if (st) st.textContent = t("এই তালিকায় কেউ নেই।", "Nobody in this list.");
+    return;
+  }
+  rows.forEach(function(u){
+    var row = document.createElement("div"); row.className = "admin-user-row";
+    var nm = document.createElement("span"); nm.className = "a-name";
+    nm.textContent = (u.name || u.email || "");
+    var em = document.createElement("span"); em.className = "a-meta";
+    em.textContent = u.email || "";
+    var meta = document.createElement("span"); meta.className = "a-meta";
+    meta.textContent = t("শেষ সক্রিয়", "Last active") + ": " + (u.lastSeen || "—") + "  |  " + t("প্রথম দেখা", "First seen") + ": " + (u.firstSeen || "—") + "  |  " + t("মোট ভিজিট", "Total visits") + ": " + (u.visitCount || 0);
+    row.appendChild(nm); row.appendChild(em); row.appendChild(meta);
+    el.appendChild(row);
+  });
+  if (st) st.textContent = rows.length + " " + t("জন", "people");
+}
+function adminUserFilterSet(f, btn){
+  adminUserFilter = f;
+  var chips = document.querySelectorAll("#adminUserFilters .catbrowse-fmt");
+  for (var i = 0; i < chips.length; i++) chips[i].classList.toggle("on", chips[i] === btn);
+  adminRenderUsers();
+}
+function adminUserSearchInput(v){
+  adminUserQuery = v || "";
+  adminRenderUsers();
+}
+function adminRenderBlocked(){
     var wrap = document.getElementById("adminBlocked");
     if (!wrap) return;
     wrap.innerHTML = "";
     var tokens = Object.keys(BA_BLOCKED);
-    if (!tokens.length){
+  var rules = BA_RULES || [];
+    if (!tokens.length && !rules.length){
       var p = document.createElement("p"); p.className = "admin-status";
       p.textContent = t("কোনো বইয়ের ডাউনলোড বন্ধ নেই।", "No book downloads are blocked.");
       wrap.appendChild(p);
       return;
     }
-    var byToken = {};
+    rules.forEach(function(ru){
+    var row = document.createElement("div"); row.className = "admin-row";
+    var nm = document.createElement("div"); nm.className = "a-name";
+    nm.textContent = ru.type === "all" ? t("সব বই", "All books") : (ru.type === "author" ? t("লেখক", "Author") + ": " + ru.value : t("বিভাগ", "Category") + ": " + ru.value);
+    row.appendChild(nm);
+    var st = document.createElement("span"); st.className = "a-state";
+    st.textContent = t("বন্ধ আছে", "Blocked");
+    row.appendChild(st);
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "tool-btn";
+    b.textContent = t("খুলে দিন", "Unblock");
+    b.addEventListener("click", function(){ adminRuleUnblock(ru.type, ru.value); });
+    row.appendChild(b);
+    wrap.appendChild(row);
+  });
+  var byToken = {};
     (adminCatCache || []).forEach(function(r){ var tk = bookToken(r); if (tk) byToken[tk] = r; });
     tokens.forEach(function(tk){
       var r = byToken[tk];
@@ -2432,7 +2636,141 @@ function renderStats(){
   // baAcctOnCredential retries the pending toggle. If no credential
   // lands (chooser dismissed, GSI cannot deliver), the timer below
   // surfaces the manual re-sign-in offer instead of going quiet.
-  function adminToggle(token, block, btn){
+  // Admin bulk download rules: author / category / all (2026-12-12).
+function adminRuleStatus(msg){
+  var el = document.getElementById("adminRuleStatus");
+  if (el) el.textContent = msg || "";
+}
+function adminBlockRulesRefresh(){
+  baAcctApi({ action: "getBlockRules" }).then(function(j){
+    if (j && j.ok){
+      if (Array.isArray(j.rules)) dlRulesSave(j.rules);
+      if (Array.isArray(j.blocked)) dlBlockedSave(j.blocked);
+      adminRenderBlocked();
+      adminRenderResults();
+    }
+  }).catch(function(){});
+}
+function adminPopulateBlockPickers(){
+  var list = adminCatCache || [];
+  var authors = {};
+  var cats = {};
+  list.forEach(function(r){
+    var a = authorDisplayName(authorOf(r));
+    if (a) authors[a] = true;
+    var c = categoryOf(r);
+    if (c) cats[c] = true;
+  });
+  var dl = document.getElementById("adminAuthorList");
+  if (dl){
+    dl.innerHTML = "";
+    Object.keys(authors).sort().forEach(function(a){
+      var o = document.createElement("option"); o.value = a; dl.appendChild(o);
+    });
+  }
+  var sel = document.getElementById("adminCategoryPick");
+  if (sel){
+    var cur = sel.value;
+    sel.innerHTML = "";
+    Object.keys(cats).sort().forEach(function(c){
+      var o = document.createElement("option"); o.value = c; o.textContent = c; sel.appendChild(o);
+    });
+    if (cur) sel.value = cur;
+  }
+}
+function adminBlockAuthor(){
+  var inp = document.getElementById("adminAuthorPick");
+  var v = inp ? inp.value.trim() : "";
+  if (!v){ adminRuleStatus(t("লেখকের নাম দিন।", "Enter an author name.")); return; }
+  var key = authorKey(v);
+  var canonical = v;
+  (adminCatCache || []).some(function(r){
+    var disp = authorDisplayName(authorOf(r));
+    if (authorKey(disp) === key || authorKey(authorOf(r)) === key){ canonical = authorOf(r); return true; }
+    return false;
+  });
+  adminRuleSet("author", canonical, true);
+}
+function adminBlockCategory(){
+  var sel = document.getElementById("adminCategoryPick");
+  var v = sel ? sel.value : "";
+  if (!v){ adminRuleStatus(t("বিভাগ বেছে নিন।", "Pick a category.")); return; }
+  adminRuleSet("category", v, true);
+}
+function adminRuleUnblock(type, value){ adminRuleSet(type, value, false); }
+function adminBlockAllArm(){
+  var c = document.getElementById("adminAllConfirm");
+  if (c) c.style.display = "block";
+}
+function adminBlockAllCancel(){
+  var c = document.getElementById("adminAllConfirm");
+  if (c) c.style.display = "none";
+}
+function adminBlockAllConfirm(){
+  adminBlockAllCancel();
+  adminRuleSet("all", "", true);
+}
+function adminRuleSet(type, value, blocked){
+  if (!adminIsAdmin()) return;
+  var st = baAcctState();
+  if (st.idToken && st.tokenExp && (st.tokenExp * 1000 - Date.now() > 60000)){
+    adminRuleAttempt(type, value, blocked, false);
+    return;
+  }
+  st.adminPendingRule = { type: type, value: value, blocked: blocked, at: Date.now() };
+  adminRuleStatus(t("সাইন ইন হচ্ছে, একটু অপেক্ষা করুন…", "Signing in — one moment…"));
+  baAcctSignInClick();
+  var pending = st.adminPendingRule;
+  setTimeout(function(){
+    if (baAcctState().adminPendingRule === pending){
+      adminRuleAuthOffer(type, value, blocked);
+    }
+  }, 10000);
+}
+function adminRuleAttempt(type, value, blocked, isRetry){
+  baAcctRefreshToken().then(function(){
+    var st = baAcctState();
+    var usable = !!(st.idToken && st.tokenExp && (st.tokenExp * 1000 - Date.now() > 60000));
+    if (!usable){
+      if (isRetry){ adminRenderResults(); adminRenderBlocked(); }
+      adminRuleAuthOffer(type, value, blocked);
+      return null;
+    }
+    return baAcctApi({ action: "setBlockRule", ruleType: type, value: value, blocked: blocked });
+  }).then(function(j){
+    if (!j) return;
+    if (j && j.ok){
+      if (Array.isArray(j.rules)) dlRulesSave(j.rules);
+      if (Array.isArray(j.blocked)) dlBlockedSave(j.blocked);
+      adminRuleStatus(blocked ? t("ডাউনলোড বন্ধ করা হয়েছে।", "Download blocked.") : t("ডাউনলোড খুলে দেওয়া হয়েছে।", "Download unblocked."));
+      adminRenderResults();
+      adminRenderBlocked();
+    } else if (j && j.error === "auth"){
+      adminRuleAuthOffer(type, value, blocked);
+    } else {
+      adminRuleStatus(t("হয়নি — আবার চেষ্টা করুন।", "That didn't work — please try again."));
+    }
+  }).catch(function(){
+    adminRuleStatus(t("হয়নি — সংযোগ দেখে আবার চেষ্টা করুন।", "That didn't work — check your connection and try again."));
+  });
+}
+function adminRuleAuthOffer(type, value, blocked){
+  var el = document.getElementById("adminRuleStatus");
+  if (!el) return;
+  var en = (document.documentElement.lang === "en");
+  el.textContent = en ? "Your sign-in has expired, so the change could not be saved." : "সাইন ইনের মেয়াদ শেষ, তাই পরিবর্তনটা রাখা যায়নি।";
+  var b = document.createElement("button");
+  b.type = "button";
+  b.className = "acct-dob-resignin";
+  b.textContent = en ? "Sign in again" : "আবার সাইন ইন করুন";
+  b.addEventListener("click", function(){
+    baAcctState().adminPendingRule = { type: type, value: value, blocked: blocked, at: Date.now() };
+    baAcctSignInClick();
+  });
+  el.appendChild(document.createTextNode(" "));
+  el.appendChild(b);
+}
+function adminToggle(token, block, btn){
     if (!token || !adminIsAdmin()) return;
     var st = baAcctState();
     if (st.idToken && st.tokenExp && (st.tokenExp * 1000 - Date.now() > 60000)){
@@ -2813,7 +3151,7 @@ function renderStats(){
       var dlTk = bookToken(r);
       var a = document.createElement("a"); a.className = "dl"; a.href = r.dl; a.target = "_blank"; a.rel = "noopener";
       a.setAttribute("data-token", dlTk);
-      if (dlBlocked(dlTk)) a.style.display = "none";
+      if (dlBlockedForBook(r)) a.style.display = "none";
       a.textContent = t("ডাউনলোড", "Download");
       a.addEventListener("click", (function(n){ return function(){ track("download_book", { book_name: n }); }; })(r.name));
       actions.appendChild(a);
@@ -2875,7 +3213,22 @@ function renderStats(){
     // set HERE, from the rows actually painted — nowhere else.
     function draw(records){
       records = (records || []).filter(function(r){ return shelfFmt === "all" || fmtOfBook(r.name) === shelfFmt; });
-      var byToken = {};
+      rules.forEach(function(ru){
+    var row = document.createElement("div"); row.className = "admin-row";
+    var nm = document.createElement("div"); nm.className = "a-name";
+    nm.textContent = ru.type === "all" ? t("সব বই", "All books") : (ru.type === "author" ? t("লেখক", "Author") + ": " + ru.value : t("বিভাগ", "Category") + ": " + ru.value);
+    row.appendChild(nm);
+    var st = document.createElement("span"); st.className = "a-state";
+    st.textContent = t("বন্ধ আছে", "Blocked");
+    row.appendChild(st);
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "tool-btn";
+    b.textContent = t("খুলে দিন", "Unblock");
+    b.addEventListener("click", function(){ adminRuleUnblock(ru.type, ru.value); });
+    row.appendChild(b);
+    wrap.appendChild(row);
+  });
+  var byToken = {};
       (records || []).forEach(function(r){
         var tk = bookToken(r);
         if (tk) byToken[tk] = r;
@@ -2932,7 +3285,22 @@ function renderStats(){
     }
     function settle(records){
       if (seq !== shelfHealSeq) return;
-      var byToken = {};
+      rules.forEach(function(ru){
+    var row = document.createElement("div"); row.className = "admin-row";
+    var nm = document.createElement("div"); nm.className = "a-name";
+    nm.textContent = ru.type === "all" ? t("সব বই", "All books") : (ru.type === "author" ? t("লেখক", "Author") + ": " + ru.value : t("বিভাগ", "Category") + ": " + ru.value);
+    row.appendChild(nm);
+    var st = document.createElement("span"); st.className = "a-state";
+    st.textContent = t("বন্ধ আছে", "Blocked");
+    row.appendChild(st);
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "tool-btn";
+    b.textContent = t("খুলে দিন", "Unblock");
+    b.addEventListener("click", function(){ adminRuleUnblock(ru.type, ru.value); });
+    row.appendChild(b);
+    wrap.appendChild(row);
+  });
+  var byToken = {};
       (records || []).forEach(function(r){
         var tk = bookToken(r);
         if (tk) byToken[tk] = r;
@@ -4147,7 +4515,7 @@ function renderStats(){
     try { return decodeURIComponent(m[1]); } catch(e){ return m[1]; }
   }
   function baAcctApi(payload, retried){
-    if (GUEST_MODE) return Promise.resolve({ ok: false, error: "guest" }); /* guest mode: never call the accounts endpoint */ payload.idToken = baAcctState().idToken;
+    if (GUEST_MODE) return Promise.resolve({ ok: false, error: "guest" }); /* guest mode: never call the accounts endpoint */ payload.idToken = baAcctState().idToken; if (baAcctState().user && baAcctState().user.name) payload.name = baAcctState().user.name;
     return fetch(BOI_ACCOUNTS_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -4308,7 +4676,14 @@ function renderStats(){
     // toggle the owner no longer means: retry only while it is fresh.
     // Pending values recorded before this guard carry no timestamp
     // and are treated as fresh.
-    if (st.adminPendingToggle){
+    if (st.adminPendingRule){
+    var pendingRule = st.adminPendingRule;
+    st.adminPendingRule = null;
+    if (!pendingRule.at || (Date.now() - pendingRule.at < 10 * 60 * 1000)){
+      adminRuleAttempt(pendingRule.type, pendingRule.value, pendingRule.blocked, true);
+    }
+  }
+  if (st.adminPendingToggle){
       var pendingToggle = st.adminPendingToggle;
       st.adminPendingToggle = null;
       if (!pendingToggle.at || (Date.now() - pendingToggle.at < 10 * 60 * 1000)){
@@ -6980,7 +7355,7 @@ function cbRow(b){
     var dlTk=bookToken(b);
     var a=document.createElement("a"); a.className="dl"; a.href=b.dl; a.target="_blank"; a.rel="noopener";
     a.setAttribute("data-token",dlTk);
-    if(dlBlocked(dlTk)) a.style.display="none";
+    if(dlBlockedForBook(b)) a.style.display="none";
     a.textContent=t("ডাউনলোড","Download");
     a.addEventListener("click",(function(n){ return function(){ track("download_book",{book_name:n}); }; })(b.name));
     actions.appendChild(a);
