@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Count test</title>
+<pre id="o">running</pre>
+<script>
+const o = document.getElementById('o');
+const log = (k, v) => { o.textContent += k + ': ' + v + '\n'; };
+(async () => {
+  try {
+    const r = await fetch('/api/count', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'count', token: 'test-count-20261211', kind: 'read' }) });
+    log('POST /api/count status', r.status);
+    log('POST /api/count body', await r.text());
+  } catch (e) { log('POST /api/count error', e); }
+  try {
+    const r = await fetch('/api/counts');
+    log('GET /api/counts status', r.status);
+    log('GET /api/counts body', await r.text());
+  } catch (e) { log('GET /api/counts error', e); }
+  log('DONE', '');
+})();
+</script>
