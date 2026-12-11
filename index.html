@@ -247,6 +247,7 @@
     padding:12px 18px; color:#eef3ea; gap:14px;
   }
   #readerTitle{font-size:1rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  #readerProgress{color:#eef3ea; font-size:.92rem; white-space:nowrap; flex-shrink:0;}
   #readerClose{
     background:var(--accent); color:#fff; border:none; border-radius:10px;
     padding:8px 18px; cursor:pointer; font-size:.95rem; flex-shrink:0;
@@ -629,7 +630,7 @@
   :root[data-night="1"] #allMore{background:var(--card);}
   /* The pull cord (FeralUI-inspired, hand-built): a light-switch cord
      hanging from the top of the page; pull it to switch day/night. */
-  #cordWrap{position:fixed; top:0; right:max(36px, calc((100vw - 980px)/2 + 36px)); width:72px; height:212px; z-index:45; pointer-events:none;}
+  #cordWrap{position:fixed; top:0; right:max(36px, calc((100vw - 980px)/2 + 36px)); width:200px; height:300px; z-index:45; pointer-events:none;}
   #cordCanvas{position:absolute; inset:0;}
   #cordKnob{
     position:absolute; left:0; top:0; width:28px; height:28px; border-radius:50%;
@@ -640,7 +641,7 @@
   #cordKnob:active{cursor:grabbing;}
   #cordKnob:focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
   :root[data-night="1"] #cordKnob{background:radial-gradient(circle at 35% 30%, #ffe9a8, #e8b64c 70%, #b57f22); border-color:rgba(0,0,0,.4);}
-  @media (max-width:560px){ #cordWrap{height:180px;} }
+  @media (max-width:560px){ #cordWrap{height:240px;} }
 
 /* ---------- category browser (catbrowse) ---------- */
 .catbrowse-tab{position:fixed;left:0;top:30%;z-index:50;width:46px;height:146px;
@@ -775,7 +776,7 @@ html{scrollbar-color:#3f5a3c #121c12}
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
-<div id="cordWrap" aria-hidden="false"><canvas id="cordCanvas" width="72" height="212"></canvas><button id="cordKnob" type="button" aria-pressed="false" title="টান দিন — রাত/দিন বদলান"></button></div>
+<div id="cordWrap" aria-hidden="false"><canvas id="cordCanvas" width="200" height="300"></canvas><button id="cordKnob" type="button" aria-pressed="false" title="টান দিন — রাত/দিন বদলান"></button></div>
 <header>
   <a class="brand" href="./"><span data-bn="বই অরণ্য" data-en="Boi Aranya">বই অরণ্য</span><small data-bn="বইয়ের এক সবুজ বন" data-en="BOI ARANYA — A FOREST OF BOOKS">বইয়ের এক সবুজ বন</small></a>
   <button class="lang-toggle" id="langToggle" onclick="toggleLang()">English</button>
@@ -934,6 +935,7 @@ html{scrollbar-color:#3f5a3c #121c12}
       <h3><span data-bn="📚 সব বই" data-en="📚 All books">📚 সব বই</span> <span id="allCount"></span></h3>
       <button class="all-back" type="button" onclick="exitAllBooks()"><span data-bn="← ফিরে যান" data-en="← Back">← ফিরে যান</span></button>
     </div>
+    <div id="allFmtRow" class="catbrowse-filters"></div>
     <p id="allStatus"></p>
     <div id="allList"></div>
     <button id="allMore" type="button" style="display:none" onclick="renderAllChunk()"></button>
@@ -948,6 +950,7 @@ html{scrollbar-color:#3f5a3c #121c12}
       <h4 class="shelf-group"><span data-bn="📖 পড়া চলছে" data-en="📖 Continue reading">📖 পড়া চলছে</span></h4>
       <div id="shelfContinueList"></div>
     </div>
+    <div id="shelfFmtRow" class="catbrowse-filters"></div>
     <p id="shelfStatus"></p>
     <div id="shelfList"></div>
     <div id="shelfSecMarks" class="shelf-sec">
@@ -961,12 +964,14 @@ html{scrollbar-color:#3f5a3c #121c12}
       <h3><span id="authorName"></span> <span id="authorCount"></span></h3>
       <button class="all-back" type="button" onclick="exitAuthor()"><span data-bn="← ফিরে যান" data-en="← Back">← ফিরে যান</span></button>
     </div>
+    <div id="authorFmtRow" class="catbrowse-filters"></div>
     <p id="authorIntro" class="author-intro"></p>
     <p id="authorStatus"></p>
     <div id="authorList"></div>
   </section>
 
   <p id="status"></p>
+  <div id="searchFmtRow" class="catbrowse-filters" hidden></div>
   <section id="results"></section>
 
   <section class="community">
@@ -1090,6 +1095,7 @@ html{scrollbar-color:#3f5a3c #121c12}
 <div id="readerOverlay">
   <div id="readerBar">
     <span id="readerTitle"></span>
+    <span id="readerProgress" hidden></span>
     <button class="rbtn" onclick="zoomPages(-0.2)">−</button>
     <button class="rbtn" onclick="zoomPages(0.2)">+</button>
     <button id="readerPageCard" class="rbtn" type="button" hidden>🖼️ পেজ কার্ড</button>
@@ -1198,6 +1204,7 @@ html{scrollbar-color:#3f5a3c #121c12}
     curLang = (curLang === "bn") ? "en" : "bn";
     localStorage.setItem("boiAranyaLang", curLang);
     applyLang();
+    if (typeof baAcctRenderProgress === "function") baAcctRenderProgress();
     if (typeof statsData !== "undefined" && statsData) renderStats();
     if (typeof allBooks !== "undefined" && allBooks) rebuildAllList();
     if (document.querySelector("main").classList.contains("shelf-mode")){ renderShelf(); renderShelfExtras(); }
@@ -1772,10 +1779,13 @@ function renderStats(){
     return false;
   }
 
+  var searchFmt = "all", searchLastResults = null;
   function runSearch(query){
     var status = document.getElementById("status");
     var results = document.getElementById("results");
     results.innerHTML = "";
+    searchFmt = "all"; searchLastResults = null;
+    var sfr0 = document.getElementById("searchFmtRow"); if (sfr0) sfr0.hidden = true;
     if (!query || query.length < 3){
       status.textContent = t("অন্তত ৩ অক্ষর লিখুন।", "Please type at least 3 characters.");
       return;
@@ -1790,13 +1800,24 @@ function renderStats(){
         status.textContent = t("খুঁজতে সমস্যা হয়েছে, আবার চেষ্টা করুন।", "Something went wrong — please try again.");
       });
     function renderResults(data){ if(data) data.results = filterDisplayBooks(data.results);
+      results.innerHTML = "";
+      if (data && data.results) searchLastResults = data.results;
+      var sfr = document.getElementById("searchFmtRow");
       if (!data || !data.results || data.results.length === 0){
+        if (sfr) sfr.hidden = true;
         status.textContent = t("কোনো বই পাওয়া যায়নি। নামটা অন্যভাবে লিখে আবার চেষ্টা করে দেখুন।", "No books found. Try a different spelling and search again.");
         searchxScroll();
         return;
       }
-      status.textContent = fmtNum(data.results.length) + t(" টি বই পাওয়া গেছে", " books found");
-      data.results.forEach(function(r){
+      if (sfr){ sfr.hidden = false; fmtChipsBuild(sfr, searchFmt, function(f){ searchFmt = f; renderResults({ results: searchLastResults }); }); }
+      var shown = searchFmt === "all" ? data.results : data.results.filter(function(r){ return fmtOfBook(r.name) === searchFmt; });
+      if (!shown.length){
+        status.textContent = t("এই ফরম্যাটে কোনো বই পাওয়া যায়নি।", "No books found in this format.");
+        searchxScroll();
+        return;
+      }
+      status.textContent = fmtNum(shown.length) + t(" টি বই পাওয়া গেছে", " books found");
+      shown.forEach(function(r){
         var div = document.createElement("div");
         div.className = "book";
         var coverBox = document.createElement("div");
@@ -1870,6 +1891,8 @@ function renderStats(){
     document.body.classList.remove("searchx-on");
     document.getElementById("results").innerHTML = "";
     document.getElementById("status").textContent = "";
+    var sfr = document.getElementById("searchFmtRow"); if (sfr) sfr.hidden = true;
+    searchFmt = "all"; searchLastResults = null;
     searchxSync();
     if (refocus) searchxQ.focus();
   }
@@ -1897,6 +1920,28 @@ function renderStats(){
     var s = document.createElement("span");
     s.className = "fmt"; s.textContent = m[1].toUpperCase();
     return s;
+  }
+
+  // --- Format filter chips (PDF/EPUB/MOBI), shared by the list views ---
+  // The category browser already has its own copy of these chips
+  // (cbShowBooks); the search, all-books, shelf and author views reuse
+  // this one helper and the same .catbrowse-fmt styles, so every list
+  // filters the same way.
+  function fmtOfBook(name){
+    var m = String(name || "").toLowerCase().match(/\.(pdf|epub|mobi)$/);
+    return m ? m[1].toUpperCase() : "";
+  }
+  function fmtChipsBuild(container, current, onPick){
+    if (!container) return;
+    container.innerHTML = "";
+    [["all", t("সব", "All")], ["PDF", "PDF"], ["EPUB", "EPUB"], ["MOBI", "MOBI"]].forEach(function(f){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "catbrowse-fmt" + (current === f[0] ? " on" : "");
+      b.textContent = f[1];
+      b.addEventListener("click", function(){ onPick(f[0]); });
+      container.appendChild(b);
+    });
   }
 
   function track(ev, params){
@@ -1995,6 +2040,19 @@ function renderStats(){
   // --- All books view ---
   var allBooks = null, allShown = 0, allRenderedLang = null;
   var ALL_PAGE = 300;
+  var allFmt = "all";
+  function allFiltered(){
+    if (!allBooks) return [];
+    return allFmt === "all" ? allBooks : allBooks.filter(function(r){ return fmtOfBook(r.name) === allFmt; });
+  }
+  function renderAllFmtChips(){
+    fmtChipsBuild(document.getElementById("allFmtRow"), allFmt, function(f){
+      allFmt = f; allShown = 0;
+      var list = document.getElementById("allList"); if (list) list.innerHTML = "";
+      document.getElementById("allCount").textContent = "(" + fmtNum(allFiltered().length) + ")";
+      renderAllFmtChips(); renderAllChunk();
+    });
+  }
   function showAllBooks(){
     var _tsb = document.getElementById("tabShelf"); if (_tsb) _tsb.classList.remove("active");
     document.querySelector("main").classList.add("all-mode");
@@ -2002,14 +2060,15 @@ function renderStats(){
     document.querySelector("main").classList.remove("author-mode");
     window.scrollTo(0, 0);
     track("view_all_books", {});
-    if (allBooks) { if (allRenderedLang !== curLang) rebuildAllList(); return; }
+    if (allBooks) { renderAllFmtChips(); if (allRenderedLang !== curLang) rebuildAllList(); return; }
     var st = document.getElementById("allStatus");
     st.textContent = t("বইয়ের তালিকা আসছে…", "Loading the book list…");
     fetch("/api/all").then(function(r){ return r.json(); }).then(function(data){
       allBooks = filterDisplayBooks(data && data.results);
       allBooks.sort(function(a, b){ return String(a.name || "").localeCompare(String(b.name || ""), "bn"); });
-      document.getElementById("allCount").textContent = "(" + fmtNum(allBooks.length) + ")";
+      document.getElementById("allCount").textContent = "(" + fmtNum(allFiltered().length) + ")";
       st.textContent = "";
+      renderAllFmtChips();
       renderAllChunk();
     }).catch(function(){ st.textContent = t("তালিকা আনতে সমস্যা হয়েছে — একটু পরে আবার চেষ্টা করুন।", "Could not load the list — please try again shortly."); });
   }
@@ -2017,9 +2076,10 @@ function renderStats(){
     if (!allBooks) return;
     allRenderedLang = curLang;
     var list = document.getElementById("allList");
-    var end = Math.min(allShown + ALL_PAGE, allBooks.length);
+    var pool = allFiltered();
+    var end = Math.min(allShown + ALL_PAGE, pool.length);
     for (var i = allShown; i < end; i++){
-      var r = allBooks[i];
+      var r = pool[i];
       var row = document.createElement("div"); row.className = "all-row";
       var coverBox = document.createElement("div");
       coverBox.className = "cover";
@@ -2061,9 +2121,9 @@ function renderStats(){
     }
     allShown = end;
     var more = document.getElementById("allMore");
-    if (allShown < allBooks.length){
+    if (allShown < pool.length){
       more.style.display = "block";
-      more.textContent = t("আরও দেখুন", "Show more") + " (" + fmtNum(allBooks.length - allShown) + ")";
+      more.textContent = t("আরও দেখুন", "Show more") + " (" + fmtNum(pool.length - allShown) + ")";
     } else { more.style.display = "none"; }
   }
   function rebuildAllList(){
@@ -2071,7 +2131,8 @@ function renderStats(){
     var list = document.getElementById("allList");
     if (list) list.innerHTML = "";
     allShown = 0;
-    document.getElementById("allCount").textContent = "(" + fmtNum(allBooks.length) + ")";
+    document.getElementById("allCount").textContent = "(" + fmtNum(allFiltered().length) + ")";
+    renderAllFmtChips();
     renderAllChunk();
   }
   function exitAllBooks(){
@@ -2704,11 +2765,13 @@ function renderStats(){
   // the status line says the books could not be loaded and offers a
   // retry.
   var shelfHealSeq = 0;
+  var shelfFmt = "all";
   function renderShelf(){
     var listEl = document.getElementById("shelfList");
     var stEl = document.getElementById("shelfStatus");
     var cntEl = document.getElementById("shelfCount");
     if (!listEl || !stEl) return;
+    fmtChipsBuild(document.getElementById("shelfFmtRow"), shelfFmt, function(f){ shelfFmt = f; renderShelf(); });
     var marks = shelfLoad();
     var tokens = Object.keys(marks);
     if (!tokens.length){
@@ -2732,6 +2795,7 @@ function renderStats(){
     // Paint the resolved records, grouped by mark. The header count is
     // set HERE, from the rows actually painted — nowhere else.
     function draw(records){
+      records = (records || []).filter(function(r){ return shelfFmt === "all" || fmtOfBook(r.name) === shelfFmt; });
       var byToken = {};
       (records || []).forEach(function(r){
         var tk = bookToken(r);
@@ -2889,14 +2953,240 @@ function renderStats(){
     ["হুমায়ুন আজাদ", "Humayun Azad"],
     ["জর্জ অরওয়েল", "George Orwell"],
     ["বার্ট্রান্ড রাসেল", "Bertrand Russell"],
-    ["সায়ক আমান", "Sayak Aman"]
+    ["সায়ক আমান", "Sayak Aman"],
+    // --- Added by the 2026-12-11 catalog audit (live /api/all, 6,519 rows).
+    // Same writer under two spellings: Bengali/Latin pairs first, then
+    // Bengali-only spelling variants. One row per variant; several rows
+    // may share the same canonical (first) spelling. Keep in sync with
+    // scripts/generate-book-pages.mjs.
+    // Bengali / Latin spellings of one writer:
+    ["সত্যজিৎ রায়", "Satyajit Ray"],
+    ["আগাথা ক্রিস্টি", "Agatha Christie"],
+    ["আর্থার কোনান ডয়েল", "Arthur Conan Doyle"],
+    ["হারুকি মুরাকামি", "Haruki Murakami"],
+    ["কেইগো হিগাশিনো", "Keigo Higashino"],
+    ["লীলা মজুমদার", "Leela Majumdar"],
+    ["প্রেমেন্দ্র মিত্র", "Premendra Mitra"],
+    ["প্রচেত গুপ্ত", "Prachet Gupta"],
+    ["অদ্রীশ বর্ধন", "Adrish Bardhan"],
+    ["অভীক সরকার", "Abhik Sarkar"],
+    ["অনীশ দাস অপু", "Anish Das Apu"],
+    ["সুজন দেবনাথ", "Sujan Debnath"],
+    ["সুপ্রতিম সরকার", "Supratim Sarkar"],
+    ["প্রাঞ্জল মণ্ডল", "Pranjal Mandal"],
+    ["কৌশিক মজুমদার", "Kaushik Majumdar"],
+    ["অতুল সুর", "Atul Sur"],
+    ["রাস্কিন বন্ড", "Ruskin Bond"],
+    ["রবার্ট ব্লচ", "Robert Bloch"],
+    ["রবার্ট গ্রিন", "Robert Greene"],
+    ["রিটন খান", "Riton Khan"],
+    ["ঋতুপর্ণ ঘোষ", "Rituparna Ghosh"],
+    ["সুধাংশু রঞ্জন ঘোষ", "Sudhangshu Ranjan Ghosh"],
+    ["স্টিফেন কিং", "Stephen King"],
+    ["সুকান্ত ভট্টাচার্য", "Sukanta Bhattacharya"],
+    ["দেবারতি মুখোপাধ্যায়", "Debarati Mukhopadhyay"],
+    ["জহির রায়হান", "Zahir Raihan"],
+    ["সৈয়দ মুস্তাফা সিরাজ", "Syed Mustafa Siraj"],
+    ["মোহাম্মদ নাজিম উদ্দিন", "Mohammad Nazim Uddin"],
+    ["ড্যান ব্রাউন", "Dan Brown"],
+    ["উইলিয়াম শেকসপিয়র", "William Shakespeare"],
+    ["ফিওদর দস্তয়েভস্কি", "Fyodor Dostoyevsky"],
+    ["আইজাক আসিমভ", "Isaac Asimov"],
+    ["ভিক্টর হুগো", "Victor Hugo"],
+    ["মেরি শেলি", "Mary Shelley"],
+    ["এডগার অ্যালান পো", "Edgar Allan Poe"],
+    ["জেমস প্যাটারসন", "James Patterson"],
+    ["রবার্ট লুই স্টিভেনসন", "Robert Louis Stevenson"],
+    ["স্তাঁদাল", "Stendhal"],
+    ["সুফিয়া কামাল", "Sufia Kamal"],
+    ["হার্জে", "Hergé"],
+    ["জুল ভার্ন", "Jules Verne"],
+    ["উইলবার স্মিথ", "Wilbur Smith"],
+    ["কর্ণেই চুকোভস্কি", "Korney Chukovsky"],
+    ["বিনয় ঘোষ", "Binoy Ghosh"],
+    ["ইয়াকভ পেরেলমান", "Yakov Perelman"],
+    ["আর্কাদি গাইদার", "Arkady Gaidar"],
+    ["ক্লাইভ কাসলার", "Clive Cussler"],
+    ["ক্ষিতীশ সরকার", "Khitish Sarkar"],
+    ["অমরেন্দ্র চক্রবর্তী", "Amarendra Chakravorty"],
+    ["নেলসন ম্যান্ডেলা", "Nelson Mandela"],
+    ["ঝুম্পা লাহিড়ী", "Jhumpa Lahiri"],
+    ["ডি. এইচ. লরেন্স", "D. H. Lawrence"],
+    ["নেপোলিয়ন হিল", "Napoleon Hill"],
+    ["জেমস ক্লিয়ার", "James Clear"],
+    ["শিব খেরা", "Shiv Khera"],
+    ["পার্ল এস বাক্", "Pearl S. Buck"],
+    ["রবার্ট টি. কিয়োসাকি", "Robert T. Kiyosaki"],
+    ["রাজা ভট্টাচার্য", "Raja Bhattacharya"],
+    ["রাজর্ষি দাশ ভৌমিক", "Rajarshi Das Bhowmik"],
+    ["ইরা লেভিন", "Ira Levin"],
+    ["শাহাদুজ্জামান", "Shahaduz Zaman"],
+    ["শামসুদ্দিন পেয়ারা", "Shamsuddin Peyara"],
+    ["সরদার ফজলুল করিম", "Sardar Fazlul Karim"],
+    ["তারাদাস বন্দ্যোপাধ্যায়", "Taradas Bandyopadhyay"],
+    ["লেইল লোনডেস", "Leil Lowndes"],
+    ["ইলমা বেহরোজ", "Ilma Behroz"],
+    ["কায়কোবাদ মিলন", "Kaykobad Milon"],
+    ["কাজী মোতাহার হোসেন", "Kazi Motahar Hosen"],
+    ["অখিল নিয়োগী", "Akhil Niyogi"],
+    ["অক্ষয়কুমার মৈত্রেয়", "Akshay Kumar Maitreya"],
+    ["মিজানুর রহমান খান", "Mizanur Rahman Khan"],
+    ["ওবায়েদ হক", "Obayed Haq"],
+    ["অভিজিৎ রায়", "Avijit Roy"],
+    ["ফ্রাঙ্কো পোলি", "Franco Poli"],
+    ["চার্লস ডিকেন্স", "Charles Dickens"],
+    ["অ্যান্টনি মাসকারেনহাস", "Anthony Mascarenhas"],
+    ["লিও তলস্তয়", "Leo Tolstoy"],
+    ["পাওলো কোয়েলহো", "Paulo Coelho"],
+    ["হেনরি রাইডার হ্যাগার্ড", "H. Rider Haggard"],
+    ["হেনরি রাইডার হ্যাগার্ড", "Henry Rider Haggard"],
+    ["নিকোলাই নোসভ", "Nikolai Nosov"],
+    ["নিকোলাই নোসভ", "Nikolay Nosov"],
+    ["সৈয়দ মুজতবা আলী", "Syed Mujtaba Ali"],
+    ["সায়ন্তনী পূততুন্ড", "Sayantani Putatunda"],
+    ["ফ্রাঞ্জ কাফকা", "Franz Kafka"],
+    ["জেমস রোলিন্স", "James Rollins"],
+    ["জে. কে. রাউলিং", "J.K. Rowling"],
+    ["শারমিন আহমেদ", "Sharmin Ahmed"],
+    ["শিশির রহমান সানজিদা", "Shishir Rahman Sanjida"],
+    ["শশী থারুর", "Shashi Tharoor"],
+    ["উমেরা আহমেদ", "Umera Ahmed"],
+    ["উম্মে হাসান বিনতে সালিম", "Umme Hasan binte Salim"],
+    ["মনু", "Manu"],
+    ["ঈশপ", "Aesop"],
+    ["সরকার মুসা", "Sarkar Musa"],
+    ["রাহাত খান", "Rahat Khan"],
+    ["তারক আলি", "Tarak Ali"],
+    ["তারেক শামসুর রেহমান", "Tarek Shamsur Rehman"],
+    ["আলি দস্তি", "Ali Dashti"],
+    ["মুহাম্মাদ ফারিস", "Mohammed Faris"],
+    ["আহমদ ছফা", "Ahmed Sofa"],
+    ["সাদাত হোসাইন", "Sadat Hossain"],
+    ["কাজী আনোয়ার হোসেন", "Kazi Anwar Hossain"],
+    ["আরিফ আজাদ", "Arif Azad"],
+    ["আনিসুল হক", "Anisul Hoque"],
+    ["চেতন ভগত", "Chetan Bhagat"],
+    ["চেতন ভগত", "chetan vagat"],
+    ["কৃষণ চন্দর", "Krishan Chandar"],
+    ["কাসেম বিন আবুবাকার", "Kasem Bin Abubakar"],
+    ["বিভূতিভূষণ বন্দ্যোপাধ্যায়", "Bibhutibhushan Bandyopadhyay"],
+    ["বিভূতিভূষণ বন্দ্যোপাধ্যায়", "bibhuutibhuussnn bndyopaadhyaay'"],
+    ["বুদ্ধদেব বসু", "Buddhadeb Basu"],
+    ["আবুল হাশেম", "Abul Hashem"],
+    ["হুমায়ূন আহমেদ", "humaay'uun aahmed"],
+    ["ম্যাক্সিম গোর্কি", "Maxim Gorky"],
+    ["এনায়েতুল্লাহ আলতামাশ", "Inayatullah Altamash"],
+    ["কিশোর ভারতী", "Kishore Bharati"],
+    ["আব্দুল্লাহ ইবনে মাহমুদ", "Abdullah ibn Mahmud"],
+    ["মহিউদ্দিন আহমদ", "Mohiuddin Ahmed"],
+    ["মহিউদ্দিন মোহাম্মদ", "Mohiuddin Mohammad"],
+    ["Abubakar Muhammad Zakaria", "Dr. Abubakar Md. Zakaria"],
+    ["ওমর খৈয়াম", "ওমর খৈয়াম"],
+    ["বাপ্পাদিত্য চট্টোপাধ্যায়", "বাপ্পাদিত্য চট্টোপাধ্যায়"],
+    ["মাসুদ আনোয়ার", "মাসুদ আনোয়ার"],
+    ["এম. জে. বাবু", "এম জে বাবু"],
+    ["ত্রিদিবকুমার চট্টোপাধ্যায়", "ত্রিদিব কুমার চট্টোপাধ্যায়"],
+    ["উত্তমকুমার চট্টোপাধ্যায়", "উত্তম কুমার চট্টোপাধ্যায়"],
+    ["প্রফুল্লচন্দ্র রায়", "প্রফুল্ল চন্দ্র রায়"],
+    ["উজ্জ্বলকুমার দাস", "উজ্জ্বল কুমার দাস"],
+    // Bengali-only spelling variants of one writer:
+    ["ফিওদর দস্তয়েভস্কি", "ফিয়োদর ডস্টয়ভস্কি"],
+    ["অ্যান্টনি মাসকারেনহাস", "অ্যান্থনী মাসকারেনহাস"],
+    ["লিও তলস্তয়", "লেভ তলস্তয়"],
+    ["সৈয়দ মুজতবা আলী", "সৈয়দ মুজতবা আলি"],
+    ["সায়ন্তনী পূততুন্ড", "সায়ন্তনী পুততুণ্ডু"],
+    ["ফ্রাঞ্জ কাফকা", "ফ্রানজ কাফকা"],
+    ["জেমস রোলিন্স", "জেমস রলিন্স"],
+    ["আহমদ ছফা", "আহমেদ ছফা"],
+    ["কাসেম বিন আবুবাকার", "কাসেম বিন আবু বকর"],
+    ["হুমায়ূন আহমেদ", "হুমায়ুন আহমেদ"],
+    ["হুমায়ুন আজাদ", "হুমায়ূন আজাদ"],
+    ["তারাশঙ্কর বন্দ্যোপাধ্যায়", "তারাশংকর বন্দ্যোপাধ্যায়"],
+    ["জীবনানন্দ দাশ", "জীবনানন্দ দাস"],
+    ["শংকর", "শঙ্কর"],
+    ["ডেল কার্নেগি", "ডেল কার্নেগী"],
+    ["ইবনে কাসীর", "ইবনে কাসির"],
+    ["কাজী মাহবুব হোসেন", "কাজি মাহবুব হোসেন"],
+    ["গোলাম মাওলা নঈম", "গোলাম মওলা নঈম"],
+    ["গোলাম মাওলা নঈম", "গোলাম মাওলা নাঈম"],
+    ["গোলাম মাওলা নঈম", "গোমাল মওলা নঈম"],
+    ["নাসিম হেযাজী", "নাসিম হেজাজী"],
+    ["নাসিম হেযাজী", "নসীম হিজাজী"],
+    ["নাসিম হেযাজী", "নসীম হিজাযী"],
+    ["মুহাম্মদ আতীক উল্লাহ", "মুহাম্মদ আতিক উল্লাহ"],
+    ["মুহাম্মদ আতীক উল্লাহ", "মুহাম্মদ আতীকুল্লাহ"],
+    ["মুহাম্মদ আতীক উল্লাহ", "মুহাম্মাদ আতীক উল্লাহ"],
+    ["মুহাম্মদ সালেহ আল-মুনাজ্জিদ", "মুহাম্মদ সালেহ আল মুনাজ্জিদ"],
+    ["মুহাম্মদ সালেহ আল-মুনাজ্জিদ", "মুহাম্মদ সালেহ আল মুনাজ্জেদ"],
+    ["মুহাম্মদ সালেহ আল-মুনাজ্জিদ", "মুহাম্মাদ সালেহ আল-মুনাজ্জিদ"],
+    ["মুহাম্মদ সালেহ আল-মুনাজ্জিদ", "মুহাম্মদ ছালেহ আল-মুনাজ্জিদ"],
+    ["মুহাম্মদ সালেহ আল-মুনাজ্জিদ", "মুহাম্মাদ ছালেহ আল-মুনাজ্জিদ"],
+    ["মুহাম্মদ সালেহ আল-মুনাজ্জিদ", "মুহাম্মদ বিন সালেহ আল-মুনাজ্জিদ"],
+    ["মুহাম্মদ সালেহ আল-মুনাজ্জিদ", "মুহাম্মাদ ইবন সালেহ আল-মুনাজ্জিদ"],
+    ["মুহাম্মদ সালেহ আল-মুনাজ্জিদ", "সালিহ আল মুনাজ্জিদ"],
+    ["মুহাম্মদ সালেহ আল-মুনাজ্জিদ", "সালেহ আল-মুনাজ্জিদ"],
+    ["মুহাম্মাদ তাকী উসমানী", "মুফতি মুহাম্মদ তাকী উসমানী"],
+    ["মুহাম্মাদ তাকী উসমানী", "মুফতী মুহাম্মদ তাকী উসমানী"],
+    ["মুহাম্মাদ তাকী উসমানী", "মুফতী মুহাম্মাদ তাকী উসমানী"],
+    ["মুহাম্মাদ তাকী উসমানী", "মুহম্মদ তকী উসমানী"],
+    ["মুহাম্মাদ তাকী উসমানী", "তকী উসমানী"],
+    ["মুহাম্মাদ তাকী উসমানী", "তাকি উসমানি"],
+    ["মুহাম্মাদ আবদুর রহীম", "মুহাম্মদ আবদুর রহিম"],
+    ["মুহাম্মাদ আবদুর রহীম", "মুহাম্মদ আবদুর রহীম"],
+    ["মুহাম্মাদ আবদুর রহীম", "মওলানা মুহাম্মদ আবদুর রহীম"],
+    ["মুহাম্মাদ আবদুর রহীম", "মাওলানা মুহাম্মদ আব্দুর রহীম"],
+    ["মুহাম্মাদ ইবন আব্দুল ওয়াহহাব", "মুহাম্মদ বিন আব্দুল ওয়াহহাব"],
+    ["মুহাম্মদ বিন আব্দুর রহমান আরিফী", "মুহাম্মাদ বিন আব্দুর রহমান আরীফী"],
+    ["মুহাম্মদ আবদুল আলীম", "মুহাম্মাদ আব্দুল আলিম"],
+    ["মুহাম্মদ আসাদ", "মোহাম্মাদ আসাদ"],
+    ["আবদুল হামীদ ফাইযী আল মাদানী", "আব্দুল হামীদ ফাইযী আল মাদানী"],
+    ["আবদুল্লাহ আযযাম", "আব্দুল্লাহ আযযাম"],
+    ["আবদুল্লাহ আল মুতি", "আবদুল্লাহ আল-মুতী"],
+    ["আব্দুল্লাহ মাহমুদ নজীব", "আবদুল্লাহ মাহমুদ নজীব"],
+    ["আব্দুল্লাহ শাহেদ আল-মাদানী", "আবদুল্লাহ শাহেদ আল-মাদানী"],
+    ["আবদুল্লাহ শহীদ আবদুর রহমান", "আব্দুল্লাহ শহীদ আব্দুর রহমান"],
+    ["আসাদ বিন হাফিজ", "আসাদ বিন হাফিয"],
+    ["এ পি জে আবদুল কালাম", "এ. পি. জে. আব্দুল কালাম"],
+    ["এপিক্টেটাস", "এপিকটেটাস"],
+    ["এস. এম. ইমামউদ্দিন", "এস. এম. ইমামুদ্দিন"],
+    ["হিমাদ্রিকিশোর দাশগুপ্ত", "হিমাদ্রী কিশোর দাশগুপ্ত"],
+    ["জাকারিয়া মাসুদ", "জাকারিয়া মাসূদ"],
+    ["জুলফিকার আহমদ নকশেবন্দী", "যুলফিকার আহমদ নকশবন্দী"],
+    ["মুসা আল হাফিজ", "মূসা আল হাফিজ"],
+    ["রাগিব সারজানি", "রাগিব সিরাজানি"],
+    ["রাগিব সারজানি", "ড. রাগিব সারজানী"],
+    ["রাগিব সারজানি", "ড. রাগিব সিরজানি"],
+    ["সাইয়েদ আবুল আ'লা মওদূদী", "সাইয়েদ আবুল আ'লা মওদুদী"],
+    ["তানজীল আরেফীন আদনান", "তানজিল আরেফীন আদনান"],
+    ["তীর্থপ্রতিম দাশ", "তীর্থপ্রতিম দাস"],
+    ["ইসমাইল রেহান", "ইসমাঈল রেহান"],
+    ["সম্মানন্দ", "সম্মাননদ"],
+    ["শেখ আব্দুল হাকিম", "শেখ আবদুল হাকিম"],
+    ["খালিদ আর-রাশিদ", "খালেদ আর-রাশেদ"],
+    ["হাফেজ মুনির উদ্দীন আহমদ", "হাফিজ মুনির উদ্দিন আহমেদ"],
+    ["দীপারুণ ভট্টাচার্য", "দীপরুণ ভট্টাচার্য"],
+    ["পাঁচকড়ি দে", "পাঁচকড়ী দে"],
+    ["ম্যাক্সিম গোর্কি", "ম্যাক্সিম গোর্কী"],
+    ["এনায়েতুল্লাহ আলতামাশ", "এনায়েতুল্লাহ আলতামাস"],
+    ["নিকোলো মেকিয়াভেলি", "নিকোলাই মেকিয়াভেলি"],
+    ["আবুল মনসুর আহমদ", "আবুল মনসুর আহমেদ"],
+    ["উনিশ কুড়ি", "ঊনিশ কুড়ি"],
+    ["ড. খোন্দকার আব্দুল্লাহ জাহাঙ্গীর", "ড. খন্দকার আব্দুল্লাহ জাহাঙ্গীর"],
+    ["ডা. আলি মুহাম্মদ সাল্লাবি", "ড. আলি মুহাম্মদ সাল্লাবি"],
+    ["মুফতি সাঈদ আহমাদ পালনপুরী", "মুফতী সাঈদ আহমাদ পালনপুরী"],
+    ["মুফতি তারেকুজ্জামান", "মুফতী তারেকুজ্জামান"],
+    ["মহিউদ্দিন খান", "মুহিউদ্দীন খান"],
   ];
   // Folder segments that are never a writer: categories, formats, etc.
   var NON_WRITER = ["উপন্যাস","ছোটগল্প","কবিতা","গোয়েন্দা","গোয়েন্দা ও থ্রিলার","শিশু ও কিশোর","জীবনী","প্রবন্ধ ও নন-ফিকশন","নন-ফিকশন","আত্মউন্নয়ন","ইতিহাস","ধর্ম","Islamic","Novel","Short Story","Poetry","Mystery & Thriller","Children & Young Adult","Biography","Non-fiction","Self-development","History","Religion","IELTS","BCS","EPUB","Others","সংকলন","সিরিজ","কাগজপত্র"];
   // Writer-list entries from /api/stats that are not people at all.
   var JUNK_WRITERS = ["EPUB","হিন্দুধর্ম","ভৌতিক","প্রাচীন কবি","জুলাই ২৪ বিপ্লবের শহীদ স্মারক"];
   function normName(s){
-    return String(s || "").replace(/\./g, "").replace(/\s+/g, " ").trim().toLowerCase();
+    // NFC first: the catalogue mixes precomposed য় (U+09DF) with decomposed
+    // য + ়, which look identical but compare unequal. Spaces are dropped
+    // entirely, so "ত্রিদিব কুমার" and "ত্রিদিবকুমার" (and "H. G. Wells" /
+    // "H.G. Wells") share one key. Dots are dropped as before.
+    return String(s || "").normalize("NFC").replace(/\./g, "").replace(/\s+/g, "").trim().toLowerCase();
   }
   var AUTHOR_ALIASES = {}, AUTHOR_DISPLAY = {};
   AUTHOR_PAIRS.forEach(function(p){
@@ -2914,11 +3204,22 @@ function renderStats(){
     var k = authorKey(name);
     return AUTHOR_DISPLAY[k] || String(name || "").trim();
   }
+  // A trailing volume marker is not an author ("Title - Author - খণ্ড ১",
+  // "Title - খণ্ড ১", "Title - Author (2000) - Vol 1"): drop it and use the
+  // segment before it; with no author segment left, fall back to the writer
+  // folder instead of showing "খণ্ড ১" as the author (285 catalogue rows
+  // were misattributed this way).
+  function isVolumeSeg(s){
+    s = String(s || "").trim();
+    if (!/^(খণ্ড|খন্ড|পর্ব|ভাগ|Part|Vol\.?|Volume)([\s,–\-]|$)/i.test(s)) return false;
+    return /[০-৯0-9IVX]/.test(s);
+  }
   function parseFileAuthor(name){
     var n = String(name || "").replace(/\.[a-zA-Z0-9]+$/, "").replace(/_/g, " ");
-    var m = /^.*\s[-–]\s(.+)$/.exec(n);
-    if (!m) return "";
-    var a = m[1].replace(/\(\d{4}\)\s*$/, "").replace(/\s+boimate\s+com\s*$/i, "").trim();
+    var segs = n.split(/\s[-–]\s/);
+    while (segs.length > 1 && isVolumeSeg(segs[segs.length - 1])) segs.pop();
+    if (segs.length < 2) return "";
+    var a = segs[segs.length - 1].replace(/\([০-৯0-9]{4}\)\s*$/, "").replace(/\s+boimate\s+com\s*$/i, "").trim();
     if (!a || a.length > 60 || NON_WRITER.indexOf(a) !== -1) return "";
     return a;
   }
@@ -2931,8 +3232,9 @@ function renderStats(){
     else return "";
     cand = (cand || "").trim();
     if (!cand || NON_WRITER.indexOf(cand) !== -1) return "";
-    var m = /^.*\s[-–]\s(.+)$/.exec(cand); // a book folder, e.g. "রবীন্দ্র রচনাবলী - রবীন্দ্রনাথ ঠাকুর"
-    if (m) return m[1].replace(/\(\d{4}\)\s*$/, "").trim();
+    var parts = cand.split(/\s[-–]\s/); // a book folder, e.g. "রবীন্দ্র রচনাবলী - রবীন্দ্রনাথ ঠাকুর"
+    while (parts.length > 1 && isVolumeSeg(parts[parts.length - 1])) parts.pop();
+    if (parts.length > 1) return parts[parts.length - 1].replace(/\([০-৯0-9]{4}\)\s*$/, "").trim();
     return cand;
   }
   function authorOf(r){
@@ -2979,10 +3281,12 @@ function renderStats(){
     return s2 + ".";
   }
   var authorCache = null, currentAuthorKey = "", currentAuthorName = "";
+  var authorFmt = "all";
   function showAuthorPage(name){
     var key = authorKey(name);
     currentAuthorKey = key;
     currentAuthorName = authorDisplayName(name);
+    authorFmt = "all";
     // The category browser lives in its own IIFE outside <main>, so close
     // its overlay directly (its cbClose is not reachable from here).
     var ov = document.getElementById("catBrowseOverlay");
@@ -3018,11 +3322,13 @@ function renderStats(){
     var introEl = document.getElementById("authorIntro");
     if (!listEl || !stEl) return;
     nameEl.textContent = currentAuthorName;
+    fmtChipsBuild(document.getElementById("authorFmtRow"), authorFmt, function(f){ authorFmt = f; renderAuthorPage(); });
     function draw(records){
       var books = currentAuthorKey ? (records || []).filter(function(r){
         return authorKey(authorOf(r)) === currentAuthorKey;
       }) : [];
       books.sort(function(a, b){ return String(a.name || "").localeCompare(String(b.name || ""), "bn"); });
+      if (authorFmt !== "all") books = books.filter(function(r){ return fmtOfBook(r.name) === authorFmt; });
       cntEl.textContent = books.length ? "(" + fmtNum(books.length) + ")" : "";
       introEl.textContent = authorIntro(books);
       listEl.innerHTML = "";
@@ -3475,16 +3781,20 @@ function renderStats(){
     var canvas = document.getElementById("cordCanvas");
     var knob = document.getElementById("cordKnob");
     var ctx2 = canvas.getContext("2d");
-    var W = 72, H = (window.innerWidth <= 560) ? 180 : 212;
+    var W = 200, H = (window.innerWidth <= 560) ? 240 : 300;
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = W * dpr; canvas.height = H * dpr;
     canvas.style.width = W + "px"; canvas.style.height = H + "px";
     ctx2.scale(dpr, dpr);
-    var N = 13, SEG = 9, GRAV = 0.55, DAMP = 0.94, ITER = 20;
-    var anchor = { x: W / 2, y: 0 };
+    var N = 19, SEG = 9, GRAV = 0.55, DAMP = 0.94, ITER = 20;
+    // Anchor 36px from the right edge (not W/2): the wrap was widened
+    // leftwards only, so the cord keeps its old screen position.
+    var anchor = { x: W - 36, y: 0 };
     var pts = [], prev = [];
     for (var i = 0; i < N; i++) {
-      var y0 = i * SEG * 0.35; // starts bunched up: a little drop-in on load
+      var y0 = i * SEG * 0.9; // starts 10% bunched: a little drop-in on load.
+      // 0.35 folded the rope into a zigzag the solver never unfolds, so the
+      // knob sat stuck near the top instead of hanging at rest length.
       pts.push({ x: anchor.x, y: y0 }); prev.push({ x: anchor.x, y: y0 });
     }
     function nightOn() { return document.documentElement.getAttribute("data-night") === "1"; }
@@ -3504,7 +3814,7 @@ function renderStats(){
     var dragging = false, dragPos = null, pulled = false, downAt = null, moved = 0, suppressClick = false;
     function localPos(e) {
       var r = wrap.getBoundingClientRect();
-      return { x: Math.max(6, Math.min(W - 6, e.clientX - r.left)), y: Math.max(18, Math.min(H - 8, e.clientY - r.top)) };
+      return { x: Math.max(14, Math.min(W - 14, e.clientX - r.left)), y: Math.max(18, Math.min(H - 8, e.clientY - r.top)) };
     }
     knob.addEventListener("pointerdown", function (e) {
       dragging = true; moved = 0; downAt = { x: e.clientX, y: e.clientY };
@@ -4311,6 +4621,7 @@ function renderStats(){
     // posArmed note above baAcctQueueSave).
     st.posArmed = false;
     st.posLoadTop = 0;
+    baAcctRenderProgress();
   }
   function baAcctBookLoaded(kind, totalPages){
     var st = baAcctState();
@@ -4324,6 +4635,7 @@ function renderStats(){
     var pagesBox = document.getElementById("readerPages");
     st.posLoadTop = pagesBox ? pagesBox.scrollTop : 0;
     baAcctWatchPages(kind);
+    baAcctRenderProgress();
     marksOnBookLoaded(kind);
     // Page card button: PDF sessions only (EPUB has no fixed pages).
     var pcBtn = document.getElementById("readerPageCard");
@@ -4400,6 +4712,35 @@ function renderStats(){
       st.page = p;
       baAcctQueueSave();
     }
+    baAcctRenderProgress();
+  }
+  // --- Reader progress indicator (PDF page X of Y, %) ---
+  // There is no prev/next in this reader: pages are canvases in one
+  // continuous scroll, and the current page comes from the scroll
+  // position (baAcctComputePage). So the indicator is refreshed from
+  // the same places the current page is: on book load, on every scroll
+  // recompute (throttled ~120ms in the scroll handler), on resize, and
+  // on reader open/close. It reuses st.page / st.session.pages, the
+  // same state the resume notice and position saving already use, so
+  // no new tracking is added. EPUB/MOBI have no fixed pages, only
+  // spine sections, so those show "Section X of Y" instead of "Page".
+  function baAcctRenderProgress(){
+    var el = document.getElementById("readerProgress");
+    if (!el) return;
+    var st = baAcctState();
+    if (!st.session || !st.session.pages){
+      el.hidden = true;
+      el.textContent = "";
+      return;
+    }
+    var total = st.session.pages;
+    var page = Math.max(1, Math.min(st.page || 1, total));
+    var pct = Math.round(page / total * 100);
+    var isSec = st.session.kind === "epub" || st.session.kind === "mobi";
+    el.textContent = isSec
+      ? t("অংশ " + fmtNum(page) + " / " + fmtNum(total) + " (" + fmtNum(pct) + "%)", "Section " + page + " of " + total + " (" + pct + "%)")
+      : t("পৃষ্ঠা " + fmtNum(page) + " / " + fmtNum(total) + " (" + fmtNum(pct) + "%)", "Page " + page + " of " + total + " (" + pct + "%)");
+    el.hidden = false;
   }
   function baAcctWatchPages(kind){
     var st = baAcctState();
@@ -4490,6 +4831,7 @@ function renderStats(){
     st.session = null;
     st.page = 0;
     st.noticeTarget = 0;
+    baAcctRenderProgress();
   }
   function baAcctHideNotice(){
     var n = document.getElementById("readerPosNotice");
