@@ -101,7 +101,7 @@ export async function onRequestGet(context) {
   const url = new URL(context.request.url);
   const name = url.searchParams.get("name") || "book.pdf";
   const dl = url.searchParams.get("dl");
-  let id = url.searchParams.get("id") || "";
+  let id = "";
   const token = url.searchParams.get("t");
   if (token) {
     try { id = await unseal(token); } catch (e) { id = ""; }

@@ -13,7 +13,7 @@ function sniff(bytes) {
 
 export async function onRequestGet(context) {
   const url = new URL(context.request.url);
-  let id = url.searchParams.get("id") || "";
+  let id = "";
   const token = url.searchParams.get("t");
   if (token) {
     try { id = await unseal(token); } catch (e) { id = ""; }
