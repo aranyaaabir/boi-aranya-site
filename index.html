@@ -1198,7 +1198,7 @@ html{scrollbar-color:#3f5a3c #121c12}
 <button class="catbrowse-fmt" type="button" onclick="adminUserFilterSet('30d', this)">গত ৩০ দিন</button>
 </div>
 <input id="adminUserSearch" type="search" autocomplete="off" placeholder="নাম বা ইমেইল খুঁজুন" oninput="adminUserSearchInput(this.value)">
-<div id="adminUserList"></div>
+<div id="adminUserPanelList"></div>
 <p id="adminUserStatus" class="admin-status"></p>
 </div>
     <h4 class="admin-sec" data-bn="প্রোফাইলের তালিকা" data-en="Profiles">প্রোফাইলের তালিকা</h4>
@@ -2513,7 +2513,7 @@ function adminFetchUsers(){
   });
 }
 function adminRenderUsers(){
-  var el = document.getElementById("adminUserList");
+  var el = document.getElementById("adminUserPanelList");
   var st = document.getElementById("adminUserStatus");
   if (!el) return;
   el.innerHTML = "";
