@@ -1207,6 +1207,9 @@ html{scrollbar-color:#3f5a3c #121c12}
       <div class="admin-stat" onclick="adminOpenUserList('visitors')"><b id="adminStatVisitors">–</b><span data-bn="মোট ভিজিটর" data-en="Total visitors">মোট ভিজিটর</span></div>
     </div>
     <p id="adminStatsNote" class="admin-stats-note"></p>
+    <h4 class="admin-sec" data-bn="কোথা থেকে এসেছে" data-en="Where visitors came from">কোথা থেকে এসেছে</h4>
+    <div id="adminSources"></div>
+    <p id="adminSourcesNote" class="admin-stats-note"></p>
 <div id="adminUserPanel" style="display:none">
 <h4 class="admin-sec">ইউজার তালিকা <span id="adminUserPanelTitle"></span></h4>
 <div class="admin-user-filters">
@@ -2398,6 +2401,7 @@ dlRulesLoadLocal();
     if (inp) inp.placeholder = t("বইয়ের নাম বা লেখক লিখুন…", "Type a book title or author…");
     adminRenderBlocked();
     adminLoadStats();
+  adminLoadSources();
   adminBlockRulesRefresh();
     adminLoadUsers();
     adminLoadCatalogue();
@@ -2423,7 +2427,63 @@ dlRulesLoadLocal();
       if (note) note.textContent = t("পরিসংখ্যান এখন দেখা যাচ্ছে না।", "Stats are unavailable right now.");
     });
   }
-  function adminLoadUsers(){
+  var BA_SOURCE_LABELS = { pinterest: "Pinterest", facebook: "Facebook", google: "Google", telegram: "Telegram", instagram: "Instagram", linkedin: "LinkedIn", other: "অন্যান্য", direct: "সরাসরি" };
+  function adminLoadSources(){
+    var box = document.getElementById("adminSources");
+    var note = document.getElementById("adminSourcesNote");
+    if (!box) return;
+    box.innerHTML = "";
+    if (note) note.textContent = "";
+    baAcctApi({ action: "adminSources" }).then(function(j){
+      if (!j || !j.ok || !j.sources) throw new Error("sources");
+      var order = ["pinterest","facebook","google","telegram","instagram","linkedin","other","direct"];
+      var any = false;
+      order.forEach(function(k){
+        var s = j.sources[k] || {};
+        var total = Number(s.total || 0);
+        if (!total && !s.today && !s.last7) return;
+        any = true;
+        var row = document.createElement("div"); row.className = "admin-row";
+        var nm = document.createElement("span"); nm.className = "a-name";
+        nm.textContent = BA_SOURCE_LABELS[k] || k;
+        var st = document.createElement("span"); st.className = "a-state";
+        st.textContent = "আজ " + Number(s.today || 0).toLocaleString("bn-BD") + " · ৭ দিনে " + Number(s.last7 || 0).toLocaleString("bn-BD") + " · মোট " + total.toLocaleString("bn-BD");
+        row.appendChild(nm); row.appendChild(st); box.appendChild(row);
+      });
+      if (!any && note) note.textContent = t("এখনো কোনো হিসাব জমেনি। আজ থেকে গোনা শুরু হবে।", "No counts yet. Counting starts today.");
+    }).catch(function(){
+      if (note) note.textContent = t("উৎসের হিসাব এখন দেখা যাচ্ছে না।", "Source stats are unavailable right now.");
+    });
+  }
+  function baSourceClassify(referrer, selfHost){
+    if (!referrer) return "direct";
+    var host = "";
+    try { host = new URL(referrer).hostname.toLowerCase(); } catch(e){ return "other"; }
+    if (!host || host === selfHost) return "direct";
+    if (/(^|\.)pinterest\./.test(host) || host === "pin.it") return "pinterest";
+    if (/(^|\.)facebook\.com$/.test(host) || host === "fb.com") return "facebook";
+    if (/(^|\.)google\./.test(host)) return "google";
+    if (host === "t.me" || /(^|\.)telegram\./.test(host)) return "telegram";
+    if (/(^|\.)instagram\.com$/.test(host)) return "instagram";
+    if (/(^|\.)linkedin\.com$/.test(host)) return "linkedin";
+    return "other";
+  }
+  function baLogSourceOnce(){
+    try {
+      if (typeof GUEST_MODE !== "undefined" && GUEST_MODE) return;
+      var today = new Date().toISOString().slice(0, 10);
+      var key = "ba_src_day";
+      if (localStorage.getItem(key) === today) return;
+      localStorage.setItem(key, today);
+      var source = baSourceClassify(document.referrer || "", location.hostname);
+      var send = function(){
+        fetch(BOI_ACCOUNTS_ENDPOINT, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "logSource", source: source }), keepalive: true }).catch(function(){});
+      };
+      if (window.requestIdleCallback) requestIdleCallback(send, { timeout: 4000 });
+      else setTimeout(send, 1500);
+    } catch(e){}
+  }
+function adminLoadUsers(){
     var list = document.getElementById("adminUserList");
     var note = document.getElementById("adminUsersNote");
     if (list) list.innerHTML = "";
@@ -5401,6 +5461,7 @@ function adminToggle(token, block, btn){
   }
 
   baAcctInit();
+baLogSourceOnce();
   // Download block list: background refresh (seed already loaded from
   // localStorage above); every visitor reads it, only the owner writes.
   dlBlockedFetch();
