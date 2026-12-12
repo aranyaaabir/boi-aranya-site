@@ -621,6 +621,10 @@
   .admin-row .a-state{font-size:.82rem; color:var(--muted); white-space:nowrap;}
   .admin-stats{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0 4px;}
   .admin-stat{cursor:pointer;background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:10px 12px;}
+  .admin-stat.on{border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft);}
+  .admin-ga-ranges{display:flex; gap:6px; flex-wrap:wrap; margin:8px 0;}
+  .admin-ga-ranges .catbrowse-fmt{padding:6px 12px; border:1px solid var(--border); border-radius:999px; background:var(--bg); color:var(--ink); font:inherit; font-size:.88rem; cursor:pointer;}
+  .admin-ga-ranges .catbrowse-fmt.on{background:var(--accent); color:#fff; border-color:var(--accent);}
   .admin-stat b{display:block; font-size:1.25rem;}
   .admin-stat span{font-size:.82rem; color:var(--muted);}
   .admin-stats-note{font-size:.82rem; color:var(--muted); margin:6px 0 0;}
@@ -1201,22 +1205,27 @@ html{scrollbar-color:#3f5a3c #121c12}
     <p class="admin-note" data-bn="Block করলে বইয়ের ডাউনলোড বোতাম লুকিয়ে যাবে — পড়া, হাইলাইট আর কার্ড আগের মতোই চলবে।" data-en="Blocking hides a book's download button — reading, highlights and cards keep working.">Block করলে বইয়ের ডাউনলোড বোতাম লুকিয়ে যাবে — পড়া, হাইলাইট আর কার্ড আগের মতোই চলবে।</p>
     <h4 class="admin-sec" data-bn="ব্যবহারকারী" data-en="Users">ব্যবহারকারী</h4>
     <div class="admin-stats">
-      <div class="admin-stat" onclick="adminOpenUserList('profiles')"><b id="adminStatProfiles">–</b><span data-bn="মোট প্রোফাইল" data-en="Total profiles">মোট প্রোফাইল</span></div>
-      <div class="admin-stat" onclick="adminOpenUserList('today')"><b id="adminStatToday">–</b><span data-bn="আজকের ইউজার" data-en="Users today">আজকের ইউজার</span></div>
-      <div class="admin-stat" onclick="adminOpenUserList('active7')"><b id="adminStatActive7">–</b><span data-bn="গত ৭ দিনে অ্যাকটিভ" data-en="Active, last 7 days">গত ৭ দিনে অ্যাকটিভ</span></div>
-      <div class="admin-stat" onclick="adminOpenUserList('visitors')"><b id="adminStatVisitors">–</b><span data-bn="মোট ভিজিটর" data-en="Total visitors">মোট ভিজিটর</span></div>
+      <div class="admin-stat" data-kind="profiles" onclick="adminOpenUserList('profiles')"><b id="adminStatProfiles">–</b><span data-bn="মোট প্রোফাইল" data-en="Total profiles">মোট প্রোফাইল</span></div>
+      <div class="admin-stat" data-kind="today" onclick="adminOpenUserList('today')"><b id="adminStatToday">–</b><span data-bn="আজকের ইউজার" data-en="Users today">আজকের ইউজার</span></div>
+      <div class="admin-stat" data-kind="active7" onclick="adminOpenUserList('active7')"><b id="adminStatActive7">–</b><span data-bn="গত ৭ দিনে অ্যাকটিভ" data-en="Active, last 7 days">গত ৭ দিনে অ্যাকটিভ</span></div>
+      <div class="admin-stat" data-kind="visitors" onclick="adminOpenUserList('visitors')"><b id="adminStatVisitors">–</b><span data-bn="মোট ভিজিটর" data-en="Total visitors">মোট ভিজিটর</span></div>
     </div>
     <p id="adminStatsNote" class="admin-stats-note"></p>
     <h4 class="admin-sec" data-bn="কোথা থেকে এসেছে" data-en="Where visitors came from">কোথা থেকে এসেছে</h4>
+    <div class="admin-ga-ranges">
+      <button class="catbrowse-fmt" type="button" data-range="today" onclick="adminLoadAnalytics('today')">আজ</button>
+      <button class="catbrowse-fmt on" type="button" data-range="7d" onclick="adminLoadAnalytics('7d')">৭ দিন</button>
+      <button class="catbrowse-fmt" type="button" data-range="28d" onclick="adminLoadAnalytics('28d')">২৮ দিন</button>
+    </div>
     <div id="adminSources"></div>
     <p id="adminSourcesNote" class="admin-stats-note"></p>
 <div id="adminUserPanel" style="display:none">
 <h4 class="admin-sec">ইউজার তালিকা <span id="adminUserPanelTitle"></span></h4>
-<div class="admin-user-filters">
-<button class="catbrowse-fmt on" type="button" onclick="adminUserFilterSet('all', this)">সব</button>
-<button class="catbrowse-fmt" type="button" onclick="adminUserFilterSet('today', this)">আজকে</button>
-<button class="catbrowse-fmt" type="button" onclick="adminUserFilterSet('7d', this)">গত ৭ দিন</button>
-<button class="catbrowse-fmt" type="button" onclick="adminUserFilterSet('30d', this)">গত ৩০ দিন</button>
+<div class="admin-user-filters" id="adminUserFilters">
+<button class="catbrowse-fmt on" type="button" data-filter="all" onclick="adminUserFilterSet('all', this)">সব</button>
+<button class="catbrowse-fmt" type="button" data-filter="today" onclick="adminUserFilterSet('today', this)">আজকে</button>
+<button class="catbrowse-fmt" type="button" data-filter="7d" onclick="adminUserFilterSet('7d', this)">গত ৭ দিন</button>
+<button class="catbrowse-fmt" type="button" data-filter="30d" onclick="adminUserFilterSet('30d', this)">গত ৩০ দিন</button>
 </div>
 <input id="adminUserSearch" type="search" autocomplete="off" placeholder="নাম বা ইমেইল খুঁজুন" oninput="adminUserSearchInput(this.value)">
 <div id="adminUserPanelList"></div>
@@ -2412,49 +2421,6 @@ dlRulesLoadLocal();
     var ov = document.getElementById("adminOverlay");
     if (ov) ov.classList.remove("show");
   }
-  function adminLoadStats(){
-    var note = document.getElementById("adminStatsNote");
-    var set = function(id, v){ var el = document.getElementById(id); if (el) el.textContent = (v == null ? "\u2013" : Number(v).toLocaleString("bn-BD")); };
-    if (note) note.textContent = "";
-    baAcctApi({ action: "adminStats" }).then(function(j){
-      if (!j || !j.ok) throw new Error("stats");
-      set("adminStatProfiles", j.totalProfiles);
-      set("adminStatToday", j.todayUsers);
-      set("adminStatActive7", j.active7Days);
-      set("adminStatVisitors", j.totalVisitors);
-      if (note) note.textContent = t("আজকের ইউজার আর গত ৭ দিনের হিসাব সাইন-ইন করা ইউজারের ভিজিট থেকে গোনা হয়; আজকের আগে ভিজিট গোনা হয়নি।", "Today and 7-day counts come from signed-in visits; visits before today were not logged.");
-    }).catch(function(){
-      if (note) note.textContent = t("পরিসংখ্যান এখন দেখা যাচ্ছে না।", "Stats are unavailable right now.");
-    });
-  }
-  var BA_SOURCE_LABELS = { pinterest: "Pinterest", facebook: "Facebook", google: "Google", telegram: "Telegram", instagram: "Instagram", linkedin: "LinkedIn", other: "অন্যান্য", direct: "সরাসরি" };
-  function adminLoadSources(){
-    var box = document.getElementById("adminSources");
-    var note = document.getElementById("adminSourcesNote");
-    if (!box) return;
-    box.innerHTML = "";
-    if (note) note.textContent = "";
-    baAcctApi({ action: "adminSources" }).then(function(j){
-      if (!j || !j.ok || !j.sources) throw new Error("sources");
-      var order = ["pinterest","facebook","google","telegram","instagram","linkedin","other","direct"];
-      var any = false;
-      order.forEach(function(k){
-        var s = j.sources[k] || {};
-        var total = Number(s.total || 0);
-        if (!total && !s.today && !s.last7) return;
-        any = true;
-        var row = document.createElement("div"); row.className = "admin-row";
-        var nm = document.createElement("span"); nm.className = "a-name";
-        nm.textContent = BA_SOURCE_LABELS[k] || k;
-        var st = document.createElement("span"); st.className = "a-state";
-        st.textContent = "আজ " + Number(s.today || 0).toLocaleString("bn-BD") + " · ৭ দিনে " + Number(s.last7 || 0).toLocaleString("bn-BD") + " · মোট " + total.toLocaleString("bn-BD");
-        row.appendChild(nm); row.appendChild(st); box.appendChild(row);
-      });
-      if (!any && note) note.textContent = t("এখনো কোনো হিসাব জমেনি। আজ থেকে গোনা শুরু হবে।", "No counts yet. Counting starts today.");
-    }).catch(function(){
-      if (note) note.textContent = t("উৎসের হিসাব এখন দেখা যাচ্ছে না।", "Source stats are unavailable right now.");
-    });
-  }
   function baSourceClassify(referrer, selfHost){
     if (!referrer) return "direct";
     var host = "";
@@ -2483,6 +2449,159 @@ dlRulesLoadLocal();
       else setTimeout(send, 1500);
     } catch(e){}
   }
+var adminUsersCache = null;
+var adminUsersSeq = 0;
+var adminGaSeq = 0;
+var adminGaRange = "7d";
+var adminGaCache = {};
+var adminUserListKind = "profiles";
+var adminUserFilter = "all";
+var adminUserQuery = "";
+function adminBnNum(v){ return Number(v || 0).toLocaleString("bn-BD"); }
+function adminDateStr(d){ var m = d.getMonth() + 1, day = d.getDate(); return d.getFullYear() + "-" + (m < 10 ? "0" + m : m) + "-" + (day < 10 ? "0" + day : day); }
+function adminUserCounts(users, todayStr){
+  var from7 = adminDateStr(new Date(Date.parse(todayStr + "T12:00:00") - 6 * 86400000));
+  var c = { profiles: 0, today: 0, active7: 0, visitors: 0 };
+  (users || []).forEach(function(u){ var ls = u.lastSeen || ""; c.profiles++; if (ls) c.visitors++; if (ls === todayStr) c.today++; if (ls && ls >= from7 && ls <= todayStr) c.active7++; });
+  return c;
+}
+function adminFilterUsers(users, kind, filter, query, todayStr){
+  var from7 = adminDateStr(new Date(Date.parse(todayStr + "T12:00:00") - 6 * 86400000));
+  var from30 = adminDateStr(new Date(Date.parse(todayStr + "T12:00:00") - 29 * 86400000));
+  var q = String(query || "").toLowerCase();
+  return (users || []).filter(function(u){
+    var ls = u.lastSeen || "";
+    if (kind === "today" && ls !== todayStr) return false;
+    if (kind === "active7" && !(ls >= from7 && ls <= todayStr)) return false;
+    if (kind === "visitors" && !ls) return false;
+    if (filter === "today" && ls !== todayStr) return false;
+    if (filter === "7d" && !(ls >= from7 && ls <= todayStr)) return false;
+    if (filter === "30d" && !(ls >= from30 && ls <= todayStr)) return false;
+    if (q && ((u.name || "") + " " + (u.email || "")).toLowerCase().indexOf(q) === -1) return false;
+    return true;
+  }).sort(function(a, b){ var x = a.lastSeen || "", y = b.lastSeen || ""; return x < y ? 1 : (x > y ? -1 : 0); });
+}
+function adminPaintCards(users){
+  var c = adminUserCounts(users, adminDateStr(new Date()));
+  var set = function(id, v){ var el = document.getElementById(id); if (el) el.textContent = adminBnNum(v); };
+  set("adminStatProfiles", c.profiles); set("adminStatToday", c.today); set("adminStatActive7", c.active7); set("adminStatVisitors", c.visitors);
+}
+function adminMarkSelectedCard(){
+  var cards = document.querySelectorAll(".admin-stat[data-kind]");
+  for (var i = 0; i < cards.length; i++){ var on = cards[i].getAttribute("data-kind") === adminUserListKind; cards[i].classList.toggle("on", on); cards[i].setAttribute("aria-pressed", on ? "true" : "false"); }
+}
+function adminMarkFilterChips(){
+  var chips = document.querySelectorAll(".admin-user-filters .catbrowse-fmt");
+  for (var i = 0; i < chips.length; i++){ var on = chips[i].getAttribute("data-filter") === adminUserFilter; chips[i].classList.toggle("on", on); chips[i].setAttribute("aria-pressed", on ? "true" : "false"); }
+}
+function adminLoadStats(){
+  var note = document.getElementById("adminStatsNote");
+  if (note) note.textContent = t("লোড হচ্ছে…", "Loading…");
+  adminFetchUsers(true);
+}
+function adminFetchUsers(fromOpen){
+  var seq = ++adminUsersSeq;
+  var st = document.getElementById("adminUserStatus");
+  var listEl = document.getElementById("adminUserPanelList");
+  if (listEl && !adminUsersCache) listEl.innerHTML = "";
+  if (st) st.textContent = t("লোড হচ্ছে…", "Loading…");
+  baAcctApi({ action: "adminUsers" }).then(function(j){
+    if (seq !== adminUsersSeq) return;
+    if (!j || !j.ok || !Array.isArray(j.users)) throw new Error("users");
+    adminUsersCache = j.users;
+    adminPaintCards(j.users);
+    var note = document.getElementById("adminStatsNote");
+    if (note) note.textContent = t("কার্ডের সংখ্যা আর তালিকা একই হিসাব থেকে আসে। ভিজিট গোনা শুরু হয়েছে ১১ ডিসেম্বর ২০২৬ থেকে।", "Card counts and the list come from the same data. Visit counting started 11 Dec 2026.");
+    adminRenderUsers();
+    if (typeof adminRenderProfileList === "function") adminRenderProfileList(j.users);
+  }).catch(function(){
+    if (seq !== adminUsersSeq) return;
+    var note = document.getElementById("adminStatsNote");
+    if (note) note.textContent = t("পরিসংখ্যান এখন দেখা যাচ্ছে না।", "Stats are unavailable right now.");
+    if (st) st.textContent = t("তালিকা লোড করা যায়নি। আবার কার্ডে চাপ দিন।", "The list could not be loaded. Tap a card to retry.");
+  });
+}
+function adminOpenUserList(kind){
+  adminUserListKind = kind; adminUserFilter = "all"; adminUserQuery = "";
+  var panel = document.getElementById("adminUserPanel");
+  if (panel) panel.style.display = "block";
+  var title = document.getElementById("adminUserPanelTitle");
+  if (title) title.textContent = kind === "today" ? t("আজকের ইউজার", "Users today") : (kind === "active7" ? t("গত ৭ দিনে অ্যাকটিভ", "Active, last 7 days") : (kind === "visitors" ? t("মোট ভিজিটর", "Total visitors") : t("মোট প্রোফাইল", "Total profiles")));
+  var qEl = document.getElementById("adminUserSearch"); if (qEl) qEl.value = "";
+  adminMarkSelectedCard(); adminMarkFilterChips();
+  if (panel && panel.scrollIntoView) panel.scrollIntoView({ block: "nearest" });
+  if (adminUsersCache){ adminRenderUsers(); adminFetchUsers(false); }
+  else { var listEl = document.getElementById("adminUserPanelList"); if (listEl) listEl.innerHTML = ""; adminFetchUsers(false); }
+}
+function adminRenderUsers(){
+  var el = document.getElementById("adminUserPanelList");
+  var st = document.getElementById("adminUserStatus");
+  if (!el) return;
+  el.innerHTML = "";
+  var rows = adminFilterUsers(adminUsersCache || [], adminUserListKind, adminUserFilter, adminUserQuery, adminDateStr(new Date()));
+  rows.forEach(function(u){
+    var row = document.createElement("div"); row.className = "admin-user-row";
+    var nm = document.createElement("span"); nm.className = "a-name"; nm.textContent = (u.name || u.email || "");
+    var em = document.createElement("span"); em.className = "a-meta"; em.textContent = u.email || "";
+    var meta = document.createElement("span"); meta.className = "a-meta";
+    meta.textContent = t("শেষ সক্রিয়", "Last active") + ": " + (u.lastSeen || "–") + "  |  " + t("প্রথম দেখা", "First seen") + ": " + (u.firstSeen || "–") + "  |  " + t("মোট ভিজিট", "Total visits") + ": " + adminBnNum(u.visitCount || 0) + (u.dob ? "  |  " + t("জন্মদিন", "Birthday") + " " + u.dob : "");
+    row.appendChild(nm); row.appendChild(em); row.appendChild(meta); el.appendChild(row);
+  });
+  if (st) st.textContent = rows.length ? adminBnNum(rows.length) + " " + t("জন", "people") : t("এই তালিকায় কেউ নেই।", "Nobody in this list.");
+}
+function adminUserFilterSet(f, btn){ adminUserFilter = f; adminMarkFilterChips(); adminRenderUsers(); }
+function adminUserSearchInput(v){ adminUserQuery = v || ""; adminRenderUsers(); }
+var BA_GA_LABELS = { facebook: "Facebook", instagram: "Instagram", pinterest: "Pinterest", google: "Google", telegram: "Telegram", linkedin: "LinkedIn", direct: "সরাসরি", other: "অন্যান্য" };
+function adminGaMarkRange(){
+  var btns = document.querySelectorAll(".admin-ga-ranges .catbrowse-fmt");
+  for (var i = 0; i < btns.length; i++){ var on = btns[i].getAttribute("data-range") === adminGaRange; btns[i].classList.toggle("on", on); btns[i].setAttribute("aria-pressed", on ? "true" : "false"); }
+}
+function adminGaRender(j){
+  var box = document.getElementById("adminSources");
+  var note = document.getElementById("adminSourcesNote");
+  if (!box) return;
+  box.innerHTML = "";
+  var tot = j.totals || {};
+  var head = document.createElement("p"); head.className = "admin-stats-note";
+  head.textContent = t("ভিজিটর", "Visitors") + " " + adminBnNum(tot.activeUsers) + " · " + t("সেশন", "Sessions") + " " + adminBnNum(tot.sessions) + " · " + t("পেজ দেখা", "Page views") + " " + adminBnNum(tot.screenPageViews) + (j.busiestHour != null ? " · " + t("সবচেয়ে ব্যস্ত সময়", "Busiest hour") + " " + adminBnNum(j.busiestHour) + ":00" : "");
+  box.appendChild(head);
+  var order = ["facebook","instagram","pinterest","google","telegram","linkedin","direct","other"];
+  var any = false;
+  order.forEach(function(k){
+    var s = (j.sources || {})[k];
+    if (!s || (!s.sessions && !s.activeUsers)) return;
+    any = true;
+    var row = document.createElement("div"); row.className = "admin-row";
+    var nm = document.createElement("span"); nm.className = "a-name"; nm.textContent = BA_GA_LABELS[k] || k;
+    var st = document.createElement("span"); st.className = "a-state";
+    st.textContent = t("সেশন", "Sessions") + " " + adminBnNum(s.sessions) + " · " + t("ভিজিটর", "Visitors") + " " + adminBnNum(s.activeUsers);
+    row.appendChild(nm); row.appendChild(st); box.appendChild(row);
+  });
+  if (note) note.textContent = any ? t("Google Analytics থেকে।", "From Google Analytics.") : t("এই সময়ে কোনো ভিজিট নেই।", "No visits in this period.");
+}
+function adminLoadAnalytics(range){
+  if (range) adminGaRange = range;
+  adminGaMarkRange();
+  var box = document.getElementById("adminSources");
+  var note = document.getElementById("adminSourcesNote");
+  if (!box) return;
+  var seq = ++adminGaSeq;
+  var cached = adminGaCache[adminGaRange];
+  if (cached){ adminGaRender(cached); }
+  else { box.innerHTML = ""; if (note) note.textContent = t("Google Analytics থেকে লোড হচ্ছে…", "Loading from Google Analytics…"); }
+  baAcctApi({ action: "adminAnalytics", range: adminGaRange }).then(function(j){
+    if (seq !== adminGaSeq) return;
+    if (!j || !j.ok) throw new Error((j && j.error) || "ga");
+    adminGaCache[adminGaRange] = j;
+    adminGaRender(j);
+  }).catch(function(){
+    if (seq !== adminGaSeq) return;
+    if (cached) return;
+    box.innerHTML = "";
+    if (note) note.textContent = t("Google Analytics এখন দেখা যাচ্ছে না। আবার চেষ্টা করতে বোতামে চাপ দিন।", "Google Analytics is unavailable right now. Tap a range button to retry.");
+  });
+}
+function adminLoadSources(){ adminLoadAnalytics(adminGaRange); }
 function adminLoadUsers(){
     var list = document.getElementById("adminUserList");
     var note = document.getElementById("adminUsersNote");
@@ -2573,101 +2692,6 @@ function adminLoadUsers(){
     }
     hits.forEach(function(r){ wrap.appendChild(adminRow(r)); });
   }
-  // Admin user list: live lifetime data from adminUsers (2026-12-12).
-var adminUserListKind = "profiles";
-var adminUserFilter = "all";
-var adminUserQuery = "";
-var adminUsersCache = null;
-function adminDateStr(d){
-  var m = d.getMonth() + 1, day = d.getDate();
-  return d.getFullYear() + "-" + (m < 10 ? "0" + m : m) + "-" + (day < 10 ? "0" + day : day);
-}
-function adminOpenUserList(kind){
-  adminUserListKind = kind;
-  adminUserFilter = "all";
-  adminUserQuery = "";
-  var panel = document.getElementById("adminUserPanel");
-  if (panel) panel.style.display = "block";
-  var title = document.getElementById("adminUserPanelTitle");
-  if (title) title.textContent = kind === "today" ? t("আজকের ইউজার", "Users today") : (kind === "active7" ? t("গত ৭ দিনে অ্যাকটিভ", "Active, last 7 days") : (kind === "visitors" ? t("মোট ভিজিটর", "Total visitors") : t("মোট প্রোফাইল", "Total profiles")));
-  var qEl = document.getElementById("adminUserSearch");
-  if (qEl) qEl.value = "";
-  var chips = document.querySelectorAll("#adminUserFilters .catbrowse-fmt");
-  for (var i = 0; i < chips.length; i++) chips[i].classList.toggle("on", i === 0);
-  adminFetchUsers();
-}
-function adminFetchUsers(){
-  var st = document.getElementById("adminUserStatus");
-  if (st) st.textContent = t("লোড হচ্ছে…", "Loading…");
-  baAcctApi({ action: "adminUsers" }).then(function(j){
-    if (j && j.ok && Array.isArray(j.users)){
-      adminUsersCache = j.users;
-      adminRenderUsers();
-    } else if (st){
-      st.textContent = t("তালিকা লোড করা যায়নি।", "The list could not be loaded.");
-    }
-  }).catch(function(){
-    if (st) st.textContent = t("তালিকা লোড করা যায়নি।", "The list could not be loaded.");
-  });
-}
-function adminRenderUsers(){
-  var el = document.getElementById("adminUserPanelList");
-  var st = document.getElementById("adminUserStatus");
-  if (!el) return;
-  el.innerHTML = "";
-  var list = adminUsersCache || [];
-  var today = adminDateStr(new Date());
-  var from7 = adminDateStr(new Date(Date.now() - 6 * 24 * 3600 * 1000));
-  var from30 = adminDateStr(new Date(Date.now() - 29 * 24 * 3600 * 1000));
-  var kind = adminUserListKind;
-  var rows = list.filter(function(u){
-    var ls = u.lastSeen || "";
-    if (kind === "profiles") return true;
-    if (kind === "today") return ls === today;
-    if (kind === "active7") return ls >= from7;
-    if (kind === "visitors") return !!ls;
-    return true;
-  });
-  rows = rows.filter(function(u){
-    var ls = u.lastSeen || "";
-    if (adminUserFilter === "today") return ls === today;
-    if (adminUserFilter === "7d") return ls >= from7;
-    if (adminUserFilter === "30d") return ls >= from30;
-    return true;
-  });
-  var q = (adminUserQuery || "").toLowerCase();
-  if (q) rows = rows.filter(function(u){ return ((u.name || "") + " " + (u.email || "")).toLowerCase().indexOf(q) !== -1; });
-  rows.sort(function(a, b){
-    var x = a.lastSeen || "", y = b.lastSeen || "";
-    return x < y ? 1 : (x > y ? -1 : 0);
-  });
-  if (!rows.length){
-    if (st) st.textContent = t("এই তালিকায় কেউ নেই।", "Nobody in this list.");
-    return;
-  }
-  rows.forEach(function(u){
-    var row = document.createElement("div"); row.className = "admin-user-row";
-    var nm = document.createElement("span"); nm.className = "a-name";
-    nm.textContent = (u.name || u.email || "");
-    var em = document.createElement("span"); em.className = "a-meta";
-    em.textContent = u.email || "";
-    var meta = document.createElement("span"); meta.className = "a-meta";
-    meta.textContent = t("শেষ সক্রিয়", "Last active") + ": " + (u.lastSeen || "—") + "  |  " + t("প্রথম দেখা", "First seen") + ": " + (u.firstSeen || "—") + "  |  " + t("মোট ভিজিট", "Total visits") + ": " + (u.visitCount || 0);
-    row.appendChild(nm); row.appendChild(em); row.appendChild(meta);
-    el.appendChild(row);
-  });
-  if (st) st.textContent = rows.length + " " + t("জন", "people");
-}
-function adminUserFilterSet(f, btn){
-  adminUserFilter = f;
-  var chips = document.querySelectorAll("#adminUserFilters .catbrowse-fmt");
-  for (var i = 0; i < chips.length; i++) chips[i].classList.toggle("on", chips[i] === btn);
-  adminRenderUsers();
-}
-function adminUserSearchInput(v){
-  adminUserQuery = v || "";
-  adminRenderUsers();
-}
 function adminRenderBlocked(){
     var wrap = document.getElementById("adminBlocked");
     if (!wrap) return;
@@ -5461,7 +5485,7 @@ function adminToggle(token, block, btn){
   }
 
   baAcctInit();
-baLogSourceOnce();
+
   // Download block list: background refresh (seed already loaded from
   // localStorage above); every visitor reads it, only the owner writes.
   dlBlockedFetch();
