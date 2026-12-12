@@ -771,6 +771,19 @@ html{scrollbar-color:#3f5a3c #121c12}
 ::-webkit-scrollbar-track{background:#121c12}
 ::-webkit-scrollbar-thumb{background:#3f5a3c;border-radius:8px;border:2px solid #121c12}
 @media (max-width:640px){#panelTotal{grid-template-columns:repeat(2,1fr)}#panelTotal .stat-tile:last-child{grid-column:span 2}}
+  /* Notice ticker: TV-news style running line fixed at the bottom */
+  #noticeBar{position:fixed;left:0;right:0;bottom:0;z-index:1200;display:flex;align-items:stretch;height:44px;background:#2e5d33;color:#fff;font-size:1rem;box-shadow:0 -2px 14px rgba(34,48,31,.25);}
+  #noticeBar .nb-tag{flex:0 0 auto;display:flex;align-items:center;background:#1e4023;padding:0 16px;font-weight:700;position:relative;z-index:2;}
+  #noticeBar .nb-tag::after{content:"";position:absolute;right:-12px;top:0;bottom:0;width:12px;background:#1e4023;clip-path:polygon(0 0,100% 50%,0 100%);}
+  #noticeBar .nb-wrap{flex:1;overflow:hidden;display:flex;align-items:center;}
+  #noticeBar .nb-track{display:inline-flex;align-items:center;white-space:nowrap;width:max-content;padding-left:28px;will-change:transform;animation:nbScroll 40s linear infinite;}
+  #noticeBar:hover .nb-track,#noticeBar:active .nb-track{animation-play-state:paused;}
+  #noticeBar .nb-item a{color:#ffe9a8;font-weight:600;text-decoration:none;}
+  #noticeBar .nb-sep{margin:0 26px;opacity:.65;}
+  #noticeBar .nb-close{flex:0 0 auto;background:transparent;border:0;color:#fff;font-size:1.15rem;padding:0 14px;cursor:pointer;opacity:.85;}
+  @keyframes nbScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  body{padding-bottom:44px;}
+  @media (max-width:560px){#noticeBar{height:40px;font-size:.94rem;}body{padding-bottom:40px;}}
 </style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2e5d33">
@@ -1225,6 +1238,11 @@ html{scrollbar-color:#3f5a3c #121c12}
 <button class="tool-btn" type="button" onclick="adminBlockAllCancel()">বাতিল</button>
 </div>
 <p class="admin-status" id="adminRuleStatus"></p>
+<h4 class="admin-sec">নোটিশ লাইন</h4>
+<p class="admin-note">প্রতি লাইনে একটা করে নোটিশ লিখুন। সেভ করলে সাইটের নিচের চলন্ত লাইনে সবার আগে এগুলো দেখাবে। খালি রাখলে শুধু সাধারণ নোটিশগুলো চলবে।</p>
+<textarea id="adminNotices" rows="4" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:10px;font-family:inherit;" placeholder="এক লাইনে একটা নোটিশ"></textarea>
+<button class="tool-btn" type="button" onclick="adminSaveNotices()">নোটিশ সেভ করুন</button>
+<p class="admin-status" id="adminNoticeStatus"></p>
   </div>
 </div>
 
@@ -2371,6 +2389,7 @@ dlRulesLoadLocal();
     adminLoadUsers();
     adminLoadCatalogue();
   adminPopulateBlockPickers();
+    if (typeof adminLoadNotices === "function") adminLoadNotices();
   }
   function adminClose(){
     var ov = document.getElementById("adminOverlay");
@@ -7427,5 +7446,68 @@ if(typeof toggleLang==="function"){
 }
 })();
 </script>
-<script>try{var q=new URLSearchParams(location.search).get("q");if(q&&typeof runSearch==="function")runSearch(q);}catch(e){}</script></body>
+<script>try{var q=new URLSearchParams(location.search).get("q");if(q&&typeof runSearch==="function")runSearch(q);}catch(e){}</script>
+<div id="noticeBar" aria-label="নোটিশ">
+  <div class="nb-tag" data-bn="নোটিশ" data-en="Notice">নোটিশ</div>
+  <div class="nb-wrap"><div class="nb-track" id="noticeTrack"></div></div>
+  <button class="nb-close" type="button" aria-label="বন্ধ করুন" onclick="noticeBarClose()">×</button>
+</div>
+<script>
+(function(){
+  var DEFAULT_NOTICES = [
+    'আমাদের Telegram বটে বই খুঁজুন: <a href="https://t.me/BoiAranyaBot" target="_blank" rel="noopener">@BoiAranyaBot</a>',
+    'Facebook পেজ ফলো করুন: <a href="https://www.facebook.com/profile.php?id=61597190281410" target="_blank" rel="noopener">বই অরণ্য - Boi Aranya</a>',
+    'প্রতিদিন নতুন নতুন বই যোগ হচ্ছে লাইব্রেরিতে',
+    'পছন্দের বই না পেলে অনুরোধ করুন, আমরা খুঁজে যোগ করে জানিয়ে দেব'
+  ];
+  function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+  function render(list){
+    var track=document.getElementById("noticeTrack"); if(!track) return;
+    var html=list.map(function(n){return '<span class="nb-item">'+n+'</span><span class="nb-sep">🌿</span>';}).join("");
+    track.innerHTML=html+html;
+    requestAnimationFrame(function(){
+      var w=track.scrollWidth/2;
+      if(w>0) track.style.animationDuration=Math.max(18,Math.round(w/90))+"s";
+    });
+  }
+  window.noticeBarClose=function(){
+    var bar=document.getElementById("noticeBar"); if(bar) bar.style.display="none";
+    document.body.style.paddingBottom="0";
+    try{sessionStorage.setItem("boiNoticeClosed","1");}catch(e){}
+  };
+  window.adminLoadNotices=function(){
+    var ta=document.getElementById("adminNotices"); if(!ta||typeof baAcctApi!=="function") return;
+    baAcctApi({action:"getNotices"}).then(function(j){
+      if(j&&j.ok&&Array.isArray(j.notices)) ta.value=j.notices.join("\n");
+    }).catch(function(){});
+  };
+  window.adminSaveNotices=function(){
+    var ta=document.getElementById("adminNotices"), st=document.getElementById("adminNoticeStatus");
+    if(!ta||typeof baAcctApi!=="function") return;
+    var list=ta.value.split("\n").map(function(s){return s.trim();}).filter(Boolean);
+    if(st) st.textContent="সেভ হচ্ছে…";
+    baAcctApi({action:"adminSetNotices",notices:list}).then(function(j){
+      if(st) st.textContent=(j&&j.ok)?"সেভ হয়েছে। পেজ রিলোড করলে নতুন নোটিশ দেখাবে।":"সেভ হয়নি, আবার চেষ্টা করুন।";
+    }).catch(function(){ if(st) st.textContent="সেভ হয়নি, আবার চেষ্টা করুন।"; });
+  };
+  try{
+    if(sessionStorage.getItem("boiNoticeClosed")==="1"){
+      document.getElementById("noticeBar").style.display="none";
+      document.body.style.paddingBottom="0";
+      return;
+    }
+  }catch(e){}
+  render(DEFAULT_NOTICES);
+  if(typeof BOI_ACCOUNTS_ENDPOINT!=="undefined" && BOI_ACCOUNTS_ENDPOINT){
+    fetch(BOI_ACCOUNTS_ENDPOINT,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"getNotices"})})
+    .then(function(r){return r.json();})
+    .then(function(j){
+      if(j&&j.ok&&Array.isArray(j.notices)&&j.notices.length){
+        render(j.notices.map(esc).concat(DEFAULT_NOTICES));
+      }
+    }).catch(function(){});
+  }
+})();
+</script>
+</body>
 </html>
