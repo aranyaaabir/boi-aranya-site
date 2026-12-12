@@ -380,10 +380,15 @@
   #rqStatus{margin-top:10px; font-size:.93rem; color:var(--accent); min-height:1.3em; text-align:center;}
   #ctStatus{margin-top:10px; font-size:.92rem; color:var(--ink);}
   .foot-mail{display:block; margin-top:6px; font-size:.92rem; color:var(--muted);}
-  #chatBtn{position:fixed; right:20px; bottom:20px; width:56px; height:56px; border-radius:50%; border:none; cursor:pointer; z-index:70; background:linear-gradient(135deg,#f97316,#ec4899); box-shadow:0 6px 20px rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center;}
+  #chatBtn{position:fixed; right:20px; bottom:64px; width:56px; height:56px; border-radius:50%; border:none; cursor:pointer; z-index:70; background:linear-gradient(135deg,#f97316,#ec4899); box-shadow:0 6px 20px rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center;}
   #chatBtn svg{width:30px; height:30px; fill:#fff;}
-  #chatPanel{position:fixed; right:20px; bottom:88px; width:min(92vw,360px); height:min(70vh,480px); z-index:70; background:var(--card); border:1px solid var(--border); border-radius:16px; box-shadow:0 12px 34px rgba(0,0,0,.3); display:none; flex-direction:column; overflow:hidden;}
+  #chatPanel{position:fixed; right:20px; bottom:132px; width:min(92vw,360px); height:min(70vh,480px); z-index:70; background:var(--card); border:1px solid var(--border); border-radius:16px; box-shadow:0 12px 34px rgba(0,0,0,.3); display:none; flex-direction:column; overflow:hidden;}
   #chatPanel.open{display:flex;}
+  #chatMenu{position:fixed; right:20px; bottom:132px; z-index:71; background:var(--card); border:1px solid var(--border); border-radius:14px; box-shadow:0 12px 34px rgba(0,0,0,.3); display:none; flex-direction:column; overflow:hidden; min-width:230px;}
+  #chatMenu.open{display:flex;}
+  #chatMenu button, #chatMenu a{padding:13px 16px; font-size:1rem; font-family:inherit; text-align:left; background:none; border:none; cursor:pointer; color:var(--ink); text-decoration:none;}
+  #chatMenu button:hover, #chatMenu a:hover{background:var(--accent-soft);}
+  #chatMenu .cm-sep{height:1px; background:var(--border);}
   #chatHead{background:linear-gradient(135deg,#f97316,#ec4899); color:#fff; padding:12px 14px; display:flex; align-items:center; justify-content:space-between;}
   #chatHead b{font-size:1rem;}
   #chatClose{background:none; border:none; color:#fff; font-size:1.25rem; cursor:pointer; line-height:1;}
@@ -1256,6 +1261,11 @@ html{scrollbar-color:#3f5a3c #121c12}
 <button id="chatBtn" type="button" aria-label="Chat">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2h1a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3h1zm3 2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm4 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM8 15h8v2H8v-2z"/></svg>
 </button>
+<div id="chatMenu">
+  <button id="chatMenuSite" type="button">📚 ওয়েবসাইটের সহায়ক</button>
+  <div class="cm-sep"></div>
+  <a href="https://t.me/BoiAranyaBot" target="_blank" rel="noopener">✈️ টেলিগ্রাম বট @BoiAranyaBot</a>
+</div>
 <div id="chatPanel">
   <div id="chatHead">
     <b data-bn="📚 বই অরণ্য সহায়ক" data-en="📚 Boi Aranya Assistant">📚 বই অরণ্য সহায়ক</b>
@@ -4217,6 +4227,18 @@ function adminToggle(token, block, btn){
     });
   }
   document.getElementById("chatBtn").addEventListener("click", function(){
+    var m = document.getElementById("chatMenu");
+    var p = document.getElementById("chatPanel");
+    if (p.classList.contains("open")){ p.classList.remove("open"); m.classList.remove("open"); return; }
+    m.classList.toggle("open");
+  });
+  document.addEventListener("click", function(e){
+    var m = document.getElementById("chatMenu");
+    var b = document.getElementById("chatBtn");
+    if (m.classList.contains("open") && !m.contains(e.target) && !b.contains(e.target)) m.classList.remove("open");
+  });
+  document.getElementById("chatMenuSite").addEventListener("click", function(){
+    document.getElementById("chatMenu").classList.remove("open");
     var p = document.getElementById("chatPanel");
     p.classList.add("open");
     if (!chatOpened){
