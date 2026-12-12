@@ -11,8 +11,9 @@
 // real bytes from boi-aranya.pages.dev. The fallback runs whenever
 // the Drive secret is absent or the Drive call fails, so deploying
 // this file before the secret lands changes nothing.
-import { execUrl, unseal, decodeBase64 } from "../_shared.js";
+import { execUrl, unseal, seal, decodeBase64 } from "../_shared.js";
 import { driveConfigured, fetchDriveFile } from "../_drive.js";
+import { isDownloadBlocked } from "../_blocked.js";
 
 function typeFor(name) {
   const n = (name || "").toLowerCase();
@@ -109,6 +110,26 @@ export async function onRequestGet(context) {
     try { id = await unseal(token, context.env); } catch (e) { id = ""; }
   }
   if (!id) return new Response("Missing id", { status: 400 });
+  // Server-side download block (2026-12-12): an admin download-off
+  // book must refuse dl=1 even when the parameter is added by hand to
+  // a reading link. Reading requests (no dl) skip this entirely, so
+  // reading speed and behaviour are unchanged. The check runs before
+  // either serving path, so an edge-cached download copy cannot slip
+  // past a block added later. Any failure here fails open, as before.
+  if (dl) {
+    try {
+      const tk = token || await seal(id, context.env);
+      if (await isDownloadBlocked({ token: tk, name, origin: url.origin })) {
+        return new Response("ডাউনলোড বন্ধ আছে", {
+          status: 403,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "no-store"
+          }
+        });
+      }
+    } catch (e) {}
+  }
   const viaDrive = await serveFromDrive(context, url, id, name, dl);
   if (viaDrive) return viaDrive;
   return serveFromAppsScript(context, url, id, name, dl);
