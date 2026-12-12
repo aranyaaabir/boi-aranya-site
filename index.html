@@ -7449,8 +7449,7 @@ if(typeof toggleLang==="function"){
 <script>try{var q=new URLSearchParams(location.search).get("q");if(q&&typeof runSearch==="function")runSearch(q);}catch(e){}</script>
 <div id="noticeBar" aria-label="নোটিশ">
   <div class="nb-tag" data-bn="নোটিশ" data-en="Notice">নোটিশ</div>
-  <div class="nb-wrap"><div class="nb-track" id="noticeTrack"></div></div>
-  <button class="nb-close" type="button" aria-label="বন্ধ করুন" onclick="noticeBarClose()">×</button>
+  <div class="nb-wrap"><div class="nb-track" id="noticeTrack"></div></di
 </div>
 <script>
 (function(){
@@ -7490,13 +7489,6 @@ if(typeof toggleLang==="function"){
       if(st) st.textContent=(j&&j.ok)?"সেভ হয়েছে। পেজ রিলোড করলে নতুন নোটিশ দেখাবে।":"সেভ হয়নি, আবার চেষ্টা করুন।";
     }).catch(function(){ if(st) st.textContent="সেভ হয়নি, আবার চেষ্টা করুন।"; });
   };
-  try{
-    if(sessionStorage.getItem("boiNoticeClosed")==="1"){
-      document.getElementById("noticeBar").style.display="none";
-      document.body.style.paddingBottom="0";
-      return;
-    }
-  }catch(e){}
   render(DEFAULT_NOTICES);
   if(typeof BOI_ACCOUNTS_ENDPOINT!=="undefined" && BOI_ACCOUNTS_ENDPOINT){
     fetch(BOI_ACCOUNTS_ENDPOINT,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"getNotices"})})
