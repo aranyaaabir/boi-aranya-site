@@ -2424,10 +2424,15 @@ dlRulesLoadLocal();
         row.className = "admin-row";
         var nm = document.createElement("span");
         nm.className = "a-name";
-        nm.textContent = u.email || "";
+        nm.textContent = u.name || u.email || "";
+        if (u.name && u.email) {
+          var sm = document.createElement("small");
+          sm.textContent = u.email;
+          nm.appendChild(sm);
+        }
         var st = document.createElement("span");
         st.className = "a-state";
-        st.textContent = u.updatedAt || "";
+        st.textContent = (u.dob ? "\u09dc\u09a8\u09cd\u09ae\u09a6\u09bf\u09a8 " + u.dob : "") + (u.dob && u.updatedAt ? " \u00b7 " : "") + (u.updatedAt || "");
         row.appendChild(nm);
         row.appendChild(st);
         list.appendChild(row);
