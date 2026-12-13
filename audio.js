@@ -44,6 +44,79 @@
     return laterList().some(function (x) { return x.youtube_id === entry.youtube_id; });
   }
 
+  /* ---------- Listen count (শোনার সংখ্যা) ----------
+     Same BookCounts backend as read/download/share. Matched books log
+     against the book token from the card; audio-only titles log against
+     a stable "audio:<youtube_id>" key. At most once per book per day
+     per browser, same localStorage flag shape as index.html. */
+  var countsCache = null, countsLoading = null;
+  function bnNum(n) {
+    return String(n).replace(/[0-9]/g, function (d) { return "০১২৩৪৫৬৭৮৯"[d]; });
+  }
+  function listenKey(entry, token) {
+    if (token) return token;
+    if (entry.youtube_id) return "audio:" + entry.youtube_id;
+    return "audio:" + norm(entry.title);
+  }
+  function loadCounts() {
+    if (countsCache) return Promise.resolve(countsCache);
+    if (!countsLoading) {
+      countsLoading = fetch("/api/counts")
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          countsCache = (j && j.ok && j.counts) ? j.counts : {};
+          return countsCache;
+        })
+        .catch(function () { countsCache = {}; return countsCache; });
+    }
+    return countsLoading;
+  }
+  function paintListenCount(infoEl, entry, token) {
+    if (!infoEl) return;
+    var key = listenKey(entry, token);
+    loadCounts().then(function (counts) {
+      var c = counts[key];
+      var n = c ? (c.l || 0) : 0;
+      var old = infoEl.querySelector(":scope > .ba-listen-count");
+      if (old) old.remove();
+      if (n > 1) {
+        var div = document.createElement("div");
+        div.className = "boi-counts ba-listen-count";
+        div.textContent = "🎧 " + bnNum(n) + " বার শোনা হয়েছে";
+        infoEl.appendChild(div);
+      }
+    });
+  }
+  function logListen(entry, token) {
+    var key = listenKey(entry, token);
+    if (token && typeof window.boiLogEvent === "function") {
+      window.boiLogEvent(token, "listen");
+      return;
+    }
+    var day = new Date().toISOString().slice(0, 10);
+    var flag = day + "|listen|" + key;
+    try {
+      var seen = JSON.parse(localStorage.getItem("boiAranyaCounted") || "{}");
+      if (seen[flag]) return;
+      seen[flag] = 1;
+      var pruned = {};
+      Object.keys(seen).forEach(function (k) {
+        if (k.indexOf(day + "|") === 0) pruned[k] = 1;
+      });
+      localStorage.setItem("boiAranyaCounted", JSON.stringify(pruned));
+    } catch (e) {}
+    fetch("/api/count", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "count", token: key, kind: "listen" })
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.ok && j.counts) {
+        if (!countsCache) countsCache = {};
+        countsCache[key] = j.counts;
+      }
+    }).catch(function () {});
+  }
+
   /* ---------- Player sheet ---------- */
   var sheet, frameWrap, titleEl, metaEl, toggleBtn, mode = "video";
   function buildSheet() {
@@ -111,7 +184,7 @@
     if (!audio && note) note.remove();
     toggleBtn.textContent = audio ? "ভিডিও দেখুন" : "শুধু শুনুন";
   }
-  function openPlayer(entry) {
+  function openPlayer(entry, token) {
     buildSheet();
     current = entry;
     mode = "video";
@@ -134,6 +207,7 @@
       mode = "audio"; applyMode();
       sheet.classList.add("show");
       track("listen_book", { book_name: entry.title });
+      logListen(entry, token);
       return;
     }
     var iframe = document.createElement("iframe");
@@ -146,6 +220,7 @@
     applyMode();
     sheet.classList.add("show");
     track("listen_book", { book_name: entry.title });
+    logListen(entry, token);
     try {
       if ("mediaSession" in navigator && window.MediaMetadata) {
         navigator.mediaSession.metadata = new MediaMetadata({
@@ -178,12 +253,12 @@
     }
     return null;
   }
-  function listenButton(entry) {
+  function listenButton(entry, token) {
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = "ba-listen-btn";
     btn.textContent = "🎧 শুনুন";
-    btn.addEventListener("click", function () { openPlayer(entry); });
+    btn.addEventListener("click", function () { openPlayer(entry, token); });
     return btn;
   }
   function decorateResults() {
@@ -202,7 +277,13 @@
         actions.className = "actions";
         card.appendChild(actions);
       }
-      actions.appendChild(listenButton(entry));
+      var info = card.querySelector("[data-boi-counts-for]");
+      var token = info ? info.getAttribute("data-boi-counts-for") : null;
+      if (!token) {
+        var dl = card.querySelector("a.dl[data-token]");
+        if (dl) token = dl.getAttribute("data-token");
+      }
+      actions.appendChild(listenButton(entry, token));
     });
     injectAudioOnly(results);
   }
@@ -239,6 +320,7 @@
       pt.className = "path";
       pt.textContent = entry.author + " · " + entry.channel;
       info.appendChild(nm); info.appendChild(pt);
+      paintListenCount(info, entry, null);
       var actions = document.createElement("div");
       actions.className = "actions";
       actions.appendChild(listenButton(entry));
