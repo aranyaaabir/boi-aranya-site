@@ -430,6 +430,9 @@
       "#baAudioFmtRow{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 12px}" +
       "#baAudioFmtRow .ba-audio-fmt{cursor:pointer}" +
       "#baAudioMore{display:block;margin:14px auto;background:var(--card,#fff);color:var(--accent,#2e7d32);border:1.5px solid var(--accent,#2e7d32);border-radius:999px;padding:9px 22px;font:inherit;font-weight:600;cursor:pointer}" +
+      "#baAudioList .actions{flex-wrap:wrap;align-items:stretch}" +
+      "#baAudioList .actions>*{flex:1 1 42%;display:inline-flex;align-items:center;justify-content:center;min-height:48px;line-height:1.2;text-align:center;box-sizing:border-box}" +
+      "#baAudioList .ba-listen-btn{padding:9px 14px}" +
       ".stat-tile.ba-kpi{cursor:pointer;transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease,background .15s ease}" +
       ".stat-tile.ba-kpi:hover,.stat-tile.ba-kpi:focus-visible{border-color:var(--accent,#2e7d32)!important;transform:translateY(-3px);box-shadow:0 8px 20px rgba(46,125,50,.22);background:rgba(46,125,50,.07);outline:none}" +
       ".stat-tile.ba-kpi:active{transform:translateY(-1px);box-shadow:0 3px 10px rgba(46,125,50,.2)}";
@@ -508,6 +511,13 @@
     if (count && registry) count.textContent = "(" + bnFmt(audioPool.length) + ")";
     paintAudioChips();
     paintAudioMore();
+    document.querySelectorAll("#baAudioList .ba-read-btn,#baAudioList .ba-dl-btn")
+      .forEach(function (b) {
+        if (!b.getAttribute("data-loading")) {
+          b.textContent = curLangIsEn() ?
+            b.getAttribute("data-en") : b.getAttribute("data-bn");
+        }
+      });
   }
   function paintAudioMore() {
     var more = document.getElementById("baAudioMore");
@@ -537,6 +547,128 @@
     }
     paintAudioTexts();
     renderAudioChunk();
+  }
+  /* Matched library book -> site record (read/dl URLs) via the site's
+     own /api/search, resolved lazily on first পড়ুন/ডাউনলোড click and
+     cached on the entry. Avoids the heavy /api/all catalogue. The
+     reader itself is the site's openReader(), so reading, counts,
+     shelf and download-block rules stay the site's own. */
+  function stripExt(name) {
+    return String(name || "").replace(/\.(pdf|epub|mobi)$/i, "");
+  }
+  function pickRecord(entry, results) {
+    if (!results || !results.length) return null;
+    var mn = norm(entry.matched_name), ms = norm(stripExt(entry.matched_name));
+    var i, r;
+    for (i = 0; i < results.length; i++) {
+      if (norm(results[i].name) === mn) return results[i];
+    }
+    for (i = 0; i < results.length; i++) {
+      if (norm(stripExt(results[i].name)) === ms) return results[i];
+    }
+    var t = norm(entry.title), a = norm(entry.author);
+    for (i = 0; i < results.length; i++) {
+      r = results[i];
+      if (norm(r.name).indexOf(t) === 0 &&
+          (!a || norm(r.name).indexOf(a) >= 0 ||
+           norm(r.folder).indexOf(a) >= 0)) return r;
+    }
+    return null;
+  }
+  function resolveMatched(entry) {
+    if (entry._baRec) return Promise.resolve(entry._baRec);
+    if (entry._baRecLoading) return entry._baRecLoading;
+    var queries = [];
+    [stripExt(entry.matched_name), entry.title].forEach(function (q) {
+      q = String(q || "").trim();
+      if (q && queries.indexOf(q) < 0) queries.push(q);
+    });
+    function attempt(idx) {
+      if (idx >= queries.length) return Promise.resolve(null);
+      return fetch("/api/search?q=" + encodeURIComponent(queries[idx]))
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          var rec = pickRecord(entry, d && d.results);
+          return rec || attempt(idx + 1);
+        })
+        .catch(function () { return attempt(idx + 1); });
+    }
+    entry._baRecLoading = attempt(0).then(function (rec) {
+      entry._baRecLoading = null;
+      if (rec) entry._baRec = rec;
+      return rec;
+    });
+    return entry._baRecLoading;
+  }
+  function busyBtn(btn, labelBn, labelEn, work) {
+    var old = btn.textContent;
+    btn.setAttribute("data-loading", "1");
+    btn.textContent = L("অপেক্ষা করুন…", "Please wait…");
+    btn.style.pointerEvents = "none";
+    return work().then(function (ok) {
+      btn.removeAttribute("data-loading");
+      btn.style.pointerEvents = "";
+      if (ok !== "keep") {
+        btn.textContent = ok ? L(labelBn, labelEn) :
+          L("পাওয়া যায়নি", "Not found");
+      }
+      if (!ok) {
+        setTimeout(function () { btn.textContent = L(labelBn, labelEn); }, 2500);
+      }
+      return ok;
+    }).catch(function () {
+      btn.removeAttribute("data-loading");
+      btn.style.pointerEvents = "";
+      btn.textContent = old;
+      return false;
+    });
+  }
+  function readButton(entry) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "read ba-read-btn";
+    btn.setAttribute("data-bn", "পড়ুন");
+    btn.setAttribute("data-en", "Read");
+    btn.textContent = L("পড়ুন", "Read");
+    btn.addEventListener("click", function () {
+      busyBtn(btn, "পড়ুন", "Read", function () {
+        return resolveMatched(entry).then(function (rec) {
+          if (!rec || !(rec.read || rec.dl) ||
+              typeof window.openReader !== "function") return false;
+          window.openReader(rec.name, rec.read || rec.dl,
+            { folder: rec.folder });
+          return true;
+        });
+      });
+    });
+    return btn;
+  }
+  function downloadButton(entry) {
+    var a = document.createElement("a");
+    a.className = "dl ba-dl-btn";
+    a.href = "#";
+    a.setAttribute("data-bn", "ডাউনলোড");
+    a.setAttribute("data-en", "Download");
+    a.textContent = L("ডাউনলোড", "Download");
+    a.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      busyBtn(a, "ডাউনলোড", "Download", function () {
+        return resolveMatched(entry).then(function (rec) {
+          if (!rec || !rec.dl) return false;
+          try {
+            if (typeof window.dlBlockedForBook === "function" &&
+                window.dlBlockedForBook(rec)) {
+              a.textContent = L("ডাউনলোড বন্ধ", "Download off");
+              return "keep";
+            }
+          } catch (e) {}
+          track("download_book", { book_name: rec.name });
+          window.open(rec.dl, "_blank", "noopener");
+          return true;
+        });
+      });
+    });
+    return a;
   }
   function renderAudioChunk() {
     var list = document.getElementById("baAudioList");
@@ -575,6 +707,10 @@
         paintListenCount(info, entry, null);
         var actions = document.createElement("div");
         actions.className = "actions";
+        if (entry.matched_name) {
+          actions.appendChild(readButton(entry));
+          actions.appendChild(downloadButton(entry));
+        }
         actions.appendChild(listenButton(entry));
         var later = document.createElement("button");
         later.type = "button";
