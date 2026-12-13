@@ -117,6 +117,196 @@
     }).catch(function () {});
   }
 
+  /* ---------- Resume playback (আগের জায়গা থেকে) ----------
+     Position per youtube_id in localStorage baAudioPos:
+     { id: { t: seconds, d: duration, at: timestamp } }.
+     Updated from the YouTube iframe API postMessage stream
+     (enablejsapi=1, infoDelivery), no external script loaded.
+     Reopening starts at the saved second when it is past 30s and
+     not within the last minute; finishing clears the position. */
+  var POS_KEY = "baAudioPos", POS_MAX = 200;
+  var currentIframe = null, lastTime = 0, lastDuration = 0, lastSaveAt = 0;
+  function posAll() {
+    try { return JSON.parse(localStorage.getItem(POS_KEY) || "{}") || {}; }
+    catch (e) { return {}; }
+  }
+  function posWrite(all) {
+    try { localStorage.setItem(POS_KEY, JSON.stringify(all)); } catch (e) {}
+  }
+  function savePos(id, t, d) {
+    if (!id || !(t > 5)) return;
+    if (d > 0 && d - t <= 60) { clearPos(id); return; }
+    var all = posAll();
+    all[id] = { t: Math.floor(t), d: d > 0 ? Math.floor(d) : 0, at: Date.now() };
+    var keys = Object.keys(all);
+    if (keys.length > POS_MAX) {
+      keys.sort(function (a, b) { return (all[a].at || 0) - (all[b].at || 0); });
+      keys.slice(0, keys.length - POS_MAX).forEach(function (k) { delete all[k]; });
+    }
+    posWrite(all);
+    pushPos(id, false);
+  }
+  function clearPos(id) {
+    if (!id) return;
+    var all = posAll();
+    if (all[id]) { delete all[id]; posWrite(all); }
+    pushPos(id, true);
+  }
+  function resumeStart(id) {
+    var p = posAll()[id];
+    if (!p || !(p.t > 30)) return 0;
+    if (p.d > 0 && p.d - p.t <= 60) { clearPos(id); return 0; }
+    return Math.floor(p.t);
+  }
+  function fmtClock(sec) {
+    sec = Math.floor(sec);
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    var mm = (h && m < 10 ? "0" : "") + m, ss = (s < 10 ? "0" : "") + s;
+    return (h ? h + ":" : "") + mm + ":" + ss;
+  }
+  function posKey(entry) {
+    if (!entry) return "";
+    return entry.youtube_id || ("pd:" + norm(entry.title));
+  }
+  function saveCurrentPos() {
+    var key = posKey(current);
+    if (key && lastTime > 5) savePos(key, lastTime, lastDuration);
+  }
+  function flushCurrentPos() {
+    saveCurrentPos();
+    pushPos(posKey(current), true);
+  }
+  /* YouTube iframe API messages: onReady + periodic infoDelivery
+     carrying currentTime / duration / playerState
+     (1 playing, 2 paused, 0 ended). */
+  function onYtMessage(e) {
+    if (!current || !current.youtube_id || !currentIframe) return;
+    if (e.source !== currentIframe.contentWindow) return;
+    if (!/^https:\/\/(www\.)?youtube(-nocookie)?\.com$/.test(e.origin || "")) return;
+    var data = e.data;
+    if (typeof data === "string") {
+      try { data = JSON.parse(data); } catch (err) { return; }
+    }
+    if (!data) return;
+    if (data.event === "onReady") { ytHandshake(); return; }
+    if (data.event !== "infoDelivery" || !data.info) return;
+    var info = data.info;
+    if (typeof info.currentTime === "number") lastTime = info.currentTime;
+    if (typeof info.duration === "number" && info.duration > 0) lastDuration = info.duration;
+    var st = info.playerState;
+    if (st === 0) { clearPos(current.youtube_id); lastTime = 0; return; }
+    var now = Date.now();
+    if (st === 2 || now - lastSaveAt >= 5000) {
+      lastSaveAt = now;
+      saveCurrentPos();
+      if (st === 2) pushPos(posKey(current), true);
+    }
+  }
+  function ytHandshake() {
+    try {
+      if (currentIframe && currentIframe.contentWindow) {
+        currentIframe.contentWindow.postMessage(JSON.stringify({
+          event: "listening", id: current ? current.youtube_id : "", channel: "widget"
+        }), "https://www.youtube-nocookie.com");
+      }
+    } catch (e) {}
+  }
+  try {
+    window.addEventListener("message", onYtMessage);
+    window.addEventListener("pagehide", flushCurrentPos);
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "hidden") flushCurrentPos();
+    });
+  } catch (e) {}
+  /* Exposed for tests only. */
+  try {
+    window.__baAudioPos = { savePos: savePos, clearPos: clearPos, resumeStart: resumeStart, posAll: posAll };
+  } catch (e) {}
+
+  /* ---------- Account sync (logged-in resume across devices) ----------
+     Guest: localStorage only. Signed in: positions also sync to the
+     account through the existing Accounts backend (window.baAcctApi,
+     same Google sign-in as shelf/positions/marks) with actions
+     saveAudioPos + getState.data.audioPos. Until that backend patch
+     is deployed (see AUDIO-RESUME-BACKEND.md) every call fails soft
+     and local resume keeps working. Merge: latest timestamp wins.
+     Push throttle: at most every 30s while playing, immediate on
+     pause / close / pagehide. */
+  var serverPosLoaded = false, serverPosLoading = null, serverPosDead = false;
+  var syncTimer = null, syncPending = {};
+  function signedIn() {
+    try {
+      return !!(window.baAcctState && window.baAcctApi && baAcctState().user);
+    } catch (e) { return false; }
+  }
+  function mergeServerPos(server) {
+    if (!server || typeof server !== "object") return;
+    var all = posAll(), changed = false;
+    Object.keys(server).forEach(function (id) {
+      var s = server[id], l = all[id];
+      if (!s || !(s.t > 0)) {
+        if (s && s.at && l && s.at > (l.at || 0)) { delete all[id]; changed = true; }
+        return;
+      }
+      if (!l || (s.at || 0) > (l.at || 0)) {
+        all[id] = { t: Math.floor(s.t), d: Math.floor(s.d || 0), at: s.at || Date.now() };
+        changed = true;
+      }
+    });
+    if (changed) posWrite(all);
+  }
+  function pullServerPos() {
+    if (!signedIn() || serverPosDead) return Promise.resolve(false);
+    if (serverPosLoaded) return Promise.resolve(true);
+    if (!serverPosLoading) {
+      serverPosLoading = baAcctApi({ action: "getState" }).then(function (j) {
+        serverPosLoading = null;
+        if (j && j.ok && j.data && j.data.audioPos) {
+          var before = posAll();
+          mergeServerPos(j.data.audioPos);
+          serverPosLoaded = true;
+          /* Local entries newer than the server copy go up. */
+          Object.keys(before).forEach(function (id) {
+            var s = j.data.audioPos[id];
+            if (!s || (before[id].at || 0) > (s.at || 0)) pushPos(id, false);
+          });
+          return true;
+        }
+        /* Backend patch not live yet: stay local, do not retry loop. */
+        serverPosDead = true;
+        return false;
+      }).catch(function () {
+        serverPosLoading = null; serverPosDead = true; return false;
+      });
+    }
+    return serverPosLoading;
+  }
+  function pushPos(id, immediate) {
+    if (!signedIn() || serverPosDead || !id) return;
+    syncPending[id] = true;
+    function flush() {
+      syncTimer = null;
+      var ids = Object.keys(syncPending);
+      syncPending = {};
+      var all = posAll();
+      ids.forEach(function (k) {
+        var p = all[k];
+        baAcctApi({
+          action: "saveAudioPos", audioId: k,
+          position: p ? { t: p.t, d: p.d, at: p.at } : { t: 0, d: 0, at: Date.now() }
+        }).then(function (j) {
+          if (!j || !j.ok) serverPosDead = true;
+        }).catch(function () { serverPosDead = true; });
+      });
+    }
+    if (immediate) {
+      if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
+      flush();
+    } else if (!syncTimer) {
+      syncTimer = setTimeout(flush, 30000);
+    }
+  }
+
   /* ---------- Player sheet ---------- */
   var sheet, frameWrap, titleEl, metaEl, toggleBtn, mode = "video";
   function buildSheet() {
@@ -129,6 +319,8 @@
       "@media(min-width:700px){#baAudioSheet{align-items:center}.ba-audio-box{border-radius:18px}}" +
       ".ba-audio-box h3{margin:0 0 4px;font-size:1.15rem}" +
       ".ba-audio-meta{color:var(--muted,#5c6b58);font-size:.92rem;margin-bottom:12px}" +
+      ".ba-resume-note{color:var(--accent,#2e7d32);font-size:.9rem;font-weight:600;margin:-6px 0 12px;display:none}" +
+      ".ba-resume-note.show{display:block}" +
       ".ba-audio-frame{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}" +
       ".ba-audio-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}" +
       ".ba-audio-frame.audio-only{aspect-ratio:auto;height:120px;background:var(--bg,#f4f6f1);display:flex;align-items:center;justify-content:center}" +
@@ -148,6 +340,7 @@
     sheet.innerHTML =
       '<div class="ba-audio-box" role="dialog" aria-label="অডিওবুক প্লেয়ার">' +
       "<h3></h3><div class='ba-audio-meta'></div>" +
+      '<div class="ba-resume-note" role="status"></div>' +
       '<div class="ba-audio-frame"></div>' +
       '<div class="ba-audio-actions">' +
       '<button type="button" class="ba-mode primary">শুধু শুনুন</button>' +
@@ -185,11 +378,40 @@
     toggleBtn.textContent = audio ? "ভিডিও দেখুন" : "শুধু শুনুন";
   }
   function openPlayer(entry, token) {
+    /* Signed in and server positions not pulled yet: pull first
+       (max ~1.8s) so resume uses the account position from any
+       device. Guest or backend-not-live: open immediately, local. */
+    if (signedIn() && !serverPosLoaded && !serverPosDead) {
+      var opened = false;
+      var go = function () { if (!opened) { opened = true; openPlayerNow(entry, token); } };
+      setTimeout(go, 1800);
+      pullServerPos().then(go).catch(go);
+      return;
+    }
+    openPlayerNow(entry, token);
+  }
+  function openPlayerNow(entry, token) {
     buildSheet();
+    saveCurrentPos();
     current = entry;
+    currentIframe = null;
+    lastTime = 0; lastDuration = 0; lastSaveAt = 0;
     mode = "video";
     titleEl.textContent = entry.title;
     metaEl.textContent = entry.author + " · কণ্ঠ ও পরিবেশনা: " + entry.channel;
+    var startAt = resumeStart(posKey(entry));
+    var resumeNote = sheet.querySelector(".ba-resume-note");
+    if (startAt > 0) {
+      var clock = fmtClock(startAt);
+      resumeNote.textContent = curLangIsEn()
+        ? "▶ Resuming from where you left off (" + clock + ")"
+        : "▶ আগের জায়গা থেকে চলছে (" + bnNum(clock) + ")";
+      resumeNote.classList.add("show");
+      lastTime = startAt;
+    } else {
+      resumeNote.textContent = "";
+      resumeNote.classList.remove("show");
+    }
     sheet.querySelector(".ba-original").href = entry.original_url ||
       ("https://www.youtube.com/watch?v=" + entry.youtube_id);
     var dl = sheet.querySelector(".ba-download");
@@ -203,6 +425,21 @@
       var audio = document.createElement("audio");
       audio.controls = true; audio.src = entry.download_url;
       audio.style.width = "100%";
+      audio.addEventListener("loadedmetadata", function () {
+        lastDuration = audio.duration || 0;
+        if (startAt > 0 && startAt < lastDuration - 60) audio.currentTime = startAt;
+      });
+      audio.addEventListener("timeupdate", function () {
+        lastTime = audio.currentTime;
+        var now = Date.now();
+        if (now - lastSaveAt >= 5000) { lastSaveAt = now; saveCurrentPos(); }
+      });
+      audio.addEventListener("pause", function () {
+        lastTime = audio.currentTime; saveCurrentPos();
+      });
+      audio.addEventListener("ended", function () {
+        clearPos(posKey(entry)); lastTime = 0;
+      });
       frameWrap.appendChild(audio);
       mode = "audio"; applyMode();
       sheet.classList.add("show");
@@ -211,11 +448,20 @@
       return;
     }
     var iframe = document.createElement("iframe");
+    var origin = "";
+    try { origin = "&origin=" + encodeURIComponent(window.location.origin); } catch (e) {}
     iframe.src = "https://www.youtube-nocookie.com/embed/" + entry.youtube_id +
-      "?autoplay=1&rel=0&playsinline=1";
+      "?autoplay=1&rel=0&playsinline=1&enablejsapi=1" + origin +
+      (startAt > 0 ? "&start=" + startAt : "");
     iframe.title = entry.title;
     iframe.allow = "accelerometer; autoplay; encrypted-media; picture-in-picture";
     iframe.allowFullscreen = true;
+    currentIframe = iframe;
+    iframe.addEventListener("load", function () {
+      ytHandshake();
+      setTimeout(ytHandshake, 800);
+      setTimeout(ytHandshake, 2500);
+    });
     frameWrap.appendChild(iframe);
     applyMode();
     sheet.classList.add("show");
@@ -234,9 +480,12 @@
   }
   function closePlayer() {
     if (!sheet) return;
+    flushCurrentPos();
     sheet.classList.remove("show");
     frameWrap.innerHTML = "";
     current = null;
+    currentIframe = null;
+    lastTime = 0; lastDuration = 0;
   }
 
   /* ---------- Matching ---------- */
