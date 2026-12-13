@@ -8,7 +8,7 @@ export async function onRequestPost(context) {
     const token = oneLine(b.token, 500);
     const kind = oneLine(b.kind, 20).toLowerCase();
     if (!token) return { error: "token required" };
-    if (kind !== "read" && kind !== "download" && kind !== "share") {
+    if (kind !== "read" && kind !== "download" && kind !== "share" && kind !== "listen") {
       return { error: "invalid kind" };
     }
     return { payload: { action: "count", token, kind } };
