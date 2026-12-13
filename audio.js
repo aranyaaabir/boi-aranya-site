@@ -428,8 +428,9 @@
       "#baAudioStatus{color:var(--muted,#5c6b58);text-align:center;margin:10px 0}" +
       "#baAudioSearch{width:100%;box-sizing:border-box;padding:11px 14px;border:1.5px solid var(--border,#d8e2d2);border-radius:12px;font:inherit;background:var(--card,#fff);color:var(--ink,#22301f);margin-bottom:12px}" +
       "#baAudioMore{display:block;margin:14px auto;background:var(--card,#fff);color:var(--accent,#2e7d32);border:1.5px solid var(--accent,#2e7d32);border-radius:999px;padding:9px 22px;font:inherit;font-weight:600;cursor:pointer}" +
-      ".stat-tile.ba-kpi{cursor:pointer;transition:transform .12s ease,border-color .12s ease}" +
-      ".stat-tile.ba-kpi:hover,.stat-tile.ba-kpi:focus-visible{border-color:var(--accent,#2e7d32);transform:translateY(-1px);outline:none}";
+      ".stat-tile.ba-kpi{cursor:pointer;transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease,background .15s ease}" +
+      ".stat-tile.ba-kpi:hover,.stat-tile.ba-kpi:focus-visible{border-color:var(--accent,#2e7d32)!important;transform:translateY(-3px);box-shadow:0 8px 20px rgba(46,125,50,.22);background:rgba(46,125,50,.07);outline:none}" +
+      ".stat-tile.ba-kpi:active{transform:translateY(-1px);box-shadow:0 3px 10px rgba(46,125,50,.2)}";
     document.head.appendChild(style);
     view = document.createElement("section");
     view.id = "baAudioView";
@@ -577,12 +578,25 @@
     var tab = document.getElementById("tabAll");
     if (!tab) return;
     var span = tab.querySelector("span") || tab;
-    var count = registry ? " (" + bnFmt(registry.length) + ")" : "";
-    span.setAttribute("data-bn", "🎧 অডিও বই" + (registry && !curLangIsEn() ? count : ""));
-    span.setAttribute("data-en", "🎧 Audio Books" + (registry && curLangIsEn() ? count : ""));
+    var cached = 0;
+    try { cached = parseInt(localStorage.getItem("baAudioCount") || "0", 10) || 0; } catch (e) {}
+    if (registry) { try { localStorage.setItem("baAudioCount", String(registry.length)); } catch (e) {} }
+    var n = registry ? registry.length : cached;
+    var count = n ? " (" + bnFmt(n) + ")" : "";
+    span.setAttribute("data-bn", "🎧 অডিও বই" + (n && !curLangIsEn() ? count : ""));
+    span.setAttribute("data-en", "🎧 Audio Books" + (n && curLangIsEn() ? count : ""));
     span.textContent = "🎧 " + L("অডিও বই", "Audio Books") + count;
   }
   function setupDynamicFilters() {
+    if (!document.getElementById("baKpiStyle")) {
+      var ks = document.createElement("style");
+      ks.id = "baKpiStyle";
+      ks.textContent =
+        ".stat-tile.ba-kpi{cursor:pointer;transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease,background .15s ease}" +
+        ".stat-tile.ba-kpi:hover,.stat-tile.ba-kpi:focus-visible{border-color:var(--accent,#2e7d32)!important;transform:translateY(-3px);box-shadow:0 8px 20px rgba(46,125,50,.22);background:rgba(46,125,50,.07);outline:none}" +
+        ".stat-tile.ba-kpi:active{transform:translateY(-1px);box-shadow:0 3px 10px rgba(46,125,50,.2)}";
+      document.head.appendChild(ks);
+    }
     var tab = document.getElementById("tabAll");
     if (tab && !tab.getAttribute("data-ba-audio-tab")) {
       tab.setAttribute("data-ba-audio-tab", "1");
