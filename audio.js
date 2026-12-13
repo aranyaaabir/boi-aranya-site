@@ -296,7 +296,6 @@
       if (entry.matched_name) return;
       var t = norm(entry.title), a = norm(entry.author);
       if (t.indexOf(query) < 0 && a.indexOf(query) < 0 && query.indexOf(t) < 0) return;
-      if (existing.indexOf(t) >= 0) return;
       if (results.querySelector('[data-ba-audio="' + entry.youtube_id + '"]')) return;
       var div = document.createElement("div");
       div.className = "book";
@@ -351,6 +350,7 @@
         decorateResults();
         var obs = new MutationObserver(function () { decorateResults(); });
         obs.observe(results, { childList: true });
+        setInterval(decorateResults, 1000);
       });
     }
     if (q) q.addEventListener("input", start, { once: true });
