@@ -2087,14 +2087,14 @@ function renderStats(){
   function boiCountsFor(token){
     if (!boiCounts || !token) return null;
     var c = boiCounts[token];
-    return c ? { r: c.reads ?? c.r ?? 0, d: c.downloads ?? c.d ?? 0, s: c.shares ?? c.s ?? 0 } : { r: 0, d: 0, s: 0 };
+    return c ? { r: c.reads ?? c.r ?? 0, d: c.downloads ?? c.d ?? 0, s: c.shares ?? c.s ?? 0, l: c.listens ?? c.l ?? 0 } : { r: 0, d: 0, s: 0, l: 0 };
   }
   function boiCountsPaintInto(infoEl, token){
     if (!infoEl || !token) return;
     var c = boiCountsFor(token);
     if (!c) return;
     var parts = [];
-    if (c.r > 1) parts.push(t("📖 ", "📖 ") + fmtNum(c.r) + t(" বার পড়া হয়েছে", " reads"));
+    if (c.r > 1) parts.push(t("📖 ", "📖 ") + fmtNum(c.r) + t(" বার পড়া হয়েছে", " reads"));   if (c.l > 1) parts.push(t("🎧 ", "🎧 ") + fmtNum(c.l) + t(" বার শোনা হয়েছে", " listens"));
     if (c.d > 1) parts.push(t("⬇️ ", "⬇️ ") + fmtNum(c.d) + t(" বার ডাউনলোড", " downloads"));
     if (c.s > 1) parts.push(t("🔗 ", "🔗 ") + fmtNum(c.s) + t(" বার শেয়ার", " shares"));
     var old = infoEl.querySelector(":scope > .boi-counts");
@@ -2114,7 +2114,7 @@ function renderStats(){
     boiCountsPaintInto(infoEl, token);
   }
   function boiLogEvent(token, kind){
-    if (!token || (kind !== "read" && kind !== "download" && kind !== "share")) return;
+    if (!token || (kind !== "read" && kind !== "download" && kind !== "share" && kind !== "listen")) return;
     // At most one logged event per book per kind per day, per browser.
     var day = new Date().toISOString().slice(0, 10);
     var key = day + "|" + kind + "|" + token;
@@ -2139,7 +2139,7 @@ function renderStats(){
       });
     }).catch(function(){});
   }
-  // One delegated download logger: every .dl link on the page (search,
+  window.boiLogEvent = boiLogEvent;// One delegated download logger: every .dl link on the page (search,
   // all-books, shelf, author, category) carries its book token.
   document.addEventListener("click", function(ev){
     var a = ev.target && ev.target.closest ? ev.target.closest("a.dl") : null;
