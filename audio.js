@@ -587,16 +587,93 @@
     span.setAttribute("data-en", "🎧 Audio Books" + (n && curLangIsEn() ? count : ""));
     span.textContent = "🎧 " + L("অডিও বই", "Audio Books") + count;
   }
+  /* Site-wide hover polish (2026-12-13): beautiful hover everywhere.
+     Transform/shadow/border/background only, no layout shift. Hover
+     effects only on real hover devices; focus-visible for keyboard;
+     reduced-motion respected. Chat button hover only, never moved. */
+  function injectHoverStyle() {
+    if (document.getElementById("baHoverStyle")) return;
+    var ks = document.createElement("style");
+    ks.id = "baHoverStyle";
+    ks.textContent =
+      /* smooth transitions everywhere interactive */
+      ".tab-btn,.chip,.catbrowse-fmt,.stat-tile.ba-kpi,.lang-toggle,.acct-btn,#acctAvatarBtn,.acct-menu-item,.searchbox button,.book,.all-row,.comm-card,.rev-item,.catbrowse-card,.admin-stat,.book a.dl,.all-row a.dl,.book button.read,.all-row button.read,.ba-listen-btn,.tool-btn,.comm-btn,.all-back,#allMore,#baAudioMore,#baAudioSearch,.ba-audio-actions button,.ba-audio-actions a,footer a,.foot-mail,#chatBtn,#chatMenu button,#chatMenu a,#chatSend,#chatClose,.rbtn,.marks-btn,.marks-dot,.rev-star,.rev-more,.card-close-btn,.catbrowse-close,.catbrowse-crumb,.catbrowse-tab,#installBtn,#installClose,.shelf-row-btn,.shelf-card-btn,.author-link,.card-open-book,#noticeBar .nb-item a,#cordKnob,.catbrowse-filters select,.admin-row,.admin-user-row,.shelf-cont-row,.shelf-mark-row,.acct-continue-item,.marks-item,.bday-close,.searchbox input,#q,#writerFilter,#baAudioSearch{transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease,background-color .18s ease,color .18s ease,opacity .18s ease,filter .18s ease}" +
+      ".book .cover img,.all-row .cover img{transition:transform .3s ease}" +
+      ".stat-tile.ba-kpi{cursor:pointer}" +
+      /* keyboard focus, same green language */
+      ".tab-btn:focus-visible,.chip:focus-visible,.catbrowse-fmt:focus-visible,.stat-tile.ba-kpi:focus-visible,.lang-toggle:focus-visible,.acct-btn:focus-visible,.acct-menu-item:focus-visible,.searchbox button:focus-visible,.book a.dl:focus-visible,.all-row a.dl:focus-visible,.book button.read:focus-visible,.all-row button.read:focus-visible,.ba-listen-btn:focus-visible,.tool-btn:focus-visible,.comm-btn:focus-visible,.all-back:focus-visible,#allMore:focus-visible,#baAudioMore:focus-visible,.ba-audio-actions button:focus-visible,.ba-audio-actions a:focus-visible,footer a:focus-visible,#chatBtn:focus-visible,#chatSend:focus-visible,.rbtn:focus-visible,.marks-btn:focus-visible,.rev-star:focus-visible,.shelf-row-btn:focus-visible,.author-link:focus-visible,#cordKnob:focus-visible{outline:2px solid var(--accent,#2e5d33);outline-offset:2px}" +
+      /* pressed feel (also on touch) */
+      ".tab-btn:active,.chip:active,.catbrowse-fmt:active,.comm-btn:active,.all-back:active,.book a.dl:active,.all-row a.dl:active,.book button.read:active,.all-row button.read:active,.ba-listen-btn:active,.tool-btn:active,#allMore:active,#baAudioMore:active,.searchbox button:active,#chatSend:active,.lang-toggle:active,.acct-btn:active{transform:scale(.97)}" +
+      ".stat-tile.ba-kpi:active{transform:translateY(-1px);box-shadow:0 3px 10px rgba(46,93,51,.2)}" +
+      "@media (hover:hover) and (pointer:fine){" +
+      /* KPI tiles */
+      ".stat-tile.ba-kpi:hover{border-color:var(--accent,#2e5d33)!important;transform:translateY(-3px);box-shadow:0 8px 20px rgba(46,93,51,.22);background:var(--accent-soft,#e3edde)}" +
+      /* nav tabs */
+      ".tab-btn:hover{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);transform:translateY(-2px);box-shadow:0 6px 14px rgba(46,93,51,.16)}" +
+      ".tab-btn.active:hover{background:var(--accent);color:#fff;box-shadow:0 8px 18px rgba(46,93,51,.3)}" +
+      /* category / author / popular chips + filter chips */
+      ".chip:hover,.catbrowse-fmt:hover{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);transform:translateY(-2px);box-shadow:0 6px 14px rgba(46,93,51,.16)}" +
+      ".chip:hover .cnt{color:var(--accent)}" +
+      ".catbrowse-fmt.on:hover{background:var(--accent);color:#fff;box-shadow:0 6px 14px rgba(46,93,51,.3)}" +
+      /* book cards + rows: lift, shadow, cover zoom, title greens */
+      ".book:hover,.all-row:hover{transform:translateY(-3px);border-color:var(--accent);box-shadow:0 12px 26px rgba(46,93,51,.18)}" +
+      ".book:hover .cover img,.all-row:hover .cover img{transform:scale(1.08)}" +
+      ".book:hover .cover,.all-row:hover .cover{border-color:var(--accent)}" +
+      ".book:hover .name,.all-row:hover .name{color:var(--accent)}" +
+      /* primary buttons: download / search / submit / back / install / chat send */
+      ".book a.dl:hover,.all-row a.dl:hover,.comm-btn:hover,.all-back:hover,.searchbox button:not(.searchx-clear):hover,#installBtn:hover,#chatSend:not(:disabled):hover{opacity:1;filter:brightness(1.12) saturate(1.1);transform:translateY(-2px);box-shadow:0 8px 18px rgba(46,93,51,.32)}" +
+      ".searchbox button.searchx-clear:hover{transform:scale(1.12)}" +
+      /* outline buttons: read / listen / tools / more / player actions */
+      ".book button.read:hover,.all-row button.read:hover,.ba-listen-btn:hover,#allMore:hover,#baAudioMore:hover,.ba-audio-actions button:hover,.ba-audio-actions a:hover{background:var(--accent);color:#fff;border-color:var(--accent);transform:translateY(-2px);box-shadow:0 8px 18px rgba(46,93,51,.28)}" +
+      ".ba-audio-actions .primary:hover{filter:brightness(1.12)}" +
+      ".tool-btn:hover{transform:translateY(-1px);box-shadow:0 4px 10px rgba(46,93,51,.18)}" +
+      ".tool-btn.on:hover{background:var(--accent);color:#fff}" +
+      /* header: language, login, avatar, account menu */
+      ".lang-toggle:hover,.acct-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft);transform:translateY(-2px);box-shadow:0 6px 14px rgba(46,93,51,.18)}" +
+      "#acctAvatarBtn:hover{border-color:var(--accent);transform:scale(1.07);box-shadow:0 4px 12px rgba(46,93,51,.3)}" +
+      ".acct-menu-item:hover{background:var(--accent-soft);color:var(--accent);transform:translateX(3px)}" +
+      /* search inputs glow */
+      ".searchbox input:hover,#q:hover,#writerFilter:hover,#baAudioSearch:hover{border-color:var(--accent);box-shadow:0 0 0 3px rgba(46,93,51,.14)}" +
+      ".searchbox:hover{filter:drop-shadow(0 6px 14px rgba(46,93,51,.12))}" +
+      /* community / review cards, stars, more */
+      ".comm-card:hover,.rev-item:hover{transform:translateY(-3px);border-color:var(--accent);box-shadow:0 12px 26px rgba(46,93,51,.16)}" +
+      ".rev-star:hover{transform:scale(1.25) rotate(-6deg);color:#e8a13a}" +
+      ".rev-more:hover{color:var(--accent)}" +
+      /* shelf / continue / marks / admin rows */
+      ".shelf-row-btn:hover .ci-title,.acct-continue-item:hover .ci-title{color:var(--accent);text-decoration:underline}" +
+      ".shelf-cont-row:hover,.shelf-mark-row:hover,.marks-item:hover,.admin-user-row:hover{background:var(--accent-soft);border-radius:10px}" +
+      ".admin-stat:hover{transform:translateY(-3px);border-color:var(--accent);box-shadow:0 8px 20px rgba(46,93,51,.2)}" +
+      ".admin-row:hover{background:var(--accent-soft)}" +
+      /* category browser */
+      ".catbrowse-crumb:hover{color:var(--accent);transform:translateY(-1px)}" +
+      ".catbrowse-close:hover,.card-close-btn:hover{transform:rotate(90deg) scale(1.1);color:var(--accent)}" +
+      ".catbrowse-filters select:hover{border-color:var(--accent);box-shadow:0 0 0 3px rgba(46,93,51,.14)}" +
+      /* reader bar + marks */
+      ".rbtn:hover{background:rgba(238,243,234,.18);transform:translateY(-1px)}" +
+      ".marks-btn:hover{transform:translateY(-1px)}" +
+      ".marks-dot:hover{transform:scale(1.25);border-color:#fff}" +
+      /* footer + ticker links */
+      "footer a:hover,.foot-mail:hover{color:var(--accent);text-decoration:underline;text-underline-offset:3px}" +
+      "#noticeBar .nb-item a:hover{text-decoration:underline;text-underline-offset:3px}" +
+      ".author-link:hover,.card-open-book:hover{color:var(--accent)}" +
+      /* chat: hover only, position untouched */
+      "#chatBtn:hover{transform:scale(1.09) rotate(-4deg);box-shadow:0 10px 26px rgba(0,0,0,.42)}" +
+      "#chatMenu button:hover,#chatMenu a:hover{color:var(--accent);transform:translateX(3px)}" +
+      "#chatClose:hover{transform:rotate(90deg) scale(1.15)}" +
+      "#installClose:hover{transform:rotate(90deg) scale(1.15);color:var(--accent)}" +
+      ".bday-close:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft);transform:translateY(-2px)}" +
+      /* day/night cord knob: inline transform is JS-driven, so
+         hover uses shadow/brightness only, never transform */
+      "#cordKnob:hover{filter:brightness(1.12);box-shadow:0 5px 14px rgba(0,0,0,.42)}" +
+      "}" +
+      "@media (prefers-reduced-motion:reduce){" +
+      ".tab-btn,.chip,.catbrowse-fmt,.stat-tile.ba-kpi,.lang-toggle,.acct-btn,#acctAvatarBtn,.acct-menu-item,.searchbox button,.book,.all-row,.comm-card,.rev-item,.catbrowse-card,.admin-stat,.book a.dl,.all-row a.dl,.book button.read,.all-row button.read,.ba-listen-btn,.tool-btn,.comm-btn,.all-back,#allMore,#baAudioMore,.ba-audio-actions button,.ba-audio-actions a,footer a,#chatBtn,#chatMenu button,#chatMenu a,#chatSend,.rbtn,.marks-btn,.marks-dot,.rev-star,.card-close-btn,.catbrowse-close,#installBtn,.shelf-row-btn,#cordKnob,.book .cover img,.all-row .cover img{transition:none!important}" +
+      ".tab-btn:hover,.chip:hover,.catbrowse-fmt:hover,.stat-tile.ba-kpi:hover,.book:hover,.all-row:hover,.comm-card:hover,.rev-item:hover,.admin-stat:hover,#chatBtn:hover,#cordKnob:hover,.book:hover .cover img,.all-row:hover .cover img{transform:none!important}" +
+      "}";
+    document.head.appendChild(ks);
+  }
   function setupDynamicFilters() {
-    if (!document.getElementById("baKpiStyle")) {
-      var ks = document.createElement("style");
-      ks.id = "baKpiStyle";
-      ks.textContent =
-        ".stat-tile.ba-kpi{cursor:pointer;transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease,background .15s ease}" +
-        ".stat-tile.ba-kpi:hover,.stat-tile.ba-kpi:focus-visible{border-color:var(--accent,#2e7d32)!important;transform:translateY(-3px);box-shadow:0 8px 20px rgba(46,125,50,.22);background:rgba(46,125,50,.07);outline:none}" +
-        ".stat-tile.ba-kpi:active{transform:translateY(-1px);box-shadow:0 3px 10px rgba(46,125,50,.2)}";
-      document.head.appendChild(ks);
-    }
+    injectHoverStyle();
     var tab = document.getElementById("tabAll");
     if (tab && !tab.getAttribute("data-ba-audio-tab")) {
       tab.setAttribute("data-ba-audio-tab", "1");
