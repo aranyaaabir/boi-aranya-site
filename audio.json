@@ -1,0 +1,460 @@
+{
+ "books": [
+  {
+   "title": "পথের পাঁচালী",
+   "author": "বিভূতিভূষণ বন্দ্যোপাধ্যায়",
+   "youtube_id": "ROKqa4xd1V4",
+   "channel": "Mir Afsar Ali",
+   "rights": "embed-only",
+   "matched_name": "পথের পাঁচালী - বিভূতিভূষণ বন্দ্যোপাধ্যায়.mobi",
+   "matched_book_id": "1bicGXJiam6qbf4sPoQvlMQzFxRBjMGgl"
+  },
+  {
+   "title": "দালিয়া",
+   "author": "রবীন্দ্রনাথ ঠাকুর",
+   "youtube_id": "Sf2UpyxDfkg",
+   "channel": "Mir Afsar Ali",
+   "rights": "embed-only",
+   "matched_name": null,
+   "matched_book_id": null
+  },
+  {
+   "title": "অরক্ষণীয়া",
+   "author": "শরৎচন্দ্র চট্টোপাধ্যায়",
+   "youtube_id": "AFfRQQLM6FM",
+   "channel": "Mir Afsar Ali",
+   "rights": "embed-only",
+   "matched_name": "অরক্ষণীয়া - শরৎচন্দ্র চট্টোপাধ্যায়.epub",
+   "matched_book_id": "186m-kjgukiuEkDsorUFePJjd45nBUYl4"
+  },
+  {
+   "title": "দরজার ওপাশে",
+   "author": "হুমায়ূন আহমেদ",
+   "youtube_id": "L668oDoT0qE",
+   "channel": "গল্পকথন By নূর",
+   "rights": "embed-only",
+   "matched_name": "দরজার ওপাশে - হুমায়ূন আহমেদ.mobi",
+   "matched_book_id": "1XtArFWz5h_MfW_0ORY0r3Sc3R6kWfdPV"
+  },
+  {
+   "title": "শূন্য",
+   "author": "হুমায়ূন আহমেদ",
+   "youtube_id": "XVzX4RdFs5g",
+   "channel": "Audio Book Bangla by Faheem",
+   "rights": "embed-only",
+   "matched_name": "শূন্য পথের মল্লিকা - স্মরণজিৎ চক্রবর্তী.pdf",
+   "matched_book_id": "1Iu_zkIzk2dQZZ9wrhao5m-XUtZalLYUE"
+  },
+  {
+   "title": "তাহারা",
+   "author": "হুমায়ূন আহমেদ",
+   "youtube_id": "tXGQPqkzDSw",
+   "channel": "Audio Book Bangla by Faheem",
+   "rights": "embed-only",
+   "matched_name": "তাহারা - হুমায়ূন আহমেদ.pdf",
+   "matched_book_id": "1KeHpS9l1SWDhY71KKXIMeIrtaeixxCAa"
+  },
+  {
+   "title": "রয়্যাল বেঙ্গল রহস্য",
+   "author": "সত্যজিৎ রায়",
+   "youtube_id": "J_8L2Q4gNjo",
+   "channel": "Mirchi Bangla",
+   "rights": "embed-only",
+   "matched_name": null,
+   "matched_book_id": null
+  },
+  {
+   "title": "দার্জিলিং জমজমাট",
+   "author": "সত্যজিৎ রায়",
+   "youtube_id": "FFdKGSLmNkg",
+   "channel": "Mirchi Bangla",
+   "rights": "embed-only",
+   "matched_name": "দার্জিলিং জমজমাট - সত্যজিৎ রায়.mobi",
+   "matched_book_id": "1tZT3jabSETnT9W1e5QnEOHNUowwvVqV_"
+  },
+  {
+   "title": "বোম্বাইয়ের বোম্বেটে",
+   "author": "সত্যজিৎ রায়",
+   "youtube_id": "rH5HSir5JfU",
+   "channel": "Mirchi Bangla",
+   "rights": "embed-only",
+   "matched_name": "বোম্বাইয়ের বোম্বেটে - সত্যজিৎ রায় (1976).mobi",
+   "matched_book_id": "1sBxt6QhacRAuk5efahYr1Pu2aTDjypu1"
+  },
+  {
+   "title": "এবার কাণ্ড কেদারনাথে",
+   "author": "সত্যজিৎ রায়",
+   "youtube_id": "cXvX0bcEl_s",
+   "channel": "Mirchi Bangla",
+   "rights": "embed-only",
+   "matched_name": "এবার কাণ্ড কেদারনাথে - সত্যজিৎ রায় (1984).epub",
+   "matched_book_id": "1gm_BhZIlzuBUxAI7c5zwfZsFCVvMCTS7"
+  },
+  {
+   "title": "তারিণীখুড়োর দুটি গল্প",
+   "author": "সত্যজিৎ রায়",
+   "youtube_id": "8NE3msLZTIk",
+   "channel": "Mirchi Bangla",
+   "rights": "embed-only",
+   "matched_name": null,
+   "matched_book_id": null
+  },
+  {
+   "title": "সবুজ দ্বীপের রাজা",
+   "author": "সুনীল গঙ্গোপাধ্যায়",
+   "youtube_id": "tzNj9IWsfOo",
+   "channel": "Mirchi Bangla",
+   "rights": "embed-only",
+   "matched_name": "সবুজ দ্বীপের রাজা - সুনীল গঙ্গোপাধ্যায়.mobi",
+   "matched_book_id": "11-h9dGi6uolEK18ABjTAUPhaoZ2q4kfE"
+  },
+  {
+   "title": "ভয়ংকর সুন্দর",
+   "author": "সুনীল গঙ্গোপাধ্যায়",
+   "youtube_id": "egGWC1lVIBU",
+   "channel": "Mirchi Bangla",
+   "rights": "embed-only",
+   "matched_name": "ভয়ংকর সুন্দর - সুনীল গঙ্গোপাধ্যায়.mobi",
+   "matched_book_id": "10nZ1SLqnpW2_GA8-nNqTL2t4rLY2qd3N"
+  },
+  {
+   "title": "পাহাড়চূড়ায় আতঙ্ক",
+   "author": "সুনীল গঙ্গোপাধ্যায়",
+   "youtube_id": "NGpOcKMR-KA",
+   "channel": "Mirchi Bangla",
+   "rights": "embed-only",
+   "matched_name": "পাহাড়চূড়ায় আতঙ্ক - সুনীল গঙ্গোপাধ্যায়.mobi",
+   "matched_book_id": "1YBqUpIwmk7wwaKuAClWMB2dj-huE5iA-"
+  },
+  {
+   "title": "মনোজদের অদ্ভুত বাড়ি",
+   "author": "শীর্ষেন্দু মুখোপাধ্যায়",
+   "youtube_id": "c1cxqt5bQNM",
+   "channel": "Mirchi Bangla",
+   "rights": "embed-only",
+   "matched_name": "মনোজদের অদ্ভুত বাড়ি - শীর্ষেন্দু মুখোপাধ্যায় (1978).mobi",
+   "matched_book_id": "1mrxrkwr6p851KgvqjPy28fPwmG8GQwf1"
+  },
+  {
+   "title": "মাঝি",
+   "author": "শীর্ষেন্দু মুখোপাধ্যায়",
+   "youtube_id": "4DyJrLsck-Q",
+   "channel": "Dark Files বাংলা",
+   "rights": "embed-only",
+   "matched_name": null,
+   "matched_book_id": null
+  },
+  {
+   "title": "বুদ্ধিবৃত্তির নতুন বিন্যাস",
+   "author": "আহমদ ছফা",
+   "youtube_id": "pz2CvTMpA8s",
+   "channel": "Sei shob boi সেই সব বই",
+   "rights": "embed-only",
+   "matched_name": "বুদ্ধিবৃত্তির নতুন বিন্যাস - আহমেদ ছফা.pdf",
+   "matched_book_id": "1OAvGdi11KHFlmz_2qLWhA4vADoSKALEl"
+  },
+  {
+   "title": "একজন আলী কেনানের উত্থান পতন",
+   "author": "আহমদ ছফা",
+   "youtube_id": "QQtC3ai2R7I",
+   "channel": "Khalid Ibne Wadud",
+   "rights": "embed-only",
+   "matched_name": null,
+   "matched_book_id": null
+  },
+  {
+   "title": "একুশের গল্প",
+   "author": "জহির রায়হান",
+   "youtube_id": "nhsfRQdwqD0",
+   "channel": "Dadar School",
+   "rights": "embed-only",
+   "matched_name": null,
+   "matched_book_id": null
+  },
+  {
+   "title": "আদর্শ হিন্দু হোটেল",
+   "author": "বিভূতিভূষণ বন্দ্যোপাধ্যায়",
+   "youtube_id": "vL0PbxkmSSA",
+   "channel": "Mir Afsar Ali",
+   "rights": "embed-only",
+   "matched_name": "আদর্শ হিন্দু হোটেল - বিভূতিভূষণ বন্দ্যোপাধ্যায়.pdf",
+   "matched_book_id": "1BCb_F3Y7O869K8Mw-gmZ3mPGDWFwhWlo"
+  },
+  {
+   "title": "টাইরলের বালা",
+   "author": "বিভূতিভূষণ বন্দ্যোপাধ্যায়",
+   "youtube_id": "R07x2FsbJgk",
+   "channel": "Mir Afsar Ali",
+   "rights": "embed-only",
+   "matched_name": null,
+   "matched_book_id": null
+  },
+  {
+   "title": "হাসি",
+   "author": "বিভূতিভূষণ বন্দ্যোপাধ্যায়",
+   "youtube_id": "fIa_qmNyn5E",
+   "channel": "Mir Afsar Ali",
+   "rights": "embed-only",
+   "matched_name": "হাসি মজা ডট কম - সুচিত্রা ভট্টাচার্য.pdf",
+   "matched_book_id": "1dXDZuzMhqfFuEa6uSOf4QyaYh8Vv9rWo"
+  },
+  {
+   "title": "মাস্টারমশাই",
+   "author": "রবীন্দ্রনাথ ঠাকুর",
+   "youtube_id": "EcIDh5OEOyo",
+   "channel": "Mir Afsar Ali",
+   "rights": "embed-only",
+   "matched_name": null,
+   "matched_book_id": null
+  },
+  {
+   "title": "দত্তা",
+   "author": "শরৎচন্দ্র চট্টোপাধ্যায়",
+   "youtube_id": "dh6qtZvs4X4",
+   "channel": "Mir Afsar Ali",
+   "rights": "embed-only",
+   "matched_name": "দত্তা - শরৎচন্দ্র চট্টোপাধ্যায়.epub",
+   "matched_book_id": "1BsjOBIpFqYg9EgAeMo_7llR2nfUVl4up"
+  },
+  {
+   "title": "মেজদিদি",
+   "author": "শরৎচন্দ্র চট্টোপাধ্যায়",
+   "youtube_id": "lwq6A6hkmuE",
+   "channel": "Mir Afsar Ali",
+   "rights": "embed-only",
+   "matched_name": "মেজদিদি - শরৎচন্দ্র চট্টোপাধ্যায় (1915)",
+   "matched_book_id": "1NxKWLcurOmwgvVe9hZ3TCVAx6GLShshR"
+  },
+  {
+   "title": "দর্পচূর্ণ",
+   "author": "শরৎচন্দ্র চট্টোপাধ্যায়",
+   "youtube_id": "m6SoumDPKg8",
+   "channel": "Mir Afsar Ali",
+   "rights": "embed-only",
+   "matched_name": "দর্পচূর্ণ - শরৎচন্দ্র চট্টোপাধ্যায় (1915)",
+   "matched_book_id": "1yjeoihkh4zhzaARJdzDSBzE2HmIRKhqR"
+  },
+  {
+   "title": "মহেশ",
+   "author": "শরৎচন্দ্র চট্টোপাধ্যায়",
+   "youtube_id": "jkFoy2hOQjQ",
+   "channel": "Mir Afsar Ali",
+   "rights": "embed-only",
+   "matched_name": "মহেশ - শরৎচন্দ্র চট্টোপাধ্যায় (1926)",
+   "matched_book_id": "1iHtYVobLS5chUsIAUwh5hCLyIT42SkH6"
+  },
+  {
+   "title": "অনুরাধা",
+   "author": "শরৎচন্দ্র চট্টোপাধ্যায়",
+   "youtube_id": "YscFlHr-zeA",
+   "channel": "Mir Afsar Ali",
+   "rights": "embed-only",
+   "matched_name": "অনুরাধা - শরৎচন্দ্র চট্টোপাধ্যায় (1934)",
+   "matched_book_id": "1f-sIc57vfnoIn0uhH2WfOneFbz6Ynv72"
+  },
+  {
+   "title": "পরিণীতা",
+   "author": "শরৎচন্দ্র চট্টোপাধ্যায়",
+   "youtube_id": "fxDFk6qKsHs",
+   "channel": "Mir Afsar Ali",
+   "rights": "embed-only",
+   "matched_name": "পরিণীতা - শরৎচন্দ্র চট্টোপাধ্যায় (1914).epub",
+   "matched_book_id": "1WV0kMekQLvi5O3HTgRV4uexJ_cYWy9sy"
+  },
+  {
+   "title": "আগুন",
+   "author": "তারাদাস বন্দ্যোপাধ্যায়",
+   "youtube_id": "Mw4EpxQfbO8",
+   "channel": "Mirchi Bangla",
+   "rights": "embed-only",
+   "matched_name": "আগুন পাখির রহস্য - সুনীল গঙ্গোপাধ্যায়.pdf",
+   "matched_book_id": "1ZB9MG0a6pxHN4Y0cxqYpU3PALE7J4gtJ"
+  },
+  {
+   "title": "প্রেতরাত্রি",
+   "author": "মাধবী ভট্টাচার্য",
+   "youtube_id": "A7PqZqi4qoM",
+   "channel": "Mirchi Bangla",
+   "rights": "embed-only",
+   "matched_name": null,
+   "matched_book_id": null
+  },
+  {
+   "title": "শিবু আর রাক্ষসের কথা",
+   "author": "সত্যজিৎ রায়",
+   "youtube_id": "mZoTL8mk-PQ",
+   "channel": "Mirchi Bangla",
+   "rights": "embed-only",
+   "matched_name": null,
+   "matched_book_id": null
+  },
+  {
+   "title": "The Gardener",
+   "author": "Rabindranath Tagore",
+   "youtube_id": null,
+   "channel": "LibriVox",
+   "rights": "public-domain",
+   "download_url": "https://www.archive.org/download/the_gardener_1707_librivox/gardener_01_tagore_64kb.mp3",
+   "original_url": "https://archive.org/details/the_gardener_1707_librivox",
+   "matched_name": null,
+   "matched_book_id": null
+  },
+  {
+   "title": "Stories from Tagore",
+   "author": "Rabindranath Tagore",
+   "youtube_id": null,
+   "channel": "LibriVox",
+   "rights": "public-domain",
+   "download_url": "https://archive.org/details/stories_from_tagore_1911_librivox",
+   "original_url": "https://archive.org/details/stories_from_tagore_1911_librivox",
+   "matched_name": null,
+   "matched_book_id": null
+  },
+  {
+   "title": "My Reminiscences",
+   "author": "Rabindranath Tagore",
+   "youtube_id": null,
+   "channel": "LibriVox",
+   "rights": "public-domain",
+   "download_url": "https://archive.org/details/myreminiscences_1410_librivox",
+   "original_url": "https://archive.org/details/myreminiscences_1410_librivox",
+   "matched_name": null,
+   "matched_book_id": null
+  },
+  {
+   "title": "দুই বোন",
+   "author": "রবীন্দ্রনাথ ঠাকুর",
+   "youtube_id": "0DZaK9buJjY",
+   "channel": "Mir Afsar Ali",
+   "rights": "embed-only",
+   "matched_name": "দুই বোন - শরৎচন্দ্র চট্টোপাধ্যায়.epub",
+   "matched_book_id": "1NGEho6KO8qBU3Gq5D6xv9WBbR4OvdBnx"
+  },
+  {
+   "title": "সমাপ্তি",
+   "author": "রবীন্দ্রনাথ ঠাকুর",
+   "youtube_id": "z0QZ1uYN01I",
+   "channel": "Mir Afsar Ali",
+   "rights": "embed-only",
+   "matched_name": null,
+   "matched_book_id": null
+  },
+  {
+   "title": "মণিহারা",
+   "author": "রবীন্দ্রনাথ ঠাকুর",
+   "youtube_id": "zZ2XwA2T52g",
+   "channel": "Mirchi Bangla",
+   "rights": "embed-only",
+   "matched_name": null,
+   "matched_book_id": null
+  },
+  {
+   "title": "তারানাথ তান্ত্রিকের গল্প",
+   "author": "বিভূতিভূষণ বন্দ্যোপাধ্যায়",
+   "youtube_id": "Ek-feRBQ3FE",
+   "channel": "Mirchi Bangla",
+   "rights": "embed-only",
+   "matched_name": "তারানাথ তান্ত্রিকের গল্প - বিভূতিভূষণ বন্দ্যোপাধ্যায়",
+   "matched_book_id": "1KPkBOXUSHTouhXBUGOBihdioXfc291H9"
+  },
+  {
+   "title": "দুর্গেশনন্দিনী",
+   "author": "বঙ্কিমচন্দ্র চট্টোপাধ্যায়",
+   "youtube_id": "h4q6dxEJves",
+   "channel": "Mirchi Bangla",
+   "rights": "embed-only",
+   "matched_name": "দুর্গেশনন্দিনী - বঙ্কিমচন্দ্র চট্টোপাধ্যায়.pdf",
+   "matched_book_id": "1J46Vg4NETwU_zezGSm4JIJKJqtgX3OQk"
+  },
+  {
+   "title": "কপালকুণ্ডলা",
+   "author": "বঙ্কিমচন্দ্র চট্টোপাধ্যায়",
+   "youtube_id": "4o4BOXmDLyI",
+   "channel": "Mir Afsar Ali",
+   "rights": "embed-only",
+   "matched_name": "কপালকুণ্ডলা - বঙ্কিমচন্দ্র চট্টোপাধ্যায়.pdf",
+   "matched_book_id": "1fO0G3hYPV_UKlFenYz3LPLShcCcuJAGg"
+  },
+  {
+   "title": "রাধারানী",
+   "author": "বঙ্কিমচন্দ্র চট্টোপাধ্যায়",
+   "youtube_id": "hUtRS0zAKCQ",
+   "channel": "Mirchi Bangla",
+   "rights": "embed-only",
+   "matched_name": null,
+   "matched_book_id": null
+  },
+  {
+   "title": "আত্মহত্যার অধিকার",
+   "author": "মানিক বন্দ্যোপাধ্যায়",
+   "youtube_id": "96BczRA2s5k",
+   "channel": "এলেবেলে সাত-পাঁচ (Elebele Sath Pach)",
+   "rights": "embed-only",
+   "matched_name": null,
+   "matched_book_id": null
+  },
+  {
+   "title": "কুহক",
+   "author": "হুমায়ূন আহমেদ",
+   "youtube_id": "GxOy94fCrJ0",
+   "channel": "Audio Book Bangla by Faheem",
+   "rights": "embed-only",
+   "matched_name": "কুহক - হুমায়ূন আহমেদ.pdf",
+   "matched_book_id": "1EJDq2Ht8WFri0yR-BVUebqV084n920p-"
+  },
+  {
+   "title": "নীল অপরাজিতা",
+   "author": "হুমায়ূন আহমেদ",
+   "youtube_id": "drZEbeqdU1I",
+   "channel": "Audio Book Bangla by Faheem",
+   "rights": "embed-only",
+   "matched_name": "নীল অপরাজিতা - হুমায়ূন আহমেদ.pdf",
+   "matched_book_id": "186L1ocDRJ91mDFe-IJsYHt-FkxK649am"
+  },
+  {
+   "title": "দেয়াল",
+   "author": "হুমায়ূন আহমেদ",
+   "youtube_id": "XR2q0UnHVRc",
+   "channel": "Audio Book Bangla by Faheem",
+   "rights": "embed-only",
+   "matched_name": "দেয়াল - হুমায়ুন আহমেদ.pdf",
+   "matched_book_id": "1Yi7bUggLxCghSxphaA9O9Qi0013fgdjx"
+  },
+  {
+   "title": "অন্যরকম",
+   "author": "হুমায়ূন আহমেদ",
+   "youtube_id": "ircp6LrfncM",
+   "channel": "Audio Book Bangla by Faheem",
+   "rights": "embed-only",
+   "matched_name": "অন্যরকম আটদিন - শাহরিয়ার কবির.epub",
+   "matched_book_id": "1D5UvDAY-oN1LloDik-UpAZZrwXsdb9ei"
+  },
+  {
+   "title": "পুতুল",
+   "author": "হুমায়ূন আহমেদ",
+   "youtube_id": "GuDRKOslFr4",
+   "channel": "Audio Book Bangla by Faheem",
+   "rights": "embed-only",
+   "matched_name": "পুতুল - কৌশিক ঘোষ.epub",
+   "matched_book_id": "1VG5Jt2vLQ2iKiwZykFewD8XVeLaVN4HU"
+  },
+  {
+   "title": "শুভ্র গেছে বনে",
+   "author": "হুমায়ূন আহমেদ",
+   "youtube_id": "Yb3NTSiK1eQ",
+   "channel": "Audio Book Bangla by Faheem",
+   "rights": "embed-only",
+   "matched_name": "শুভ্র গেছে বনে - হুমায়ূন আহমেদ (2010).pdf",
+   "matched_book_id": "1-I5jlL-Nhtn2SLUsqgkJtyDEkqM7Vz2a"
+  },
+  {
+   "title": "কুটু মিয়া",
+   "author": "হুমায়ূন আহমেদ",
+   "youtube_id": "ieNeYUTntG0",
+   "channel": "Audio Book Bangla by Faheem",
+   "rights": "embed-only",
+   "matched_name": "কুটু মিয়া - হুমায়ূন আহমেদ.pdf",
+   "matched_book_id": "127fYZzhx0pky8FtZMcpIyWfKas9hEWtV"
+  }
+ ]
+}
