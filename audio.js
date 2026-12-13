@@ -352,7 +352,278 @@
       }
     } catch (err) { /* unknown title: do nothing, site unaffected */ }
   }
+  /* ---------- Dynamic homepage filters (2026-12-13) ----------
+     Owner request: the old "সব বই" tab becomes the audio option
+     ("অডিও বই" / "Audio Books", language-aware); "সব বই" moves to the
+     মোট বই KPI. Every KPI tile is clickable and dynamic:
+       মোট বই -> all books, PDF/EPUB/MOBI -> that format only,
+       মোট লেখক -> writers browse panel.
+     Reuses the site's own showAllBooks() view and its format chips,
+     so rendering, reader, download and counts stay the site's own.
+     Audio list renders in 60-card chunks from the lazy registry. */
+  var audioShown = 0, audioPool = [], audioQuery = "";
+  var AUDIO_PAGE = 60;
+  function curLangIsEn() {
+    try { return localStorage.getItem("boiAranyaLang") === "en"; }
+    catch (e) { return false; }
+  }
+  function L(bn, en) { return curLangIsEn() ? en : bn; }
+  function bnFmt(n) { return curLangIsEn() ? String(n) : bnNum(n); }
+
+  function exitAudioView() {
+    var main = document.querySelector("main");
+    if (main) main.classList.remove("ba-audio-mode");
+    var tab = document.getElementById("tabAll");
+    if (tab) tab.classList.remove("active");
+  }
+  function setAllHeading(bn, en) {
+    var h = document.querySelector("#allView .all-head h3 span[data-bn]");
+    if (!h) return;
+    h.setAttribute("data-bn", bn);
+    h.setAttribute("data-en", en);
+    h.textContent = L(bn, en);
+  }
+  /* Open the site's all-books view, then pick its own format chip.
+     Chips render after /api/all loads, so poll briefly for them. */
+  function openAllFiltered(fmt) {
+    exitAudioView();
+    if (fmt === "all") setAllHeading("📚 সব বই", "📚 All books");
+    else setAllHeading("📚 " + fmt + " বই", "📚 " + fmt + " books");
+    if (typeof window.showAllBooks === "function") window.showAllBooks();
+    var want = fmt === "all" ? ["সব", "All"] : [fmt];
+    var tries = 0;
+    (function pick() {
+      var chips = document.querySelectorAll("#allFmtRow .catbrowse-fmt");
+      for (var i = 0; i < chips.length; i++) {
+        if (want.indexOf(chips[i].textContent.trim()) >= 0) {
+          if (!chips[i].classList.contains("on")) chips[i].click();
+          return;
+        }
+      }
+      if (++tries < 150) setTimeout(pick, 100);
+    })();
+    try { if (window.gtag) gtag("event", "kpi_filter", { format: fmt }); } catch (e) {}
+  }
+  function openWriters() {
+    exitAudioView();
+    var main = document.querySelector("main");
+    if (main) {
+      main.classList.remove("all-mode");
+      main.classList.remove("shelf-mode");
+    }
+    if (typeof window.showBrowse === "function") window.showBrowse("writer");
+    var panel = document.getElementById("panelWriter");
+    if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+    try { if (window.gtag) gtag("event", "kpi_filter", { format: "writers" }); } catch (e) {}
+  }
+
+  function buildAudioView() {
+    var view = document.getElementById("baAudioView");
+    if (view) return view;
+    var style = document.createElement("style");
+    style.textContent =
+      "main.ba-audio-mode>*:not(#baAudioView){display:none!important}" +
+      "#baAudioView{max-width:760px;margin:26px auto 0;text-align:left;display:none}" +
+      "main.ba-audio-mode #baAudioView{display:block}" +
+      "#baAudioStatus{color:var(--muted,#5c6b58);text-align:center;margin:10px 0}" +
+      "#baAudioSearch{width:100%;box-sizing:border-box;padding:11px 14px;border:1.5px solid var(--border,#d8e2d2);border-radius:12px;font:inherit;background:var(--card,#fff);color:var(--ink,#22301f);margin-bottom:12px}" +
+      "#baAudioMore{display:block;margin:14px auto;background:var(--card,#fff);color:var(--accent,#2e7d32);border:1.5px solid var(--accent,#2e7d32);border-radius:999px;padding:9px 22px;font:inherit;font-weight:600;cursor:pointer}" +
+      ".stat-tile.ba-kpi{cursor:pointer;transition:transform .12s ease,border-color .12s ease}" +
+      ".stat-tile.ba-kpi:hover,.stat-tile.ba-kpi:focus-visible{border-color:var(--accent,#2e7d32);transform:translateY(-1px);outline:none}";
+    document.head.appendChild(style);
+    view = document.createElement("section");
+    view.id = "baAudioView";
+    view.innerHTML =
+      '<div class="all-head"><h3><span id="baAudioTitle"></span> ' +
+      '<span id="baAudioCount"></span></h3>' +
+      '<button class="all-back" type="button" id="baAudioBack"></button></div>' +
+      '<input id="baAudioSearch" type="search">' +
+      '<p id="baAudioStatus"></p><div id="baAudioList"></div>' +
+      '<button id="baAudioMore" type="button" style="display:none"></button>';
+    var main = document.querySelector("main");
+    var allView = document.getElementById("allView");
+    if (main && allView && allView.parentNode === main) {
+      main.insertBefore(view, allView.nextSibling);
+    } else if (main) { main.appendChild(view); }
+    view.querySelector("#baAudioBack").addEventListener("click", function () {
+      exitAudioView();
+      window.scrollTo(0, 0);
+    });
+    view.querySelector("#baAudioMore").addEventListener("click", renderAudioChunk);
+    var search = view.querySelector("#baAudioSearch");
+    search.addEventListener("input", function () {
+      audioQuery = norm(search.value);
+      applyAudioFilter();
+    });
+    return view;
+  }
+  function paintAudioTexts() {
+    var title = document.getElementById("baAudioTitle");
+    if (title) title.textContent = "🎧 " + L("অডিও বই", "Audio Books");
+    var back = document.getElementById("baAudioBack");
+    if (back) back.textContent = L("← ফিরে যান", "← Back");
+    var search = document.getElementById("baAudioSearch");
+    if (search) search.placeholder = L("অডিও বই বা লেখক খুঁজুন…", "Search audio books or authors…");
+    var count = document.getElementById("baAudioCount");
+    if (count && registry) count.textContent = "(" + bnFmt(audioPool.length) + ")";
+    paintAudioMore();
+  }
+  function paintAudioMore() {
+    var more = document.getElementById("baAudioMore");
+    if (!more) return;
+    if (audioShown < audioPool.length) {
+      more.style.display = "block";
+      more.textContent = L("আরও দেখুন", "Show more") +
+        " (" + bnFmt(audioPool.length - audioShown) + ")";
+    } else { more.style.display = "none"; }
+  }
+  function applyAudioFilter() {
+    if (!registry) return;
+    audioPool = registry.filter(function (e) {
+      if (!audioQuery) return true;
+      return norm(e.title).indexOf(audioQuery) >= 0 ||
+        norm(e.author).indexOf(audioQuery) >= 0 ||
+        norm(e.channel).indexOf(audioQuery) >= 0;
+    });
+    audioShown = 0;
+    var list = document.getElementById("baAudioList");
+    if (list) list.innerHTML = "";
+    var status = document.getElementById("baAudioStatus");
+    if (status) {
+      status.textContent = audioPool.length ? "" :
+        L("কোনো অডিও বই পাওয়া যায়নি।", "No audio books found.");
+    }
+    paintAudioTexts();
+    renderAudioChunk();
+  }
+  function renderAudioChunk() {
+    var list = document.getElementById("baAudioList");
+    if (!list) return;
+    var end = Math.min(audioShown + AUDIO_PAGE, audioPool.length);
+    for (var i = audioShown; i < end; i++) {
+      (function (entry) {
+        var row = document.createElement("div");
+        row.className = "all-row";
+        var cover = document.createElement("div");
+        cover.className = "cover";
+        if (entry.youtube_id) {
+          var img = document.createElement("img");
+          img.src = "https://i.ytimg.com/vi/" + entry.youtube_id + "/hqdefault.jpg";
+          img.alt = ""; img.loading = "lazy";
+          img.onerror = function () { cover.textContent = "🎧"; };
+          cover.appendChild(img);
+        } else { cover.textContent = "🎧"; }
+        var info = document.createElement("div");
+        info.className = "info";
+        var nm = document.createElement("div");
+        nm.className = "name";
+        nm.textContent = entry.title;
+        var badge = document.createElement("span");
+        badge.className = "ba-audio-badge";
+        badge.textContent = entry.matched_name ?
+          L("বই + অডিও", "Book + audio") : L("অডিও", "Audio");
+        nm.appendChild(badge);
+        var pt = document.createElement("div");
+        pt.className = "path";
+        pt.textContent = entry.author + " · " + entry.channel;
+        info.appendChild(nm); info.appendChild(pt);
+        paintListenCount(info, entry, null);
+        var actions = document.createElement("div");
+        actions.className = "actions";
+        actions.appendChild(listenButton(entry));
+        var later = document.createElement("button");
+        later.type = "button";
+        later.className = "ba-listen-btn";
+        later.textContent = isLater(entry) ? "পরে শুনব ✓" : "পরে শুনব";
+        later.addEventListener("click", function () { toggleLater(entry, later); });
+        actions.appendChild(later);
+        info.appendChild(actions);
+        row.appendChild(cover); row.appendChild(info);
+        list.appendChild(row);
+      })(audioPool[i]);
+    }
+    audioShown = end;
+    paintAudioMore();
+  }
+  function showAudioBooks() {
+    buildAudioView();
+    var main = document.querySelector("main");
+    if (!main) return;
+    main.classList.remove("all-mode", "shelf-mode", "author-mode");
+    main.classList.add("ba-audio-mode");
+    ["tabTotal", "tabCat", "tabWriter", "tabShelf"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.classList.remove("active");
+    });
+    var tab = document.getElementById("tabAll");
+    if (tab) tab.classList.add("active");
+    window.scrollTo(0, 0);
+    paintAudioTexts();
+    var status = document.getElementById("baAudioStatus");
+    if (!registry && status) {
+      status.textContent = L("অডিও বইয়ের তালিকা আসছে…", "Loading audio books…");
+    }
+    loadRegistry().then(function () {
+      /* Matched library books first, then the rest; stable within. */
+      registry.sort(function (a, b) {
+        return (b.matched_name ? 1 : 0) - (a.matched_name ? 1 : 0);
+      });
+      applyAudioFilter();
+      paintTabLabel();
+    });
+    try { if (window.gtag) gtag("event", "view_audio_books", {}); } catch (e) {}
+  }
+  function paintTabLabel() {
+    var tab = document.getElementById("tabAll");
+    if (!tab) return;
+    var span = tab.querySelector("span") || tab;
+    var count = registry ? " (" + bnFmt(registry.length) + ")" : "";
+    span.setAttribute("data-bn", "🎧 অডিও বই" + (registry && !curLangIsEn() ? count : ""));
+    span.setAttribute("data-en", "🎧 Audio Books" + (registry && curLangIsEn() ? count : ""));
+    span.textContent = "🎧 " + L("অডিও বই", "Audio Books") + count;
+  }
+  function setupDynamicFilters() {
+    var tab = document.getElementById("tabAll");
+    if (tab && !tab.getAttribute("data-ba-audio-tab")) {
+      tab.setAttribute("data-ba-audio-tab", "1");
+      tab.removeAttribute("onclick");
+      paintTabLabel();
+      tab.addEventListener("click", showAudioBooks);
+    }
+    var kpis = [
+      ["stTotal", function () { openAllFiltered("all"); }],
+      ["stPdf", function () { openAllFiltered("PDF"); }],
+      ["stEpub", function () { openAllFiltered("EPUB"); }],
+      ["stMobi", function () { openAllFiltered("MOBI"); }],
+      ["stWriters", openWriters]
+    ];
+    kpis.forEach(function (pair) {
+      var b = document.getElementById(pair[0]);
+      var tile = b && b.closest ? b.closest(".stat-tile") : null;
+      if (!tile || tile.getAttribute("data-ba-kpi")) return;
+      tile.setAttribute("data-ba-kpi", "1");
+      tile.classList.add("ba-kpi");
+      tile.setAttribute("role", "button");
+      tile.setAttribute("tabindex", "0");
+      tile.addEventListener("click", pair[1]);
+      tile.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pair[1](); }
+      });
+    });
+    ["tabTotal", "tabCat", "tabWriter", "tabShelf"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.addEventListener("click", exitAudioView);
+    });
+    var langBtn = document.getElementById("langToggle");
+    if (langBtn) {
+      langBtn.addEventListener("click", function () {
+        setTimeout(function () { paintTabLabel(); paintAudioTexts(); }, 120);
+      });
+    }
+  }
+
   function init() {
+    setupDynamicFilters();
     var results = document.getElementById("results");
     var q = document.getElementById("q");
     if (!results) return;
