@@ -361,7 +361,7 @@
      Reuses the site's own showAllBooks() view and its format chips,
      so rendering, reader, download and counts stay the site's own.
      Audio list renders in 60-card chunks from the lazy registry. */
-  var audioShown = 0, audioPool = [], audioQuery = "";
+  var audioShown = 0, audioPool = [], audioQuery = "", audioFmt = "all";
   var AUDIO_PAGE = 60;
   function curLangIsEn() {
     try { return localStorage.getItem("boiAranyaLang") === "en"; }
@@ -427,6 +427,8 @@
       "main.ba-audio-mode #baAudioView{display:block}" +
       "#baAudioStatus{color:var(--muted,#5c6b58);text-align:center;margin:10px 0}" +
       "#baAudioSearch{width:100%;box-sizing:border-box;padding:11px 14px;border:1.5px solid var(--border,#d8e2d2);border-radius:12px;font:inherit;background:var(--card,#fff);color:var(--ink,#22301f);margin-bottom:12px}" +
+      "#baAudioFmtRow{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 12px}" +
+      "#baAudioFmtRow .ba-audio-fmt{cursor:pointer}" +
       "#baAudioMore{display:block;margin:14px auto;background:var(--card,#fff);color:var(--accent,#2e7d32);border:1.5px solid var(--accent,#2e7d32);border-radius:999px;padding:9px 22px;font:inherit;font-weight:600;cursor:pointer}" +
       ".stat-tile.ba-kpi{cursor:pointer;transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease,background .15s ease}" +
       ".stat-tile.ba-kpi:hover,.stat-tile.ba-kpi:focus-visible{border-color:var(--accent,#2e7d32)!important;transform:translateY(-3px);box-shadow:0 8px 20px rgba(46,125,50,.22);background:rgba(46,125,50,.07);outline:none}" +
@@ -439,6 +441,7 @@
       '<span id="baAudioCount"></span></h3>' +
       '<button class="all-back" type="button" id="baAudioBack"></button></div>' +
       '<input id="baAudioSearch" type="search">' +
+      '<div id="baAudioFmtRow" role="group"></div>' +
       '<p id="baAudioStatus"></p><div id="baAudioList"></div>' +
       '<button id="baAudioMore" type="button" style="display:none"></button>';
     var main = document.querySelector("main");
@@ -458,6 +461,42 @@
     });
     return view;
   }
+  /* Format of a matched library book from its filename extension.
+     Matched without extension -> "unknown" (shows under সব only);
+     no matched book -> "audio" (শুধু অডিও). */
+  function entryFormat(e) {
+    if (!e.matched_name) return "audio";
+    var m = /\.(pdf|epub|mobi)$/i.exec(e.matched_name);
+    return m ? m[1].toUpperCase() : "unknown";
+  }
+  var AUDIO_FMTS = [
+    ["all", "সব", "All"], ["PDF", "PDF", "PDF"], ["EPUB", "EPUB", "EPUB"],
+    ["MOBI", "MOBI", "MOBI"], ["audio", "শুধু অডিও", "Audio only"]
+  ];
+  function paintAudioChips() {
+    var row = document.getElementById("baAudioFmtRow");
+    if (!row) return;
+    var counts = { all: 0, PDF: 0, EPUB: 0, MOBI: 0, audio: 0 };
+    if (registry) registry.forEach(function (e) {
+      counts.all++;
+      var f = entryFormat(e);
+      if (counts[f] != null) counts[f]++;
+    });
+    row.innerHTML = "";
+    AUDIO_FMTS.forEach(function (pair) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "catbrowse-fmt ba-audio-fmt" + (audioFmt === pair[0] ? " on" : "");
+      b.setAttribute("aria-pressed", audioFmt === pair[0] ? "true" : "false");
+      b.textContent = L(pair[1], pair[2]) + " (" + bnFmt(counts[pair[0]]) + ")";
+      b.addEventListener("click", function () {
+        audioFmt = pair[0];
+        applyAudioFilter();
+        try { if (window.gtag) gtag("event", "audio_format_filter", { format: audioFmt }); } catch (e) {}
+      });
+      row.appendChild(b);
+    });
+  }
   function paintAudioTexts() {
     var title = document.getElementById("baAudioTitle");
     if (title) title.textContent = "🎧 " + L("অডিও বই", "Audio Books");
@@ -467,6 +506,7 @@
     if (search) search.placeholder = L("অডিও বই বা লেখক খুঁজুন…", "Search audio books or authors…");
     var count = document.getElementById("baAudioCount");
     if (count && registry) count.textContent = "(" + bnFmt(audioPool.length) + ")";
+    paintAudioChips();
     paintAudioMore();
   }
   function paintAudioMore() {
@@ -481,6 +521,7 @@
   function applyAudioFilter() {
     if (!registry) return;
     audioPool = registry.filter(function (e) {
+      if (audioFmt !== "all" && entryFormat(e) !== audioFmt) return false;
       if (!audioQuery) return true;
       return norm(e.title).indexOf(audioQuery) >= 0 ||
         norm(e.author).indexOf(audioQuery) >= 0 ||
@@ -521,8 +562,11 @@
         nm.textContent = entry.title;
         var badge = document.createElement("span");
         badge.className = "ba-audio-badge";
+        var ef = entryFormat(entry);
         badge.textContent = entry.matched_name ?
-          L("বই + অডিও", "Book + audio") : L("অডিও", "Audio");
+          L("বই + অডিও", "Book + audio") +
+            (ef !== "unknown" ? " · " + ef : "") :
+          L("অডিও", "Audio");
         nm.appendChild(badge);
         var pt = document.createElement("div");
         pt.className = "path";
