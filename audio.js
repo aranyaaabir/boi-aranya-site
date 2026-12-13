@@ -338,6 +338,20 @@
     });
   }
 
+  function openFromDeepLink() {
+    try {
+      var key = new URLSearchParams(window.location.search).get("audio");
+      if (!key || !registry) return;
+      var n = norm(key);
+      for (var i = 0; i < registry.length; i++) {
+        var e = registry[i];
+        if (e.youtube_id === key || norm(e.title) === n) {
+          openPlayer(e);
+          return;
+        }
+      }
+    } catch (err) { /* unknown title: do nothing, site unaffected */ }
+  }
   function init() {
     var results = document.getElementById("results");
     var q = document.getElementById("q");
@@ -348,6 +362,7 @@
       started = true;
       loadRegistry().then(function () {
         decorateResults();
+        openFromDeepLink();
         var obs = new MutationObserver(function () { decorateResults(); });
         obs.observe(results, { childList: true });
         setInterval(decorateResults, 1000);
@@ -360,6 +375,9 @@
       if (results.children.length) { boot.disconnect(); start(); }
     });
     boot.observe(results, { childList: true });
+    try {
+      if (new URLSearchParams(window.location.search).get("audio")) start();
+    } catch (e) {}
   }
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init);
