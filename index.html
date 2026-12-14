@@ -781,7 +781,7 @@ html{scrollbar-color:#3f5a3c #121c12}
 ::-webkit-scrollbar-thumb{background:#3f5a3c;border-radius:8px;border:2px solid #121c12}
 @media (max-width:640px){#panelTotal{grid-template-columns:repeat(2,1fr)}#panelTotal .stat-tile:last-child{grid-column:span 2}}
   /* Notice ticker: TV-news style running line fixed at the bottom */
-  #noticeBar{position:fixed;left:0;right:0;bottom:0;z-index:55;display:flex;align-items:stretch;height:44px;background:#2e5d33;color:#fff;font-size:1rem;box-shadow:0 -2px 14px rgba(34,48,31,.25);}
+  #noticeBar{position:fixed;left:0;right:0;bottom:0;z-index:55;display:flex !important;align-items:stretch;height:44px;background:#2e5d33;color:#fff;font-size:1rem;box-shadow:0 -2px 14px rgba(34,48,31,.25);}
   #noticeBar .nb-tag{flex:0 0 auto;display:flex;align-items:center;background:#1e4023;padding:0 16px;font-weight:700;position:relative;z-index:2;}
   #noticeBar .nb-tag::after{content:"";position:absolute;right:-12px;top:0;bottom:0;width:12px;background:#1e4023;clip-path:polygon(0 0,100% 50%,0 100%);}
   #noticeBar .nb-wrap{flex:1;overflow:hidden;display:flex;align-items:center;}
@@ -789,7 +789,6 @@ html{scrollbar-color:#3f5a3c #121c12}
   #noticeBar:hover .nb-track,#noticeBar:active .nb-track{animation-play-state:paused;}
   #noticeBar .nb-item a{color:#ffe9a8;font-weight:600;text-decoration:none;}
   #noticeBar .nb-sep{margin:0 26px;opacity:.65;}
-  #noticeBar .nb-close{flex:0 0 auto;background:transparent;border:0;color:#fff;font-size:1.15rem;padding:0 14px;cursor:pointer;opacity:.85;}
   @keyframes nbScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
   body{padding-bottom:44px;}
   @media (max-width:560px){#noticeBar{height:40px;font-size:.94rem;}body{padding-bottom:40px;}}
@@ -7570,7 +7569,6 @@ if(typeof toggleLang==="function"){
 <div id="noticeBar" aria-label="নোটিশ">
   <div class="nb-tag" data-bn="নোটিশ" data-en="Notice">নোটিশ</div>
   <div class="nb-wrap"><div class="nb-track" id="noticeTrack"></div></div>
-  <button class="nb-close" type="button" aria-label="নোটিশ বন্ধ করুন / Close notice" onclick="noticeBarClose()">✕</button>
 </div>
 <script>
 (function(){
@@ -7590,11 +7588,6 @@ if(typeof toggleLang==="function"){
       if(w>0) track.style.animationDuration=Math.max(18,Math.round(w/90))+"s";
     });
   }
-  window.noticeBarClose=function(){
-    var bar=document.getElementById("noticeBar"); if(bar) bar.style.display="none";
-    document.body.style.paddingBottom="0";
-    try{sessionStorage.setItem("boiNoticeClosed","1");}catch(e){}
-  };
   window.adminLoadNotices=function(){
     var ta=document.getElementById("adminNotices"); if(!ta||typeof baAcctApi!=="function") return;
     baAcctApi({action:"getNotices"}).then(function(j){
@@ -7610,13 +7603,10 @@ if(typeof toggleLang==="function"){
       if(st) st.textContent=(j&&j.ok)?"সেভ হয়েছে। পেজ রিলোড করলে নতুন নোটিশ দেখাবে।":"সেভ হয়নি, আবার চেষ্টা করুন।";
     }).catch(function(){ if(st) st.textContent="সেভ হয়নি, আবার চেষ্টা করুন।"; });
   };
-  try {
-    if (sessionStorage.getItem("boiNoticeClosed") === "1"){
-      var nb = document.getElementById("noticeBar");
-      if (nb) nb.style.display = "none";
-      document.body.style.paddingBottom = "0";
-    }
-  } catch(e){}
+  // Notice ticker always shows: no close option. Clear any old
+  // closed flag from the earlier version so it comes back for all.
+  try{sessionStorage.removeItem("boiNoticeClosed");}catch(e){}
+  try{localStorage.removeItem("boiNoticeClosed");}catch(e){}
   render(DEFAULT_NOTICES);
   if(typeof BOI_ACCOUNTS_ENDPOINT!=="undefined" && BOI_ACCOUNTS_ENDPOINT){
     fetch(BOI_ACCOUNTS_ENDPOINT,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"getNotices"})})
