@@ -16,44 +16,81 @@
 //   and resume work exactly like a static file.
 // - Response is inline audio from our own origin: no Drive page,
 //   no redirect, no attachment disposition.
+// - CORS/CORP are explicit (public own-voice audio): cross-origin
+//   fetch/<audio> embeds work and preflight (OPTIONS) is answered.
+//   Error and 416 responses are no-store and never labelled
+//   audio/mpeg, so a transient Drive error page cannot be cached
+//   for an hour as if it were audio (live bug found 14 Dec 2026:
+//   416 returned Google's HTML error page as cached audio/mpeg).
 
 const ID_RE = /^[A-Za-z0-9_-]{10,128}$/;
 const ALLOWLIST_TTL_MS = 5 * 60 * 1000;
+const ALLOWLIST_RETRY_MS = 60 * 1000;
 let allowlistCache = null; // { ids:Set, expiresAt:number }
+let allowlistInflight = null; // Promise<Set|null>, dedupes cold loads
+
+function corsHeaders(headers) {
+  headers.set("Access-Control-Allow-Origin", "*");
+  headers.set("Cross-Origin-Resource-Policy", "cross-origin");
+  headers.set("X-Content-Type-Options", "nosniff");
+  return headers;
+}
+
+function errorResponse(message, status) {
+  const headers = corsHeaders(new Headers());
+  headers.set("Content-Type", "text/plain; charset=utf-8");
+  headers.set("Cache-Control", "no-store");
+  return new Response(message, { status, headers });
+}
 
 async function loadAllowlist(context, origin) {
   const now = Date.now();
   if (allowlistCache && allowlistCache.expiresAt > now) {
     return allowlistCache.ids;
   }
-  try {
-    let resp;
-    const assetReq = new Request(new URL("/audio.json", origin).toString());
-    if (context.env && context.env.ASSETS &&
-        typeof context.env.ASSETS.fetch === "function") {
-      resp = await context.env.ASSETS.fetch(assetReq);
-    } else {
-      resp = await fetch(assetReq);
-    }
-    if (!resp.ok) throw new Error("audio.json " + resp.status);
-    const data = await resp.json();
-    const books = Array.isArray(data) ? data : (data.books || []);
-    const ids = new Set();
-    for (const e of books) {
-      if (!e || (e.rights !== "own" && e.source !== "own-ai-voice")) continue;
-      if (e.drive_file_id) ids.add(e.drive_file_id);
-      for (const p of (e.parts || [])) {
-        if (p && p.drive_file_id) ids.add(p.drive_file_id);
+  if (allowlistInflight) return allowlistInflight;
+  allowlistInflight = (async () => {
+    try {
+      let resp;
+      const assetReq = new Request(new URL("/audio.json", origin).toString());
+      if (context.env && context.env.ASSETS &&
+          typeof context.env.ASSETS.fetch === "function") {
+        resp = await context.env.ASSETS.fetch(assetReq);
+      } else {
+        resp = await fetch(assetReq);
       }
+      if (!resp.ok) throw new Error("audio.json " + resp.status);
+      const data = await resp.json();
+      const books = Array.isArray(data) ? data : (data.books || []);
+      const ids = new Set();
+      for (const e of books) {
+        if (!e || (e.rights !== "own" && e.source !== "own-ai-voice")) continue;
+        if (e.drive_file_id) ids.add(e.drive_file_id);
+        for (const p of (e.parts || [])) {
+          if (p && p.drive_file_id) ids.add(p.drive_file_id);
+        }
+      }
+      // An empty allowlist means audio.json changed shape or lost its
+      // own-voice entries; do not cache that for 5 minutes and 403
+      // every own-voice part. Fall through to stale / fail-closed.
+      if (ids.size === 0) throw new Error("audio.json: no own-voice ids");
+      allowlistCache = { ids, expiresAt: Date.now() + ALLOWLIST_TTL_MS };
+      return ids;
+    } catch (e) {
+      // Serve a stale allowlist rather than breaking playback; only a
+      // cold isolate with an unreadable audio.json fails closed.
+      // Back off before re-parsing the multi-MB audio.json so a broken
+      // deploy does not make every audio request pay that parse.
+      if (allowlistCache) {
+        allowlistCache.expiresAt = Date.now() + ALLOWLIST_RETRY_MS;
+        return allowlistCache.ids;
+      }
+      return null;
+    } finally {
+      allowlistInflight = null;
     }
-    allowlistCache = { ids, expiresAt: now + ALLOWLIST_TTL_MS };
-    return ids;
-  } catch (e) {
-    // Serve a stale allowlist rather than breaking playback; only a
-    // cold isolate with an unreadable audio.json fails closed.
-    if (allowlistCache) return allowlistCache.ids;
-    return null;
-  }
+  })();
+  return allowlistInflight;
 }
 
 function upstreamUrls(id) {
@@ -66,22 +103,35 @@ function upstreamUrls(id) {
   ];
 }
 
-async function fetchUpstream(id, range, ifRange, method) {
+function isAudioType(type) {
+  // Drive serves mp3 as audio/mpeg or application/octet-stream.
+  // Anything textual/JSON/XML on a 200 is an error/sign-in page,
+  // not playable bytes, however it is labelled upstream.
+  return type === "" || type.startsWith("audio/") ||
+    type.startsWith("application/octet-stream") ||
+    type.startsWith("multipart/byteranges");
+}
+
+async function fetchUpstream(id, request) {
   for (const url of upstreamUrls(id)) {
     try {
       const headers = {};
-      if (range) headers.Range = range;
-      if (ifRange) headers["If-Range"] = ifRange;
-      const resp = await fetch(url, { method, headers, redirect: "follow" });
+      for (const h of ["Range", "If-Range", "If-None-Match",
+                       "If-Modified-Since"]) {
+        const v = request.headers.get(h);
+        if (v) headers[h] = v;
+      }
+      const resp = await fetch(url,
+        { method: request.method, headers, redirect: "follow" });
       const type = (resp.headers.get("Content-Type") || "").toLowerCase();
-      // 200/206 with audio bytes is what we want. Drive sometimes
-      // answers 200 text/html (virus-scan / sign-in page) — that is
-      // not playable, so fall through to the next URL variant.
       if ((resp.status === 200 || resp.status === 206) &&
-          !type.startsWith("text/html")) {
+          isAudioType(type)) {
         return resp;
       }
-      if (resp.status === 416) return resp; // range past EOF: pass through
+      // 304 (conditional hit) and 416 (range past EOF) are real
+      // answers for this client; pass them through, do not retry
+      // other URL variants or turn them into a 502.
+      if (resp.status === 304 || resp.status === 416) return resp;
       try { if (resp.body) await resp.body.cancel(); } catch (e) {}
     } catch (e) { /* try next variant */ }
   }
@@ -93,30 +143,49 @@ async function handle(context) {
   const url = new URL(request.url);
   const id = url.searchParams.get("id") || "";
   if (!ID_RE.test(id)) {
-    return new Response("Missing or bad id", { status: 400 });
+    return errorResponse("Missing or bad id", 400);
   }
   const allowlist = await loadAllowlist(context, url.origin);
   if (!allowlist) {
-    return new Response("Audio unavailable", { status: 502 });
+    return errorResponse("Audio unavailable", 502);
   }
   if (!allowlist.has(id)) {
-    return new Response("Not an own-voice audio file", { status: 403 });
+    return errorResponse("Not an own-voice audio file", 403);
   }
-  const range = request.headers.get("Range");
-  const ifRange = request.headers.get("If-Range");
-  const upstream = await fetchUpstream(id, range, ifRange, request.method);
+  const upstream = await fetchUpstream(id, request);
   if (!upstream) {
-    return new Response("Audio unavailable", { status: 502 });
+    return errorResponse("Audio unavailable", 502);
   }
-  const headers = new Headers();
+  const headers = corsHeaders(new Headers());
+  headers.set("Access-Control-Expose-Headers",
+    "Content-Range, Content-Length, Accept-Ranges");
+  for (const h of ["ETag", "Last-Modified"]) {
+    const v = upstream.headers.get(h);
+    if (v) headers.set(h, v);
+  }
+  if (upstream.status === 304) {
+    try { if (upstream.body) await upstream.body.cancel(); } catch (e) {}
+    headers.set("Cache-Control", "public, max-age=3600");
+    return new Response(null, { status: 304, headers });
+  }
+  if (upstream.status === 416) {
+    // Never forward Drive's HTML error page as cached audio/mpeg.
+    try { if (upstream.body) await upstream.body.cancel(); } catch (e) {}
+    const range = upstream.headers.get("Content-Range");
+    if (range) headers.set("Content-Range", range);
+    headers.set("Content-Type", "text/plain; charset=utf-8");
+    headers.set("Cache-Control", "no-store");
+    return new Response("Range not satisfiable",
+      { status: 416, headers });
+  }
   const upType = upstream.headers.get("Content-Type") || "";
   headers.set("Content-Type",
-    upType.startsWith("audio/") ? upType : "audio/mpeg");
+    (upType.startsWith("audio/") ||
+     upType.startsWith("multipart/byteranges")) ? upType : "audio/mpeg");
   headers.set("Content-Disposition", "inline");
   headers.set("Accept-Ranges",
     upstream.headers.get("Accept-Ranges") || "bytes");
-  for (const h of ["Content-Length", "Content-Range", "ETag",
-                   "Last-Modified"]) {
+  for (const h of ["Content-Length", "Content-Range"]) {
     const v = upstream.headers.get(h);
     if (v) headers.set(h, v);
   }
@@ -131,3 +200,12 @@ async function handle(context) {
 
 export async function onRequestGet(context) { return handle(context); }
 export async function onRequestHead(context) { return handle(context); }
+export async function onRequestOptions() {
+  const headers = corsHeaders(new Headers());
+  headers.set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
+  headers.set("Access-Control-Allow-Headers",
+    "Range, If-Range, If-None-Match, If-Modified-Since");
+  headers.set("Access-Control-Max-Age", "86400");
+  headers.set("Cache-Control", "no-store");
+  return new Response(null, { status: 204, headers });
+}
