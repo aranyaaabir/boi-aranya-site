@@ -793,6 +793,20 @@ html{scrollbar-color:#3f5a3c #121c12}
   @keyframes nbScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
   body{padding-bottom:44px;}
   @media (max-width:560px){#noticeBar{height:40px;font-size:.94rem;}body{padding-bottom:40px;}}
+
+  /* Shelf mobile fix 2026-12-14: side category tab must never cover
+     shelf chips/headings; empty sections always show honest text. */
+  body:has(main.shelf-mode) .catbrowse-tab,
+  body:has(main.all-mode) .catbrowse-tab,
+  body:has(main.author-mode) .catbrowse-tab{display:none !important;}
+  .shelf-empty{color:var(--muted); opacity:1;}
+  @media (max-width:640px){
+    main{padding-left:16px; padding-right:16px;}
+    #shelfView,#allView,#authorView{width:100%; max-width:100%; padding-left:44px; box-sizing:border-box;}
+    #shelfFmtRow{flex-wrap:wrap; padding-left:0;}
+    #shelfFmtRow .catbrowse-fmt{flex:0 1 auto;}
+    .all-head{flex-wrap:wrap;}
+  }
 </style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2e5d33">
@@ -992,14 +1006,14 @@ html{scrollbar-color:#3f5a3c #121c12}
     </div>
     <div id="shelfSecContinue" class="shelf-sec">
       <h4 class="shelf-group"><span data-bn="📖 পড়া চলছে" data-en="📖 Continue reading">📖 পড়া চলছে</span></h4>
-      <div id="shelfContinueList"></div>
+      <div id="shelfContinueList"><p class="shelf-empty">এখনো কোনো বই পড়া শুরু হয়নি</p></div>
     </div>
     <div id="shelfFmtRow" class="catbrowse-filters"></div>
     <p id="shelfStatus"></p>
-    <div id="shelfList"></div>
+    <div id="shelfList"><h4 class="shelf-group">📌 পড়তে চাই</h4><p class="shelf-empty">আপনার তাকে এখনো কোনো বই নেই</p></div>
     <div id="shelfSecMarks" class="shelf-sec">
       <h4 class="shelf-group"><span data-bn="✨ আমার হাইলাইট" data-en="✨ My highlights">✨ আমার হাইলাইট</span></h4>
-      <div id="shelfMarksList"></div>
+      <div id="shelfMarksList"><p class="shelf-empty">এখনো কোনো হাইলাইট বা বুকমার্ক নেই</p></div>
     </div>
   </section>
 
@@ -4897,8 +4911,8 @@ function adminToggle(token, block, btn){
   // signed-in readers see their account data and signed-out readers
   // their local data, with no new storage or backend change.
   function renderShelfExtras(){
-    renderShelfContinue();
-    renderShelfMarks();
+    try { renderShelfContinue(); } catch(e){}
+    try { renderShelfMarks(); } catch(e){}
   }
   function shelfCleanTitle(raw){
     return String(raw || "").replace(/_/g, " ")
