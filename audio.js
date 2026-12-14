@@ -19,17 +19,19 @@
     if (registry) return Promise.resolve(registry);
     if (!loading) {
       loading = fetch("audio.json?v=20261214c", { cache: "force-cache" })
-        .then(function (r) { return r.ok ? r.json() : { books: [] }; })
+        .then(function (r) { if (!r.ok) throw new Error("audio.json " + r.status); return r.json(); })
         .then(function (d) { registry = (d && d.books) || []; return registry; })
-        .catch(function () { registry = []; return registry; });
+        .catch(function () { loading = null; return []; });
     }
     return loading;
   }
 
   /* ---------- পরে শুনব (listen later, localStorage) ---------- */
   function laterList() {
-    try { return JSON.parse(localStorage.getItem("baListenLater") || "[]"); }
-    catch (e) { return []; }
+    try {
+      var v = JSON.parse(localStorage.getItem("baListenLater") || "[]");
+      return Array.isArray(v) ? v : [];
+    } catch (e) { return []; }
   }
   function toggleLater(entry, btn) {
     var list = laterList(), key = entryKey(entry);
@@ -58,7 +60,6 @@
   function listenKey(entry, token) {
     if (token) return token;
     return "audio:" + entryKey(entry);
-    return "audio:" + norm(entry.title);
   }
   function loadCounts() {
     if (countsCache) return Promise.resolve(countsCache);
@@ -66,10 +67,10 @@
       countsLoading = fetch("/api/counts")
         .then(function (r) { return r.json(); })
         .then(function (j) {
-          countsCache = (j && j.ok && j.counts) ? j.counts : {};
-          return countsCache;
+          if (j && j.ok && j.counts) { countsCache = j.counts; return countsCache; }
+          countsLoading = null; return {};
         })
-        .catch(function () { countsCache = {}; return countsCache; });
+        .catch(function () { countsLoading = null; return {}; });
     }
     return countsLoading;
   }
@@ -135,8 +136,10 @@
   var POS_KEY = "baAudioPos", POS_MAX = 200;
   var currentIframe = null, lastTime = 0, lastDuration = 0, lastSaveAt = 0;
   function posAll() {
-    try { return JSON.parse(localStorage.getItem(POS_KEY) || "{}") || {}; }
-    catch (e) { return {}; }
+    try {
+      var v = JSON.parse(localStorage.getItem(POS_KEY) || "{}");
+      return (v && typeof v === "object" && !Array.isArray(v)) ? v : {};
+    } catch (e) { return {}; }
   }
   function posWrite(all) {
     try { localStorage.setItem(POS_KEY, JSON.stringify(all)); } catch (e) {}
@@ -230,7 +233,7 @@
   } catch (e) {}
   /* Exposed for tests only. */
   try {
-    window.__baAudioPos = { savePos: savePos, clearPos: clearPos, resumeStart: resumeStart, posAll: posAll };
+    window.__baAudioPos = { savePos: savePos, clearPos: clearPos, resumeStart: resumeStart, posAll: posAll, syncId: syncId };
   } catch (e) {}
 
 
@@ -251,6 +254,7 @@
      position syncs under its own id as before. */
   var SERIES_KEY = "baAudioSeries";
   var currentParts = null, currentPartIdx = 0, currentBase = null, currentToken = null;
+  var seriesFinished = false;
   function bnToEnDigits(str) {
     return String(str || "").replace(/[০-৯]/g, function (d) {
       return "০১২৩৪৫৬৭৮৯".indexOf(d);
@@ -283,7 +287,7 @@
     if (part.original_url) e.original_url = part.original_url;
     else if (part.youtube_id) e.original_url = "https://www.youtube.com/watch?v=" + part.youtube_id;
     else delete e.original_url;
-    e.download_url = part.download_url || "";
+    e.download_url = part.download_url || base.download_url || "";
     e.drive_file_id = part.drive_file_id || "";
     if (part.title) e.title = part.title;
     e._part = part.part || 0;
@@ -324,10 +328,13 @@
     return entryKey(parts && parts.length ? parts[0] : entry);
   }
   function seriesAll() {
-    try { return JSON.parse(localStorage.getItem(SERIES_KEY) || "{}") || {}; }
-    catch (e) { return {}; }
+    try {
+      var v = JSON.parse(localStorage.getItem(SERIES_KEY) || "{}");
+      return (v && typeof v === "object" && !Array.isArray(v)) ? v : {};
+    } catch (e) { return {}; }
   }
   function saveSeries(immediate) {
+    if (seriesFinished) return;
     if (!currentParts || currentParts.length < 2 || !currentBase) return;
     var key = seriesKeyFor(currentBase, currentParts);
     var all = seriesAll();
@@ -400,9 +407,10 @@
   function mergeServerPos(server) {
     if (!server || typeof server !== "object") return;
     var all = posAll(), changed = false;
-    Object.keys(server).forEach(function (id) {
-      if (id.indexOf("s:") === 0) { mergeServerSeries(id, server[id]); return; }
-      var s = server[id], l = all[id];
+    Object.keys(server).forEach(function (rawId) {
+      var id = unsyncId(rawId);
+      if (id.indexOf("s:") === 0) { mergeServerSeries(id, server[rawId]); return; }
+      var s = server[rawId], l = all[id];
       if (!s || !(s.t > 0)) {
         if (s && s.at && l && s.at > (l.at || 0)) { delete all[id]; changed = true; }
         return;
@@ -426,12 +434,13 @@
           serverPosLoaded = true;
           /* Local entries newer than the server copy go up. */
           Object.keys(before).forEach(function (id) {
-            var s = j.data.audioPos[id];
+            var s = j.data.audioPos[id] || j.data.audioPos[syncId(id)];
             if (!s || (before[id].at || 0) > (s.at || 0)) pushPos(id, false);
           });
           var localSeries = seriesAll();
           Object.keys(localSeries).forEach(function (key) {
-            var sv = j.data.audioPos["s:" + key];
+            var sv = j.data.audioPos["s:" + key] ||
+                     j.data.audioPos["s:" + syncId(key)];
             if (!sv || (localSeries[key].at || 0) > (sv.at || 0)) {
               syncPending["s:" + key] = { t: localSeries[key].i, d: 1, at: localSeries[key].at };
               scheduleSync(false);
@@ -448,6 +457,37 @@
     }
     return serverPosLoading;
   }
+  function syncId(id) {
+    id = String(id || "");
+    if (id.length <= 76) return id;
+    var h1 = 5381, h2 = 52711, i, c;
+    for (i = 0; i < id.length; i++) {
+      c = id.charCodeAt(i);
+      h1 = ((h1 * 33) ^ c) >>> 0;
+      h2 = ((h2 * 31) + c) >>> 0;
+    }
+    return "h:" + h1.toString(36) + "-" + h2.toString(36) + "-" + id.length;
+  }
+  function unsyncId(id) {
+    if (id.indexOf("h:") !== 0 && id.indexOf("s:h:") !== 0) return id;
+    if (!registry) return id;
+    var series = id.indexOf("s:") === 0;
+    var want = series ? id.slice(2) : id, found = null;
+    registry.forEach(function (e) {
+      if (found) return;
+      var keys = [entryKey(e)];
+      (e.parts || []).forEach(function (pt) {
+        keys.push(pt.youtube_id || pt.embed_url || pt.stream_url || "");
+      });
+      for (var i = 0; i < keys.length; i++) {
+        if (keys[i] && syncId(keys[i]) === want) {
+          found = series ? "s:" + keys[i] : keys[i];
+          return;
+        }
+      }
+    });
+    return found || id;
+  }
   function scheduleSync(immediate) {
     function flush() {
       syncTimer = null;
@@ -458,7 +498,8 @@
         var explicit = pending[k] && typeof pending[k] === "object" ? pending[k] : null;
         var p = explicit || all[k];
         baAcctApi({
-          action: "saveAudioPos", audioId: k.slice(0, 80),
+          action: "saveAudioPos",
+          audioId: (k.indexOf("s:") === 0 ? "s:" + syncId(k.slice(2)) : syncId(k)),
           position: p ? { t: p.t, d: p.d, at: p.at } : { t: 0, d: 0, at: Date.now() }
         }).then(function (j) {
           if (!j || !j.ok) serverPosDead = true;
@@ -556,6 +597,9 @@
       applyMode();
     });
     sheet.querySelector(".ba-close-x").addEventListener("click", closePlayer);
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && sheet.classList.contains("show")) closePlayer();
+    });
     sheet.addEventListener("click", function (e) { if (e.target === sheet) closePlayer(); });
     sheet.querySelector(".ba-later").addEventListener("click", function () {
       if (current) toggleLater(current, this);
@@ -577,7 +621,8 @@
     if (audio && !note) {
       note = document.createElement("div");
       note.className = "ba-audio-note";
-      note.textContent = (current && !current.youtube_id && current.stream_url)
+      note.textContent = (current && !current.youtube_id &&
+                          (current.stream_url || current.drive_file_id))
         ? "🎧 অডিও এই পেজেই চলবে, অন্য কোথাও যাবে না।"
         : "🎧 শুধু শোনা চলছে। ফোন লক করলে চলা ব্রাউজার আর YouTube এর উপর নির্ভর করে।";
       frameWrap.appendChild(note);
@@ -600,6 +645,10 @@
     nav.classList.add("show");
     nav.style.display = "flex";
     var total = currentParts.length;
+    var totalLabel = total;
+    currentParts.forEach(function (pt) {
+      if ((pt._part || 0) > totalLabel) totalLabel = pt._part;
+    });
     nav.querySelector(".ba-prev-part").disabled = currentPartIdx <= 0;
     nav.querySelector(".ba-next-part").disabled = currentPartIdx >= total - 1;
     nav.querySelector(".ba-prev-part").textContent = L("← আগের", "← Prev");
@@ -614,7 +663,7 @@
       var o = document.createElement("option");
       o.value = String(i);
       o.textContent = (curLangIsEn() ? "Part " : "পর্ব ") +
-        bnFmt(pt._part || i + 1) + " / " + bnFmt(total);
+        bnFmt(pt._part || i + 1) + " / " + bnFmt(totalLabel);
       sel.appendChild(o);
     });
     sel.value = String(currentPartIdx);
@@ -629,6 +678,7 @@
     if (currentParts && currentPartIdx < currentParts.length - 1) {
       goPart(currentPartIdx + 1);
     } else if (currentParts && currentParts.length > 1) {
+      seriesFinished = true;
       clearSeries();
     }
   }
@@ -649,6 +699,7 @@
   function openPlayerNow(entry, token, opts) {
     buildSheet();
     saveCurrentPos();
+    seriesFinished = false;
     opts = opts || {};
     currentToken = token;
     if (opts.parts) {
@@ -666,7 +717,7 @@
         var rec = seriesResume(entry, currentParts);
         /* Resume wins when the book-level (first-part) entry is
            opened; a specific later part clicked on purpose plays. */
-        if (selfIdx > 0) {
+        if (selfIdx > 0 && !(entry.parts && entry.parts.length > 1)) {
           currentPartIdx = selfIdx;
           entry = currentParts[selfIdx];
         } else if (rec) {
@@ -692,9 +743,15 @@
     var resumeNote = sheet.querySelector(".ba-resume-note");
     if (startAt > 0) {
       var clock = fmtClock(startAt);
+      var curPartNo = (currentParts && currentParts[currentPartIdx] &&
+                       currentParts[currentPartIdx]._part) || currentPartIdx + 1;
+      var partTotalNo = currentParts ? currentParts.length : 0;
+      if (currentParts) currentParts.forEach(function (pt) {
+        if ((pt._part || 0) > partTotalNo) partTotalNo = pt._part;
+      });
       var partBit = currentParts && currentParts.length > 1
-        ? (curLangIsEn() ? ", part " + (currentPartIdx + 1) + "/" + currentParts.length
-                         : ", পর্ব " + bnNum(currentPartIdx + 1) + "/" + bnNum(currentParts.length))
+        ? (curLangIsEn() ? ", part " + curPartNo + "/" + partTotalNo
+                         : ", পর্ব " + bnNum(curPartNo) + "/" + bnNum(partTotalNo))
         : "";
       resumeNote.textContent = curLangIsEn()
         ? "▶ Resuming from where you left off (" + clock + partBit + ")"
@@ -759,6 +816,7 @@
       playBtn.className = "ba-play-big";
       playBtn.textContent = "▶ চালু করুন";
       playBtn.addEventListener("click", function () {
+        if (audio.error) audio.load();
         var p = audio.play();
         if (p && p.catch) p.catch(function () {
           playBtn.textContent = "▶ আবার চাপুন";
@@ -865,18 +923,32 @@
   function findForBookName(name) {
     var n = norm(name);
     if (!registry) return null;
+    /* Exact matched_name wins; among duplicates (82 matched names
+       have 2+ audio entries) prefer a multi-part entry so the
+       part selector is not lost to a part-less twin. */
+    var exact = null;
     for (var i = 0; i < registry.length; i++) {
       var e = registry[i];
-      if (e.matched_name && norm(e.matched_name) === n) return e;
+      if (e.matched_name) {
+        if (e._baNormMatched == null) e._baNormMatched = norm(e.matched_name);
+        if (e._baNormMatched === n) {
+          if (e.parts && e.parts.length > 1) return e;
+          if (!exact) exact = e;
+        }
+      }
     }
+    if (exact) return exact;
     /* Prefix fallback: longest title wins, and a multi-part entry
        beats a same-prefix single entry, so the শুনুন button never
        opens a part-less twin and loses the selector. */
     var best = null, bestScore = -1;
     for (var j = 0; j < registry.length; j++) {
       var b = registry[j];
-      if (!b.title || n.indexOf(norm(b.title)) !== 0) continue;
-      var score = norm(b.title).length +
+      if (!b.title) continue;
+      if (b._baNormTitle == null) b._baNormTitle = norm(b.title);
+      var bt = b._baNormTitle;
+      if (!bt || (n !== bt && n.indexOf(bt + " ") !== 0)) continue;
+      var score = bt.length +
         ((b.parts && b.parts.length > 1) ? 10000 : 0);
       if (score > bestScore) { best = b; bestScore = score; }
     }
@@ -890,8 +962,15 @@
     btn.addEventListener("click", function () { openPlayer(entry, token); });
     return btn;
   }
+  var registryRetryAt = 0;
   function decorateResults() {
-    if (!registry) return;
+    if (!registry) {
+      if (Date.now() - registryRetryAt > 30000) {
+        registryRetryAt = Date.now();
+        loadRegistry().then(function () { if (registry) decorateResults(); });
+      }
+      return;
+    }
     var results = document.getElementById("results");
     if (!results) return;
     results.querySelectorAll(".book").forEach(function (card) {
@@ -920,8 +999,15 @@
     var q = document.getElementById("q");
     var query = norm(q && q.value);
     if (!query || query.length < 2) return;
-    var existing = norm(results.textContent);
+    /* Already injected for this query and still in the DOM: the
+       MutationObserver + 1s interval would otherwise rescan all
+       10k entries and re-query the DOM on every tick. */
+    if (results.dataset.baAudioQuery === query &&
+        results.querySelectorAll("[data-ba-audio]").length ===
+          (+results.dataset.baAudioCount || 0)) return;
+    var injected = 0;
     registry.forEach(function (entry) {
+      if (injected >= 60) return;
       if (entry.matched_name) return;
       var t = norm(entry.title), a = norm(entry.author);
       if (t.indexOf(query) < 0 && a.indexOf(query) < 0 && query.indexOf(t) < 0) return;
@@ -931,10 +1017,13 @@
       div.setAttribute("data-ba-audio", entryKey(entry));
       var cover = document.createElement("div");
       cover.className = "cover";
-      var img = document.createElement("img");
-      img.src = coverUrl(entry);
-      img.alt = ""; img.loading = "lazy";
-      cover.appendChild(img);
+      if (coverUrl(entry)) {
+        var img = document.createElement("img");
+        img.src = coverUrl(entry);
+        img.alt = ""; img.loading = "lazy";
+        img.onerror = function () { cover.textContent = "🎧"; };
+        cover.appendChild(img);
+      } else { cover.textContent = "🎧"; }
       var info = document.createElement("div");
       info.className = "info";
       var nm = document.createElement("div");
@@ -960,11 +1049,15 @@
       actions.appendChild(later);
       div.appendChild(cover); div.appendChild(info); div.appendChild(actions);
       results.appendChild(div);
+      injected++;
       var status = document.getElementById("status");
       if (status && /কোনো বই পাওয়া যায়নি/.test(status.textContent)) {
         status.textContent = "অডিওবুক পাওয়া গেছে";
       }
     });
+    results.dataset.baAudioQuery = query;
+    results.dataset.baAudioCount = String(
+      results.querySelectorAll("[data-ba-audio]").length);
   }
 
   function openFromDeepLink() {
@@ -1546,6 +1639,7 @@
       if (results.children.length) { boot.disconnect(); start(); }
     });
     boot.observe(results, { childList: true });
+    if (results.children.length) { boot.disconnect(); start(); }
     try {
       if (new URLSearchParams(window.location.search).get("audio")) start();
     } catch (e) {}

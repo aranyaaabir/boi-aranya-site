@@ -181,7 +181,7 @@
   .tool-btn:hover{border-color:var(--accent); color:var(--accent); background:var(--accent-soft);}
   .tool-btn.on{background:var(--accent); border-color:var(--accent); color:#fff;}
   .share-toast{
-    position:fixed; left:50%; bottom:26px; z-index:80; pointer-events:none;
+    position:fixed; left:50%; bottom:58px; z-index:80; pointer-events:none;
     transform:translateX(-50%) translateY(16px); opacity:0;
     background:var(--accent); color:#fff; padding:10px 20px; border-radius:999px;
     font-size:.92rem; box-shadow:0 8px 24px rgba(34,48,31,.3);
@@ -222,7 +222,7 @@
   .author-link{background:none; border:none; padding:0; font:inherit; color:var(--accent); cursor:pointer; text-align:left;}
   .author-link:hover{text-decoration:underline;}
   #installBar{
-    position:fixed; left:12px; right:12px; bottom:12px; z-index:40;
+    position:fixed; left:12px; right:12px; bottom:56px; z-index:56;
     background:var(--card); border:1px solid var(--border); border-radius:14px;
     box-shadow:0 10px 30px rgba(34,48,31,.25); padding:12px 14px;
     display:none; align-items:center; gap:10px;
@@ -781,7 +781,7 @@ html{scrollbar-color:#3f5a3c #121c12}
 ::-webkit-scrollbar-thumb{background:#3f5a3c;border-radius:8px;border:2px solid #121c12}
 @media (max-width:640px){#panelTotal{grid-template-columns:repeat(2,1fr)}#panelTotal .stat-tile:last-child{grid-column:span 2}}
   /* Notice ticker: TV-news style running line fixed at the bottom */
-  #noticeBar{position:fixed;left:0;right:0;bottom:0;z-index:1200;display:flex;align-items:stretch;height:44px;background:#2e5d33;color:#fff;font-size:1rem;box-shadow:0 -2px 14px rgba(34,48,31,.25);}
+  #noticeBar{position:fixed;left:0;right:0;bottom:0;z-index:55;display:flex;align-items:stretch;height:44px;background:#2e5d33;color:#fff;font-size:1rem;box-shadow:0 -2px 14px rgba(34,48,31,.25);}
   #noticeBar .nb-tag{flex:0 0 auto;display:flex;align-items:center;background:#1e4023;padding:0 16px;font-weight:700;position:relative;z-index:2;}
   #noticeBar .nb-tag::after{content:"";position:absolute;right:-12px;top:0;bottom:0;width:12px;background:#1e4023;clip-path:polygon(0 0,100% 50%,0 100%);}
   #noticeBar .nb-wrap{flex:1;overflow:hidden;display:flex;align-items:center;}
@@ -798,11 +798,12 @@ html{scrollbar-color:#3f5a3c #121c12}
      shelf chips/headings; empty sections always show honest text. */
   body:has(main.shelf-mode) .catbrowse-tab,
   body:has(main.all-mode) .catbrowse-tab,
-  body:has(main.author-mode) .catbrowse-tab{display:none !important;}
+  body:has(main.author-mode) .catbrowse-tab,
+  body.searchx-on .catbrowse-tab{display:none !important;}
   .shelf-empty{color:var(--muted); opacity:1;}
   @media (max-width:640px){
     main{padding-left:16px; padding-right:16px;}
-    #shelfView,#allView,#authorView{width:100%; max-width:100%; padding-left:44px; box-sizing:border-box;}
+    #shelfView,#allView,#authorView{width:100%; max-width:100%; box-sizing:border-box;}
     #shelfFmtRow{flex-wrap:wrap; padding-left:0;}
     #shelfFmtRow .catbrowse-fmt{flex:0 1 auto;}
     .all-head{flex-wrap:wrap;}
@@ -1312,7 +1313,7 @@ html{scrollbar-color:#3f5a3c #121c12}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
-  var GUEST_MODE = false; /* TEMPORARY GUEST MODE: when true, the shelf, continue-reading and highlights views render from the browser's local store without sign-in, and the accounts endpoint is never called. Flip back to false to restore login gating. Sign-in code stays intact. */ var curLang = localStorage.getItem("boiAranyaLang") || "bn";
+  var GUEST_MODE = false; /* TEMPORARY GUEST MODE: when true, the shelf, continue-reading and highlights views render from the browser's local store without sign-in, and the accounts endpoint is never called. Flip back to false to restore login gating. Sign-in code stays intact. */ var curLang = "bn"; try { curLang = localStorage.getItem("boiAranyaLang") || "bn"; } catch(e){}
 
   function applyLang(){
     document.querySelectorAll("[data-bn]").forEach(function(el){
@@ -1329,7 +1330,7 @@ html{scrollbar-color:#3f5a3c #121c12}
   }
   function toggleLang(){
     curLang = (curLang === "bn") ? "en" : "bn";
-    localStorage.setItem("boiAranyaLang", curLang);
+    try { localStorage.setItem("boiAranyaLang", curLang); } catch(e){}
     applyLang();
     if (typeof baAcctRenderProgress === "function") baAcctRenderProgress();
     if (typeof statsData !== "undefined" && statsData) renderStats();
@@ -1367,10 +1368,12 @@ html{scrollbar-color:#3f5a3c #121c12}
 
   function t(bn, en){ return (curLang === "bn") ? bn : en; }
 
-  var pdfDoc = null, pdfScale = 1, pageObserver = null;
+  var pdfDoc = null, pdfScale = 1, pageObserver = null, readerOpenSeq = 0;
 
   function openReader(name, readUrl, opts){
     if (!readUrl) return;
+    readUrl = String(readUrl).replace(/([?&])dl=1(&|$)/, function(m, p1, p2){ return p2 ? p1 : ""; });
+    var mySeq = ++readerOpenSeq;
     baAcctReaderOpened(name, readUrl, (opts && opts.folder) || "");
     track("read_book", { book_name: name });
     boiLogEvent(baAcctTokenFromUrl(readUrl), "read");
@@ -1395,8 +1398,8 @@ html{scrollbar-color:#3f5a3c #121c12}
     // Download-blocked books never auto-download and never get the
     // download fallback (admin dashboard, 2026-12-07).
     var readBlocked = dlBlocked(baAcctTokenFromUrl(readUrl));
-    if (lowerName.endsWith(".epub")){ loadEpub(name, readUrl, box, msg, readBlocked); return; }
-    if (lowerName.endsWith(".mobi")){ loadMobi(name, readUrl, box, msg, readBlocked); return; }
+    if (lowerName.endsWith(".epub")){ loadEpub(name, readUrl, box, msg, readBlocked, mySeq); return; }
+    if (lowerName.endsWith(".mobi")){ loadMobi(name, readUrl, box, msg, readBlocked, mySeq); return; }
     if (!lowerName.endsWith(".pdf")){
       if (readBlocked){
         msg.textContent = t("এই বইটি site-এ পড়া যায় না, আর এর ডাউনলোড বন্ধ রাখা হয়েছে।", "This book can't be read on the site, and its download is blocked.");
@@ -1426,6 +1429,7 @@ html{scrollbar-color:#3f5a3c #121c12}
     // body (the Apps Script fallback), pdf.js handles that too.
     pdfjsLib.getDocument({ url: readUrl + "&name=" + encodeURIComponent(name) }).promise
       .then(function(doc){
+        if (mySeq !== readerOpenSeq){ try { doc.destroy(); } catch(e){} return; }
         pdfDoc = doc;
         box.innerHTML = "";
         var width = Math.min(box.clientWidth - 20, 860);
@@ -1445,6 +1449,7 @@ html{scrollbar-color:#3f5a3c #121c12}
         baAcctBookLoaded("pdf", doc.numPages);
       })
       .catch(function(){
+        if (mySeq !== readerOpenSeq) return;
         msg.textContent = readBlockedNow(readUrl)
           ? t("বইটা এখানে খোলা যাচ্ছে না — একটু পরে আবার চেষ্টা করুন।", "This book can't be opened here — please try again shortly.")
           : t("বইটা এখানে খোলা যাচ্ছে না — ডাউনলোড করে পড়ুন।", "This book can't open here — please use Download.");
@@ -1507,7 +1512,7 @@ html{scrollbar-color:#3f5a3c #121c12}
       box.appendChild(sec);
     });
   }
-  function loadEpub(name, readUrl, box, msg, blocked){
+  function loadEpub(name, readUrl, box, msg, blocked, mySeq){
     if (typeof JSZip === "undefined"){
       msg.textContent = blocked
         ? t("রিডার লোড হয়নি — একটু পরে আবার চেষ্টা করুন।", "The reader failed to load — please try again shortly.")
@@ -1529,6 +1534,7 @@ html{scrollbar-color:#3f5a3c #121c12}
         });
       })
       .then(function (ctx) {
+        if (mySeq !== readerOpenSeq) return;
         var doc = new DOMParser().parseFromString(ctx.opf, "text/xml");
         var manifest = {};
         Array.prototype.forEach.call(doc.getElementsByTagName("item"), function (it) {
@@ -1547,14 +1553,16 @@ html{scrollbar-color:#3f5a3c #121c12}
         var chain = Promise.resolve();
         spinePaths.forEach(function (path) {
           chain = chain.then(function () {
+            if (mySeq !== readerOpenSeq) return;
             var f = ctx.zip.file(path);
             if (!f) return;
             return f.async("text").then(function (html) { return renderEpubSection(ctx.zip, path, html, box); });
           });
         });
-        return chain.then(function(){ baAcctBookLoaded("epub", spinePaths.length); });
+        return chain.then(function(){ if (mySeq === readerOpenSeq) baAcctBookLoaded("epub", spinePaths.length); });
       })
       .catch(function () {
+        if (mySeq !== readerOpenSeq) return;
         box.textContent = readBlockedNow(readUrl)
           ? t("বইটা এখানে খোলা যাচ্ছে না — একটু পরে আবার চেষ্টা করুন।", "This book can't be opened here — please try again shortly.")
           : t("বইটা এখানে খোলা যাচ্ছে না — ডাউনলোড করে পড়ুন।", "This book can't open here — please use Download.");
@@ -1702,12 +1710,13 @@ html{scrollbar-color:#3f5a3c #121c12}
     while (doc.body.firstChild) sec.appendChild(doc.body.firstChild);
     box.appendChild(sec);
   }
-  function loadMobi(name, readUrl, box, msg, blocked){
+  function loadMobi(name, readUrl, box, msg, blocked, mySeq){
     epubActive = true;
     epubZoomPct = 100;
     fetch(readUrl + "&name=" + encodeURIComponent(name))
       .then(function(res){ return res.arrayBuffer(); })
       .then(function(buf){
+        if (mySeq !== readerOpenSeq) return;
         var parsed = mobiParse(new Uint8Array(buf));
         // Split at page breaks so the book reads as sections, like EPUB
         // (continue-reading positions are per section). Each chunk still
@@ -1722,6 +1731,7 @@ html{scrollbar-color:#3f5a3c #121c12}
         baAcctBookLoaded("mobi", chunks.length);
       })
       .catch(function(){
+        if (mySeq !== readerOpenSeq) return;
         box.textContent = readBlockedNow(readUrl)
           ? t("বইটা এখানে খোলা যাচ্ছে না — একটু পরে আবার চেষ্টা করুন।", "This book can't be opened here — please try again shortly.")
           : t("বইটা এখানে খোলা যাচ্ছে না — ডাউনলোড করে পড়ুন।", "This book can't open here — please use Download.");
@@ -1765,6 +1775,7 @@ html{scrollbar-color:#3f5a3c #121c12}
   }
 
   function closeReader(){
+    readerOpenSeq++;
     baAcctReaderClosed();
     // The visit that opened this book is over: drop any ?book= from
     // the address bar so a later refresh lands on the library, not
@@ -1845,7 +1856,8 @@ function loadFilteredCounts(){
     var list=filterDisplayBooks(d&&d.results);
     if(typeof allBooks!=="undefined" && (!allBooks||!allBooks.length)) allBooks=list;
     var cats={}, wmap={};
-    list.forEach(function(r){ var f=String(r.folder||""); document.querySelectorAll("[data-cnt]").forEach(function(el){ el.getAttribute("data-cnt").split(",").forEach(function(k){ k=k.trim(); if(k&&f.indexOf(k)!==-1) cats[k]=(cats[k]||0)+1; }); }); var a=(typeof authorOf==="function")?authorOf(r):""; if(a) wmap[a]=(wmap[a]||0)+1; });
+    var cntKeys=[]; document.querySelectorAll("[data-cnt]").forEach(function(el){ el.getAttribute("data-cnt").split(",").forEach(function(k){ k=k.trim(); if(k&&cntKeys.indexOf(k)===-1) cntKeys.push(k); }); });
+    list.forEach(function(r){ var f=String(r.folder||""); cntKeys.forEach(function(k){ if(f.indexOf(k)!==-1) cats[k]=(cats[k]||0)+1; }); var a=(typeof authorOf==="function")?authorOf(r):""; if(a) wmap[a]=(wmap[a]||0)+1; });
     var writers=Object.keys(wmap).map(function(name){ return {name:name,count:wmap[name]}; }).sort(function(a,b){ return b.count-a.count||a.name.localeCompare(b.name); });
     filteredCountsData={cats:cats,writers:writers,total:list.length};
     applyFilteredCounts();
@@ -1907,7 +1919,7 @@ function renderStats(){
     return false;
   }
 
-  var searchFmt = "all", searchLastResults = null;
+  var searchFmt = "all", searchLastResults = null, searchSeq = 0;
   function runSearch(query){
     var status = document.getElementById("status");
     var results = document.getElementById("results");
@@ -1918,13 +1930,15 @@ function renderStats(){
       status.textContent = t("অন্তত ৩ অক্ষর লিখুন।", "Please type at least 3 characters.");
       return;
     }
+    var mySearchSeq = ++searchSeq;
     status.textContent = t("খুঁজছি…", "Searching…");
     searchxOn();
     track("search", { search_term: query });
     fetch("/api/search?q=" + encodeURIComponent(query))
       .then(function(res){ return res.json(); })
-      .then(function(data){ renderResults(data); })
+      .then(function(data){ if (mySearchSeq === searchSeq) renderResults(data); })
       .catch(function(){
+        if (mySearchSeq !== searchSeq) return;
         status.textContent = t("খুঁজতে সমস্যা হয়েছে, আবার চেষ্টা করুন।", "Something went wrong — please try again.");
       });
     function renderResults(data){ if(data) data.results = filterDisplayBooks(data.results);
@@ -1980,7 +1994,7 @@ function renderStats(){
           actions.className = "actions";
           var rb = document.createElement("button");
           rb.className = "read"; rb.textContent = t("পড়ুন", "Read");
-          var readUrl = r.read || "";
+          var readUrl = r.read || r.dl || "";
           rb.onclick = (function(nm, ru, fo){ return function(){ openReader(nm, ru, { folder: fo }); }; })(r.name, readUrl, r.folder);
           actions.appendChild(rb);
           var dlTk = bookToken(r);
@@ -2015,6 +2029,7 @@ function renderStats(){
     searchxSync();
   }
   function searchxOff(refocus){
+    searchSeq++;
     searchxActive = false;
     document.body.classList.remove("searchx-on");
     document.getElementById("results").innerHTML = "";
@@ -2233,7 +2248,7 @@ function renderStats(){
       if (r.dl){
         var actions = document.createElement("div"); actions.className = "actions";
         var rb = document.createElement("button"); rb.className = "read"; rb.textContent = t("পড়ুন", "Read");
-        rb.onclick = (function(n, u, fo){ return function(){ openReader(n, u, { folder: fo }); }; })(r.name, r.read || "", r.folder);
+        rb.onclick = (function(n, u, fo){ return function(){ openReader(n, u, { folder: fo }); }; })(r.name, r.read || r.dl || "", r.folder);
         actions.appendChild(rb);
         var dlTk = bookToken(r);
         var a = document.createElement("a"); a.className = "dl"; a.href = r.dl; a.target = "_blank"; a.rel = "noopener";
@@ -3279,7 +3294,7 @@ function adminToggle(token, block, btn){
     if (r.dl){
       var actions = document.createElement("div"); actions.className = "actions";
       var rb = document.createElement("button"); rb.className = "read"; rb.textContent = t("পড়ুন", "Read");
-      rb.onclick = (function(n, u, fo){ return function(){ openReader(n, u, { folder: fo }); }; })(r.name, r.read || "", r.folder);
+      rb.onclick = (function(n, u, fo){ return function(){ openReader(n, u, { folder: fo }); }; })(r.name, r.read || r.dl || "", r.folder);
       actions.appendChild(rb);
       var dlTk = bookToken(r);
       var a = document.createElement("a"); a.className = "dl"; a.href = r.dl; a.target = "_blank"; a.rel = "noopener";
@@ -3366,6 +3381,15 @@ function adminToggle(token, block, btn){
           painted++;
         });
       });
+      if (!painted){
+        var eh = document.createElement("h4"); eh.className = "shelf-group";
+        eh.textContent = t("📌 পড়তে চাই", "📌 Want to read"); listEl.appendChild(eh);
+        var ee = document.createElement("p"); ee.className = "shelf-empty";
+        ee.textContent = shelfFmt === "all"
+          ? t("আপনার তাকে এখনো কোনো বই নেই", "Your shelf is empty")
+          : t("এই ফরম্যাটে তাকে কোনো বই নেই", "No books in this format on your shelf");
+        listEl.appendChild(ee);
+      }
       if (cntEl) cntEl.textContent = painted ? "(" + fmtNum(painted) + ")" : "";
       return painted;
     }
@@ -7466,7 +7490,7 @@ function cbRow(b){
   if(b.dl){
     var actions=document.createElement("div"); actions.className="actions";
     var rb=document.createElement("button"); rb.className="read"; rb.textContent=t("পড়ুন","Read");
-    rb.onclick=(function(n,u,fo){ return function(){ openReader(n,u,{ folder: fo }); }; })(b.name,b.read||"",b.folder);
+    rb.onclick=(function(n,u,fo){ return function(){ openReader(n,u,{ folder: fo }); }; })(b.name,b.read||b.dl||"",b.folder);
     actions.appendChild(rb);
     var dlTk=bookToken(b);
     var a=document.createElement("a"); a.className="dl"; a.href=b.dl; a.target="_blank"; a.rel="noopener";
@@ -7542,10 +7566,11 @@ if(typeof toggleLang==="function"){
 }
 })();
 </script>
-<script>try{var q=new URLSearchParams(location.search).get("q");if(q&&typeof runSearch==="function")runSearch(q);}catch(e){}</script>
+<script>try{var q=new URLSearchParams(location.search).get("q");if(q){var qi=document.getElementById("q");if(qi)qi.value=q;if(typeof runSearch==="function")runSearch(q);}}catch(e){}</script>
 <div id="noticeBar" aria-label="নোটিশ">
   <div class="nb-tag" data-bn="নোটিশ" data-en="Notice">নোটিশ</div>
-  <div class="nb-wrap"><div class="nb-track" id="noticeTrack"></div></di
+  <div class="nb-wrap"><div class="nb-track" id="noticeTrack"></div></div>
+  <button class="nb-close" type="button" aria-label="নোটিশ বন্ধ করুন / Close notice" onclick="noticeBarClose()">✕</button>
 </div>
 <script>
 (function(){
@@ -7585,6 +7610,13 @@ if(typeof toggleLang==="function"){
       if(st) st.textContent=(j&&j.ok)?"সেভ হয়েছে। পেজ রিলোড করলে নতুন নোটিশ দেখাবে।":"সেভ হয়নি, আবার চেষ্টা করুন।";
     }).catch(function(){ if(st) st.textContent="সেভ হয়নি, আবার চেষ্টা করুন।"; });
   };
+  try {
+    if (sessionStorage.getItem("boiNoticeClosed") === "1"){
+      var nb = document.getElementById("noticeBar");
+      if (nb) nb.style.display = "none";
+      document.body.style.paddingBottom = "0";
+    }
+  } catch(e){}
   render(DEFAULT_NOTICES);
   if(typeof BOI_ACCOUNTS_ENDPOINT!=="undefined" && BOI_ACCOUNTS_ENDPOINT){
     fetch(BOI_ACCOUNTS_ENDPOINT,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"getNotices"})})
