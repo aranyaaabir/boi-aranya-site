@@ -1032,6 +1032,7 @@
       var badge = document.createElement("span");
       badge.className = "ba-audio-badge";
       badge.textContent = "অডিও";
+      nm.appendChild(document.createTextNode(" "));
       nm.appendChild(badge);
       var pt = document.createElement("div");
       pt.className = "path";
@@ -1421,6 +1422,7 @@
           L("বই + অডিও", "Book + audio") +
             (ef !== "unknown" ? " · " + ef : "") :
           L("অডিও", "Audio");
+        nm.appendChild(document.createTextNode(" "));
         nm.appendChild(badge);
         var pt = document.createElement("div");
         pt.className = "path";
@@ -1616,6 +1618,12 @@
   }
 
   function init() {
+    if (!document.getElementById("baBadgeStyle")) {
+      var bs = document.createElement("style");
+      bs.id = "baBadgeStyle";
+      bs.textContent = ".ba-audio-badge{display:inline-block;background:var(--accent,#2e7d32);color:#fff;border-radius:999px;padding:2px 10px;font-size:.8rem;margin-left:8px;vertical-align:middle;white-space:nowrap}";
+      document.head.appendChild(bs);
+    }
     setupDynamicFilters();
     var results = document.getElementById("results");
     var q = document.getElementById("q");
