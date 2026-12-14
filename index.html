@@ -3346,21 +3346,6 @@ function adminToggle(token, block, btn){
     // set HERE, from the rows actually painted — nowhere else.
     function draw(records){
       records = (records || []).filter(function(r){ return shelfFmt === "all" || fmtOfBook(r.name) === shelfFmt; });
-      rules.forEach(function(ru){
-    var row = document.createElement("div"); row.className = "admin-row";
-    var nm = document.createElement("div"); nm.className = "a-name";
-    nm.textContent = ru.type === "all" ? t("সব বই", "All books") : (ru.type === "author" ? t("লেখক", "Author") + ": " + ru.value : t("বিভাগ", "Category") + ": " + ru.value);
-    row.appendChild(nm);
-    var st = document.createElement("span"); st.className = "a-state";
-    st.textContent = t("বন্ধ আছে", "Blocked");
-    row.appendChild(st);
-    var b = document.createElement("button");
-    b.type = "button"; b.className = "tool-btn";
-    b.textContent = t("খুলে দিন", "Unblock");
-    b.addEventListener("click", function(){ adminRuleUnblock(ru.type, ru.value); });
-    row.appendChild(b);
-    wrap.appendChild(row);
-  });
   var byToken = {};
       (records || []).forEach(function(r){
         var tk = bookToken(r);
@@ -3418,21 +3403,6 @@ function adminToggle(token, block, btn){
     }
     function settle(records){
       if (seq !== shelfHealSeq) return;
-      rules.forEach(function(ru){
-    var row = document.createElement("div"); row.className = "admin-row";
-    var nm = document.createElement("div"); nm.className = "a-name";
-    nm.textContent = ru.type === "all" ? t("সব বই", "All books") : (ru.type === "author" ? t("লেখক", "Author") + ": " + ru.value : t("বিভাগ", "Category") + ": " + ru.value);
-    row.appendChild(nm);
-    var st = document.createElement("span"); st.className = "a-state";
-    st.textContent = t("বন্ধ আছে", "Blocked");
-    row.appendChild(st);
-    var b = document.createElement("button");
-    b.type = "button"; b.className = "tool-btn";
-    b.textContent = t("খুলে দিন", "Unblock");
-    b.addEventListener("click", function(){ adminRuleUnblock(ru.type, ru.value); });
-    row.appendChild(b);
-    wrap.appendChild(row);
-  });
   var byToken = {};
       (records || []).forEach(function(r){
         var tk = bookToken(r);
