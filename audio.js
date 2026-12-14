@@ -1,5 +1,5 @@
 /* Boi Aranya audiobook phase 1.
-   Embeds the original owner's YouTube player. Nothing is hosted here.
+   Embeds the original owner's player (YouTube/Archive/podcast). Nothing is hosted here.
    Lazy: registry loads on first search interaction, iframe only on click. */
 (function () {
   "use strict";
@@ -10,6 +10,8 @@
       .replace(/[।.,:;!?'"“”‘’()\[\]{}|/\\_-]+/g, " ")
       .replace(/\s+/g, " ").trim();
   }
+  function entryKey(e){ return e.youtube_id || e.embed_url || e.stream_url || e.original_url || norm(e.title); }
+  function coverUrl(e){ return e.cover_url || (e.youtube_id ? "https://i.ytimg.com/vi/"+e.youtube_id+"/hqdefault.jpg" : ""); }
   function track(name, params) {
     try { if (window.gtag) gtag("event", name, params || {}); } catch (e) {}
   }
@@ -30,18 +32,18 @@
     catch (e) { return []; }
   }
   function toggleLater(entry, btn) {
-    var list = laterList(), key = entry.youtube_id;
-    var i = list.findIndex(function (x) { return x.youtube_id === key; });
+    var list = laterList(), key = entryKey(entry);
+    var i = list.findIndex(function (x) { return (x.youtube_id||x.key) === key; });
     if (i >= 0) { list.splice(i, 1); btn.textContent = "পরে শুনব"; }
     else {
-      list.push({ title: entry.title, author: entry.author, youtube_id: key, channel: entry.channel });
+      list.push({ title: entry.title, author: entry.author, youtube_id: entry.youtube_id||"", key: key, channel: entry.channel });
       btn.textContent = "পরে শুনব ✓";
       track("listen_later", { book_name: entry.title });
     }
     try { localStorage.setItem("baListenLater", JSON.stringify(list)); } catch (e) {}
   }
   function isLater(entry) {
-    return laterList().some(function (x) { return x.youtube_id === entry.youtube_id; });
+    return laterList().some(function (x) { return (x.youtube_id||x.key) === entryKey(entry); });
   }
 
   /* ---------- Listen count (শোনার সংখ্যা) ----------
@@ -55,7 +57,7 @@
   }
   function listenKey(entry, token) {
     if (token) return token;
-    if (entry.youtube_id) return "audio:" + entry.youtube_id;
+    return "audio:" + entryKey(entry);
     return "audio:" + norm(entry.title);
   }
   function loadCounts() {
@@ -166,7 +168,7 @@
   }
   function posKey(entry) {
     if (!entry) return "";
-    return entry.youtube_id || ("pd:" + norm(entry.title));
+    return entryKey(entry);
   }
   function saveCurrentPos() {
     var key = posKey(current);
@@ -412,7 +414,7 @@
       resumeNote.textContent = "";
       resumeNote.classList.remove("show");
     }
-    sheet.querySelector(".ba-original").href = entry.original_url ||
+    sheet.querySelector(".ba-original").href = entry.original_url || entry.embed_url ||
       ("https://www.youtube.com/watch?v=" + entry.youtube_id);
     var dl = sheet.querySelector(".ba-download");
     if (entry.rights === "public-domain" && entry.download_url) {
@@ -421,9 +423,9 @@
     var laterBtn = sheet.querySelector(".ba-later");
     laterBtn.textContent = isLater(entry) ? "পরে শুনব ✓" : "পরে শুনব";
     frameWrap.innerHTML = "";
-    if (!entry.youtube_id && entry.download_url) {
+    if (!entry.youtube_id && (entry.stream_url || /\.(mp3|m4a|ogg)(\?|$)/i.test(entry.download_url||""))) {
       var audio = document.createElement("audio");
-      audio.controls = true; audio.src = entry.download_url;
+      audio.controls = true; audio.preload="metadata"; audio.src = entry.stream_url || entry.download_url;
       audio.style.width = "100%";
       audio.addEventListener("loadedmetadata", function () {
         lastDuration = audio.duration || 0;
@@ -448,6 +450,13 @@
       return;
     }
     var iframe = document.createElement("iframe");
+    if (!entry.youtube_id && entry.embed_url) {
+      iframe.src = entry.embed_url; iframe.title = entry.title;
+      iframe.allow = "autoplay; encrypted-media; picture-in-picture"; iframe.allowFullscreen = true;
+      iframe.style.width="100%"; iframe.style.minHeight="180px"; iframe.style.border="0";
+      frameWrap.appendChild(iframe); applyMode(); sheet.classList.add("show");
+      track("listen_book", { book_name: entry.title }); logListen(entry, token); return;
+    }
     var origin = "";
     try { origin = "&origin=" + encodeURIComponent(window.location.origin); } catch (e) {}
     iframe.src = "https://www.youtube-nocookie.com/embed/" + entry.youtube_id +
@@ -473,7 +482,7 @@
           title: entry.title,
           artist: entry.author,
           album: "বই অরণ্য অডিওবুক",
-          artwork: [{ src: "https://i.ytimg.com/vi/" + entry.youtube_id + "/hqdefault.jpg", sizes: "480x360", type: "image/jpeg" }]
+          artwork: coverUrl(entry) ? [{ src: coverUrl(entry), sizes: "480x360", type: "image/jpeg" }] : []
         });
       }
     } catch (e) {}
@@ -545,14 +554,14 @@
       if (entry.matched_name) return;
       var t = norm(entry.title), a = norm(entry.author);
       if (t.indexOf(query) < 0 && a.indexOf(query) < 0 && query.indexOf(t) < 0) return;
-      if (results.querySelector('[data-ba-audio="' + entry.youtube_id + '"]')) return;
+      if (results.querySelector('[data-ba-audio="' + entryKey(entry).replace(/"/g,'') + '"]')) return;
       var div = document.createElement("div");
       div.className = "book";
-      div.setAttribute("data-ba-audio", entry.youtube_id);
+      div.setAttribute("data-ba-audio", entryKey(entry));
       var cover = document.createElement("div");
       cover.className = "cover";
       var img = document.createElement("img");
-      img.src = "https://i.ytimg.com/vi/" + entry.youtube_id + "/hqdefault.jpg";
+      img.src = coverUrl(entry);
       img.alt = ""; img.loading = "lazy";
       cover.appendChild(img);
       var info = document.createElement("div");
@@ -929,9 +938,9 @@
         row.className = "all-row";
         var cover = document.createElement("div");
         cover.className = "cover";
-        if (entry.youtube_id) {
+        if (coverUrl(entry)) {
           var img = document.createElement("img");
-          img.src = "https://i.ytimg.com/vi/" + entry.youtube_id + "/hqdefault.jpg";
+          img.src = coverUrl(entry);
           img.alt = ""; img.loading = "lazy";
           img.onerror = function () { cover.textContent = "🎧"; };
           cover.appendChild(img);
