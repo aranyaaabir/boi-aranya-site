@@ -33,19 +33,109 @@
       return Array.isArray(v) ? v : [];
     } catch (e) { return []; }
   }
+  function laterKey(x) { return x && (x.key || x.youtube_id); }
+  function isLater(entry) {
+    return laterList().some(function (x) { return laterKey(x) === entryKey(entry); });
+  }
+  function paintLaterButtons() {
+    document.querySelectorAll("[data-ba-later-key]").forEach(function (b) {
+      var on = laterList().some(function (x) {
+        return laterKey(x) === b.getAttribute("data-ba-later-key");
+      });
+      b.textContent = on ? "পরে শুনব ✓" : "পরে শুনব";
+    });
+  }
   function toggleLater(entry, btn) {
     var list = laterList(), key = entryKey(entry);
-    var i = list.findIndex(function (x) { return (x.youtube_id||x.key) === key; });
-    if (i >= 0) { list.splice(i, 1); btn.textContent = "পরে শুনব"; }
+    var i = list.findIndex(function (x) { return laterKey(x) === key; });
+    if (i >= 0) { list.splice(i, 1); }
     else {
-      list.push({ title: entry.title, author: entry.author, youtube_id: entry.youtube_id||"", key: key, channel: entry.channel });
-      btn.textContent = "পরে শুনব ✓";
+      /* Store every playable field, not just the title: the shelf
+         row must open the player even before audio.json loads.
+         Previously only title/author/id were kept and nothing
+         anywhere rendered the list, so পরে শুনব looked broken:
+         it saved silently and never showed in আমার তাক. */
+      list.push({ title: entry.title, author: entry.author,
+        youtube_id: entry.youtube_id || "", key: key,
+        channel: entry.channel, embed_url: entry.embed_url || "",
+        stream_url: entry.stream_url || "",
+        original_url: entry.original_url || "",
+        drive_file_id: entry.drive_file_id || "",
+        download_url: entry.download_url || "",
+        rights: entry.rights || "", cover_url: entry.cover_url || "",
+        matched_name: entry.matched_name || "",
+        parts: entry.parts || null, added: Date.now() });
       track("listen_later", { book_name: entry.title });
     }
     try { localStorage.setItem("baListenLater", JSON.stringify(list)); } catch (e) {}
+    if (btn) btn.setAttribute("data-ba-later-key", key);
+    paintLaterButtons();
+    renderLaterShelf();
   }
-  function isLater(entry) {
-    return laterList().some(function (x) { return (x.youtube_id||x.key) === entryKey(entry); });
+  function laterButton(entry) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "ba-listen-btn";
+    b.setAttribute("data-ba-later-key", entryKey(entry));
+    b.textContent = isLater(entry) ? "পরে শুনব ✓" : "পরে শুনব";
+    b.addEventListener("click", function () { toggleLater(entry, b); });
+    return b;
+  }
+  /* 🎧 পরে শুনব section inside আমার তাক, injected by audio.js so
+     index.html needs no shelf markup change. */
+  function renderLaterShelf() {
+    var view = document.getElementById("shelfView");
+    if (!view) return;
+    var sec = document.getElementById("shelfSecLater");
+    if (!sec) {
+      sec = document.createElement("div");
+      sec.id = "shelfSecLater";
+      sec.className = "shelf-sec";
+      var marks = document.getElementById("shelfSecMarks");
+      if (marks) view.insertBefore(sec, marks); else view.appendChild(sec);
+    }
+    var list = laterList();
+    sec.innerHTML = "";
+    var h = document.createElement("h4");
+    h.className = "shelf-group";
+    h.textContent = "🎧 পরে শুনব" + (list.length ? " (" + bnNum(list.length) + ")" : "");
+    sec.appendChild(h);
+    if (!list.length) {
+      var em = document.createElement("p");
+      em.className = "shelf-empty";
+      em.textContent = "এখনো কোনো অডিও বই পরে শুনব তে রাখা হয়নি";
+      sec.appendChild(em);
+      return;
+    }
+    list.slice().reverse().forEach(function (item) {
+      var row = document.createElement("div");
+      row.className = "shelf-cont-row";
+      row.style.cssText = "display:flex;gap:8px;align-items:center;justify-content:space-between";
+      var info = document.createElement("div");
+      var t = document.createElement("span");
+      t.className = "ci-title"; t.textContent = item.title || "";
+      var a = document.createElement("span");
+      a.className = "ci-page";
+      a.textContent = [item.author, item.channel].filter(Boolean).join(" · ");
+      info.appendChild(t); info.appendChild(a);
+      var play = document.createElement("button");
+      play.type = "button"; play.className = "ba-listen-btn";
+      play.textContent = "🎧 শুনুন";
+      play.addEventListener("click", function () {
+        loadRegistry().then(function () {
+          var e = registry && registry.find(function (x) {
+            return entryKey(x) === laterKey(item);
+          });
+          openPlayer(e || item);
+        });
+      });
+      var del = document.createElement("button");
+      del.type = "button"; del.className = "ba-listen-btn";
+      del.textContent = "সরান";
+      del.addEventListener("click", function () { toggleLater(item, null); });
+      row.appendChild(info); row.appendChild(play); row.appendChild(del);
+      sec.appendChild(row);
+    });
   }
 
   /* ---------- Listen count (শোনার সংখ্যা) ----------
@@ -790,6 +880,7 @@
       dl.href = entry.download_url; dl.style.display = "";
     } else { dl.style.display = "none"; }
     var laterBtn = sheet.querySelector(".ba-later");
+    laterBtn.setAttribute("data-ba-later-key", entryKey(entry));
     laterBtn.textContent = isLater(entry) ? "পরে শুনব ✓" : "পরে শুনব";
     frameWrap.innerHTML = "";
     if (isStream) {
@@ -1042,12 +1133,7 @@
       var actions = document.createElement("div");
       actions.className = "actions";
       actions.appendChild(listenButton(entry));
-      var later = document.createElement("button");
-      later.type = "button";
-      later.className = "ba-listen-btn";
-      later.textContent = isLater(entry) ? "পরে শুনব ✓" : "পরে শুনব";
-      later.addEventListener("click", function () { toggleLater(entry, later); });
-      actions.appendChild(later);
+      actions.appendChild(laterButton(entry));
       div.appendChild(cover); div.appendChild(info); div.appendChild(actions);
       results.appendChild(div);
       injected++;
@@ -1436,12 +1522,7 @@
           actions.appendChild(downloadButton(entry));
         }
         actions.appendChild(listenButton(entry));
-        var later = document.createElement("button");
-        later.type = "button";
-        later.className = "ba-listen-btn";
-        later.textContent = isLater(entry) ? "পরে শুনব ✓" : "পরে শুনব";
-        later.addEventListener("click", function () { toggleLater(entry, later); });
-        actions.appendChild(later);
+        actions.appendChild(laterButton(entry));
         info.appendChild(actions);
         row.appendChild(cover); row.appendChild(info);
         list.appendChild(row);
@@ -1625,6 +1706,14 @@
       document.head.appendChild(bs);
     }
     setupDynamicFilters();
+    renderLaterShelf();
+    var mainEl = document.querySelector("main");
+    if (mainEl && window.MutationObserver) new MutationObserver(function () {
+      if (mainEl.classList.contains("shelf-mode")) renderLaterShelf();
+    }).observe(mainEl, { attributes: true, attributeFilter: ["class"] });
+    if (window.addEventListener) window.addEventListener("storage", function (e) {
+      if (e.key === "baListenLater") { paintLaterButtons(); renderLaterShelf(); }
+    });
     var results = document.getElementById("results");
     var q = document.getElementById("q");
     if (!results) return;

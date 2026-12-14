@@ -210,6 +210,18 @@
   }
   .shelf-row-btn .ci-title{display:block; font-size:.96rem; overflow-wrap:anywhere;}
   .shelf-row-btn .ci-page{display:block; font-size:.82rem; color:var(--muted); margin-top:2px;}
+  .shelf-cont-remove{
+    flex-shrink:0; background:none; border:1px solid var(--border);
+    color:var(--muted); border-radius:999px; padding:4px 12px;
+    font:inherit; font-size:.85rem; cursor:pointer;
+  }
+  .shelf-cont-remove:hover{color:#e57373; border-color:#e57373;}
+  .shelf-clear-all{
+    float:right; background:none; border:1px solid var(--border);
+    color:var(--muted); border-radius:999px; padding:3px 12px;
+    font:inherit; font-size:.82rem; font-weight:normal; cursor:pointer;
+  }
+  .shelf-clear-all:hover{color:#e57373; border-color:#e57373;}
   .shelf-card-btn{flex-shrink:0; align-self:center;}
   .mark-dot{display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px;}
   /* Author pages (লেখকের পাতা): same full-view pattern as shelf. */
@@ -1005,7 +1017,7 @@ html{scrollbar-color:#3f5a3c #121c12}
       <button class="all-back" type="button" onclick="exitShelf()"><span data-bn="← ফিরে যান" data-en="← Back">← ফিরে যান</span></button>
     </div>
     <div id="shelfSecContinue" class="shelf-sec">
-      <h4 class="shelf-group"><span data-bn="📖 পড়া চলছে" data-en="📖 Continue reading">📖 পড়া চলছে</span></h4>
+      <h4 class="shelf-group"><span data-bn="📖 পড়া চলছে" data-en="📖 Continue reading">📖 পড়া চলছে</span><button id="shelfContinueClear" class="shelf-clear-all" type="button" data-bn="সব মুছুন" data-en="Clear all" hidden>সব মুছুন</button></h4>
       <div id="shelfContinueList"><p class="shelf-empty">এখনো কোনো বই পড়া শুরু হয়নি</p></div>
     </div>
     <div id="shelfFmtRow" class="catbrowse-filters"></div>
@@ -4912,6 +4924,62 @@ function adminToggle(token, block, btn){
       .replace(/[✪★]/g, "").replace(/\s+/g, " ").trim()
       || t("নামহীন বই", "Untitled book");
   }
+  // Clean পড়া চলছে (owner ask, 2026-12-15): remove one book or clear
+  // the whole list. Removal writes a page:0 tombstone instead of
+  // deleting the key, so the sign-in sync merge (server + local union,
+  // local wins) cannot resurrect it from the server copy; the same
+  // page:0 is pushed to the server so other devices drop it too.
+  // Reading the book again simply overwrites the tombstone.
+  function baAcctRemovePosition(token){
+    var st = baAcctState();
+    if (!token || !st.positions[token]) return;
+    var old = st.positions[token];
+    st.positions[token] = {
+      page: 0, pages: old.pages || 0, title: old.title || "",
+      updated: new Date().toISOString()
+    };
+    baAcctPositionsSave();
+    // If that book is open in the reader right now, disarm the saver
+    // so closing the reader does not write the position straight back.
+    if (st.session && st.session.token === token){
+      st.posArmed = false;
+      if (st.saveTimer){ clearTimeout(st.saveTimer); st.saveTimer = null; }
+    }
+    if (st.user) baAcctApi({
+      action: "savePosition",
+      bookToken: token,
+      position: { page: 0, pages: old.pages || 0, title: old.title || "" }
+    }).catch(function(){});
+    renderShelfContinue();
+  }
+  function baAcctClearPositions(){
+    var st = baAcctState();
+    var tokens = Object.keys(st.positions || {}).filter(function(k){
+      return st.positions[k] && st.positions[k].page > 0;
+    });
+    if (!tokens.length) return;
+    if (!window.confirm(t(
+      "পড়া চলছে তালিকার সব বই মুছে ফেলবেন?",
+      "Clear every book from Continue reading?"))) return;
+    tokens.forEach(function(token){
+      var old = st.positions[token];
+      st.positions[token] = {
+        page: 0, pages: old.pages || 0, title: old.title || "",
+        updated: new Date().toISOString()
+      };
+      if (st.session && st.session.token === token){
+        st.posArmed = false;
+        if (st.saveTimer){ clearTimeout(st.saveTimer); st.saveTimer = null; }
+      }
+      if (st.user) baAcctApi({
+        action: "savePosition",
+        bookToken: token,
+        position: { page: 0, pages: old.pages || 0, title: old.title || "" }
+      }).catch(function(){});
+    });
+    baAcctPositionsSave();
+    renderShelfContinue();
+  }
   function renderShelfContinue(){
     var wrap = document.getElementById("shelfContinueList");
     if (!wrap) return;
@@ -4926,6 +4994,11 @@ function adminToggle(token, block, btn){
     rows.sort(function(a, b){
       return String(b.pos.updated || "").localeCompare(String(a.pos.updated || ""));
     });
+    var clearBtn = document.getElementById("shelfContinueClear");
+    if (clearBtn){
+      clearBtn.hidden = !rows.length;
+      clearBtn.onclick = baAcctClearPositions;
+    }
     if (!rows.length){
       var empty = document.createElement("p");
       empty.className = "shelf-empty";
@@ -4952,6 +5025,14 @@ function adminToggle(token, block, btn){
       // the saved-position restore notice appears in the reader.
       b.addEventListener("click", function(){ baAcctOpenPosition(r.token); });
       row.appendChild(b);
+      var rm = document.createElement("button");
+      rm.type = "button";
+      rm.className = "shelf-cont-remove";
+      rm.textContent = t("সরান", "Remove");
+      rm.setAttribute("aria-label",
+        t("তালিকা থেকে সরান: ", "Remove from list: ") + shelfCleanTitle(r.pos.title));
+      rm.addEventListener("click", function(){ baAcctRemovePosition(r.token); });
+      row.appendChild(rm);
       wrap.appendChild(row);
     });
   }
@@ -7619,6 +7700,6 @@ if(typeof toggleLang==="function"){
   }
 })();
 </script>
-<script src="audio.js?v=20261215a" defer></script>
+<script src="audio.js?v=20261215b" defer></script>
 </body>
 </html>
