@@ -156,7 +156,7 @@
   }
   function resumeStart(id) {
     var p = posAll()[id];
-    if (!p || !(p.t > 30)) return 0;
+    if (!p || !(p.t > 5)) return 0;
     if (p.d > 0 && p.d - p.t <= 60) { clearPos(id); return 0; }
     return Math.floor(p.t);
   }
@@ -173,10 +173,12 @@
   function saveCurrentPos() {
     var key = posKey(current);
     if (key && lastTime > 5) savePos(key, lastTime, lastDuration);
+    if (currentParts && currentParts.length > 1) saveSeries(false);
   }
   function flushCurrentPos() {
     saveCurrentPos();
     pushPos(posKey(current), true);
+    if (currentParts && currentParts.length > 1) saveSeries(true);
   }
   /* YouTube iframe API messages: onReady + periodic infoDelivery
      carrying currentTime / duration / playerState
@@ -196,7 +198,7 @@
     if (typeof info.currentTime === "number") lastTime = info.currentTime;
     if (typeof info.duration === "number" && info.duration > 0) lastDuration = info.duration;
     var st = info.playerState;
-    if (st === 0) { clearPos(current.youtube_id); lastTime = 0; return; }
+    if (st === 0) { clearPos(current.youtube_id); lastTime = 0; advancePart(); return; }
     var now = Date.now();
     if (st === 2 || now - lastSaveAt >= 5000) {
       lastSaveAt = now;
@@ -225,6 +227,151 @@
     window.__baAudioPos = { savePos: savePos, clearPos: clearPos, resumeStart: resumeStart, posAll: posAll };
   } catch (e) {}
 
+
+  /* ---------- Multi-part series (পর্ব) ----------
+     Parts come from, in order:
+       1. entry.parts in audio.json: [{part, youtube_id|stream_url|
+          embed_url, title}] for series harvested as one entry
+          (e.g. কোথাও কেউ নেই 1/16 .. 16/16 on one channel).
+       2. Sibling registry entries: same channel, same base title
+          once the part marker is stripped, distinct part numbers
+          (পর্ব/খণ্ড/part/episode N, N/M, Bengali digits included).
+     Series resume: baAudioSeries { seriesKey: {i, k, at} } where
+     i = part index, k = that part's position key. The second
+     inside the part stays in baAudioPos under the part's own id,
+     so reopening the book jumps to the exact part + timestamp.
+     Logged-in sync reuses saveAudioPos with audioId "s:<key>" and
+     position {t: partIndex, d: partCount, at}; the part's own
+     position syncs under its own id as before. */
+  var SERIES_KEY = "baAudioSeries";
+  var currentParts = null, currentPartIdx = 0, currentBase = null, currentToken = null;
+  function bnToEnDigits(str) {
+    return String(str || "").replace(/[০-৯]/g, function (d) {
+      return "০১২৩৪৫৬৭৮৯".indexOf(d);
+    });
+  }
+  function parsePart(title) {
+    var t = bnToEnDigits(title);
+    var m = /(\d{1,3})\s*\/\s*(\d{1,3})/.exec(t);
+    if (m) return { n: +m[1], total: +m[2] };
+    m = /(?:পর্ব|খণ্ড|অধ্যায়|part|episode|ep\.?|vol\.?|volume)\s*[-:#]?\s*(\d{1,3})/i.exec(t);
+    if (m) return { n: +m[1], total: 0 };
+    m = /[-–]\s*(\d{1,3})\s*$/.exec(t.trim());
+    if (m) return { n: +m[1], total: 0 };
+    return null;
+  }
+  function baseTitle(title) {
+    var t = bnToEnDigits(title);
+    t = t.replace(/\d{1,3}\s*\/\s*\d{1,3}/g, " ");
+    t = t.replace(/(?:পর্ব|খণ্ড|অধ্যায়|part|episode|ep\.?|vol\.?|volume)\s*[-:#]?\s*\d{1,3}/gi, " ");
+    t = t.replace(/[-–]\s*\d{1,3}\s*$/, " ");
+    return norm(t);
+  }
+  function partEntry(base, part) {
+    var e = {};
+    Object.keys(base).forEach(function (k) { e[k] = base[k]; });
+    delete e.parts;
+    e.youtube_id = part.youtube_id || "";
+    e.stream_url = part.stream_url || "";
+    e.embed_url = part.embed_url || "";
+    if (part.original_url) e.original_url = part.original_url;
+    else if (part.youtube_id) e.original_url = "https://www.youtube.com/watch?v=" + part.youtube_id;
+    if (part.title) e.title = part.title;
+    e._part = part.part || 0;
+    return e;
+  }
+  function partsFor(entry) {
+    if (entry.parts && entry.parts.length > 1) {
+      return entry.parts.slice().sort(function (a, b) {
+        return (a.part || 0) - (b.part || 0);
+      }).map(function (pt) { return partEntry(entry, pt); });
+    }
+    if (!registry) return null;
+    var base = baseTitle(entry.title), chan = norm(entry.channel);
+    if (!base) return null;
+    var seen = {}, found = [];
+    registry.forEach(function (e) {
+      if (norm(e.channel) !== chan) return;
+      if (baseTitle(e.title) !== base) return;
+      var pp = parsePart(e.title);
+      if (!pp || seen[pp.n]) return;
+      seen[pp.n] = 1;
+      var c = {};
+      Object.keys(e).forEach(function (k) { c[k] = e[k]; });
+      c._part = pp.n;
+      found.push(c);
+    });
+    if (found.length < 2) return null;
+    /* Only treat as a series when this entry is one of the parts
+       or shares the matched book, so a plain entry never hijacks
+       an unrelated same-title series. */
+    var selfKey = entryKey(entry);
+    var isPart = found.some(function (e) { return entryKey(e) === selfKey; });
+    if (!isPart && !entry.matched_book_id) return null;
+    found.sort(function (a, b) { return a._part - b._part; });
+    return found;
+  }
+  function seriesKeyFor(entry, parts) {
+    return entryKey(parts && parts.length ? parts[0] : entry);
+  }
+  function seriesAll() {
+    try { return JSON.parse(localStorage.getItem(SERIES_KEY) || "{}") || {}; }
+    catch (e) { return {}; }
+  }
+  function saveSeries(immediate) {
+    if (!currentParts || currentParts.length < 2 || !currentBase) return;
+    var key = seriesKeyFor(currentBase, currentParts);
+    var all = seriesAll();
+    all[key] = { i: currentPartIdx, k: posKey(current), at: Date.now() };
+    try { localStorage.setItem(SERIES_KEY, JSON.stringify(all)); } catch (e) {}
+    pushSeries(key, immediate);
+  }
+  function clearSeries() {
+    if (!currentBase) return;
+    var key = seriesKeyFor(currentBase, currentParts);
+    var all = seriesAll();
+    if (all[key]) {
+      delete all[key];
+      try { localStorage.setItem(SERIES_KEY, JSON.stringify(all)); } catch (e) {}
+    }
+    pushSeries(key, true, true);
+  }
+  function seriesResume(entry, parts) {
+    var rec = seriesAll()[seriesKeyFor(entry, parts)];
+    if (!rec || !(rec.i >= 0) || rec.i >= parts.length) return null;
+    return rec;
+  }
+  function pushSeries(key, immediate, cleared) {
+    if (!signedIn() || serverPosDead || !key) return;
+    var rec = cleared ? null : seriesAll()[key];
+    var pos = rec
+      ? { t: rec.i, d: currentParts ? currentParts.length : 0, at: rec.at }
+      : { t: 0, d: 0, at: Date.now() };
+    /* t=0 also means part index 0; d>0 tells a real record apart
+       from a cleared tombstone (d=0). */
+    syncPending["s:" + key] = pos;
+    scheduleSync(immediate);
+  }
+  function mergeServerSeries(id, sv) {
+    var key = id.slice(2), all = seriesAll(), l = all[key];
+    if (!sv || !(sv.d > 0)) {
+      if (sv && sv.at && l && sv.at > (l.at || 0)) {
+        delete all[key];
+        try { localStorage.setItem(SERIES_KEY, JSON.stringify(all)); } catch (e) {}
+      }
+      return;
+    }
+    if (!l || (sv.at || 0) > (l.at || 0)) {
+      all[key] = { i: Math.floor(sv.t || 0), k: "", at: sv.at || Date.now() };
+      try { localStorage.setItem(SERIES_KEY, JSON.stringify(all)); } catch (e) {}
+    }
+  }
+  try {
+    window.__baAudioParts = { parsePart: parsePart, baseTitle: baseTitle,
+      partsFor: partsFor, seriesAll: seriesAll,
+      setRegistry: function (r) { registry = r; } };
+  } catch (e) {}
+
   /* ---------- Account sync (logged-in resume across devices) ----------
      Guest: localStorage only. Signed in: positions also sync to the
      account through the existing Accounts backend (window.baAcctApi,
@@ -245,6 +392,7 @@
     if (!server || typeof server !== "object") return;
     var all = posAll(), changed = false;
     Object.keys(server).forEach(function (id) {
+      if (id.indexOf("s:") === 0) { mergeServerSeries(id, server[id]); return; }
       var s = server[id], l = all[id];
       if (!s || !(s.t > 0)) {
         if (s && s.at && l && s.at > (l.at || 0)) { delete all[id]; changed = true; }
@@ -272,6 +420,14 @@
             var s = j.data.audioPos[id];
             if (!s || (before[id].at || 0) > (s.at || 0)) pushPos(id, false);
           });
+          var localSeries = seriesAll();
+          Object.keys(localSeries).forEach(function (key) {
+            var sv = j.data.audioPos["s:" + key];
+            if (!sv || (localSeries[key].at || 0) > (sv.at || 0)) {
+              syncPending["s:" + key] = { t: localSeries[key].i, d: 1, at: localSeries[key].at };
+              scheduleSync(false);
+            }
+          });
           return true;
         }
         /* Backend patch not live yet: stay local, do not retry loop. */
@@ -283,18 +439,17 @@
     }
     return serverPosLoading;
   }
-  function pushPos(id, immediate) {
-    if (!signedIn() || serverPosDead || !id) return;
-    syncPending[id] = true;
+  function scheduleSync(immediate) {
     function flush() {
       syncTimer = null;
-      var ids = Object.keys(syncPending);
+      var pending = syncPending;
       syncPending = {};
       var all = posAll();
-      ids.forEach(function (k) {
-        var p = all[k];
+      Object.keys(pending).forEach(function (k) {
+        var explicit = pending[k] && typeof pending[k] === "object" ? pending[k] : null;
+        var p = explicit || all[k];
         baAcctApi({
-          action: "saveAudioPos", audioId: k,
+          action: "saveAudioPos", audioId: k.slice(0, 80),
           position: p ? { t: p.t, d: p.d, at: p.at } : { t: 0, d: 0, at: Date.now() }
         }).then(function (j) {
           if (!j || !j.ok) serverPosDead = true;
@@ -307,6 +462,11 @@
     } else if (!syncTimer) {
       syncTimer = setTimeout(flush, 30000);
     }
+  }
+  function pushPos(id, immediate) {
+    if (!signedIn() || serverPosDead || !id) return;
+    if (!syncPending[id] || typeof syncPending[id] !== "object") syncPending[id] = true;
+    scheduleSync(immediate);
   }
 
   /* ---------- Player sheet ---------- */
@@ -329,6 +489,11 @@
       ".ba-audio-frame.audio-only iframe{opacity:0;pointer-events:none}" +
       ".ba-audio-note{font-size:.95rem;padding:10px;text-align:center}" +
       ".ba-audio-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}" +
+      ".ba-part-nav{display:none;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}" +
+      ".ba-part-nav.show{display:flex}" +
+      ".ba-part-nav button,.ba-part-nav select{border:1.5px solid var(--accent,#2e7d32);background:transparent;color:var(--accent,#2e7d32);border-radius:10px;padding:9px 14px;font:inherit;cursor:pointer}" +
+      ".ba-part-nav button:disabled{opacity:.4;cursor:default}" +
+      ".ba-part-label{font-weight:700;color:var(--accent,#2e7d32)}" +
       ".ba-audio-actions button,.ba-audio-actions a{border:1.5px solid var(--accent,#2e7d32);background:transparent;color:var(--accent,#2e7d32);border-radius:10px;padding:9px 16px;font:inherit;cursor:pointer;text-decoration:none}" +
       ".ba-audio-actions .primary{background:var(--accent,#2e7d32);color:#fff}" +
       ".ba-listen-btn{border:1.5px solid var(--accent,#2e7d32);background:transparent;color:var(--accent,#2e7d32);border-radius:10px;padding:12px 18px;font:inherit;cursor:pointer;line-height:1.2}" +
@@ -344,6 +509,12 @@
       "<h3></h3><div class='ba-audio-meta'></div>" +
       '<div class="ba-resume-note" role="status"></div>' +
       '<div class="ba-audio-frame"></div>' +
+      '<div class="ba-part-nav">' +
+      '<button type="button" class="ba-prev-part">← আগের পর্ব</button>' +
+      '<span class="ba-part-label" role="status"></span>' +
+      '<select class="ba-part-select" aria-label="পর্ব বেছে নিন"></select>' +
+      '<button type="button" class="ba-next-part">পরের পর্ব →</button>' +
+      "</div>" +
       '<div class="ba-audio-actions">' +
       '<button type="button" class="ba-mode primary">শুধু শুনুন</button>' +
       '<button type="button" class="ba-later">পরে শুনব</button>' +
@@ -365,6 +536,15 @@
     sheet.querySelector(".ba-later").addEventListener("click", function () {
       if (current) toggleLater(current, this);
     });
+    sheet.querySelector(".ba-prev-part").addEventListener("click", function () {
+      goPart(currentPartIdx - 1);
+    });
+    sheet.querySelector(".ba-next-part").addEventListener("click", function () {
+      goPart(currentPartIdx + 1);
+    });
+    sheet.querySelector(".ba-part-select").addEventListener("change", function () {
+      goPart(parseInt(this.value, 10) || 0);
+    });
   }
   function applyMode() {
     var audio = mode === "audio";
@@ -379,6 +559,51 @@
     if (!audio && note) note.remove();
     toggleBtn.textContent = audio ? "ভিডিও দেখুন" : "শুধু শুনুন";
   }
+
+  function paintPartNav() {
+    if (!sheet) return;
+    var nav = sheet.querySelector(".ba-part-nav");
+    if (!currentParts || currentParts.length < 2) {
+      nav.classList.remove("show");
+      return;
+    }
+    nav.classList.add("show");
+    var total = currentParts.length;
+    var label = curLangIsEn()
+      ? "Part " + (currentPartIdx + 1) + " / " + total
+      : "পর্ব " + bnNum(currentPartIdx + 1) + " / " + bnNum(total);
+    nav.querySelector(".ba-part-label").textContent = label;
+    nav.querySelector(".ba-prev-part").disabled = currentPartIdx <= 0;
+    nav.querySelector(".ba-next-part").disabled = currentPartIdx >= total - 1;
+    nav.querySelector(".ba-prev-part").textContent = L("← আগের পর্ব", "← Previous");
+    nav.querySelector(".ba-next-part").textContent = L("পরের পর্ব →", "Next →");
+    var sel = nav.querySelector(".ba-part-select");
+    if (sel.options.length !== total) {
+      sel.innerHTML = "";
+      currentParts.forEach(function (pt, i) {
+        var o = document.createElement("option");
+        o.value = String(i);
+        o.textContent = (curLangIsEn() ? "Part " : "পর্ব ") +
+          bnFmt(pt._part || i + 1);
+        sel.appendChild(o);
+      });
+    }
+    sel.value = String(currentPartIdx);
+  }
+  function goPart(idx) {
+    if (!currentParts || idx < 0 || idx >= currentParts.length) return;
+    flushCurrentPos();
+    openPlayerNow(currentParts[idx], currentToken,
+      { base: currentBase, parts: currentParts, partIdx: idx, explicit: true });
+  }
+  function advancePart() {
+    if (currentParts && currentPartIdx < currentParts.length - 1) {
+      goPart(currentPartIdx + 1);
+    } else if (currentParts && currentParts.length > 1) {
+      clearSeries();
+    }
+  }
+
   function openPlayer(entry, token) {
     /* Signed in and server positions not pulled yet: pull first
        (max ~1.8s) so resume uses the account position from any
@@ -392,9 +617,37 @@
     }
     openPlayerNow(entry, token);
   }
-  function openPlayerNow(entry, token) {
+  function openPlayerNow(entry, token, opts) {
     buildSheet();
     saveCurrentPos();
+    opts = opts || {};
+    currentToken = token;
+    if (opts.parts) {
+      currentParts = opts.parts;
+      currentBase = opts.base || entry;
+      currentPartIdx = opts.partIdx || 0;
+    } else {
+      currentParts = partsFor(entry);
+      currentBase = entry;
+      currentPartIdx = 0;
+      if (currentParts && currentParts.length > 1) {
+        var selfIdx = currentParts.findIndex(function (pt) {
+          return entryKey(pt) === entryKey(entry);
+        });
+        var rec = seriesResume(entry, currentParts);
+        /* Resume wins when the book-level (first-part) entry is
+           opened; a specific later part clicked on purpose plays. */
+        if (selfIdx > 0) {
+          currentPartIdx = selfIdx;
+          entry = currentParts[selfIdx];
+        } else if (rec) {
+          currentPartIdx = rec.i;
+          entry = currentParts[rec.i];
+        } else {
+          entry = currentParts[0];
+        }
+      }
+    }
     current = entry;
     currentIframe = null;
     lastTime = 0; lastDuration = 0; lastSaveAt = 0;
@@ -405,9 +658,13 @@
     var resumeNote = sheet.querySelector(".ba-resume-note");
     if (startAt > 0) {
       var clock = fmtClock(startAt);
+      var partBit = currentParts && currentParts.length > 1
+        ? (curLangIsEn() ? ", part " + (currentPartIdx + 1) + "/" + currentParts.length
+                         : ", পর্ব " + bnNum(currentPartIdx + 1) + "/" + bnNum(currentParts.length))
+        : "";
       resumeNote.textContent = curLangIsEn()
-        ? "▶ Resuming from where you left off (" + clock + ")"
-        : "▶ আগের জায়গা থেকে চলছে (" + bnNum(clock) + ")";
+        ? "▶ Resuming from where you left off (" + clock + partBit + ")"
+        : "▶ আগের জায়গা থেকে চলছে (" + bnNum(clock) + partBit + ")";
       resumeNote.classList.add("show");
       lastTime = startAt;
     } else {
@@ -440,11 +697,11 @@
         lastTime = audio.currentTime; saveCurrentPos();
       });
       audio.addEventListener("ended", function () {
-        clearPos(posKey(entry)); lastTime = 0;
+        clearPos(posKey(entry)); lastTime = 0; advancePart();
       });
       frameWrap.appendChild(audio);
       mode = "audio"; applyMode();
-      sheet.classList.add("show");
+      paintPartNav(); saveSeries(false); sheet.classList.add("show");
       track("listen_book", { book_name: entry.title });
       logListen(entry, token);
       return;
@@ -454,7 +711,7 @@
       iframe.src = entry.embed_url; iframe.title = entry.title;
       iframe.allow = "autoplay; encrypted-media; picture-in-picture"; iframe.allowFullscreen = true;
       iframe.style.width="100%"; iframe.style.minHeight="180px"; iframe.style.border="0";
-      frameWrap.appendChild(iframe); applyMode(); sheet.classList.add("show");
+      frameWrap.appendChild(iframe); applyMode(); paintPartNav(); saveSeries(false); sheet.classList.add("show");
       track("listen_book", { book_name: entry.title }); logListen(entry, token); return;
     }
     var origin = "";
@@ -473,7 +730,7 @@
     });
     frameWrap.appendChild(iframe);
     applyMode();
-    sheet.classList.add("show");
+    paintPartNav(); saveSeries(false); sheet.classList.add("show");
     track("listen_book", { book_name: entry.title });
     logListen(entry, token);
     try {
@@ -494,6 +751,7 @@
     frameWrap.innerHTML = "";
     current = null;
     currentIframe = null;
+    currentParts = null; currentBase = null; currentPartIdx = 0;
     lastTime = 0; lastDuration = 0;
   }
 
