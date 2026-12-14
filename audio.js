@@ -18,7 +18,7 @@
   function loadRegistry() {
     if (registry) return Promise.resolve(registry);
     if (!loading) {
-      loading = fetch("audio.json?v=20261214a", { cache: "force-cache" })
+      loading = fetch("audio.json?v=20261214b", { cache: "force-cache" })
         .then(function (r) { return r.ok ? r.json() : { books: [] }; })
         .then(function (d) { registry = (d && d.books) || []; return registry; })
         .catch(function () { registry = []; return registry; });
@@ -73,7 +73,7 @@
     }
     return countsLoading;
   }
-  function paintListenCount(infoEl, entry, token) {
+  function paintListenCount(infoEl, entry, token, always) {
     if (!infoEl) return;
     var key = listenKey(entry, token);
     loadCounts().then(function (counts) {
@@ -81,10 +81,16 @@
       var n = c ? (c.l || 0) : 0;
       var old = infoEl.querySelector(":scope > .ba-listen-count");
       if (old) old.remove();
-      if (n > 1) {
+      /* Player (always): opening it logs this listen, so the total
+         is at least 1; show it like a watch count. Cards keep the
+         site-wide rule of showing counts only above 1. */
+      if (always) n = Math.max(n, 1);
+      if (n > 1 || always) {
         var div = document.createElement("div");
         div.className = "boi-counts ba-listen-count";
-        div.textContent = "🎧 " + bnNum(n) + " বার শোনা হয়েছে";
+        div.textContent = curLangIsEn()
+          ? "🎧 Listened " + n + (n === 1 ? " time" : " times")
+          : "🎧 " + bnNum(n) + " বার শোনা হয়েছে";
         infoEl.appendChild(div);
       }
     });
@@ -478,32 +484,36 @@
     if (sheet) return;
     var style = document.createElement("style");
     style.textContent =
-      "#baAudioSheet{position:fixed;inset:0;z-index:120;display:none;align-items:flex-end;justify-content:center;background:rgba(10,18,10,.55)}" +
+      "#baAudioSheet{position:fixed;inset:0;z-index:300;display:none;align-items:flex-end;justify-content:center;background:rgba(10,18,10,.55);padding-bottom:54px;box-sizing:border-box}" +
       "#baAudioSheet.show{display:flex}" +
-      ".ba-audio-box{background:var(--card,#fff);color:var(--ink,#22301f);width:min(96vw,640px);max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 18px 26px}" +
+      ".ba-audio-box{background:var(--card,#fff);color:var(--ink,#22301f);width:min(96vw,640px);max-height:calc(100dvh - 70px);overflow:auto;border-radius:18px;padding:14px 16px 18px;box-sizing:border-box}" +
       "@media(min-width:700px){#baAudioSheet{align-items:center}.ba-audio-box{border-radius:18px}}" +
-      ".ba-audio-box h3{margin:0 0 4px;font-size:1.15rem}" +
-      ".ba-audio-meta{color:var(--muted,#5c6b58);font-size:.92rem;margin-bottom:12px}" +
-      ".ba-resume-note{color:var(--accent,#2e7d32);font-size:.9rem;font-weight:600;margin:-6px 0 12px;display:none}" +
+      ".ba-audio-head{position:sticky;top:-14px;z-index:2;display:flex;align-items:flex-start;gap:10px;background:var(--card,#fff);padding:14px 0 6px;margin:-14px 0 0}" +
+      ".ba-audio-head h3{flex:1;min-width:0;margin:0;font-size:1.12rem;line-height:1.35}" +
+      ".ba-close-x{flex:0 0 auto;width:38px;height:38px;border:1.5px solid var(--accent,#2e7d32);background:var(--accent,#2e7d32);color:#fff;border-radius:50%;font:inherit;font-size:1rem;line-height:1;cursor:pointer}" +
+      ".ba-audio-meta{color:var(--muted,#5c6b58);font-size:.92rem;margin-bottom:4px}" +
+      ".ba-player-count{color:var(--muted,#5c6b58);font-size:.88rem;margin-bottom:10px;min-height:1.2em}" +
+      ".ba-player-count .ba-listen-count{margin:0}" +
+      ".ba-resume-note{color:var(--accent,#2e7d32);font-size:.9rem;font-weight:600;margin:0 0 10px;display:none}" +
       ".ba-resume-note.show{display:block}" +
       ".ba-audio-frame{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}" +
       ".ba-audio-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}" +
-      ".ba-audio-frame.audio-only{aspect-ratio:auto;height:auto;min-height:120px;background:var(--bg,#f4f6f1);display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:10px;padding:16px 12px;box-sizing:border-box}" +
+      ".ba-audio-frame.audio-only{aspect-ratio:auto;height:auto;min-height:0;background:var(--bg,#f4f6f1);display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:8px;padding:12px;box-sizing:border-box}" +
       ".ba-audio-frame.audio-only iframe{opacity:0;pointer-events:none}" +
       ".ba-audio-frame audio{width:100%;display:block}" +
       ".ba-play-big{border:0;background:var(--accent,#2e7d32);color:#fff;border-radius:12px;padding:14px 18px;font:inherit;font-weight:700;cursor:pointer;width:100%}" +
       ".ba-audio-note{font-size:.9rem;padding:2px 6px;text-align:center}" +
-      ".ba-audio-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}" +
-      ".ba-part-nav{display:none;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}" +
+      ".ba-audio-actions{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;margin-top:12px;padding-bottom:2px}" +
+      /* One row only: prev | part dropdown (shows পর্ব ১ / ৬) | next.
+         The old label + dropdown + chip list said the same thing
+         three times and wrapped onto three rows on phones. */
+      ".ba-part-nav{display:none;gap:8px;align-items:center;flex-wrap:nowrap;margin:0 0 10px}" +
       ".ba-part-nav.show{display:flex!important}" +
-      ".ba-part-nav button,.ba-part-nav select{border:1.5px solid var(--accent,#2e7d32);background:transparent;color:var(--accent,#2e7d32);border-radius:10px;padding:9px 14px;font:inherit;cursor:pointer}" +
+      ".ba-part-nav button,.ba-part-nav select{border:1.5px solid var(--accent,#2e7d32);background:transparent;color:var(--accent,#2e7d32);border-radius:10px;padding:9px 12px;font:inherit;cursor:pointer;white-space:nowrap}" +
+      ".ba-part-nav button{flex:0 0 auto}" +
+      ".ba-part-nav select{flex:1 1 auto;min-width:0;text-align:center;font-weight:700}" +
       ".ba-part-nav button:disabled{opacity:.4;cursor:default}" +
-      ".ba-part-label{font-weight:700;color:var(--accent,#2e7d32)}" +
-      ".ba-part-list{display:none;gap:8px;flex-wrap:wrap;margin:0 0 12px;max-height:132px;overflow:auto}" +
-      ".ba-part-list.show{display:flex!important}" +
-      ".ba-part-list button{border:1.5px solid var(--accent,#2e7d32);background:transparent;color:var(--accent,#2e7d32);border-radius:999px;padding:8px 13px;font:inherit;cursor:pointer}" +
-      ".ba-part-list button.active{background:var(--accent,#2e7d32);color:#fff;font-weight:700}" +
-      ".ba-audio-actions button,.ba-audio-actions a{border:1.5px solid var(--accent,#2e7d32);background:transparent;color:var(--accent,#2e7d32);border-radius:10px;padding:9px 16px;font:inherit;cursor:pointer;text-decoration:none}" +
+      ".ba-audio-actions button,.ba-audio-actions a{flex:1 0 auto;border:1.5px solid var(--accent,#2e7d32);background:transparent;color:var(--accent,#2e7d32);border-radius:10px;padding:9px 12px;font:inherit;cursor:pointer;text-decoration:none;text-align:center;white-space:nowrap}" +
       ".ba-audio-actions .primary{background:var(--accent,#2e7d32);color:#fff}" +
       ".ba-listen-btn{border:1.5px solid var(--accent,#2e7d32);background:transparent;color:var(--accent,#2e7d32);border-radius:10px;padding:12px 18px;font:inherit;cursor:pointer;line-height:1.2}" +
       ".book .actions{align-items:stretch}" +
@@ -515,26 +525,26 @@
     sheet.id = "baAudioSheet";
     sheet.innerHTML =
       '<div class="ba-audio-box" role="dialog" aria-label="অডিওবুক প্লেয়ার">' +
-      "<h3></h3><div class='ba-audio-meta'></div>" +
+      '<div class="ba-audio-head"><h3></h3>' +
+      '<button type="button" class="ba-close-x" aria-label="বন্ধ করুন">✕</button></div>' +
+      "<div class='ba-audio-meta'></div>" +
+      '<div class="ba-player-count"></div>' +
       '<div class="ba-resume-note" role="status"></div>' +
       /* Part controls sit ABOVE the player frame for every source.
          Below a 16:9 YouTube frame they fell under the fold on
          phones (শ্রীকান্ত looked like it had no selector at all),
          while short stream players showed them fine. */
       '<div class="ba-part-nav">' +
-      '<button type="button" class="ba-prev-part">← আগের পর্ব</button>' +
-      '<span class="ba-part-label" role="status"></span>' +
+      '<button type="button" class="ba-prev-part" aria-label="আগের পর্ব">← আগের</button>' +
       '<select class="ba-part-select" aria-label="পর্ব বেছে নিন"></select>' +
-      '<button type="button" class="ba-next-part">পরের পর্ব →</button>' +
+      '<button type="button" class="ba-next-part" aria-label="পরের পর্ব">পরের →</button>' +
       "</div>" +
-      '<div class="ba-part-list" aria-label="সব পর্ব"></div>' +
       '<div class="ba-audio-frame"></div>' +
       '<div class="ba-audio-actions">' +
       '<button type="button" class="ba-mode primary">শুধু শুনুন</button>' +
       '<button type="button" class="ba-later">পরে শুনব</button>' +
       '<a class="ba-original" target="_blank" rel="noopener">আসল ভিডিও</a>' +
       '<a class="ba-download" target="_blank" rel="noopener" download style="display:none">ডাউনলোড</a>' +
-      '<button type="button" class="ba-close">বন্ধ করুন</button>' +
       "</div></div>";
     document.body.appendChild(sheet);
     titleEl = sheet.querySelector("h3");
@@ -545,7 +555,7 @@
       mode = mode === "video" ? "audio" : "video";
       applyMode();
     });
-    sheet.querySelector(".ba-close").addEventListener("click", closePlayer);
+    sheet.querySelector(".ba-close-x").addEventListener("click", closePlayer);
     sheet.addEventListener("click", function (e) { if (e.target === sheet) closePlayer(); });
     sheet.querySelector(".ba-later").addEventListener("click", function () {
       if (current) toggleLater(current, this);
@@ -579,59 +589,35 @@
   function paintPartNav() {
     if (!sheet) return;
     var nav = sheet.querySelector(".ba-part-nav");
-    var list = sheet.querySelector(".ba-part-list");
     if (!currentParts || currentParts.length < 2) {
       nav.classList.remove("show");
       nav.style.display = "none";
-      if (list) {
-        list.classList.remove("show");
-        list.style.display = "none";
-        list.innerHTML = "";
-      }
       return;
     }
     /* Inline display as well as the class: visibility must not
        depend on stylesheet order for any source (YouTube, stream,
-       embed), and controls now render above the frame. */
+       embed), and controls render above the frame in one row. */
     nav.classList.add("show");
     nav.style.display = "flex";
     var total = currentParts.length;
-    var label = curLangIsEn()
-      ? "Part " + (currentPartIdx + 1) + " / " + total
-      : "পর্ব " + bnNum(currentPartIdx + 1) + " / " + bnNum(total);
-    nav.querySelector(".ba-part-label").textContent = label;
     nav.querySelector(".ba-prev-part").disabled = currentPartIdx <= 0;
     nav.querySelector(".ba-next-part").disabled = currentPartIdx >= total - 1;
-    nav.querySelector(".ba-prev-part").textContent = L("← আগের পর্ব", "← Previous");
-    nav.querySelector(".ba-next-part").textContent = L("পরের পর্ব →", "Next →");
+    nav.querySelector(".ba-prev-part").textContent = L("← আগের", "← Prev");
+    nav.querySelector(".ba-next-part").textContent = L("পরের →", "Next →");
     var sel = nav.querySelector(".ba-part-select");
     /* Rebuild every paint: two series can share a part count, and
        reusing options then showed the previous book's part numbers
-       (e.g. gaps like শ্রীকান্ত 17/18 missing). */
+       (e.g. gaps like শ্রীকান্ত 17/18 missing). Each option carries
+       the total, so the closed dropdown reads পর্ব ১ / ৬. */
     sel.innerHTML = "";
     currentParts.forEach(function (pt, i) {
       var o = document.createElement("option");
       o.value = String(i);
       o.textContent = (curLangIsEn() ? "Part " : "পর্ব ") +
-        bnFmt(pt._part || i + 1);
+        bnFmt(pt._part || i + 1) + " / " + bnFmt(total);
       sel.appendChild(o);
     });
-    sel.style.display = "";
     sel.value = String(currentPartIdx);
-    if (list) {
-      list.innerHTML = "";
-      currentParts.forEach(function (pt, i) {
-        var b = document.createElement("button");
-        b.type = "button";
-        b.textContent = (curLangIsEn() ? "Part " : "পর্ব ") + bnFmt(pt._part || i + 1);
-        if (i === currentPartIdx) b.classList.add("active");
-        b.setAttribute("aria-current", i === currentPartIdx ? "true" : "false");
-        b.addEventListener("click", function () { goPart(i); });
-        list.appendChild(b);
-      });
-      list.classList.add("show");
-      list.style.display = "flex";
-    }
   }
   function goPart(idx) {
     if (!currentParts || idx < 0 || idx >= currentParts.length) return;
@@ -695,8 +681,13 @@
     currentIframe = null;
     lastTime = 0; lastDuration = 0; lastSaveAt = 0;
     mode = "video";
-    titleEl.textContent = entry.title;
-    metaEl.textContent = entry.author + " · কণ্ঠ ও পরিবেশনা: " + entry.channel;
+    /* Bengali numerals everywhere in Bengali mode: titles arrive
+       with Latin digits ("চাঁদের পাহাড় পর্ব 1"). */
+    titleEl.textContent = curLangIsEn() ? entry.title : bnNum(entry.title);
+    metaEl.textContent = curLangIsEn()
+      ? entry.author + " · Voice: " + entry.channel
+      : bnNum(entry.author + " · কণ্ঠ ও পরিবেশনা: " + entry.channel);
+    paintListenCount(sheet.querySelector(".ba-player-count"), entry, token, true);
     var startAt = resumeStart(posKey(entry));
     var resumeNote = sheet.querySelector(".ba-resume-note");
     if (startAt > 0) {
