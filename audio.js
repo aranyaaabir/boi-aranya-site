@@ -488,9 +488,11 @@
       ".ba-resume-note.show{display:block}" +
       ".ba-audio-frame{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}" +
       ".ba-audio-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}" +
-      ".ba-audio-frame.audio-only{aspect-ratio:auto;height:120px;background:var(--bg,#f4f6f1);display:flex;align-items:center;justify-content:center}" +
+      ".ba-audio-frame.audio-only{aspect-ratio:auto;height:auto;min-height:120px;background:var(--bg,#f4f6f1);display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:10px;padding:16px 12px;box-sizing:border-box}" +
       ".ba-audio-frame.audio-only iframe{opacity:0;pointer-events:none}" +
-      ".ba-audio-note{font-size:.95rem;padding:10px;text-align:center}" +
+      ".ba-audio-frame audio{width:100%;display:block}" +
+      ".ba-play-big{border:0;background:var(--accent,#2e7d32);color:#fff;border-radius:12px;padding:14px 18px;font:inherit;font-weight:700;cursor:pointer;width:100%}" +
+      ".ba-audio-note{font-size:.9rem;padding:2px 6px;text-align:center}" +
       ".ba-audio-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}" +
       ".ba-part-nav{display:none;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}" +
       ".ba-part-nav.show{display:flex}" +
@@ -561,7 +563,9 @@
     if (audio && !note) {
       note = document.createElement("div");
       note.className = "ba-audio-note";
-      note.textContent = "🎧 শুধু শোনা চলছে। ফোন লক করলে চলা ব্রাউজার আর YouTube এর উপর নির্ভর করে।";
+      note.textContent = (current && !current.youtube_id && current.stream_url)
+        ? "🎧 অডিও এই পেজেই চলবে, অন্য কোথাও যাবে না।"
+        : "🎧 শুধু শোনা চলছে। ফোন লক করলে চলা ব্রাউজার আর YouTube এর উপর নির্ভর করে।";
       frameWrap.appendChild(note);
     }
     if (!audio && note) note.remove();
@@ -694,8 +698,28 @@
       resumeNote.textContent = "";
       resumeNote.classList.remove("show");
     }
-    sheet.querySelector(".ba-original").href = entry.original_url || entry.embed_url ||
-      (entry.youtube_id ? "https://www.youtube.com/watch?v=" + entry.youtube_id : "#");
+    /* "আসল ভিডিও" only makes sense for a real video/source page.
+       Own-voice and other stream entries used to point it at the
+       Drive file, so tapping it left the site for Drive and the
+       audio never played here. Hide it (and the video/audio mode
+       toggle) for stream entries; playback stays on this page. */
+    var isStream = !entry.youtube_id &&
+      (entry.stream_url || /\.(mp3|m4a|ogg)(\?|$)/i.test(entry.download_url || ""));
+    var origLink = sheet.querySelector(".ba-original");
+    if (entry.youtube_id) {
+      origLink.href = entry.original_url ||
+        "https://www.youtube.com/watch?v=" + entry.youtube_id;
+      origLink.textContent = "আসল ভিডিও";
+      origLink.style.display = "";
+    } else if (!isStream && entry.embed_url) {
+      origLink.href = entry.original_url || entry.embed_url;
+      origLink.textContent = "আসল পেজ";
+      origLink.style.display = "";
+    } else {
+      origLink.removeAttribute("href");
+      origLink.style.display = "none";
+    }
+    toggleBtn.style.display = isStream ? "none" : "";
     var dl = sheet.querySelector(".ba-download");
     if ((entry.rights === "public-domain" || entry.rights === "own") && entry.download_url) {
       dl.href = entry.download_url; dl.style.display = "";
@@ -703,16 +727,53 @@
     var laterBtn = sheet.querySelector(".ba-later");
     laterBtn.textContent = isLater(entry) ? "পরে শুনব ✓" : "পরে শুনব";
     frameWrap.innerHTML = "";
-    if (!entry.youtube_id && (entry.stream_url || /\.(mp3|m4a|ogg)(\?|$)/i.test(entry.download_url||""))) {
+    if (isStream) {
       var audio = document.createElement("audio");
-      audio.controls = true; audio.preload="metadata"; audio.autoplay = true;
+      audio.controls = true; audio.preload = "auto";
+      audio.setAttribute("playsinline", "");
       /* Drive export=download sends Content-Disposition: attachment, which
          browsers refuse to play inline. export=open serves the same file
          inline with Accept-Ranges, so seeking/resume works. */
-      audio.src = entry.drive_file_id
+      var streamSrc = entry.drive_file_id
         ? "https://drive.usercontent.google.com/download?id=" + encodeURIComponent(entry.drive_file_id) + "&export=open"
         : (entry.stream_url || entry.download_url);
+      audio.src = streamSrc;
       audio.style.width = "100%";
+      /* Mobile browsers often block autoplay (the signed-in resume
+         pull can also eat the tap gesture), which looked like
+         "audio does not play". A big in-page play button always
+         works: tapping it is a fresh gesture, no Drive redirect. */
+      var playBtn = document.createElement("button");
+      playBtn.type = "button";
+      playBtn.className = "ba-play-big";
+      playBtn.textContent = "▶ চালু করুন";
+      playBtn.addEventListener("click", function () {
+        var p = audio.play();
+        if (p && p.catch) p.catch(function () {
+          playBtn.textContent = "▶ আবার চাপুন";
+        });
+      });
+      audio.addEventListener("playing", function () {
+        playBtn.style.display = "none";
+      });
+      audio.addEventListener("pause", function () {
+        if (!audio.ended) {
+          playBtn.textContent = "▶ চালু করুন";
+          playBtn.style.display = "";
+        }
+      });
+      var streamRetried = false;
+      audio.addEventListener("error", function () {
+        if (entry.drive_file_id && !streamRetried) {
+          streamRetried = true;
+          audio.src = "https://drive.google.com/uc?export=open&id=" +
+            encodeURIComponent(entry.drive_file_id);
+          audio.load();
+          return;
+        }
+        playBtn.textContent = "▶ আবার চেষ্টা করুন";
+        playBtn.style.display = "";
+      });
       audio.addEventListener("loadedmetadata", function () {
         lastDuration = audio.duration || 0;
         if (startAt > 0 && startAt < lastDuration - 60) audio.currentTime = startAt;
@@ -728,9 +789,12 @@
       audio.addEventListener("ended", function () {
         clearPos(posKey(entry)); lastTime = 0; advancePart();
       });
+      frameWrap.appendChild(playBtn);
       frameWrap.appendChild(audio);
       mode = "audio"; applyMode();
       paintPartNav(); saveSeries(false); sheet.classList.add("show");
+      var ap = audio.play();
+      if (ap && ap.catch) ap.catch(function () { /* big button stays */ });
       track("listen_book", { book_name: entry.title });
       logListen(entry, token);
       return;
