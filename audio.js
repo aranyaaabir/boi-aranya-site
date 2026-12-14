@@ -18,7 +18,7 @@
   function loadRegistry() {
     if (registry) return Promise.resolve(registry);
     if (!loading) {
-      loading = fetch("audio.json", { cache: "force-cache" })
+      loading = fetch("audio.json?v=20261214a", { cache: "force-cache" })
         .then(function (r) { return r.ok ? r.json() : { books: [] }; })
         .then(function (d) { registry = (d && d.books) || []; return registry; })
         .catch(function () { registry = []; return registry; });
