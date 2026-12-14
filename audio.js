@@ -494,13 +494,13 @@
       ".ba-play-big{border:0;background:var(--accent,#2e7d32);color:#fff;border-radius:12px;padding:14px 18px;font:inherit;font-weight:700;cursor:pointer;width:100%}" +
       ".ba-audio-note{font-size:.9rem;padding:2px 6px;text-align:center}" +
       ".ba-audio-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}" +
-      ".ba-part-nav{display:none;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}" +
-      ".ba-part-nav.show{display:flex}" +
+      ".ba-part-nav{display:none;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}" +
+      ".ba-part-nav.show{display:flex!important}" +
       ".ba-part-nav button,.ba-part-nav select{border:1.5px solid var(--accent,#2e7d32);background:transparent;color:var(--accent,#2e7d32);border-radius:10px;padding:9px 14px;font:inherit;cursor:pointer}" +
       ".ba-part-nav button:disabled{opacity:.4;cursor:default}" +
       ".ba-part-label{font-weight:700;color:var(--accent,#2e7d32)}" +
-      ".ba-part-list{display:none;gap:8px;flex-wrap:wrap;margin-top:10px;max-height:132px;overflow:auto}" +
-      ".ba-part-list.show{display:flex}" +
+      ".ba-part-list{display:none;gap:8px;flex-wrap:wrap;margin:0 0 12px;max-height:132px;overflow:auto}" +
+      ".ba-part-list.show{display:flex!important}" +
       ".ba-part-list button{border:1.5px solid var(--accent,#2e7d32);background:transparent;color:var(--accent,#2e7d32);border-radius:999px;padding:8px 13px;font:inherit;cursor:pointer}" +
       ".ba-part-list button.active{background:var(--accent,#2e7d32);color:#fff;font-weight:700}" +
       ".ba-audio-actions button,.ba-audio-actions a{border:1.5px solid var(--accent,#2e7d32);background:transparent;color:var(--accent,#2e7d32);border-radius:10px;padding:9px 16px;font:inherit;cursor:pointer;text-decoration:none}" +
@@ -517,7 +517,10 @@
       '<div class="ba-audio-box" role="dialog" aria-label="অডিওবুক প্লেয়ার">' +
       "<h3></h3><div class='ba-audio-meta'></div>" +
       '<div class="ba-resume-note" role="status"></div>' +
-      '<div class="ba-audio-frame"></div>' +
+      /* Part controls sit ABOVE the player frame for every source.
+         Below a 16:9 YouTube frame they fell under the fold on
+         phones (শ্রীকান্ত looked like it had no selector at all),
+         while short stream players showed them fine. */
       '<div class="ba-part-nav">' +
       '<button type="button" class="ba-prev-part">← আগের পর্ব</button>' +
       '<span class="ba-part-label" role="status"></span>' +
@@ -525,6 +528,7 @@
       '<button type="button" class="ba-next-part">পরের পর্ব →</button>' +
       "</div>" +
       '<div class="ba-part-list" aria-label="সব পর্ব"></div>' +
+      '<div class="ba-audio-frame"></div>' +
       '<div class="ba-audio-actions">' +
       '<button type="button" class="ba-mode primary">শুধু শুনুন</button>' +
       '<button type="button" class="ba-later">পরে শুনব</button>' +
@@ -578,10 +582,19 @@
     var list = sheet.querySelector(".ba-part-list");
     if (!currentParts || currentParts.length < 2) {
       nav.classList.remove("show");
-      if (list) { list.classList.remove("show"); list.innerHTML = ""; }
+      nav.style.display = "none";
+      if (list) {
+        list.classList.remove("show");
+        list.style.display = "none";
+        list.innerHTML = "";
+      }
       return;
     }
+    /* Inline display as well as the class: visibility must not
+       depend on stylesheet order for any source (YouTube, stream,
+       embed), and controls now render above the frame. */
     nav.classList.add("show");
+    nav.style.display = "flex";
     var total = currentParts.length;
     var label = curLangIsEn()
       ? "Part " + (currentPartIdx + 1) + " / " + total
@@ -592,16 +605,18 @@
     nav.querySelector(".ba-prev-part").textContent = L("← আগের পর্ব", "← Previous");
     nav.querySelector(".ba-next-part").textContent = L("পরের পর্ব →", "Next →");
     var sel = nav.querySelector(".ba-part-select");
-    if (sel.options.length !== total) {
-      sel.innerHTML = "";
-      currentParts.forEach(function (pt, i) {
-        var o = document.createElement("option");
-        o.value = String(i);
-        o.textContent = (curLangIsEn() ? "Part " : "পর্ব ") +
-          bnFmt(pt._part || i + 1);
-        sel.appendChild(o);
-      });
-    }
+    /* Rebuild every paint: two series can share a part count, and
+       reusing options then showed the previous book's part numbers
+       (e.g. gaps like শ্রীকান্ত 17/18 missing). */
+    sel.innerHTML = "";
+    currentParts.forEach(function (pt, i) {
+      var o = document.createElement("option");
+      o.value = String(i);
+      o.textContent = (curLangIsEn() ? "Part " : "পর্ব ") +
+        bnFmt(pt._part || i + 1);
+      sel.appendChild(o);
+    });
+    sel.style.display = "";
     sel.value = String(currentPartIdx);
     if (list) {
       list.innerHTML = "";
@@ -615,6 +630,7 @@
         list.appendChild(b);
       });
       list.classList.add("show");
+      list.style.display = "flex";
     }
   }
   function goPart(idx) {
@@ -862,11 +878,18 @@
       var e = registry[i];
       if (e.matched_name && norm(e.matched_name) === n) return e;
     }
+    /* Prefix fallback: longest title wins, and a multi-part entry
+       beats a same-prefix single entry, so the শুনুন button never
+       opens a part-less twin and loses the selector. */
+    var best = null, bestScore = -1;
     for (var j = 0; j < registry.length; j++) {
       var b = registry[j];
-      if (b.title && n.indexOf(norm(b.title)) === 0) return b;
+      if (!b.title || n.indexOf(norm(b.title)) !== 0) continue;
+      var score = norm(b.title).length +
+        ((b.parts && b.parts.length > 1) ? 10000 : 0);
+      if (score > bestScore) { best = b; bestScore = score; }
     }
-    return null;
+    return best;
   }
   function listenButton(entry, token) {
     var btn = document.createElement("button");
