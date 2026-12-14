@@ -705,7 +705,13 @@
     frameWrap.innerHTML = "";
     if (!entry.youtube_id && (entry.stream_url || /\.(mp3|m4a|ogg)(\?|$)/i.test(entry.download_url||""))) {
       var audio = document.createElement("audio");
-      audio.controls = true; audio.preload="metadata"; audio.autoplay = true; audio.src = entry.stream_url || entry.download_url;
+      audio.controls = true; audio.preload="metadata"; audio.autoplay = true;
+      /* Drive export=download sends Content-Disposition: attachment, which
+         browsers refuse to play inline. export=open serves the same file
+         inline with Accept-Ranges, so seeking/resume works. */
+      audio.src = entry.drive_file_id
+        ? "https://drive.usercontent.google.com/download?id=" + encodeURIComponent(entry.drive_file_id) + "&export=open"
+        : (entry.stream_url || entry.download_url);
       audio.style.width = "100%";
       audio.addEventListener("loadedmetadata", function () {
         lastDuration = audio.duration || 0;
