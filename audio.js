@@ -276,6 +276,9 @@
     e.embed_url = part.embed_url || "";
     if (part.original_url) e.original_url = part.original_url;
     else if (part.youtube_id) e.original_url = "https://www.youtube.com/watch?v=" + part.youtube_id;
+    else delete e.original_url;
+    e.download_url = part.download_url || "";
+    e.drive_file_id = part.drive_file_id || "";
     if (part.title) e.title = part.title;
     e._part = part.part || 0;
     return e;
@@ -494,6 +497,10 @@
       ".ba-part-nav button,.ba-part-nav select{border:1.5px solid var(--accent,#2e7d32);background:transparent;color:var(--accent,#2e7d32);border-radius:10px;padding:9px 14px;font:inherit;cursor:pointer}" +
       ".ba-part-nav button:disabled{opacity:.4;cursor:default}" +
       ".ba-part-label{font-weight:700;color:var(--accent,#2e7d32)}" +
+      ".ba-part-list{display:none;gap:8px;flex-wrap:wrap;margin-top:10px;max-height:132px;overflow:auto}" +
+      ".ba-part-list.show{display:flex}" +
+      ".ba-part-list button{border:1.5px solid var(--accent,#2e7d32);background:transparent;color:var(--accent,#2e7d32);border-radius:999px;padding:8px 13px;font:inherit;cursor:pointer}" +
+      ".ba-part-list button.active{background:var(--accent,#2e7d32);color:#fff;font-weight:700}" +
       ".ba-audio-actions button,.ba-audio-actions a{border:1.5px solid var(--accent,#2e7d32);background:transparent;color:var(--accent,#2e7d32);border-radius:10px;padding:9px 16px;font:inherit;cursor:pointer;text-decoration:none}" +
       ".ba-audio-actions .primary{background:var(--accent,#2e7d32);color:#fff}" +
       ".ba-listen-btn{border:1.5px solid var(--accent,#2e7d32);background:transparent;color:var(--accent,#2e7d32);border-radius:10px;padding:12px 18px;font:inherit;cursor:pointer;line-height:1.2}" +
@@ -515,6 +522,7 @@
       '<select class="ba-part-select" aria-label="পর্ব বেছে নিন"></select>' +
       '<button type="button" class="ba-next-part">পরের পর্ব →</button>' +
       "</div>" +
+      '<div class="ba-part-list" aria-label="সব পর্ব"></div>' +
       '<div class="ba-audio-actions">' +
       '<button type="button" class="ba-mode primary">শুধু শুনুন</button>' +
       '<button type="button" class="ba-later">পরে শুনব</button>' +
@@ -563,8 +571,10 @@
   function paintPartNav() {
     if (!sheet) return;
     var nav = sheet.querySelector(".ba-part-nav");
+    var list = sheet.querySelector(".ba-part-list");
     if (!currentParts || currentParts.length < 2) {
       nav.classList.remove("show");
+      if (list) { list.classList.remove("show"); list.innerHTML = ""; }
       return;
     }
     nav.classList.add("show");
@@ -589,6 +599,19 @@
       });
     }
     sel.value = String(currentPartIdx);
+    if (list) {
+      list.innerHTML = "";
+      currentParts.forEach(function (pt, i) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.textContent = (curLangIsEn() ? "Part " : "পর্ব ") + bnFmt(pt._part || i + 1);
+        if (i === currentPartIdx) b.classList.add("active");
+        b.setAttribute("aria-current", i === currentPartIdx ? "true" : "false");
+        b.addEventListener("click", function () { goPart(i); });
+        list.appendChild(b);
+      });
+      list.classList.add("show");
+    }
   }
   function goPart(idx) {
     if (!currentParts || idx < 0 || idx >= currentParts.length) return;
@@ -672,9 +695,9 @@
       resumeNote.classList.remove("show");
     }
     sheet.querySelector(".ba-original").href = entry.original_url || entry.embed_url ||
-      ("https://www.youtube.com/watch?v=" + entry.youtube_id);
+      (entry.youtube_id ? "https://www.youtube.com/watch?v=" + entry.youtube_id : "#");
     var dl = sheet.querySelector(".ba-download");
-    if (entry.rights === "public-domain" && entry.download_url) {
+    if ((entry.rights === "public-domain" || entry.rights === "own") && entry.download_url) {
       dl.href = entry.download_url; dl.style.display = "";
     } else { dl.style.display = "none"; }
     var laterBtn = sheet.querySelector(".ba-later");
@@ -682,7 +705,7 @@
     frameWrap.innerHTML = "";
     if (!entry.youtube_id && (entry.stream_url || /\.(mp3|m4a|ogg)(\?|$)/i.test(entry.download_url||""))) {
       var audio = document.createElement("audio");
-      audio.controls = true; audio.preload="metadata"; audio.src = entry.stream_url || entry.download_url;
+      audio.controls = true; audio.preload="metadata"; audio.autoplay = true; audio.src = entry.stream_url || entry.download_url;
       audio.style.width = "100%";
       audio.addEventListener("loadedmetadata", function () {
         lastDuration = audio.duration || 0;
