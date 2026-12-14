@@ -704,7 +704,8 @@
        audio never played here. Hide it (and the video/audio mode
        toggle) for stream entries; playback stays on this page. */
     var isStream = !entry.youtube_id &&
-      (entry.stream_url || /\.(mp3|m4a|ogg)(\?|$)/i.test(entry.download_url || ""));
+      (entry.drive_file_id || entry.stream_url ||
+       /\.(mp3|m4a|ogg)(\?|$)/i.test(entry.download_url || ""));
     var origLink = sheet.querySelector(".ba-original");
     if (entry.youtube_id) {
       origLink.href = entry.original_url ||
@@ -731,11 +732,14 @@
       var audio = document.createElement("audio");
       audio.controls = true; audio.preload = "auto";
       audio.setAttribute("playsinline", "");
-      /* Drive export=download sends Content-Disposition: attachment, which
-         browsers refuse to play inline. export=open serves the same file
-         inline with Accept-Ranges, so seeking/resume works. */
+      /* Own voice goes through our same-origin proxy: Drive's
+         usercontent host sends Cross-Origin-Resource-Policy:
+         same-site, so browsers refuse to play it in an <audio>
+         element here ("Unable to play media") even though the URL
+         itself is fine. /api/audio forwards Range, so seek/resume
+         work, and playback never leaves the site for Drive. */
       var streamSrc = entry.drive_file_id
-        ? "https://drive.usercontent.google.com/download?id=" + encodeURIComponent(entry.drive_file_id) + "&export=open"
+        ? "/api/audio?id=" + encodeURIComponent(entry.drive_file_id)
         : (entry.stream_url || entry.download_url);
       audio.src = streamSrc;
       audio.style.width = "100%";
@@ -765,9 +769,11 @@
       var streamRetried = false;
       audio.addEventListener("error", function () {
         if (entry.drive_file_id && !streamRetried) {
+          /* Proxy failed (e.g. not deployed yet): one direct-Drive
+             attempt before giving up to the retry button. */
           streamRetried = true;
-          audio.src = "https://drive.google.com/uc?export=open&id=" +
-            encodeURIComponent(entry.drive_file_id);
+          audio.src = "https://drive.usercontent.google.com/download?id=" +
+            encodeURIComponent(entry.drive_file_id) + "&export=open";
           audio.load();
           return;
         }
