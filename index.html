@@ -159,6 +159,7 @@
   .all-head h3{color:var(--accent); font-size:1.15rem;}
   .all-back{background:var(--accent); color:#fff; border:none; border-radius:999px; padding:8px 16px; font:inherit; font-weight:600; cursor:pointer; flex-shrink:0;}
   #allStatus{color:var(--muted); text-align:center; margin:10px 0;}
+  .book,.all-row{content-visibility:auto; contain-intrinsic-size:auto 96px;}
   .all-row{background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px 14px; margin-bottom:10px; display:flex; gap:12px;}
   .all-row .cover{width:46px; height:64px; flex-shrink:0; overflow:hidden; border-radius:6px; border:1.5px solid var(--border); background:var(--accent-soft); display:flex; align-items:center; justify-content:center;}
   .all-row .cover img{width:100%; height:100%; object-fit:cover; display:block;}
@@ -820,6 +821,34 @@ html{scrollbar-color:#3f5a3c #121c12}
     .all-head{flex-wrap:wrap;}
   }
 #readingRoom{margin:18px 0 26px}.rr-hero{background:linear-gradient(135deg,#0b6e3f,#14532d);color:#fff;border-radius:24px;padding:20px;box-shadow:0 12px 32px rgba(0,0,0,.18)}.rr-garden{display:flex;gap:16px;align-items:center}.rr-tree{width:110px;height:94px;flex:0 0 auto}.rr-garden h3{margin:0;font-size:26px}.rr-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px}.rr-stats div{background:rgba(255,255,255,.14);border-radius:16px;padding:12px;text-align:center}.rr-stats b{display:block;font-size:26px}.rr-stats span{font-size:12px;opacity:.9}.rr-chart{display:flex;align-items:flex-end;gap:8px;height:104px;margin-top:16px;background:rgba(255,255,255,.1);border-radius:16px;padding:12px}.rr-chart div{flex:1;text-align:center;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px}.rr-chart i{display:block;width:70%;background:#7ee2a8;border-radius:8px 8px 3px 3px}.rr-chart span,.rr-chart small{font-size:11px}.rr-badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.rr-badges span{background:#fff;color:#14532d;border-radius:999px;padding:6px 12px;font-weight:700;font-size:13px}.rr-share{margin-top:16px;width:100%;border:0;border-radius:999px;padding:13px;background:#fff;color:#0b6e3f;font-weight:800;cursor:pointer}.rr-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}.rr-grid section{background:rgba(127,127,127,.08);border:1px solid rgba(127,127,127,.18);border-radius:20px;padding:16px}.rr-book{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid rgba(127,127,127,.15)}.rr-book b{display:block}.rr-book small{opacity:.75}.rr-empty{opacity:.75}@media(max-width:640px){.rr-grid{grid-template-columns:1fr}.rr-stats{grid-template-columns:repeat(2,1fr)}.rr-garden{flex-direction:column;text-align:center}}
+
+/* Shelf section cards + modal (2026-12-16): continue/want/read/later/
+   highlights as app-like cards; the real section node moves into the
+   modal so every button inside keeps working, then moves back. */
+main.shelf-mode #shelfView{display:flex;flex-direction:column}
+#shelfView>.all-head{order:1}#readingRoom{order:2}#shelfFmtRow{order:3}#shelfStatus{order:4}#shelfCards{order:5}
+#shelfCards{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:4px 0 22px}
+.shelf-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;font:inherit;color:inherit;cursor:pointer;background:var(--card);border:1px solid var(--border);border-radius:20px;padding:16px;box-shadow:0 6px 18px rgba(34,48,31,.08);transition:transform .15s ease,border-color .15s ease}
+.shelf-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.shelf-card:active{transform:scale(.98)}
+.shelf-card .sc-ico{font-size:26px;line-height:1}
+.shelf-card .sc-name{font-weight:800;font-size:1rem;color:var(--accent)}
+.shelf-card .sc-count{font-size:1.7rem;font-weight:800;line-height:1.1}
+.shelf-card .sc-sub{font-size:.82rem;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.shelf-card .sc-open{margin-top:auto;font-size:.82rem;font-weight:700;color:var(--accent)}
+#shelfView .shelf-sec,#shelfList{display:none}
+#shelfModal{position:fixed;left:0;right:0;top:0;bottom:44px;z-index:58;display:none;align-items:flex-end;justify-content:center;background:rgba(18,28,18,.55)}
+#shelfModal.open{display:flex}
+.shelf-modal-sheet{background:var(--bg,#fff);color:inherit;width:min(720px,100%);max-height:calc(100dvh - 96px);overflow-y:auto;border-radius:24px 24px 0 0;padding:18px 18px 26px;box-sizing:border-box;animation:scUp .22s ease}
+@keyframes scUp{from{transform:translateY(28px);opacity:.4}to{transform:none;opacity:1}}
+.shelf-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.shelf-modal-head h3{margin:0;color:var(--accent);font-size:1.15rem}
+.shelf-modal-close{background:none;border:1px solid var(--border);color:inherit;border-radius:999px;padding:6px 16px;font:inherit;font-weight:700;cursor:pointer;flex-shrink:0}
+.shelf-modal-body .shelf-sec{display:block}
+.shelf-modal-body .shelf-group{margin-top:6px}
+@media(min-width:641px){#shelfModal{align-items:center}.shelf-modal-sheet{border-radius:24px;max-height:calc(100dvh - 140px)}}
+@media(max-width:640px){#shelfModal{bottom:40px}.shelf-card{padding:14px}}
+@media(prefers-reduced-motion:reduce){.shelf-modal-sheet{animation:none}.shelf-card{transition:none}}
 </style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2e5d33">
@@ -1019,17 +1048,25 @@ html{scrollbar-color:#3f5a3c #121c12}
       <button class="all-back" type="button" onclick="exitShelf()"><span data-bn="← ফিরে যান" data-en="← Back">← ফিরে যান</span></button>
     </div>
     <div id="readingRoom"></div>
+    <div id="shelfCards" aria-label="Shelf sections"></div>
     <div id="shelfSecContinue" class="shelf-sec">
       <h4 class="shelf-group"><span data-bn="📖 পড়া চলছে" data-en="📖 Continue reading">📖 পড়া চলছে</span><button id="shelfContinueClear" class="shelf-clear-all" type="button" data-bn="সব মুছুন" data-en="Clear all" hidden>সব মুছুন</button></h4>
       <div id="shelfContinueList"><p class="shelf-empty" data-bn="এখনো কোনো বই পড়া শুরু হয়নি" data-en="You have not started reading any book yet">এখনো কোনো বই পড়া শুরু হয়নি</p></div>
     </div>
     <div id="shelfFmtRow" class="catbrowse-filters"></div>
     <p id="shelfStatus"></p>
-    <div id="shelfList"><h4 class="shelf-group"><span data-bn="📌 পড়তে চাই" data-en="📌 Want to read">📌 পড়তে চাই</span></h4><p class="shelf-empty" data-bn="আপনার তাকে এখনো কোনো বই নেই" data-en="Your shelf is empty">আপনার তাকে এখনো কোনো বই নেই</p></div>
+    <div id="shelfList"><div id="shelfWantWrap"><h4 class="shelf-group"><span data-bn="📌 পড়তে চাই" data-en="📌 Want to read">📌 পড়তে চাই</span></h4><p class="shelf-empty" data-bn="আপনার তাকে এখনো কোনো বই নেই" data-en="Your shelf is empty">আপনার তাকে এখনো কোনো বই নেই</p></div><div id="shelfReadWrap"><h4 class="shelf-group"><span data-bn="✅ পড়েছি" data-en="✅ Read">✅ পড়েছি</span></h4><p class="shelf-empty" data-bn="এখনো কোনো বই পড়েছি বলে রাখা হয়নি" data-en="No books marked as read yet">এখনো কোনো বই পড়েছি বলে রাখা হয়নি</p></div></div>
     <div id="shelfSecMarks" class="shelf-sec">
       <h4 class="shelf-group"><span data-bn="✨ আমার হাইলাইট" data-en="✨ My highlights">✨ আমার হাইলাইট</span></h4>
       <div id="shelfMarksList"><p class="shelf-empty" data-bn="এখনো কোনো হাইলাইট বা বুকমার্ক নেই" data-en="No highlights or bookmarks yet">এখনো কোনো হাইলাইট বা বুকমার্ক নেই</p></div>
     </div>
+
+  <div id="shelfModal" role="dialog" aria-modal="true" aria-labelledby="shelfModalTitle" hidden>
+    <div class="shelf-modal-sheet">
+      <div class="shelf-modal-head"><h3 id="shelfModalTitle"></h3><button id="shelfModalClose" class="shelf-modal-close" type="button">✕</button></div>
+      <div id="shelfModalBody" class="shelf-modal-body"></div>
+    </div>
+  </div>
   </section>
 
   <section id="authorView">
@@ -1383,6 +1420,7 @@ html{scrollbar-color:#3f5a3c #121c12}
             .then(function(pdata){ terms = (pdata && pdata.popular) || []; renderRecent(terms); });
         }
         renderRecent(terms);
+        try { localStorage.setItem("boiRecentCacheV1", JSON.stringify(terms.slice(0,8))); } catch(e){}
       }).catch(function(){});
   }
   function renderRecent(terms){
@@ -1865,6 +1903,11 @@ html{scrollbar-color:#3f5a3c #121c12}
     });
     var tsb = document.getElementById("tabShelf");
     if (tsb) tsb.classList.remove("active");
+    /* Perf 2026-12-16: the 15 MB /api/all catalogue is only fetched
+       when the visitor actually opens Category/Writers, never on
+       homepage load. Writer chips (3.5k DOM nodes) build lazily too. */
+    if (which === "cat" || which === "writer") loadFilteredCounts();
+    if (which === "writer" && typeof renderWriterChips === "function") renderWriterChips();
   }
   /* Batch 1: show only real book files (PDF/EPUB/MOBI); .cfg and telegra.ph entries stay in Drive but are not shown as books */
 function isDisplayBook(r){ if(!r || !r.name) return false; var n=String(r.name).trim().toLowerCase(); if(n.indexOf("telegra.ph")!==-1) return false; return /\.(pdf|epub|mobi)$/.test(n); }
@@ -1878,12 +1921,12 @@ function filteredBookTotal(){ if(!statsData) return 0; return (statsData.pdf||0)
 var filteredCountsData=null, filteredCountsLoading=false;
 function filterWriterPills(){ var input=document.getElementById("writerFilter"); if(!input) return; var q=input.value.trim().toLowerCase(); document.querySelectorAll("#writerList .chip").forEach(function(el){ el.style.display=(!q||el.textContent.toLowerCase().indexOf(q)!==-1)?"":"none"; }); }
 function applyFilteredCounts(){
-  var sw0=document.getElementById("stWriters"); if(sw0) sw0.textContent=fmtNum(document.querySelectorAll("#writerList .chip").length); if(!filteredCountsData) return;
+  var _chipN=document.querySelectorAll("#writerList .chip").length; var sw0=document.getElementById("stWriters"); if(sw0&&_chipN) sw0.textContent=fmtNum(_chipN); if(!filteredCountsData) return;
   var cats=filteredCountsData.cats, chipSum=0;
   document.querySelectorAll("[data-cnt]").forEach(function(el){ var sum=0; el.getAttribute("data-cnt").split(",").forEach(function(k){ sum+=cats[k.trim()]||0; }); if(el.getAttribute("data-cnt")!=="কমিকস") chipSum+=sum; el.textContent=" \u00b7 "+fmtNum(sum); });
   var panel=document.getElementById("panelCat");
   if(panel){ var note=document.getElementById("catRemainder"); if(!note){ note=document.createElement("div"); note.id="catRemainder"; note.style.cssText="grid-column:1/-1;font-size:.85em;opacity:.85;text-align:center"; panel.appendChild(note); } note.textContent="\u0985\u09a8\u09cd\u09af\u09be\u09a8\u09cd\u09af / Other: "+fmtNum(Math.max(0,filteredCountsData.total-chipSum))+" \u00b7 \u09ae\u09cb\u099f / Total: "+fmtNum(filteredCountsData.total); }
-  var sw=document.getElementById("stWriters"); if(sw) sw.textContent=fmtNum(document.querySelectorAll("#writerList .chip").length);
+  var sw=document.getElementById("stWriters"); var _cn=document.querySelectorAll("#writerList .chip").length; if(sw&&_cn) sw.textContent=fmtNum(_cn);
   
   filterWriterPills();
 }
@@ -1914,6 +1957,14 @@ function renderStats(){
       keys.forEach(function(k){ sum += (statsData.categories && statsData.categories[k]) || 0; });
       el.textContent = sum ? " · " + fmtNum(sum) : "";
     });
+    if (document.getElementById("panelWriter").classList.contains("show")) renderWriterChips();
+  }
+  var writerChipsKey = "";
+  function renderWriterChips(){
+    if (!statsData) return;
+    var key = (statsData.total||0) + "|" + curLang;
+    if (writerChipsKey === key && document.querySelector("#writerList .chip")) return;
+    writerChipsKey = key;
     var wl = document.getElementById("writerList");
     wl.innerHTML = "";
     // The writer panel is the author list: junk entries (format words,
@@ -1943,9 +1994,16 @@ function renderStats(){
         b.addEventListener("click", function(){ showAuthorPage(w.name); });
         wl.appendChild(b);
       });
+    var sw2 = document.getElementById("stWriters");
+    if (sw2) sw2.textContent = fmtNum(wl.querySelectorAll(".chip").length);
   }
+  /* Perf: paint last known counts instantly, refresh in background.
+     No /api/all here: it is 15 MB / ~33 s and was the main lag. */
+  try { var _sc = JSON.parse(localStorage.getItem("boiStatsCacheV1") || "null");
+    if (_sc && _sc.total != null){ statsData = _sc; renderStats(); } } catch(e){}
   fetch("/api/stats?h=" + Math.floor(Date.now() / 1800000)).then(function(r){ return r.json(); }).then(function(j){
-    if (j && j.total != null){ statsData = j; renderStats(); applyFilteredCounts(); loadFilteredCounts(); }
+    if (j && j.total != null){ statsData = j; renderStats(); applyFilteredCounts();
+      try { localStorage.setItem("boiStatsCacheV1", JSON.stringify(j)); } catch(e){} }
   }).catch(function(){});
   document.getElementById("langToggle").addEventListener("click", function(){
     setTimeout(function(){ renderStats(); applyFilteredCounts(); }, 80);
@@ -2002,6 +2060,7 @@ function renderStats(){
         return;
       }
       status.textContent = fmtNum(shown.length) + t(" টি বই পাওয়া গেছে", " books found");
+      var _frag = document.createDocumentFragment();
       shown.forEach(function(r){
         var div = document.createElement("div");
         div.className = "book";
@@ -2052,8 +2111,9 @@ function renderStats(){
           actions.appendChild(a);
           div.appendChild(actions);
         }
-        results.appendChild(div);
+        _frag.appendChild(div);
       });
+      results.appendChild(_frag);
       searchxScroll();
     }
   }
@@ -2221,7 +2281,10 @@ function renderStats(){
   });
 
   applyLang();
-  loadRecent();
+  try { var _rc = JSON.parse(localStorage.getItem("boiRecentCacheV1") || "[]");
+    if (_rc.length >= 3) renderRecent(_rc); } catch(e){}
+  if (window.requestIdleCallback) requestIdleCallback(loadRecent, { timeout: 3000 });
+  else setTimeout(loadRecent, 800);
 
   // --- All books view ---
   var allBooks = null, allShown = 0, allRenderedLang = null;
@@ -3298,9 +3361,8 @@ function adminToggle(token, block, btn){
     // scrolls to পড়া চলছে, "marks" to আমার হাইলাইট. Both sections are
     // painted synchronously from local data, so the anchor is in place
     // even while the want/read groups are still resolving.
-    if (section){
-      var el = document.getElementById(section === "marks" ? "shelfSecMarks" : "shelfSecContinue");
-      if (el && el.scrollIntoView) el.scrollIntoView();
+    if (section && typeof window.boiOpenShelfCard === "function"){
+      window.boiOpenShelfCard(section === "marks" ? "marks" : "continue");
     }
   }
   function exitShelf(){
@@ -3384,18 +3446,15 @@ function adminToggle(token, block, btn){
     var tokens = Object.keys(marks);
     if (!tokens.length){
       if (cntEl) cntEl.textContent = "";
-      listEl.innerHTML = "";
-      // The want/read section keeps its heading and an honest empty
-      // line, like the page's other sections, instead of the whole
-      // shelf reading as empty when only this section is.
-      var gh = document.createElement("h4");
-      gh.className = "shelf-group";
-      gh.textContent = t("📌 পড়তে চাই", "📌 Want to read");
-      listEl.appendChild(gh);
-      var ge = document.createElement("p");
-      ge.className = "shelf-empty";
-      ge.textContent = t("আপনার তাকে এখনো কোনো বই নেই", "Your shelf is empty");
-      listEl.appendChild(ge);
+      // Want/read live in persistent wraps (the shelf cards move a wrap
+      // into the modal), so repaint each wrap, never listEl itself.
+      [["shelfWantWrap", t("📌 পড়তে চাই", "📌 Want to read"), t("আপনার তাকে এখনো কোনো বই নেই", "Your shelf is empty")],
+       ["shelfReadWrap", t("✅ পড়েছি", "✅ Read"), t("এখনো কোনো বই পড়েছি বলে রাখা হয়নি", "No books marked as read yet")]].forEach(function(g){
+        var w = document.getElementById(g[0]); if (!w) return;
+        w.innerHTML = "";
+        var gh = document.createElement("h4"); gh.className = "shelf-group"; gh.textContent = g[1]; w.appendChild(gh);
+        var ge = document.createElement("p"); ge.className = "shelf-empty"; ge.textContent = g[2]; w.appendChild(ge);
+      });
       stEl.textContent = "";
       return;
     }
@@ -3409,30 +3468,29 @@ function adminToggle(token, block, btn){
         var tk = bookToken(r);
         if (tk) byToken[tk] = r;
       });
-      listEl.innerHTML = "";
       var painted = 0;
-      [["want", t("📌 পড়তে চাই", "📌 Want to read")], ["read", t("✅ পড়েছি", "✅ Read")]].forEach(function(pair){
+      [["want", "shelfWantWrap", t("📌 পড়তে চাই", "📌 Want to read"), t("আপনার তাকে এখনো কোনো বই নেই", "Your shelf is empty")],
+       ["read", "shelfReadWrap", t("✅ পড়েছি", "✅ Read"), t("এখনো কোনো বই পড়েছি বলে রাখা হয়নি", "No books marked as read yet")]].forEach(function(pair){
+        var w = document.getElementById(pair[1]); if (!w) return;
+        w.innerHTML = "";
         var group = tokens.filter(function(tk){ return marks[tk] === pair[0] && byToken[tk]; });
-        if (!group.length) return;
         var h = document.createElement("h4");
         h.className = "shelf-group";
-        h.textContent = pair[1] + " (" + fmtNum(group.length) + ")";
-        listEl.appendChild(h);
+        h.textContent = pair[2] + (group.length ? " (" + fmtNum(group.length) + ")" : "");
+        w.appendChild(h);
+        if (!group.length){
+          var ee = document.createElement("p"); ee.className = "shelf-empty";
+          ee.textContent = shelfFmt === "all" ? pair[3]
+            : t("এই ফরম্যাটে তাকে কোনো বই নেই", "No books in this format on your shelf");
+          w.appendChild(ee);
+          return;
+        }
         group.forEach(function(tk){
-          listEl.appendChild(buildShelfRow(byToken[tk]));
+          w.appendChild(buildShelfRow(byToken[tk]));
           shelfNameNote(tk, byToken[tk].name, byToken[tk].folder);
           painted++;
         });
       });
-      if (!painted){
-        var eh = document.createElement("h4"); eh.className = "shelf-group";
-        eh.textContent = t("📌 পড়তে চাই", "📌 Want to read"); listEl.appendChild(eh);
-        var ee = document.createElement("p"); ee.className = "shelf-empty";
-        ee.textContent = shelfFmt === "all"
-          ? t("আপনার তাকে এখনো কোনো বই নেই", "Your shelf is empty")
-          : t("এই ফরম্যাটে তাকে কোনো বই নেই", "No books in this format on your shelf");
-        listEl.appendChild(ee);
-      }
       if (cntEl) cntEl.textContent = painted ? "(" + fmtNum(painted) + ")" : "";
       return painted;
     }
@@ -3538,7 +3596,9 @@ function adminToggle(token, block, btn){
     }).catch(function(){
       if (seq !== shelfHealSeq) return;
       if (cntEl) cntEl.textContent = "";
-      listEl.innerHTML = "";
+      ["shelfWantWrap", "shelfReadWrap"].forEach(function(id){
+        var w = document.getElementById(id); if (w) w.innerHTML = "";
+      });
       statusRetry(t("তাক লোড করা যায়নি — আবার চেষ্টা করুন।", "Could not load your shelf — please try again."));
     });
   }
@@ -7867,6 +7927,96 @@ document.addEventListener("DOMContentLoaded",function(){var m=document.querySele
 })();
 
 </script>
-<script src="audio.js?v=20261216lang" defer></script>
+<script>
+(function(){
+"use strict";
+function en(){return document.documentElement.lang==="en"}
+function T(b,e){return en()?e:b}
+function num(n){return en()?String(n):String(n).replace(/\d/g,function(c){return "০১২৩৪৫৬৭৮৯"[+c]})}
+function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;")}
+var DEFS=[
+ {key:"continue",ico:"📖",bn:"পড়া চলছে",en:"Continue reading",node:"shelfSecContinue",rows:".shelf-cont-row",emptyBn:"এখনো কোনো বই পড়া শুরু হয়নি",emptyEn:"Not started yet"},
+ {key:"want",ico:"📌",bn:"পড়তে চাই",en:"Want to read",node:"shelfWantWrap",rows:".all-row",emptyBn:"তাকে এখনো কোনো বই নেই",emptyEn:"Your shelf is empty"},
+ {key:"read",ico:"✅",bn:"পড়েছি",en:"Read",node:"shelfReadWrap",rows:".all-row",emptyBn:"এখনো কোনো বই শেষ হয়নি",emptyEn:"No finished books yet"},
+ {key:"later",ico:"🎧",bn:"পরে শুনব",en:"Listen later",node:"shelfSecLater",rows:".shelf-cont-row",emptyBn:"এখনো অডিও বই রাখা হয়নি",emptyEn:"No audio books saved yet"},
+ {key:"marks",ico:"✨",bn:"আমার হাইলাইট",en:"My highlights",node:"shelfSecMarks",rows:".shelf-mark-row",emptyBn:"এখনো হাইলাইট বা বুকমার্ক নেই",emptyEn:"No highlights yet"}
+];
+function info(d){
+ var node=document.getElementById(d.node),count=0,sub="";
+ if(node){
+   var rows=node.querySelectorAll(d.rows);count=rows.length;
+   if(rows.length){var t=rows[0].querySelector(".ci-title,.name");sub=t?t.textContent.replace(/\s+/g," ").trim():""}
+ }
+ if(d.key==="later"&&!node){
+   try{var l=JSON.parse(localStorage.getItem("baListenLater")||"[]");if(Array.isArray(l)){count=l.length;sub=l.length?(l[l.length-1].title||""):""}}catch(e){}
+ }
+ if(!sub)sub=T(d.emptyBn,d.emptyEn);
+ return{count:count,sub:sub};
+}
+var sig="";
+function renderCards(){
+ var host=document.getElementById("shelfCards");if(!host)return;
+ var items=DEFS.map(function(d){return{d:d,i:info(d)}});
+ var s=(en()?"en":"bn")+items.map(function(x){return x.d.key+x.i.count+x.i.sub}).join("|");
+ if(s===sig&&host.children.length)return;
+ sig=s;
+ host.innerHTML=items.map(function(x){
+  return '<button type="button" class="shelf-card" data-shelf-card="'+x.d.key+'" aria-haspopup="dialog">'
+   +'<span class="sc-ico">'+x.d.ico+'</span>'
+   +'<span class="sc-name">'+esc(T(x.d.bn,x.d.en))+'</span>'
+   +'<span class="sc-count">'+num(x.i.count)+'</span>'
+   +'<span class="sc-sub">'+esc(x.i.sub)+'</span>'
+   +'<span class="sc-open">'+T("দেখুন ›","Open ›")+'</span></button>';
+ }).join("");
+ host.querySelectorAll("[data-shelf-card]").forEach(function(b){
+  b.addEventListener("click",function(){openCard(b.getAttribute("data-shelf-card"),b)});
+ });
+}
+var openKey="",homeParent=null,homeNext=null,movedNode=null,lastFocus=null;
+function closeCard(){
+ var modal=document.getElementById("shelfModal");if(!modal||!openKey)return;
+ if(movedNode&&homeParent){if(homeNext&&homeNext.parentNode===homeParent)homeParent.insertBefore(movedNode,homeNext);else homeParent.appendChild(movedNode)}
+ movedNode=null;homeParent=null;homeNext=null;openKey="";
+ modal.classList.remove("open");modal.hidden=true;
+ document.documentElement.style.overflow="";
+ if(lastFocus&&lastFocus.focus)lastFocus.focus();
+ sig="";renderCards();
+}
+function openCard(key,btn){
+ var d=null;DEFS.forEach(function(x){if(x.key===key)d=x});if(!d)return;
+ if(openKey)closeCard();
+ var modal=document.getElementById("shelfModal"),body=document.getElementById("shelfModalBody"),
+     title=document.getElementById("shelfModalTitle"),close=document.getElementById("shelfModalClose");
+ if(!modal||!body)return;
+ var node=document.getElementById(d.node);
+ title.textContent=d.ico+" "+T(d.bn,d.en);
+ close.textContent="✕ "+T("বন্ধ করুন","Close");
+ body.innerHTML="";
+ if(node){homeParent=node.parentNode;homeNext=node.nextSibling;movedNode=node;body.appendChild(node)}
+ else{var p=document.createElement("p");p.className="shelf-empty";p.textContent=T(d.emptyBn,d.emptyEn);body.appendChild(p)}
+ openKey=key;lastFocus=btn||document.activeElement;
+ modal.hidden=false;modal.classList.add("open");
+ document.documentElement.style.overflow="hidden";
+ close.focus();
+}
+window.boiOpenShelfCard=function(key){renderCards();openCard(key,null)};
+document.addEventListener("DOMContentLoaded",function(){
+ renderCards();
+ var modal=document.getElementById("shelfModal"),close=document.getElementById("shelfModalClose");
+ if(close)close.addEventListener("click",closeCard);
+ if(modal)modal.addEventListener("click",function(e){if(e.target===modal)closeCard()});
+ document.addEventListener("keydown",function(e){if(e.key==="Escape")closeCard()});
+ var view=document.getElementById("shelfView"),queued=false;
+ function queue(){if(queued)return;queued=true;requestAnimationFrame(function(){queued=false;renderCards();
+   if(openKey){var d=null;DEFS.forEach(function(x){if(x.key===openKey)d=x});
+     var t=document.getElementById("shelfModalTitle"),c=document.getElementById("shelfModalClose");
+     if(d&&t)t.textContent=d.ico+" "+T(d.bn,d.en);
+     if(c)c.textContent="✕ "+T("বন্ধ করুন","Close");}})}
+ if(view&&window.MutationObserver)new MutationObserver(queue).observe(view,{childList:true,subtree:true});
+ if(window.MutationObserver)new MutationObserver(queue).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
+});
+})();
+</script>
+<script src="audio.js?v=20261216final" defer></script>
 </body>
 </html>

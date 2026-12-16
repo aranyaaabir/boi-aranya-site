@@ -1011,9 +1011,16 @@
   }
 
   /* ---------- Matching ---------- */
+  var findCache = {};
   function findForBookName(name) {
     var n = norm(name);
     if (!registry) return null;
+    if (Object.prototype.hasOwnProperty.call(findCache, n)) return findCache[n];
+    var found = findForBookNameScan(n);
+    findCache[n] = found;
+    return found;
+  }
+  function findForBookNameScan(n) {
     /* Exact matched_name wins; among duplicates (82 matched names
        have 2+ audio entries) prefer a multi-part entry so the
        part selector is not lost to a part-less twin. */
@@ -1100,7 +1107,9 @@
     registry.forEach(function (entry) {
       if (injected >= 60) return;
       if (entry.matched_name) return;
-      var t = norm(entry.title), a = norm(entry.author);
+      if (entry._baNormTitle == null) entry._baNormTitle = norm(entry.title);
+      if (entry._baNormAuthor == null) entry._baNormAuthor = norm(entry.author);
+      var t = entry._baNormTitle, a = entry._baNormAuthor;
       if (t.indexOf(query) < 0 && a.indexOf(query) < 0 && query.indexOf(t) < 0) return;
       if (results.querySelector('[data-ba-audio="' + entryKey(entry).replace(/"/g,'') + '"]')) return;
       var div = document.createElement("div");
@@ -1726,7 +1735,7 @@
         openFromDeepLink();
         var obs = new MutationObserver(function () { decorateResults(); });
         obs.observe(results, { childList: true });
-        setInterval(decorateResults, 1000);
+        /* Perf: MutationObserver above is enough; a 1s interval rescanned 10k entries forever. */
       });
     }
     if (q) q.addEventListener("input", start, { once: true });
