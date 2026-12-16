@@ -837,17 +837,31 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
 .shelf-card .sc-sub{font-size:.82rem;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .shelf-card .sc-open{margin-top:auto;font-size:.82rem;font-weight:700;color:var(--accent)}
 #shelfView .shelf-sec,#shelfList{display:none}
-#shelfModal{position:fixed;left:0;right:0;top:0;bottom:44px;z-index:58;display:none;align-items:flex-end;justify-content:center;background:rgba(18,28,18,.55)}
+/* The modal is portalled to <body> by the card script. Backdrop stops
+   above the always-on notice bar (44px, 40px on small screens) so the
+   notice stays visible; z-index 58 keeps it under the reader (60)
+   and the chat button (70), above the notice (55). */
+#shelfModal{position:fixed;left:0;right:0;top:0;bottom:44px;z-index:58;display:none;align-items:flex-end;justify-content:center;background:rgba(18,28,18,.55);box-sizing:border-box}
 #shelfModal.open{display:flex}
-.shelf-modal-sheet{background:var(--bg,#fff);color:inherit;width:min(720px,100%);max-height:calc(100dvh - 96px);overflow-y:auto;border-radius:24px 24px 0 0;padding:18px 18px 26px;box-sizing:border-box;animation:scUp .22s ease}
+.shelf-modal-sheet{background:var(--bg,#fff);color:inherit;width:min(720px,100%);max-height:100%;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-radius:24px 24px 0 0;padding:18px 18px 26px;box-sizing:border-box;animation:scUp .22s ease}
 @keyframes scUp{from{transform:translateY(28px);opacity:.4}to{transform:none;opacity:1}}
 .shelf-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
 .shelf-modal-head h3{margin:0;color:var(--accent);font-size:1.15rem}
 .shelf-modal-close{background:none;border:1px solid var(--border);color:inherit;border-radius:999px;padding:6px 16px;font:inherit;font-weight:700;cursor:pointer;flex-shrink:0}
-.shelf-modal-body .shelf-sec{display:block}
 .shelf-modal-body .shelf-group{margin-top:6px}
-@media(min-width:641px){#shelfModal{align-items:center}.shelf-modal-sheet{border-radius:24px;max-height:calc(100dvh - 140px)}}
-@media(max-width:640px){#shelfModal{bottom:40px}.shelf-card{padding:14px}}
+/* BUGFIX 2026-12-16: the moved section must be visible inside the
+   modal. "#shelfView .shelf-sec{display:none}" (specificity 1-1-0)
+   used to beat ".shelf-modal-body .shelf-sec{display:block}" (0-2-0),
+   so Continue/Highlights/Listen-later opened as an empty heading
+   while Want/Read (plain wraps, no .shelf-sec class) worked. The
+   ID-anchored rules below win, and the script also portals the
+   modal out of #shelfView so the hide rule cannot reach it. */
+#shelfModal .shelf-modal-body>.shelf-sec,
+#shelfModal .shelf-modal-body>#shelfWantWrap,
+#shelfModal .shelf-modal-body>#shelfReadWrap{display:block}
+#shelfModal .shelf-empty{display:block;text-align:center;padding:22px 10px;color:var(--muted)}
+@media(min-width:641px){#shelfModal{align-items:center;padding:24px}.shelf-modal-sheet{border-radius:24px;max-height:100%}}
+@media(max-width:640px){#shelfModal{bottom:40px}.shelf-card{padding:14px}.shelf-modal-sheet{max-height:100%}}
 @media(prefers-reduced-motion:reduce){.shelf-modal-sheet{animation:none}.shelf-card{transition:none}}
 </style>
 <link rel="manifest" href="/manifest.webmanifest">
@@ -4756,6 +4770,8 @@ function adminToggle(token, block, btn){
     if (!m) return "";
     try { return decodeURIComponent(m[1]); } catch(e){ return m[1]; }
   }
+  window.boiAcctApi = function(payload){ return baAcctApi(payload); };
+  window.boiAcctUser = function(){ return baAcctState().user; };
   function baAcctApi(payload, retried){
     if (GUEST_MODE) return Promise.resolve({ ok: false, error: "guest" }); /* guest mode: never call the accounts endpoint */ payload.idToken = baAcctState().idToken; if (baAcctState().user && baAcctState().user.name) payload.name = baAcctState().user.name;
     return fetch(BOI_ACCOUNTS_ENDPOINT, {
@@ -7819,7 +7835,7 @@ if(typeof toggleLang==="function"){
 (function(){
 "use strict";
 var KEY="boiReadingRoomV1";
-function load(){try{var d=JSON.parse(localStorage.getItem(KEY)||"{}");return{days:d.days||{},books:d.books||{}}}catch(e){return{days:{},books:{}}}}
+function load(){try{var d=JSON.parse(localStorage.getItem(KEY)||"{}");return{days:d.days||{},books:d.books||{},optOut:!!d.optOut}}catch(e){return{days:{},books:{},optOut:false}}}
 function save(d){try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}}
 function dayKey(t){var d=new Date(t||Date.now());return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function en(){try{var l=document.documentElement.lang;if(l==="en"||l==="bn")return l==="en";return localStorage.getItem("boiAranyaLang")==="en"}catch(e){return false}}
@@ -7830,17 +7846,48 @@ function clean(n){return String(n||"").replace(/\.(pdf|epub|mobi)$/i,"").replace
 function authorOf(n,f){var p=clean(n).split(" - ");if(p.length>1)return p[p.length-1].replace(/\s*\(\d{4}\)\s*$/,"").trim();var fp=String(f||"").split("/").map(function(x){return x.trim()}).filter(Boolean);return fp.length?fp[fp.length-1]:""}
 function genreOf(f){var p=String(f||"").split("/").map(function(x){return x.trim()}).filter(Boolean);return p.length>2?p[2]:""}
 var data=load(),lastTick=0,current="";
+var syncState="local",syncTimer=null,lastPush=0,topCache=null,topAt=0,chCache=null;
+function signedIn(){try{return !!(window.boiAcctUser&&window.boiAcctUser())}catch(e){return false}}
+function mergeReading(remote){
+  if(!remote)return;
+  data=load();
+  Object.keys(remote.days||{}).forEach(function(k){data.days[k]=Math.max(data.days[k]||0,remote.days[k]||0)});
+  Object.keys(remote.books||{}).forEach(function(k){var b=remote.books[k];if(!data.books[k]||b.sec>data.books[k].sec)data.books[k]=b});
+  if(typeof remote.optOut==="boolean")data.optOut=remote.optOut;
+  save(data);
+}
+function pushReading(force){
+  if(!signedIn()||!window.boiAcctApi)return;
+  var now=Date.now();
+  if(!force&&now-lastPush<60000)return;
+  lastPush=now;syncState="syncing";
+  window.boiAcctApi({action:"saveReading",reading:load()}).then(function(j){
+    if(j&&j.ok){mergeReading(j.reading);syncState="synced"}
+    else syncState="local";
+  }).catch(function(){syncState="local"});
+}
+function pullReading(){
+  if(!signedIn()||!window.boiAcctApi||syncState==="synced"||syncState==="syncing")return;
+  syncState="syncing";
+  window.boiAcctApi({action:"getReading"}).then(function(j){
+    if(j&&j.ok){mergeReading(j.reading);syncState="synced";pushReading(true);
+      var m=document.querySelector("main");if(m&&m.classList.contains("shelf-mode"))render()}
+    else syncState="local";
+  }).catch(function(){syncState="local"});
+}
+window.boiReadingSyncPull=pullReading;
+
 function readerOpen(){var o=document.getElementById("readerOverlay");return o&&o.classList.contains("open")&&document.visibilityState==="visible"}
 function tick(){
   var now=Date.now();
   if(readerOpen()){
     var title=(document.getElementById("readerTitle")||{}).textContent||"";
-    if(lastTick&&title){var sec=Math.min(30,Math.round((now-lastTick)/1000));if(sec>0){var k=dayKey(now);data.days[k]=(data.days[k]||0)+sec;var b=data.books[title]||{sec:0,last:0,folder:""};b.sec+=sec;b.last=now;data.books[title]=b;save(data)}}
+    if(lastTick&&title){var sec=Math.min(30,Math.round((now-lastTick)/1000));if(sec>0){var k=dayKey(now);data.days[k]=(data.days[k]||0)+sec;var b=data.books[title]||{sec:0,last:0,folder:""};b.sec+=sec;b.last=now;data.books[title]=b;save(data);pushReading(false)}}
     current=title;
   }
   lastTick=now;
 }
-setInterval(tick,5000);document.addEventListener("visibilitychange",tick);window.addEventListener("pagehide",tick);
+setInterval(tick,5000);document.addEventListener("visibilitychange",tick);window.addEventListener("pagehide",function(){tick();pushReading(true)});
 function sumDays(n){var s=0,today=new Date();for(var i=0;i<n;i++){var d=new Date(today);d.setDate(today.getDate()-i);s+=data.days[dayKey(d)]||0}return s}
 function streak(){var s=0,d=new Date();if(!(data.days[dayKey(d)]>0))d.setDate(d.getDate()-1);while(data.days[dayKey(d)]>0){s++;d.setDate(d.getDate()-1)}return s}
 function shelfBooks(){
@@ -7916,10 +7963,77 @@ function render(){
   '<div class="rr-grid"><section><h4>'+T("✅ শেষ করা বই","✅ Finished books")+' ('+num(sb.finished.length)+')</h4>'+listHtml(sb.finished,T("এখনো কোনো বই শেষ হয়নি","No finished books yet"))+'</section>'+
   '<section><h4>'+T("📖 অর্ধেক পড়া বই","📖 Half-read books")+'</h4>'+listHtml(sb.half,T("অর্ধেক পড়া বই নেই","No half-read books"))+'</section>'+
   '<section><h4>'+T("✍️ যেসব লেখক পড়েছেন","✍️ Writers you read")+'</h4>'+(Object.keys(writers).length?Object.keys(writers).sort(function(a,b){return writers[b]-writers[a]}).slice(0,10).map(function(w){return '<div class="rr-book"><span>✍️</span><div><b>'+esc(w)+'</b><small>'+num(writers[w])+T("টি বই"," books")+'</small></div></div>'}).join(""):'<p class="rr-empty">'+T("এখনো লেখকের তালিকা তৈরি হয়নি","No writers yet")+'</p>')+'</section>'+
-  '<section><h4>'+T("🌿 আপনার জন্য সাজেশন","🌿 Suggested for you")+'</h4><div id="rrSugg"></div></section></div>';
+  '<section><h4>'+T("🌿 আপনার জন্য সাজেশন","🌿 Suggested for you")+'</h4><div id="rrSugg"></div></section>'+
+  '<section><h4>'+T("🏆 এই সপ্তাহের সেরা পাঠক","🏆 Top readers this week")+'</h4><div id="rrTop"></div>'+
+  '<label class="rr-empty"><input type="checkbox" id="rrOptOut"'+(data.optOut?" checked":"")+'> '+T("আমার নাম তালিকায় দেখাবেন না","Hide my name from the list")+'</label></section>'+
+  '<section><h4>'+T("⚔️ ৭ দিনের বন্ধু চ্যালেঞ্জ","⚔️ 7 day friend challenge")+'</h4><div id="rrChallenge"></div></section></div>'+
+  '<p class="rr-empty" id="rrSyncNote">'+(signedIn()?T("পড়ার হিসাব আপনার অ্যাকাউন্টে সিঙ্ক হচ্ছে, অন্য ফোনেও একই থাকবে।","Your reading is synced to your account, same on every device."):T("লগইন করলে পড়ার হিসাব অ্যাকাউন্টে সিঙ্ক হবে, ফোন বদলালেও ধারা থাকবে।","Sign in to sync your reading to your account, your streak stays even if you change phone."))+'</p>';
   host.querySelector(".rr-share").onclick=function(){shareCard(sb.finished.length,life,st,topW)};
   renderSuggestions(host.querySelector("#rrSugg"),topG,topW);
+  pullReading();
+  var oo=host.querySelector("#rrOptOut");
+  if(oo)oo.onchange=function(){data=load();data.optOut=oo.checked;save(data);topCache=null;pushReading(true)};
+  renderTop(host.querySelector("#rrTop"));
+  renderChallenge(host.querySelector("#rrChallenge"));
+
 }
+
+function renderTop(el){
+  if(!el)return;
+  if(!signedIn()){el.innerHTML='<p class="rr-empty">'+T("লগইন করলে সেরা পাঠকদের তালিকা দেখতে পাবেন","Sign in to see top readers")+'</p>';return}
+  if(topCache&&Date.now()-topAt<300000){paintTop(el);return}
+  el.innerHTML='<p class="rr-empty">'+T("খুঁজছি…","Loading…")+'</p>';
+  window.boiAcctApi({action:"topReaders"}).then(function(j){
+    topCache=(j&&j.ok&&j.readers)?j.readers:[];topAt=Date.now();paintTop(el);
+  }).catch(function(){el.innerHTML=""});
+}
+function paintTop(el){
+  if(!topCache||!topCache.length){el.innerHTML='<p class="rr-empty">'+T("এই সপ্তাহে এখনো কেউ তালিকায় আসেননি, প্রথম হোন আপনি","Nobody on the list yet this week, be the first")+'</p>';return}
+  el.innerHTML=topCache.map(function(r,i){
+    return '<div class="rr-book"><span>'+(i===0?"🥇":i===1?"🥈":i===2?"🥉":"📚")+'</span><div><b>'+esc(r.name)+(r.me?T(" (আপনি)"," (you)"):"")+'</b><small>'+num(r.weekMin)+T(" মিনিট · 🔥 "," min · 🔥 ")+num(r.streak)+T(" দিন"," days")+'</small></div></div>';
+  }).join("");
+}
+function challengeCode(){
+  try{return localStorage.getItem("boiChallengeCode")||""}catch(e){return""}
+}
+function renderChallenge(el){
+  if(!el)return;
+  if(!signedIn()){el.innerHTML='<p class="rr-empty">'+T("লগইন করে বন্ধুকে চ্যালেঞ্জ পাঠান, কে আগে ৭ দিনের ধারা ধরে রাখতে পারে","Sign in and challenge a friend, who keeps a 7 day streak first")+'</p>';return}
+  var code=challengeCode();
+  if(!code){
+    el.innerHTML='<p class="rr-empty">'+T("বন্ধুকে লিংক পাঠান, দুজনেই দুজনের ধারা দেখতে পাবেন","Send a link to a friend, both of you see each other's streak")+'</p><button class="rr-share" type="button" id="rrChCreate">'+T("চ্যালেঞ্জ লিংক বানান","Create challenge link")+'</button>';
+    el.querySelector("#rrChCreate").onclick=function(){
+      window.boiAcctApi({action:"createChallenge"}).then(function(j){
+        if(j&&j.ok){try{localStorage.setItem("boiChallengeCode",j.code)}catch(e){}renderChallenge(el)}
+      }).catch(function(){});
+    };
+    return;
+  }
+  var link=location.origin+location.pathname+"?challenge="+code;
+  el.innerHTML='<p class="rr-empty">'+T("আপনার চ্যালেঞ্জ লিংক:","Your challenge link:")+'<br><b>'+esc(link)+'</b></p><div id="rrChSides"></div>';
+  window.boiAcctApi({action:"getChallenge",code:code}).then(function(j){
+    var box=el.querySelector("#rrChSides");if(!box)return;
+    if(!j||!j.ok){box.innerHTML="";return}
+    function side(r,label){return r?'<div class="rr-book"><span>🔥</span><div><b>'+esc(r.name)+(r.me?T(" (আপনি)"," (you)"):"")+'</b><small>'+num(r.streak)+T(" দিনের ধারা · এই সপ্তাহে "," day streak · this week ")+num(r.weekMin)+T(" মিনিট"," min")+'</small></div></div>':'<p class="rr-empty">'+label+'</p>'}
+    box.innerHTML=side(j.creator,"")+side(j.joiner,T("বন্ধু এখনো যোগ দেননি","Your friend has not joined yet"));
+  }).catch(function(){});
+}
+/* Arriving from a challenge link: join once signed in. */
+(function(){
+  var m=/[?&]challenge=([a-z0-9]+)/i.exec(location.search);
+  if(!m)return;
+  var code=m[1];
+  var tries=0;
+  var iv=setInterval(function(){
+    tries++;
+    if(signedIn()&&window.boiAcctApi){
+      clearInterval(iv);
+      window.boiAcctApi({action:"joinChallenge",code:code}).then(function(j){
+        if(j&&j.ok){try{localStorage.setItem("boiChallengeCode",code)}catch(e){}}
+      }).catch(function(){});
+    }else if(tries>20)clearInterval(iv);
+  },1000);
+})();
 window.boiRenderReadingRoom=render;
 document.addEventListener("DOMContentLoaded",render);
 var mo=new MutationObserver(function(){var m=document.querySelector("main");if(m&&m.classList.contains("shelf-mode"))render()});
@@ -7973,34 +8087,91 @@ function renderCards(){
  });
 }
 var openKey="",homeParent=null,homeNext=null,movedNode=null,lastFocus=null;
+/* Portal the modal to <body>: inside #shelfView it inherited the
+   shelf hide rules and flex column, which hid the moved section. */
+function portalModal(){
+ var modal=document.getElementById("shelfModal");
+ if(modal&&modal.parentNode!==document.body)document.body.appendChild(modal);
+ return modal;
+}
+/* Listen-later section is injected by audio.js; if it has not run
+   yet, build the same section from localStorage so the card never
+   opens empty. audio.js finds it by id later and re-renders it
+   with Listen/Remove buttons. */
+function ensureLaterNode(){
+ var sec=document.getElementById("shelfSecLater");
+ if(sec)return sec;
+ var view=document.getElementById("shelfView");if(!view)return null;
+ sec=document.createElement("div");sec.id="shelfSecLater";sec.className="shelf-sec";
+ var h=document.createElement("h4");h.className="shelf-group";
+ h.textContent="🎧 "+T("পরে শুনব","Listen later");sec.appendChild(h);
+ var list=[];try{list=JSON.parse(localStorage.getItem("baListenLater")||"[]")}catch(e){}
+ if(!Array.isArray(list))list=[];
+ if(!list.length){
+  var em=document.createElement("p");em.className="shelf-empty";
+  em.textContent=T("এখনো কোনো অডিও বই পরে শুনব তে রাখা হয়নি","No audio books saved for later yet");
+  sec.appendChild(em);
+ }else{
+  list.slice().reverse().forEach(function(item){
+   var row=document.createElement("div");row.className="shelf-cont-row";
+   var t=document.createElement("span");t.className="ci-title";
+   t.textContent=(item&&item.title)||"";
+   var a=document.createElement("span");a.className="ci-page";
+   a.textContent=[item&&item.author,item&&item.channel].filter(Boolean).join(" · ");
+   row.appendChild(t);row.appendChild(a);sec.appendChild(row);
+  });
+ }
+ var marks=document.getElementById("shelfSecMarks");
+ if(marks&&marks.parentNode===view)view.insertBefore(sec,marks);else view.appendChild(sec);
+ return sec;
+}
+/* Guarantee a visible empty state: a section whose list has not
+   painted yet (or painted heading only) still says so. The marker
+   is removed as soon as real rows appear or the modal closes. */
+function ensureEmptyState(d,node){
+ if(!node)return;
+ var marker=node.querySelector("#shelfModalEmpty");
+ var rows=node.querySelectorAll(d.rows).length;
+ if(rows){if(marker)marker.remove();return}
+ if(node.querySelector(".shelf-empty"))return;
+ var p=document.createElement("p");p.id="shelfModalEmpty";p.className="shelf-empty";
+ p.textContent=T(d.emptyBn,d.emptyEn);node.appendChild(p);
+}
 function closeCard(){
  var modal=document.getElementById("shelfModal");if(!modal||!openKey)return;
+ var marker=document.getElementById("shelfModalEmpty");if(marker)marker.remove();
  if(movedNode&&homeParent){if(homeNext&&homeNext.parentNode===homeParent)homeParent.insertBefore(movedNode,homeNext);else homeParent.appendChild(movedNode)}
  movedNode=null;homeParent=null;homeNext=null;openKey="";
  modal.classList.remove("open");modal.hidden=true;
  document.documentElement.style.overflow="";
- if(lastFocus&&lastFocus.focus)lastFocus.focus();
+ if(document.body)document.body.style.overflow="";
+ if(lastFocus&&lastFocus.focus)try{lastFocus.focus({preventScroll:true})}catch(e){lastFocus.focus()}
  sig="";renderCards();
 }
 function openCard(key,btn){
  var d=null;DEFS.forEach(function(x){if(x.key===key)d=x});if(!d)return;
  if(openKey)closeCard();
- var modal=document.getElementById("shelfModal"),body=document.getElementById("shelfModalBody"),
+ var modal=portalModal(),body=document.getElementById("shelfModalBody"),
      title=document.getElementById("shelfModalTitle"),close=document.getElementById("shelfModalClose");
  if(!modal||!body)return;
+ if(d.key==="later")ensureLaterNode();
  var node=document.getElementById(d.node);
  title.textContent=d.ico+" "+T(d.bn,d.en);
  close.textContent="✕ "+T("বন্ধ করুন","Close");
  body.innerHTML="";
- if(node){homeParent=node.parentNode;homeNext=node.nextSibling;movedNode=node;body.appendChild(node)}
+ if(node){homeParent=node.parentNode;homeNext=node.nextSibling;movedNode=node;body.appendChild(node);ensureEmptyState(d,node)}
  else{var p=document.createElement("p");p.className="shelf-empty";p.textContent=T(d.emptyBn,d.emptyEn);body.appendChild(p)}
  openKey=key;lastFocus=btn||document.activeElement;
  modal.hidden=false;modal.classList.add("open");
  document.documentElement.style.overflow="hidden";
- close.focus();
+ if(document.body)document.body.style.overflow="hidden";
+ var sheet=modal.querySelector(".shelf-modal-sheet");
+ if(sheet)sheet.scrollTop=0;
+ try{close.focus({preventScroll:true})}catch(e){close.focus()}
 }
 window.boiOpenShelfCard=function(key){renderCards();openCard(key,null)};
 document.addEventListener("DOMContentLoaded",function(){
+ portalModal();
  renderCards();
  var modal=document.getElementById("shelfModal"),close=document.getElementById("shelfModalClose");
  if(close)close.addEventListener("click",closeCard);
@@ -8010,10 +8181,23 @@ document.addEventListener("DOMContentLoaded",function(){
  function queue(){if(queued)return;queued=true;requestAnimationFrame(function(){queued=false;renderCards();
    if(openKey){var d=null;DEFS.forEach(function(x){if(x.key===openKey)d=x});
      var t=document.getElementById("shelfModalTitle"),c=document.getElementById("shelfModalClose");
-     if(d&&t)t.textContent=d.ico+" "+T(d.bn,d.en);
-     if(c)c.textContent="✕ "+T("বন্ধ করুন","Close");}})}
+     /* Guard every write: the modal observer below would otherwise
+        retrigger itself forever through textContent mutations. */
+     if(d&&t&&t.textContent!==d.ico+" "+T(d.bn,d.en))t.textContent=d.ico+" "+T(d.bn,d.en);
+     if(c&&c.textContent!=="✕ "+T("বন্ধ করুন","Close"))c.textContent="✕ "+T("বন্ধ করুন","Close");
+     if(d&&movedNode)ensureEmptyState(d,movedNode);
+     var marker=document.getElementById("shelfModalEmpty");
+     if(d&&marker&&marker.textContent!==T(d.emptyBn,d.emptyEn))marker.textContent=T(d.emptyBn,d.emptyEn);}})}
  if(view&&window.MutationObserver)new MutationObserver(queue).observe(view,{childList:true,subtree:true});
+ /* The modal lives on <body> now, so watch it too: removing a row
+    inside the modal must refresh the card count behind it. */
+ if(modal&&window.MutationObserver)new MutationObserver(queue).observe(modal,{childList:true,subtree:true});
  if(window.MutationObserver)new MutationObserver(queue).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
+ /* Leaving the shelf closes the sheet instead of stranding it. */
+ var mainEl=document.querySelector("main");
+ if(mainEl&&window.MutationObserver)new MutationObserver(function(){
+   if(openKey&&!mainEl.classList.contains("shelf-mode"))closeCard();
+ }).observe(mainEl,{attributes:true,attributeFilter:["class"]});
 });
 })();
 </script>
