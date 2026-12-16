@@ -1358,6 +1358,8 @@ html{scrollbar-color:#3f5a3c #121c12}
     document.documentElement.lang = curLang;
     document.title = (curLang === "bn") ? "বই অরণ্য, Boi Aranya" : "Boi Aranya, a forest of books";
     if (typeof window.boiRenderNotices === "function") window.boiRenderNotices();
+    var mainEl = document.querySelector("main");
+    if (mainEl && mainEl.classList.contains("shelf-mode") && typeof window.boiRenderReadingRoom === "function") window.boiRenderReadingRoom();
   }
   function toggleLang(){
     curLang = (curLang === "bn") ? "en" : "bn";
@@ -7760,7 +7762,7 @@ var KEY="boiReadingRoomV1";
 function load(){try{var d=JSON.parse(localStorage.getItem(KEY)||"{}");return{days:d.days||{},books:d.books||{}}}catch(e){return{days:{},books:{}}}}
 function save(d){try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}}
 function dayKey(t){var d=new Date(t||Date.now());return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
-function en(){try{return localStorage.getItem("boiAranyaLang")==="en"}catch(e){return false}}
+function en(){try{var l=document.documentElement.lang;if(l==="en"||l==="bn")return l==="en";return localStorage.getItem("boiAranyaLang")==="en"}catch(e){return false}}
 function T(b,e){return en()?e:b}
 function num(n){return en()?String(n):String(n).replace(/\d/g,function(c){return "০১২৩৪৫৬৭৮৯"[+c]})}
 function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")}
