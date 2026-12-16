@@ -2,7 +2,7 @@
 // (stale-while-revalidate 1 day) and tokens sealed in parallel
 // chunks. Before: no edge cache + 18,664x2 sequential AES seals,
 // ~33s and 15 MB on every catalogue open.
-import { EXEC, seal } from "../_shared.js";
+import { execUrl, seal } from "../_shared.js";
 
 function idFrom(url, param) {
   if (!url) return "";
@@ -16,6 +16,8 @@ export async function onRequestGet(context) {
     "Access-Control-Allow-Origin": "*",
     "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400"
   };
+  const EXEC = execUrl(context.env);
+  if (!EXEC) return new Response(JSON.stringify({ ok: false, error: "backend not configured" }), { status: 503, headers });
   const cache = caches.default;
   const cacheKey = new Request("https://boi-aranya.pages.dev/api/all", { method: "GET" });
   try { const hit = await cache.match(cacheKey); if (hit) return hit; } catch (e) {}
@@ -29,11 +31,11 @@ export async function onRequestGet(context) {
           const bookId = idFrom(r.read, "read") || idFrom(r.dl, "dl");
           const coverId = idFrom(r.cover, "img");
           if (bookId) {
-            const tk = await seal(bookId);
+            const tk = await seal(bookId, context.env);
             r.read = "/api/book?t=" + tk + "&name=" + encodeURIComponent(r.name || "book.pdf");
             r.dl = "/api/book?t=" + tk + "&dl=1&name=" + encodeURIComponent(r.name || "book.pdf");
           }
-          r.cover = coverId ? ("/api/cover?t=" + await seal(coverId)) : "";
+          r.cover = coverId ? ("/api/cover?t=" + await seal(coverId, context.env)) : "";
         }));
       }
     }
