@@ -820,7 +820,7 @@ html{scrollbar-color:#3f5a3c #121c12}
     #shelfFmtRow .catbrowse-fmt{flex:0 1 auto;}
     .all-head{flex-wrap:wrap;}
   }
-#readingRoom{margin:18px 0 26px}.rr-hero{background:linear-gradient(135deg,#0b6e3f,#14532d);color:#fff;border-radius:24px;padding:20px;box-shadow:0 12px 32px rgba(0,0,0,.18)}.rr-garden{display:flex;gap:16px;align-items:center}.rr-tree{width:110px;height:94px;flex:0 0 auto}.rr-garden h3{margin:0;font-size:26px}.rr-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px}.rr-stats div{background:rgba(255,255,255,.14);border-radius:16px;padding:12px;text-align:center}.rr-stats b{display:block;font-size:26px}.rr-stats span{font-size:12px;opacity:.9}.rr-chart{display:flex;align-items:flex-end;gap:8px;height:104px;margin-top:16px;background:rgba(255,255,255,.1);border-radius:16px;padding:12px}.rr-chart div{flex:1;text-align:center;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px}.rr-chart i{display:block;width:70%;background:#7ee2a8;border-radius:8px 8px 3px 3px}.rr-chart span,.rr-chart small{font-size:11px}.rr-badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.rr-badges span{background:#fff;color:#14532d;border-radius:999px;padding:6px 12px;font-weight:700;font-size:13px}.rr-share{margin-top:16px;width:100%;border:0;border-radius:999px;padding:13px;background:#fff;color:#0b6e3f;font-weight:800;cursor:pointer}.rr-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}.rr-grid section{background:rgba(127,127,127,.08);border:1px solid rgba(127,127,127,.18);border-radius:20px;padding:16px}.rr-book{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid rgba(127,127,127,.15)}.rr-book b{display:block}.rr-book small{opacity:.75}.rr-empty{opacity:.75}@media(max-width:640px){.rr-grid{grid-template-columns:1fr}.rr-stats{grid-template-columns:repeat(2,1fr)}.rr-garden{flex-direction:column;text-align:center}}
+#readingRoom{margin:18px 0 26px}.rr-hero{background:linear-gradient(135deg,#0b6e3f,#14532d);color:#fff;border-radius:24px;padding:20px;box-shadow:0 12px 32px rgba(0,0,0,.18)}.rr-garden{display:flex;gap:16px;align-items:center}.rr-tree{width:110px;height:94px;flex:0 0 auto}.rr-garden h3{margin:0;font-size:26px}.rr-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px}.rr-stats div{background:rgba(255,255,255,.14);border-radius:16px;padding:12px;text-align:center}.rr-stats b{display:block;font-size:26px}.rr-stats span{font-size:12px;opacity:.9}.rr-chart{display:flex;align-items:flex-end;gap:8px;height:104px;margin-top:16px;background:rgba(255,255,255,.1);border-radius:16px;padding:12px}.rr-chart div{flex:1;text-align:center;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px}.rr-chart i{display:block;width:70%;background:#7ee2a8;border-radius:8px 8px 3px 3px}.rr-chart span,.rr-chart small{font-size:11px}.rr-badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.rr-badges span{background:#fff;color:#14532d;border-radius:999px;padding:6px 12px;font-weight:700;font-size:13px}.rr-share{margin-top:16px;width:100%;border:0;border-radius:999px;padding:13px;background:#fff;color:#0b6e3f;font-weight:800;cursor:pointer}.rr-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}.rr-grid section{background:rgba(127,127,127,.08);border:1px solid rgba(127,127,127,.18);border-radius:20px;padding:16px}.rr-book{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid rgba(127,127,127,.15)}.rr-book b{display:block}.rr-book small{opacity:.75}.rr-empty{opacity:.75}.rr-share:disabled{opacity:.55;cursor:wait}.rr-ch-link{width:100%;box-sizing:border-box;margin-top:8px;padding:11px 12px;border:1px solid rgba(11,110,63,.45);border-radius:12px;background:#fff;color:#14532d;font:inherit;font-size:14px;word-break:break-all}.rr-ch-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.rr-ch-btn{flex:1 1 120px;border:0;border-radius:999px;padding:11px 14px;background:#0b6e3f;color:#fff;font:inherit;font-weight:800;cursor:pointer}.rr-ch-btn.alt{background:#fff;color:#0b6e3f;border:1.5px solid #0b6e3f}.rr-ch-msg{margin:10px 0 0;padding:10px 12px;border-radius:12px;font-size:14px}.rr-ch-msg.err{background:rgba(190,30,30,.1);color:#8f1d1d}.rr-ch-msg.ok{background:rgba(11,110,63,.12);color:#14532d}@media(max-width:640px){.rr-grid{grid-template-columns:1fr}.rr-stats{grid-template-columns:repeat(2,1fr)}.rr-garden{flex-direction:column;text-align:center}}
 
 /* Shelf section cards + modal (2026-12-16): continue/want/read/later/
    highlights as app-like cards; the real section node moves into the
@@ -7993,30 +7993,145 @@ function paintTop(el){
     return '<div class="rr-book"><span>'+(i===0?"🥇":i===1?"🥈":i===2?"🥉":"📚")+'</span><div><b>'+esc(r.name)+(r.me?T(" (আপনি)"," (you)"):"")+'</b><small>'+num(r.weekMin)+T(" মিনিট · 🔥 "," min · 🔥 ")+num(r.streak)+T(" দিন"," days")+'</small></div></div>';
   }).join("");
 }
+var chBusy=false,chNotice=null;
 function challengeCode(){
-  try{return localStorage.getItem("boiChallengeCode")||""}catch(e){return""}
+  try{var c=localStorage.getItem("boiChallengeCode")||"";return /^[a-z0-9]+$/i.test(c)?c:""}catch(e){return""}
+}
+function rrToast(msg){
+  var el=document.getElementById("shareToast");
+  if(!el){el=document.createElement("div");el.id="shareToast";el.className="share-toast";document.body.appendChild(el)}
+  el.textContent=msg;el.classList.add("show");
+  clearTimeout(rrToast._t);rrToast._t=setTimeout(function(){el.classList.remove("show")},3500);
+}
+function copyChallengeLink(link){
+  function done(){rrToast(T("লিংক copy হয়েছে ✓ বন্ধুকে পাঠিয়ে দিন","Link copied ✓ Send it to your friend"))}
+  function legacy(){
+    try{
+      var ta=document.createElement("textarea");ta.value=link;
+      ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);
+      ta.select();var ok=document.execCommand("copy");ta.remove();return !!ok;
+    }catch(e){return false}
+  }
+  function fail(){
+    var inp=document.getElementById("rrChLink");
+    if(inp){inp.focus();inp.select()}
+    rrToast(T("Copy হয়নি, লিংকটা ধরে copy করে নিন","Copy failed, press and hold the link to copy it"));
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(link).then(done,function(){if(legacy())done();else fail()});
+  }else if(legacy())done();else fail();
+}
+function shareChallengeLink(link){
+  var text=T("আমার সঙ্গে ৭ দিনের পড়ার চ্যালেঞ্জ নাও, কে আগে টানা ৭ দিন বই পড়তে পারে দেখি!","Take my 7 day reading challenge, who can read 7 days in a row first!");
+  if(navigator.share){
+    navigator.share({title:T("৭ দিনের বন্ধু চ্যালেঞ্জ","7 day friend challenge"),text:text,url:link}).catch(function(err){
+      if(err&&err.name==="AbortError")return;
+      copyChallengeLink(link);
+    });
+    return;
+  }
+  copyChallengeLink(link);
+}
+function challengeNoticeHtml(){
+  if(!chNotice)return"";
+  return '<p class="rr-ch-msg '+chNotice.kind+'" role="'+(chNotice.kind==="err"?"alert":"status")+'">'+esc(chNotice.text)+'</p>';
+}
+function liveChallengeEl(el){
+  /* render() rebuilds the shelf (sync pull, language toggle), so the
+     element captured at click time may be detached by the time the
+     server answers; always paint into the live node. */
+  var live=document.getElementById("rrChallenge");
+  return live||el;
 }
 function renderChallenge(el){
   if(!el)return;
-  if(!signedIn()){el.innerHTML='<p class="rr-empty">'+T("লগইন করে বন্ধুকে চ্যালেঞ্জ পাঠান, কে আগে ৭ দিনের ধারা ধরে রাখতে পারে","Sign in and challenge a friend, who keeps a 7 day streak first")+'</p>';return}
+  if(!signedIn()){
+    el.innerHTML='<p class="rr-empty">'+T("লগইন করে বন্ধুকে চ্যালেঞ্জ পাঠান, কে আগে ৭ দিনের ধারা ধরে রাখতে পারে","Sign in and challenge a friend, who keeps a 7 day streak first")+'</p>'
+      +challengeNoticeHtml()
+      +'<button class="rr-share" type="button" id="rrChSignIn">'+T("সাইন ইন করুন","Sign in")+'</button>';
+    var sb=el.querySelector("#rrChSignIn");
+    if(sb)sb.onclick=function(){var b=document.getElementById("acctSignIn");if(b)b.click()};
+    return;
+  }
   var code=challengeCode();
   if(!code){
-    el.innerHTML='<p class="rr-empty">'+T("বন্ধুকে লিংক পাঠান, দুজনেই দুজনের ধারা দেখতে পাবেন","Send a link to a friend, both of you see each other's streak")+'</p><button class="rr-share" type="button" id="rrChCreate">'+T("চ্যালেঞ্জ লিংক বানান","Create challenge link")+'</button>';
-    el.querySelector("#rrChCreate").onclick=function(){
-      window.boiAcctApi({action:"createChallenge"}).then(function(j){
-        if(j&&j.ok){try{localStorage.setItem("boiChallengeCode",j.code)}catch(e){}renderChallenge(el)}
-      }).catch(function(){});
-    };
+    el.innerHTML='<p class="rr-empty">'+T("বন্ধুকে লিংক পাঠান, দুজনেই দুজনের ধারা দেখতে পাবেন","Send a link to a friend, both of you see each other\'s streak")+'</p>'
+      +challengeNoticeHtml()
+      +'<button class="rr-share" type="button" id="rrChCreate"'+(chBusy?' disabled aria-busy="true"':"")+'>'
+      +(chBusy?T("লিংক বানানো হচ্ছে…","Creating your link…"):T("চ্যালেঞ্জ লিংক বানান","Create challenge link"))+'</button>';
+    var btn=el.querySelector("#rrChCreate");
+    if(btn)btn.onclick=function(){createChallenge(el)};
     return;
   }
   var link=location.origin+location.pathname+"?challenge="+code;
-  el.innerHTML='<p class="rr-empty">'+T("আপনার চ্যালেঞ্জ লিংক:","Your challenge link:")+'<br><b>'+esc(link)+'</b></p><div id="rrChSides"></div>';
+  el.innerHTML='<p class="rr-empty">'+T("আপনার চ্যালেঞ্জ লিংক, বন্ধুকে পাঠিয়ে দিন:","Your challenge link, send it to your friend:")+'</p>'
+    +challengeNoticeHtml()
+    +'<input class="rr-ch-link" id="rrChLink" type="text" readonly aria-label="'+T("চ্যালেঞ্জ লিংক","Challenge link")+'">'
+    +'<div class="rr-ch-actions">'
+    +'<button class="rr-ch-btn" type="button" id="rrChCopy">'+T("📋 লিংক copy করুন","📋 Copy link")+'</button>'
+    +'<button class="rr-ch-btn alt" type="button" id="rrChShare">'+T("↗ শেয়ার করুন","↗ Share")+'</button>'
+    +'</div><div id="rrChSides"></div>';
+  var inp=el.querySelector("#rrChLink");
+  if(inp){inp.value=link;inp.onclick=function(){inp.select()}}
+  var cp=el.querySelector("#rrChCopy");if(cp)cp.onclick=function(){copyChallengeLink(link)};
+  var sh=el.querySelector("#rrChShare");if(sh)sh.onclick=function(){shareChallengeLink(link)};
   window.boiAcctApi({action:"getChallenge",code:code}).then(function(j){
-    var box=el.querySelector("#rrChSides");if(!box)return;
-    if(!j||!j.ok){box.innerHTML="";return}
+    var live=liveChallengeEl(el),box=live&&live.querySelector("#rrChSides");if(!box)return;
+    if(!j||!j.ok){
+      if(j&&(j.error==="not_found"||j.error==="forbidden")){
+        /* Stale code (other account / deleted): forget it so a fresh
+           link can be created instead of showing a dead one. */
+        try{localStorage.removeItem("boiChallengeCode")}catch(e){}
+        chNotice={kind:"err",text:T("আগের লিংকটা আর কাজ করছে না, নতুন করে বানান","That link no longer works, create a new one")};
+        renderChallenge(live);return;
+      }
+      box.innerHTML='<p class="rr-ch-msg err" role="alert">'+T("চ্যালেঞ্জের হিসাব আনা যায়নি, একটু পরে আবার খুলুন","Could not load the challenge, reopen in a bit")+'</p>';
+      return;
+    }
     function side(r,label){return r?'<div class="rr-book"><span>🔥</span><div><b>'+esc(r.name)+(r.me?T(" (আপনি)"," (you)"):"")+'</b><small>'+num(r.streak)+T(" দিনের ধারা · এই সপ্তাহে "," day streak · this week ")+num(r.weekMin)+T(" মিনিট"," min")+'</small></div></div>':'<p class="rr-empty">'+label+'</p>'}
     box.innerHTML=side(j.creator,"")+side(j.joiner,T("বন্ধু এখনো যোগ দেননি","Your friend has not joined yet"));
-  }).catch(function(){});
+  }).catch(function(){
+    var live=liveChallengeEl(el),box=live&&live.querySelector("#rrChSides");
+    if(box)box.innerHTML='<p class="rr-ch-msg err" role="alert">'+T("চ্যালেঞ্জের হিসাব আনা যায়নি, একটু পরে আবার খুলুন","Could not load the challenge, reopen in a bit")+'</p>';
+  });
+}
+function createChallenge(el){
+  if(chBusy)return;
+  if(!signedIn()||!window.boiAcctApi){
+    chNotice={kind:"err",text:T("লিংক বানাতে আগে সাইন ইন করুন","Sign in first to create a link")};
+    rrToast(chNotice.text);
+    renderChallenge(liveChallengeEl(el));
+    return;
+  }
+  chBusy=true;chNotice=null;
+  renderChallenge(liveChallengeEl(el));
+  var settled=false;
+  var timer=setTimeout(function(){finish(null,"timeout")},25000);
+  function finish(j,err){
+    if(settled)return;settled=true;clearTimeout(timer);chBusy=false;
+    var live=liveChallengeEl(el);
+    if(j&&j.ok&&j.code&&/^[a-z0-9]+$/i.test(String(j.code))){
+      try{localStorage.setItem("boiChallengeCode",String(j.code))}catch(e){}
+      chNotice={kind:"ok",text:T("লিংক তৈরি হয়েছে ✓ নিচের লিংকটা বন্ধুকে পাঠিয়ে দিন","Link created ✓ Send the link below to your friend")};
+      rrToast(T("চ্যালেঞ্জ লিংক তৈরি হয়েছে ✓","Challenge link created ✓"));
+      renderChallenge(live);
+      var inp=live&&live.querySelector("#rrChLink");
+      if(inp){inp.focus();inp.select()}
+      return;
+    }
+    if(j&&j.error==="auth"){
+      chNotice={kind:"err",text:T("সাইন ইনের মেয়াদ শেষ হয়ে গেছে, আবার সাইন ইন করে চেষ্টা করুন","Your sign-in has expired, sign in again and retry")};
+    }else if(err==="timeout"){
+      chNotice={kind:"err",text:T("সার্ভার জবাব দিচ্ছে না, ইন্টারনেট দেখে আবার চেষ্টা করুন","The server is not responding, check your connection and retry")};
+    }else{
+      chNotice={kind:"err",text:T("লিংক বানানো যায়নি, একটু পরে আবার চেষ্টা করুন","Could not create the link, please retry in a bit")};
+    }
+    rrToast(chNotice.text);
+    renderChallenge(live);
+  }
+  try{
+    window.boiAcctApi({action:"createChallenge"}).then(function(j){finish(j)},function(){finish(null,"network")});
+  }catch(e){finish(null,"network")}
 }
 /* Arriving from a challenge link: join once signed in. */
 (function(){
@@ -8029,7 +8144,16 @@ function renderChallenge(el){
     if(signedIn()&&window.boiAcctApi){
       clearInterval(iv);
       window.boiAcctApi({action:"joinChallenge",code:code}).then(function(j){
-        if(j&&j.ok){try{localStorage.setItem("boiChallengeCode",code)}catch(e){}}
+        if(j&&j.ok){
+          try{localStorage.setItem("boiChallengeCode",code)}catch(e){}
+          chNotice={kind:"ok",text:T("বন্ধুর চ্যালেঞ্জে যোগ দিয়েছেন ✓","You joined your friend's challenge ✓")};
+          rrToast(chNotice.text);
+          var live=document.getElementById("rrChallenge");if(live)renderChallenge(live);
+        }else if(j&&j.error==="full"){
+          rrToast(T("এই চ্যালেঞ্জে ইতিমধ্যে দুজন আছেন","This challenge already has two people"));
+        }else if(j&&j.error==="not_found"){
+          rrToast(T("এই চ্যালেঞ্জ লিংকটা কাজ করছে না","This challenge link does not work"));
+        }
       }).catch(function(){});
     }else if(tries>20)clearInterval(iv);
   },1000);
