@@ -7732,6 +7732,11 @@ if(typeof toggleLang==="function"){
     render(custom.concat(en ? DEFAULT_NOTICES_EN : DEFAULT_NOTICES_BN));
     var bar = document.getElementById("noticeBar");
     if (bar) bar.setAttribute("aria-label", en ? "Notice" : "নোটিশ");
+    // The notice bar sits after the main script, so applyLang() on
+    // load runs before this tag exists and misses it. Set the tag
+    // here instead: this runs on load and on every language toggle.
+    var tag = bar ? bar.querySelector(".nb-tag") : null;
+    if (tag) tag.textContent = en ? (tag.getAttribute("data-en") || "Notice") : (tag.getAttribute("data-bn") || "নোটিশ");
   };
   window.boiRenderNotices();
   if(typeof BOI_ACCOUNTS_ENDPOINT!=="undefined" && BOI_ACCOUNTS_ENDPOINT){
