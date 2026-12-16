@@ -42,7 +42,7 @@
       var on = laterList().some(function (x) {
         return laterKey(x) === b.getAttribute("data-ba-later-key");
       });
-      b.textContent = on ? "পরে শুনব ✓" : "পরে শুনব";
+      b.textContent = on ? L("পরে শুনব ✓","Listen later ✓") : L("পরে শুনব","Listen later");
     });
   }
   function toggleLater(entry, btn) {
@@ -77,7 +77,7 @@
     b.type = "button";
     b.className = "ba-listen-btn";
     b.setAttribute("data-ba-later-key", entryKey(entry));
-    b.textContent = isLater(entry) ? "পরে শুনব ✓" : "পরে শুনব";
+    b.textContent = isLater(entry) ? L("পরে শুনব ✓","Listen later ✓") : L("পরে শুনব","Listen later");
     b.addEventListener("click", function () { toggleLater(entry, b); });
     return b;
   }
@@ -98,12 +98,12 @@
     sec.innerHTML = "";
     var h = document.createElement("h4");
     h.className = "shelf-group";
-    h.textContent = "🎧 পরে শুনব" + (list.length ? " (" + bnNum(list.length) + ")" : "");
+    h.textContent = L("🎧 পরে শুনব","🎧 Listen later") + (list.length ? " (" + bnFmt(list.length) + ")" : "");
     sec.appendChild(h);
     if (!list.length) {
       var em = document.createElement("p");
       em.className = "shelf-empty";
-      em.textContent = "এখনো কোনো অডিও বই পরে শুনব তে রাখা হয়নি";
+      em.textContent = L("এখনো কোনো অডিও বই পরে শুনব তে রাখা হয়নি","No audio books saved for later yet");
       sec.appendChild(em);
       return;
     }
@@ -120,7 +120,7 @@
       info.appendChild(t); info.appendChild(a);
       var play = document.createElement("button");
       play.type = "button"; play.className = "ba-listen-btn";
-      play.textContent = "🎧 শুনুন";
+      play.textContent = L("🎧 শুনুন","🎧 Listen");
       play.addEventListener("click", function () {
         loadRegistry().then(function () {
           var e = registry && registry.find(function (x) {
@@ -131,7 +131,7 @@
       });
       var del = document.createElement("button");
       del.type = "button"; del.className = "ba-listen-btn";
-      del.textContent = "সরান";
+      del.textContent = L("সরান","Remove");
       del.addEventListener("click", function () { toggleLater(item, null); });
       row.appendChild(info); row.appendChild(play); row.appendChild(del);
       sec.appendChild(row);
@@ -655,9 +655,9 @@
     sheet = document.createElement("div");
     sheet.id = "baAudioSheet";
     sheet.innerHTML =
-      '<div class="ba-audio-box" role="dialog" aria-label="অডিওবুক প্লেয়ার">' +
+      '<div class="ba-audio-box" role="dialog" aria-label="Audiobook player">' +
       '<div class="ba-audio-head"><h3></h3>' +
-      '<button type="button" class="ba-close-x" aria-label="বন্ধ করুন">✕</button></div>' +
+      '<button type="button" class="ba-close-x" aria-label="Close">✕</button></div>' +
       "<div class='ba-audio-meta'></div>" +
       '<div class="ba-player-count"></div>' +
       '<div class="ba-resume-note" role="status"></div>' +
@@ -666,16 +666,16 @@
          phones (শ্রীকান্ত looked like it had no selector at all),
          while short stream players showed them fine. */
       '<div class="ba-part-nav">' +
-      '<button type="button" class="ba-prev-part" aria-label="আগের পর্ব">← আগের</button>' +
-      '<select class="ba-part-select" aria-label="পর্ব বেছে নিন"></select>' +
-      '<button type="button" class="ba-next-part" aria-label="পরের পর্ব">পরের →</button>' +
+      '<button type="button" class="ba-prev-part" aria-label="Previous part">← Prev</button>' +
+      '<select class="ba-part-select" aria-label="Choose part"></select>' +
+      '<button type="button" class="ba-next-part" aria-label="Next part">Next →</button>' +
       "</div>" +
       '<div class="ba-audio-frame"></div>' +
       '<div class="ba-audio-actions">' +
-      '<button type="button" class="ba-mode primary">শুধু শুনুন</button>' +
-      '<button type="button" class="ba-later">পরে শুনব</button>' +
-      '<a class="ba-original" target="_blank" rel="noopener">আসল ভিডিও</a>' +
-      '<a class="ba-download" target="_blank" rel="noopener" download style="display:none">ডাউনলোড</a>' +
+      '<button type="button" class="ba-mode primary">Listen only</button>' +
+      '<button type="button" class="ba-later">Listen later</button>' +
+      '<a class="ba-original" target="_blank" rel="noopener">Original video</a>' +
+      '<a class="ba-download" target="_blank" rel="noopener" download style="display:none">Download</a>' +
       "</div></div>";
     document.body.appendChild(sheet);
     titleEl = sheet.querySelector("h3");
@@ -713,12 +713,12 @@
       note.className = "ba-audio-note";
       note.textContent = (current && !current.youtube_id &&
                           (current.stream_url || current.drive_file_id))
-        ? "🎧 অডিও এই পেজেই চলবে, অন্য কোথাও যাবে না।"
-        : "🎧 শুধু শোনা চলছে। ফোন লক করলে চলা ব্রাউজার আর YouTube এর উপর নির্ভর করে।";
+        ? L("🎧 অডিও এই পেজেই চলবে, অন্য কোথাও যাবে না।","🎧 Audio plays on this page.")
+        : L("🎧 শুধু শোনা চলছে। ফোন লক করলে চলা ব্রাউজার আর YouTube এর উপর নির্ভর করে।","🎧 Audio only. Playback with the phone locked depends on your browser and YouTube.");
       frameWrap.appendChild(note);
     }
     if (!audio && note) note.remove();
-    toggleBtn.textContent = audio ? "ভিডিও দেখুন" : "শুধু শুনুন";
+    toggleBtn.textContent = audio ? L("ভিডিও দেখুন","Watch video") : L("শুধু শুনুন","Listen only");
   }
 
   function paintPartNav() {
@@ -864,11 +864,11 @@
     if (entry.youtube_id) {
       origLink.href = entry.original_url ||
         "https://www.youtube.com/watch?v=" + entry.youtube_id;
-      origLink.textContent = "আসল ভিডিও";
+      origLink.textContent = L("আসল ভিডিও","Original video");
       origLink.style.display = "";
     } else if (!isStream && entry.embed_url) {
       origLink.href = entry.original_url || entry.embed_url;
-      origLink.textContent = "আসল পেজ";
+      origLink.textContent = L("আসল পেজ","Original page");
       origLink.style.display = "";
     } else {
       origLink.removeAttribute("href");
@@ -881,7 +881,7 @@
     } else { dl.style.display = "none"; }
     var laterBtn = sheet.querySelector(".ba-later");
     laterBtn.setAttribute("data-ba-later-key", entryKey(entry));
-    laterBtn.textContent = isLater(entry) ? "পরে শুনব ✓" : "পরে শুনব";
+    laterBtn.textContent = isLater(entry) ? L("পরে শুনব ✓","Listen later ✓") : L("পরে শুনব","Listen later");
     frameWrap.innerHTML = "";
     if (isStream) {
       var audio = document.createElement("audio");
@@ -905,12 +905,12 @@
       var playBtn = document.createElement("button");
       playBtn.type = "button";
       playBtn.className = "ba-play-big";
-      playBtn.textContent = "▶ চালু করুন";
+      playBtn.textContent = L("▶ চালু করুন","▶ Play");
       playBtn.addEventListener("click", function () {
         if (audio.error) audio.load();
         var p = audio.play();
         if (p && p.catch) p.catch(function () {
-          playBtn.textContent = "▶ আবার চাপুন";
+          playBtn.textContent = L("▶ আবার চাপুন","▶ Tap again");
         });
       });
       audio.addEventListener("playing", function () {
@@ -918,7 +918,7 @@
       });
       audio.addEventListener("pause", function () {
         if (!audio.ended) {
-          playBtn.textContent = "▶ চালু করুন";
+          playBtn.textContent = L("▶ চালু করুন","▶ Play");
           playBtn.style.display = "";
         }
       });
@@ -933,7 +933,7 @@
           audio.load();
           return;
         }
-        playBtn.textContent = "▶ আবার চেষ্টা করুন";
+        playBtn.textContent = L("▶ আবার চেষ্টা করুন","▶ Try again");
         playBtn.style.display = "";
       });
       audio.addEventListener("loadedmetadata", function () {
@@ -993,7 +993,7 @@
         navigator.mediaSession.metadata = new MediaMetadata({
           title: entry.title,
           artist: entry.author,
-          album: "বই অরণ্য অডিওবুক",
+          album: L("বই অরণ্য অডিওবুক","Boi Aranya audiobook"),
           artwork: coverUrl(entry) ? [{ src: coverUrl(entry), sizes: "480x360", type: "image/jpeg" }] : []
         });
       }
@@ -1049,7 +1049,7 @@
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = "ba-listen-btn";
-    btn.textContent = "🎧 শুনুন";
+    btn.textContent = L("🎧 শুনুন","🎧 Listen");
     btn.addEventListener("click", function () { openPlayer(entry, token); });
     return btn;
   }
@@ -1122,7 +1122,7 @@
       nm.textContent = entry.title;
       var badge = document.createElement("span");
       badge.className = "ba-audio-badge";
-      badge.textContent = "অডিও";
+      badge.textContent = L("অডিও","Audio");
       nm.appendChild(document.createTextNode(" "));
       nm.appendChild(badge);
       var pt = document.createElement("div");
@@ -1139,7 +1139,7 @@
       injected++;
       var status = document.getElementById("status");
       if (status && /কোনো বই পাওয়া যায়নি/.test(status.textContent)) {
-        status.textContent = "অডিওবুক পাওয়া গেছে";
+        status.textContent = L("অডিওবুক পাওয়া গেছে","Audiobook found");
       }
     });
     results.dataset.baAudioQuery = query;

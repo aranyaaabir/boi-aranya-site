@@ -846,7 +846,7 @@ html{scrollbar-color:#3f5a3c #121c12}
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
-<div id="cordWrap" aria-hidden="false"><canvas id="cordCanvas" width="280" height="180"></canvas><button id="cordKnob" type="button" aria-pressed="false" title="টান দিন — রাত/দিন বদলান"></button></div>
+<div id="cordWrap" aria-hidden="false"><canvas id="cordCanvas" width="280" height="180"></canvas><button id="cordKnob" type="button" aria-pressed="false" data-bn-title="টান দিন, রাত/দিন বদলান" data-en-title="Pull to switch night/day" title="টান দিন, রাত/দিন বদলান"></button></div>
 <header>
   <a class="brand" href="./"><span data-bn="বই অরণ্য" data-en="Boi Aranya">বই অরণ্য</span><small data-bn="বইয়ের এক সবুজ বন" data-en="BOI ARANYA — A FOREST OF BOOKS">বইয়ের এক সবুজ বন</small></a>
   <button class="lang-toggle" id="langToggle" onclick="toggleLang()">English</button>
@@ -973,31 +973,31 @@ html{scrollbar-color:#3f5a3c #121c12}
 
     <div class="chips browse-panel searchx-home" id="panelCat">
       <span class="chips-label" data-bn="বিষয় অনুযায়ী ঘুরে দেখুন" data-en="Browse by category">বিষয় অনুযায়ী ঘুরে দেখুন</span>
-      <button class="chip" onclick="chipSearch('উপন্যাস')">উপন্যাস<span class="cnt" data-cnt="উপন্যাস"></span></button>
-      <button class="chip" onclick="chipSearch('ছোটগল্প')">ছোটগল্প<span class="cnt" data-cnt="ছোটগল্প"></span></button>
-      <button class="chip" onclick="chipSearch('কবিতা')">কবিতা<span class="cnt" data-cnt="কবিতা"></span></button>
-      <button class="chip" onclick="chipSearch('গোয়েন্দা')">গোয়েন্দা ও থ্রিলার<span class="cnt" data-cnt="গোয়েন্দা"></span></button>
-      <button class="chip" onclick="chipSearch('ইতিহাস')">ইতিহাস<span class="cnt" data-cnt="ইতিহাস"></span></button>
+      <button class="chip" onclick="chipSearch('উপন্যাস')"><span data-bn="উপন্যাস" data-en="Novels">উপন্যাস</span><span class="cnt" data-cnt="উপন্যাস"></span></button>
+      <button class="chip" onclick="chipSearch('ছোটগল্প')"><span data-bn="ছোটগল্প" data-en="Short stories">ছোটগল্প</span><span class="cnt" data-cnt="ছোটগল্প"></span></button>
+      <button class="chip" onclick="chipSearch('কবিতা')"><span data-bn="কবিতা" data-en="Poetry">কবিতা</span><span class="cnt" data-cnt="কবিতা"></span></button>
+      <button class="chip" onclick="chipSearch('গোয়েন্দা')"><span data-bn="গোয়েন্দা ও থ্রিলার" data-en="Detective & thriller">গোয়েন্দা ও থ্রিলার</span><span class="cnt" data-cnt="গোয়েন্দা"></span></button>
+      <button class="chip" onclick="chipSearch('ইতিহাস')"><span data-bn="ইতিহাস" data-en="History">ইতিহাস</span><span class="cnt" data-cnt="ইতিহাস"></span></button>
       <button class="chip" onclick="chipSearch('Islamic')"><span data-bn="ইসলামিক" data-en="Islamic">Islamic</span><span class="cnt" data-cnt="Islamic"></span></button>
-      <button class="chip" onclick="chipSearch('শিশু ও কিশোর')">শিশু ও কিশোর<span class="cnt" data-cnt="শিশু ও কিশোর"></span></button>
+      <button class="chip" onclick="chipSearch('শিশু ও কিশোর')"><span data-bn="শিশু ও কিশোর" data-en="Children & teens">শিশু ও কিশোর</span><span class="cnt" data-cnt="শিশু ও কিশোর"></span></button>
       <button class="chip" onclick="chipSearch('কমিকস')"><span data-bn="কমিকস" data-en="Comics">কমিকস</span><span class="cnt" data-cnt="কমিকস"></span></button>
-      <button class="chip" onclick="chipSearch('জীবনী')">জীবনী<span class="cnt" data-cnt="জীবনী"></span></button>
-      <button class="chip" onclick="boiOpenEduCat()">শিক্ষা ও ক্যারিয়ার<span class="cnt" data-cnt="চাকরি, BCS, IELTS"></span></button>
+      <button class="chip" onclick="chipSearch('জীবনী')"><span data-bn="জীবনী" data-en="Biography">জীবনী</span><span class="cnt" data-cnt="জীবনী"></span></button>
+      <button class="chip" onclick="boiOpenEduCat()"><span data-bn="শিক্ষা ও ক্যারিয়ার" data-en="Education & career">শিক্ষা ও ক্যারিয়ার</span><span class="cnt" data-cnt="চাকরি, BCS, IELTS"></span></button>
     </div>
 
     <div class="chips browse-panel searchx-home" id="panelWriter">
       <span class="chips-label" data-bn="লেখক অনুযায়ী ঘুরে দেখুন" data-en="Browse by writer">লেখক অনুযায়ী ঘুরে দেখুন</span>
-      <input id="writerFilter" type="search" placeholder="লেখক খুঁজুন / Search writers" aria-label="Search writers">
+      <input id="writerFilter" type="search" data-bn-ph="লেখক খুঁজুন" data-en-ph="Search writers" placeholder="লেখক খুঁজুন" aria-label="Search writers">
 <span id="writerList" style="display:contents"></span>
     </div>
 
     <div class="chips popular searchx-home" id="popularChips">
       <span class="chips-label" data-bn="সাম্প্রতিক খোঁজ" data-en="Recent searches">সাম্প্রতিক খোঁজ</span>
-      <button class="chip" onclick="chipSearch('সাতকাহন')">সাতকাহন</button>
-      <button class="chip" onclick="chipSearch('টিনটিন')">টিনটিন</button>
-      <button class="chip" onclick="chipSearch('হুমায়ূন আহমেদ')">হুমায়ূন আহমেদ</button>
-      <button class="chip" onclick="chipSearch('ফেলুদা')">ফেলুদা</button>
-      <button class="chip" onclick="chipSearch('শার্লক')">শার্লক হোমস</button>
+      <button class="chip" onclick="chipSearch('সাতকাহন')"><span data-bn="সাতকাহন" data-en="Satkahon">সাতকাহন</span></button>
+      <button class="chip" onclick="chipSearch('টিনটিন')"><span data-bn="টিনটিন" data-en="Tintin">টিনটিন</span></button>
+      <button class="chip" onclick="chipSearch('হুমায়ূন আহমেদ')"><span data-bn="হুমায়ূন আহমেদ" data-en="Humayun Ahmed">হুমায়ূন আহমেদ</span></button>
+      <button class="chip" onclick="chipSearch('ফেলুদা')"><span data-bn="ফেলুদা" data-en="Feluda">ফেলুদা</span></button>
+      <button class="chip" onclick="chipSearch('শার্লক')"><span data-bn="শার্লক হোমস" data-en="Sherlock Holmes">শার্লক হোমস</span></button>
     </div>
   </section>
 
@@ -1019,14 +1019,14 @@ html{scrollbar-color:#3f5a3c #121c12}
     </div>
     <div id="shelfSecContinue" class="shelf-sec">
       <h4 class="shelf-group"><span data-bn="📖 পড়া চলছে" data-en="📖 Continue reading">📖 পড়া চলছে</span><button id="shelfContinueClear" class="shelf-clear-all" type="button" data-bn="সব মুছুন" data-en="Clear all" hidden>সব মুছুন</button></h4>
-      <div id="shelfContinueList"><p class="shelf-empty">এখনো কোনো বই পড়া শুরু হয়নি</p></div>
+      <div id="shelfContinueList"><p class="shelf-empty" data-bn="এখনো কোনো বই পড়া শুরু হয়নি" data-en="You have not started reading any book yet">এখনো কোনো বই পড়া শুরু হয়নি</p></div>
     </div>
     <div id="shelfFmtRow" class="catbrowse-filters"></div>
     <p id="shelfStatus"></p>
-    <div id="shelfList"><h4 class="shelf-group">📌 পড়তে চাই</h4><p class="shelf-empty">আপনার তাকে এখনো কোনো বই নেই</p></div>
+    <div id="shelfList"><h4 class="shelf-group"><span data-bn="📌 পড়তে চাই" data-en="📌 Want to read">📌 পড়তে চাই</span></h4><p class="shelf-empty" data-bn="আপনার তাকে এখনো কোনো বই নেই" data-en="Your shelf is empty">আপনার তাকে এখনো কোনো বই নেই</p></div>
     <div id="shelfSecMarks" class="shelf-sec">
       <h4 class="shelf-group"><span data-bn="✨ আমার হাইলাইট" data-en="✨ My highlights">✨ আমার হাইলাইট</span></h4>
-      <div id="shelfMarksList"><p class="shelf-empty">এখনো কোনো হাইলাইট বা বুকমার্ক নেই</p></div>
+      <div id="shelfMarksList"><p class="shelf-empty" data-bn="এখনো কোনো হাইলাইট বা বুকমার্ক নেই" data-en="No highlights or bookmarks yet">এখনো কোনো হাইলাইট বা বুকমার্ক নেই</p></div>
     </div>
   </section>
 
@@ -1180,9 +1180,9 @@ html{scrollbar-color:#3f5a3c #121c12}
     <span id="readerProgress" hidden></span>
     <button class="rbtn" onclick="zoomPages(-0.2)">−</button>
     <button class="rbtn" onclick="zoomPages(0.2)">+</button>
-    <button id="readerPageCard" class="rbtn" type="button" hidden>🖼️ পেজ কার্ড</button>
-    <button id="readerNight" onclick="toggleNight()">🌙 রাতের মোড</button>
-    <button id="readerClose" onclick="closeReader()">বন্ধ করুন</button>
+    <button id="readerPageCard" class="rbtn" type="button" hidden data-bn="🖼️ পেজ কার্ড" data-en="🖼️ Page card">🖼️ পেজ কার্ড</button>
+    <button id="readerNight" onclick="toggleNight()" data-bn="🌙 রাতের মোড" data-en="🌙 Night mode">🌙 রাতের মোড</button>
+    <button id="readerClose" onclick="closeReader()" data-bn="বন্ধ করুন" data-en="Close">বন্ধ করুন</button>
   </div>
   <div id="readerPosNotice">
     <span id="readerPosText"></span>
@@ -1198,9 +1198,9 @@ html{scrollbar-color:#3f5a3c #121c12}
     <button class="marks-dot sel" type="button" data-color="#ffd54a" style="background:#ffd54a" aria-label="Yellow"></button>
     <button class="marks-dot" type="button" data-color="#a5d6a7" style="background:#a5d6a7" aria-label="Green"></button>
     <button class="marks-dot" type="button" data-color="#f8bbd0" style="background:#f8bbd0" aria-label="Pink"></button>
-    <button class="marks-btn" id="marksBtnHl" type="button">হাইলাইট</button>
-    <button class="marks-btn" id="marksBtnBm" type="button">বুকমার্ক</button>
-    <button class="marks-btn" id="marksBtnCard" type="button">কার্ড</button>
+    <button class="marks-btn" id="marksBtnHl" type="button" data-bn="হাইলাইট" data-en="Highlight">হাইলাইট</button>
+    <button class="marks-btn" id="marksBtnBm" type="button" data-bn="বুকমার্ক" data-en="Bookmark">বুকমার্ক</button>
+    <button class="marks-btn" id="marksBtnCard" type="button" data-bn="কার্ড" data-en="Card">কার্ড</button>
   </div>
   <div id="marksToast"></div>
 </div>
@@ -1325,24 +1325,41 @@ html{scrollbar-color:#3f5a3c #121c12}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
-  var GUEST_MODE = false; /* TEMPORARY GUEST MODE: when true, the shelf, continue-reading and highlights views render from the browser's local store without sign-in, and the accounts endpoint is never called. Flip back to false to restore login gating. Sign-in code stays intact. */ var curLang = "bn"; try { curLang = localStorage.getItem("boiAranyaLang") || "bn"; } catch(e){}
+  var GUEST_MODE = false; /* TEMPORARY GUEST MODE: when true, the shelf, continue-reading and highlights views render from the browser's local store without sign-in, and the accounts endpoint is never called. Flip back to false to restore login gating. Sign-in code stays intact. */ var curLang = "bn";
+  try {
+    var savedLang = localStorage.getItem("boiAranyaLang");
+    var manualLang = localStorage.getItem("boiAranyaLangManual") === "1";
+    if (manualLang && (savedLang === "bn" || savedLang === "en")) curLang = savedLang;
+    else {
+      var langs = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || ""];
+      var first = String(langs[0] || "").toLowerCase();
+      var tz = "";
+      try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch(e){}
+      if (first.indexOf("bn") === 0 || tz === "Asia/Dhaka") curLang = "bn";
+      else if (first.indexOf("en") === 0) curLang = "en";
+      else if (/^(Europe\/London|Europe\/Dublin|America\/|Australia\/|Pacific\/Auckland|Africa\/Johannesburg)/.test(tz)) curLang = "en";
+      else curLang = "bn";
+    }
+  } catch(e){}
 
   function applyLang(){
     document.querySelectorAll("[data-bn]").forEach(function(el){
       el.textContent = (curLang === "bn") ? el.getAttribute("data-bn") : el.getAttribute("data-en");
     });
-    var q = document.getElementById("q");
-    q.placeholder = (curLang === "bn") ? q.getAttribute("data-bn-ph") : q.getAttribute("data-en-ph");
-    var cm = document.getElementById("ctMsg");
-    if (cm) cm.placeholder = (curLang === "bn") ? cm.getAttribute("data-bn-ph") : cm.getAttribute("data-en-ph");
-    var ci = document.getElementById("chatInput");
-    if (ci) ci.placeholder = (curLang === "bn") ? ci.getAttribute("data-bn-ph") : ci.getAttribute("data-en-ph");
+    document.querySelectorAll("[data-bn-ph]").forEach(function(el){
+      el.placeholder = (curLang === "bn") ? el.getAttribute("data-bn-ph") : el.getAttribute("data-en-ph");
+    });
+    document.querySelectorAll("[data-bn-title]").forEach(function(el){
+      el.title = (curLang === "bn") ? el.getAttribute("data-bn-title") : el.getAttribute("data-en-title");
+    });
     document.getElementById("langToggle").textContent = (curLang === "bn") ? "English" : "বাংলা";
     document.documentElement.lang = curLang;
+    document.title = (curLang === "bn") ? "বই অরণ্য, Boi Aranya" : "Boi Aranya, a forest of books";
+    if (typeof window.boiRenderNotices === "function") window.boiRenderNotices();
   }
   function toggleLang(){
     curLang = (curLang === "bn") ? "en" : "bn";
-    try { localStorage.setItem("boiAranyaLang", curLang); } catch(e){}
+    try { localStorage.setItem("boiAranyaLang", curLang); localStorage.setItem("boiAranyaLangManual", "1"); } catch(e){}
     applyLang();
     if (typeof baAcctRenderProgress === "function") baAcctRenderProgress();
     if (typeof statsData !== "undefined" && statsData) renderStats();
@@ -7485,8 +7502,8 @@ function cbCrumbs(){
   }
   h+=crumb(t("ভাষা","Language"),0,!CB.lang);
   if(CB.lang){ h+=sep+crumb(CB.lang==="Bangla"?"বাংলা":CB.lang==="English"?"English":t("সব ভাষা","All languages"),1,!CB.cat); }
-  if(CB.cat){ h+=sep+crumb(CB.cat,2,!CB.sub&&CB.view!=="books"); }
-  if(CB.sub){ h+=sep+crumb(CB.sub,3,true); }
+  if(CB.cat){ h+=sep+crumb(cbLabel(CB.cat),2,!CB.sub&&CB.view!=="books"); }
+  if(CB.sub){ h+=sep+crumb(cbLabel(CB.sub),3,true); }
   else if(CB.cat&&CB.view==="books"){ h+=sep+crumb(t("সব","All"),3,true); }
   crumbsEl.innerHTML=h;
   Array.prototype.forEach.call(crumbsEl.querySelectorAll("[data-cb-level]"),function(el){
@@ -7498,10 +7515,12 @@ function cbCrumbs(){
     });
   });
 }
+var CB_LABEL_EN={"উপন্যাস":"Novels","ছোটগল্প":"Short stories","কবিতা":"Poetry","গোয়েন্দা ও থ্রিলার":"Detective & thriller","ইতিহাস":"History","ইসলামিক":"Islamic","শিশু ও কিশোর":"Children & teens","কমিকস":"Comics","জীবনী":"Biography","শিক্ষা ও ক্যারিয়ার":"Education & career","সাধারণ":"General","বাংলাদেশ":"Bangladesh","ভারত":"India","মুক্তিযুদ্ধ":"Liberation War","বিশ্ব":"World","আত্মউন্নয়ন":"Self-development","প্রবন্ধ ও নন-ফিকশন":"Essays & non-fiction","ধর্ম":"Religion","বিজ্ঞান":"Science","রহস্য":"Mystery","ভৌতিক":"Horror","রোমান্টিক":"Romance","অ্যাডভেঞ্চার":"Adventure","কল্পবিজ্ঞান":"Science fiction","ফ্যান্টাসি":"Fantasy","হাস্যরস":"Humour","নাটক":"Drama","ভ্রমণ":"Travel","শিক্ষা":"Education","চাকরি":"Jobs","স্বাস্থ্য":"Health","রান্না":"Cooking","খেলাধুলা":"Sports","অর্থনীতি":"Economics","রাজনীতি":"Politics","দর্শন":"Philosophy","মনোবিজ্ঞান":"Psychology","প্রযুক্তি":"Technology","গণিত":"Mathematics","ভাষা":"Language","অভিধান":"Dictionary","কম্পিউটার":"Computer","ব্যবসা":"Business","আইন":"Law","চিকিৎসা":"Medicine","কৃষি":"Agriculture","সংগীত":"Music","শিল্প":"Art","সিনেমা":"Cinema","অন্যান্য":"Others"};
+function cbLabel(name){ return (typeof curLang!=="undefined" && curLang==="en" && CB_LABEL_EN[name]) ? CB_LABEL_EN[name] : name; }
 function cbCard(name,count,i,onclick){
   var b=document.createElement("button");
   b.type="button"; b.className="catbrowse-card"; b.style.setProperty("--i",i);
-  b.innerHTML='<div class="cb-name">'+cbEsc(name)+'</div><div class="cb-count"><b>'+count+"</b> "+t("টি বই","books")+"</div>";
+  b.innerHTML='<div class="cb-name">'+cbEsc(cbLabel(name))+'</div><div class="cb-count"><b>'+count+"</b> "+t("টি বই","books")+"</div>";
   b.addEventListener("click",onclick);
   return b;
 }
@@ -7515,7 +7534,7 @@ function cbShowLangs(){
   bodyEl.innerHTML=cbHead(t("ক্যাটাগরি অনুযায়ী বই","Browse books by category"),
     t("আগে ভাষা বেছে নিন","Pick a language first"));
   var g=document.createElement("div"); g.className="catbrowse-grid";
-  g.appendChild(cbCard("বাংলা",counts.Bangla,0,function(){ CB.lang="Bangla"; cbShowCats(); }));
+  g.appendChild(cbCard(t("বাংলা","Bengali"),counts.Bangla,0,function(){ CB.lang="Bangla"; cbShowCats(); }));
   g.appendChild(cbCard("English",counts.English,1,function(){ CB.lang="English"; cbShowCats(); }));
   bodyEl.appendChild(g);
 }
@@ -7541,7 +7560,7 @@ function cbShowSubs(){
   CB.view="subs"; cbCrumbs(); cbFlip();
   var counts=cbSubCounts(), total=0; for(var k in counts) total+=counts[k];
   var gen=CB_GEN[CB.lang];
-  bodyEl.innerHTML=cbHead(CB.cat,t("রকম বেছে নিন, অথবা সব বই দেখুন","Pick a type, or see all books"));
+  bodyEl.innerHTML=cbHead(cbLabel(CB.cat),t("রকম বেছে নিন, অথবা সব বই দেখুন","Pick a type, or see all books"));
   var g=document.createElement("div"); g.className="catbrowse-grid"; var i=0;
   g.appendChild(cbCard(t("সব","All"),total,i++,function(){ CB.sub=null; CB.writer=""; CB.fmt="all"; cbShowBooks(); }));
   var order=(CB_SUBORDER[CB.cat]||[]).slice();
@@ -7601,7 +7620,7 @@ function cbShowBooks(){
   var pool=cbPool();
   var wc={}; pool.forEach(function(p){ if(p.writer) wc[p.writer]=(wc[p.writer]||0)+1; });
   var writers=Object.keys(wc).sort(function(a,b){ return wc[b]-wc[a]||a.localeCompare(b); });
-  var h=cbHead(CB.cat+(CB.sub?" › "+CB.sub:""),pool.length+" "+t("টি বই","books"));
+  var h=cbHead(cbLabel(CB.cat)+(CB.sub?" › "+cbLabel(CB.sub):""),pool.length+" "+t("টি বই","books"));
   h+='<div class="catbrowse-filters"><select id="cbWriterSel"><option value="">'+t("সব লেখক","All writers")+"</option>";
   writers.forEach(function(w){ h+='<option value="'+cbEsc(w)+'"'+(CB.writer===w?" selected":"")+">"+cbEsc(w)+" ("+wc[w]+")</option>"; });
   h+="</select>";
@@ -7664,12 +7683,20 @@ if(typeof toggleLang==="function"){
 </div>
 <script>
 (function(){
-  var DEFAULT_NOTICES = [
+  var DEFAULT_NOTICES_BN = [
     'নতুন বইয়ের খবর পেতে Telegram চ্যানেলে যোগ দিন: <a href="https://t.me/BoiAranyaChannel" target="_blank" rel="noopener">@BoiAranyaChannel</a>',
     'Facebook পেজ ফলো করুন: <a href="https://www.facebook.com/profile.php?id=61597190281410" target="_blank" rel="noopener">বই অরণ্য - Boi Aranya</a>',
     'প্রতিদিন নতুন নতুন বই যোগ হচ্ছে লাইব্রেরিতে',
     'পছন্দের বই না পেলে অনুরোধ করুন, আমরা খুঁজে যোগ করে জানিয়ে দেব'
   ];
+  var DEFAULT_NOTICES_EN = [
+    'Join our Telegram channel for new book updates: <a href="https://t.me/BoiAranyaChannel" target="_blank" rel="noopener">@BoiAranyaChannel</a>',
+    'Follow our Facebook page: <a href="https://www.facebook.com/profile.php?id=61597190281410" target="_blank" rel="noopener">Boi Aranya</a>',
+    'New books are added to the library every day',
+    'Cannot find a book? Request it and we will look for it, add it, and let you know'
+  ];
+  var adminNotices = [];
+  function noticeLang(){ try { return (typeof curLang !== "undefined" && curLang === "en") ? "en" : "bn"; } catch(e){ return "bn"; } }
   function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
   function render(list){
     var track=document.getElementById("noticeTrack"); if(!track) return;
@@ -7699,18 +7726,26 @@ if(typeof toggleLang==="function"){
   // closed flag from the earlier version so it comes back for all.
   try{sessionStorage.removeItem("boiNoticeClosed");}catch(e){}
   try{localStorage.removeItem("boiNoticeClosed");}catch(e){}
-  render(DEFAULT_NOTICES);
+  window.boiRenderNotices = function(){
+    var en = noticeLang() === "en";
+    var custom = adminNotices.filter(function(n){ return !en || !/[\u0980-\u09FF]/.test(n); });
+    render(custom.concat(en ? DEFAULT_NOTICES_EN : DEFAULT_NOTICES_BN));
+    var bar = document.getElementById("noticeBar");
+    if (bar) bar.setAttribute("aria-label", en ? "Notice" : "নোটিশ");
+  };
+  window.boiRenderNotices();
   if(typeof BOI_ACCOUNTS_ENDPOINT!=="undefined" && BOI_ACCOUNTS_ENDPOINT){
     fetch(BOI_ACCOUNTS_ENDPOINT,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"getNotices"})})
     .then(function(r){return r.json();})
     .then(function(j){
       if(j&&j.ok&&Array.isArray(j.notices)&&j.notices.length){
-        render(j.notices.map(esc).concat(DEFAULT_NOTICES));
+        adminNotices = j.notices.map(esc);
+        window.boiRenderNotices();
       }
     }).catch(function(){});
   }
 })();
 </script>
-<script src="audio.js?v=20261215b" defer></script>
+<script src="audio.js?v=20261216lang" defer></script>
 </body>
 </html>
