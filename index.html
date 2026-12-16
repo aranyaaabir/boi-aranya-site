@@ -819,6 +819,7 @@ html{scrollbar-color:#3f5a3c #121c12}
     #shelfFmtRow .catbrowse-fmt{flex:0 1 auto;}
     .all-head{flex-wrap:wrap;}
   }
+#readingRoom{margin:18px 0 26px}.rr-hero{background:linear-gradient(135deg,#0b6e3f,#14532d);color:#fff;border-radius:24px;padding:20px;box-shadow:0 12px 32px rgba(0,0,0,.18)}.rr-garden{display:flex;gap:16px;align-items:center}.rr-tree{width:110px;height:94px;flex:0 0 auto}.rr-garden h3{margin:0;font-size:26px}.rr-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px}.rr-stats div{background:rgba(255,255,255,.14);border-radius:16px;padding:12px;text-align:center}.rr-stats b{display:block;font-size:26px}.rr-stats span{font-size:12px;opacity:.9}.rr-chart{display:flex;align-items:flex-end;gap:8px;height:104px;margin-top:16px;background:rgba(255,255,255,.1);border-radius:16px;padding:12px}.rr-chart div{flex:1;text-align:center;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px}.rr-chart i{display:block;width:70%;background:#7ee2a8;border-radius:8px 8px 3px 3px}.rr-chart span,.rr-chart small{font-size:11px}.rr-badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.rr-badges span{background:#fff;color:#14532d;border-radius:999px;padding:6px 12px;font-weight:700;font-size:13px}.rr-share{margin-top:16px;width:100%;border:0;border-radius:999px;padding:13px;background:#fff;color:#0b6e3f;font-weight:800;cursor:pointer}.rr-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}.rr-grid section{background:rgba(127,127,127,.08);border:1px solid rgba(127,127,127,.18);border-radius:20px;padding:16px}.rr-book{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid rgba(127,127,127,.15)}.rr-book b{display:block}.rr-book small{opacity:.75}.rr-empty{opacity:.75}@media(max-width:640px){.rr-grid{grid-template-columns:1fr}.rr-stats{grid-template-columns:repeat(2,1fr)}.rr-garden{flex-direction:column;text-align:center}}
 </style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2e5d33">
@@ -1017,6 +1018,7 @@ html{scrollbar-color:#3f5a3c #121c12}
       <h3><span data-bn="📚 আমার তাক" data-en="📚 My shelf">📚 আমার তাক</span> <span id="shelfCount"></span></h3>
       <button class="all-back" type="button" onclick="exitShelf()"><span data-bn="← ফিরে যান" data-en="← Back">← ফিরে যান</span></button>
     </div>
+    <div id="readingRoom"></div>
     <div id="shelfSecContinue" class="shelf-sec">
       <h4 class="shelf-group"><span data-bn="📖 পড়া চলছে" data-en="📖 Continue reading">📖 পড়া চলছে</span><button id="shelfContinueClear" class="shelf-clear-all" type="button" data-bn="সব মুছুন" data-en="Clear all" hidden>সব মুছুন</button></h4>
       <div id="shelfContinueList"><p class="shelf-empty" data-bn="এখনো কোনো বই পড়া শুরু হয়নি" data-en="You have not started reading any book yet">এখনো কোনো বই পড়া শুরু হয়নি</p></div>
@@ -7750,6 +7752,118 @@ if(typeof toggleLang==="function"){
     }).catch(function(){});
   }
 })();
+</script>
+<script>
+(function(){
+"use strict";
+var KEY="boiReadingRoomV1";
+function load(){try{var d=JSON.parse(localStorage.getItem(KEY)||"{}");return{days:d.days||{},books:d.books||{}}}catch(e){return{days:{},books:{}}}}
+function save(d){try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}}
+function dayKey(t){var d=new Date(t||Date.now());return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function en(){try{return localStorage.getItem("boiAranyaLang")==="en"}catch(e){return false}}
+function T(b,e){return en()?e:b}
+function num(n){return en()?String(n):String(n).replace(/\d/g,function(c){return "০১২৩৪৫৬৭৮৯"[+c]})}
+function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")}
+function clean(n){return String(n||"").replace(/\.(pdf|epub|mobi)$/i,"").replace(/_/g," ")}
+function authorOf(n,f){var p=clean(n).split(" - ");if(p.length>1)return p[p.length-1].replace(/\s*\(\d{4}\)\s*$/,"").trim();var fp=String(f||"").split("/").map(function(x){return x.trim()}).filter(Boolean);return fp.length?fp[fp.length-1]:""}
+function genreOf(f){var p=String(f||"").split("/").map(function(x){return x.trim()}).filter(Boolean);return p.length>2?p[2]:""}
+var data=load(),lastTick=0,current="";
+function readerOpen(){var o=document.getElementById("readerOverlay");return o&&o.classList.contains("open")&&document.visibilityState==="visible"}
+function tick(){
+  var now=Date.now();
+  if(readerOpen()){
+    var title=(document.getElementById("readerTitle")||{}).textContent||"";
+    if(lastTick&&title){var sec=Math.min(30,Math.round((now-lastTick)/1000));if(sec>0){var k=dayKey(now);data.days[k]=(data.days[k]||0)+sec;var b=data.books[title]||{sec:0,last:0,folder:""};b.sec+=sec;b.last=now;data.books[title]=b;save(data)}}
+    current=title;
+  }
+  lastTick=now;
+}
+setInterval(tick,5000);document.addEventListener("visibilitychange",tick);window.addEventListener("pagehide",tick);
+function sumDays(n){var s=0,today=new Date();for(var i=0;i<n;i++){var d=new Date(today);d.setDate(today.getDate()-i);s+=data.days[dayKey(d)]||0}return s}
+function streak(){var s=0,d=new Date();if(!(data.days[dayKey(d)]>0))d.setDate(d.getDate()-1);while(data.days[dayKey(d)]>0){s++;d.setDate(d.getDate()-1)}return s}
+function shelfBooks(){
+  var marks={},names={},pos={};
+  try{marks=JSON.parse(localStorage.getItem("boiAranyaShelf")||"{}")}catch(e){}
+  try{names=JSON.parse(localStorage.getItem("boiAranyaShelfNames")||"{}")}catch(e){}
+  try{pos=JSON.parse(localStorage.getItem("boiAranyaPositions")||"{}")}catch(e){}
+  var finished=[],half=[];
+  Object.keys(marks).forEach(function(tk){if(marks[tk]==="read"&&names[tk])finished.push(names[tk])});
+  Object.keys(pos).forEach(function(tk){var p=pos[tk];if(p&&p.name&&p.page>0)half.push({n:p.name,f:p.folder||"",page:p.page,total:p.total||0})});
+  Object.keys(data.books).forEach(function(n){if(!half.some(function(h){return h.n===n})&&!finished.some(function(h){return h.n===n}))half.push({n:n,f:data.books[n].folder||""})});
+  return{finished:finished,half:half};
+}
+function badges(fin,st,life){
+  var out=[];
+  if(fin>=1)out.push(T("প্রথম বই","First book"));
+  if(fin>=10)out.push(T("১০ বইয়ের পাঠক","10 books reader"));
+  if(st>=7)out.push(T("৭ দিনের ধারা","7 day streak"));
+  if(st>=30)out.push(T("৩০ দিনের ধারা","30 day streak"));
+  if(life>=600)out.push(T("১০ ঘণ্টার পাঠক","10 hours reader"));
+  return out;
+}
+function garden(st,fin){
+  var leaves=Math.min(24,3+st*2+fin),s="";
+  for(var i=0;i<leaves;i++){var a=i*137.5,r=14+((i*17)%42),x=70+r*Math.cos(a*Math.PI/180),y=62+r*0.62*Math.sin(a*Math.PI/180);s+='<circle cx="'+x.toFixed(0)+'" cy="'+y.toFixed(0)+'" r="'+(7+(i%4)*2)+'" fill="'+(i%3?"#2e9e5b":"#57c785")+'" opacity=".9"/>'}
+  return '<svg viewBox="0 0 140 120" class="rr-tree" aria-hidden="true"><path d="M70 118 C68 92 68 76 70 58" stroke="#7a4a21" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M70 82 C54 72 46 62 42 50 M70 76 C86 66 94 56 98 44" stroke="#7a4a21" stroke-width="5" fill="none" stroke-linecap="round"/>'+s+(fin?'<circle cx="52" cy="54" r="5" fill="#e63946"/><circle cx="88" cy="48" r="5" fill="#e63946"/><circle cx="70" cy="34" r="5" fill="#e63946"/>':"")+'</svg>';
+}
+function listHtml(items,empty){
+  if(!items.length)return '<p class="rr-empty">'+empty+'</p>';
+  return items.slice(0,12).map(function(b){return '<div class="rr-book"><span>📖</span><div><b>'+esc(clean(b.n))+'</b>'+(b.page?'<small>'+T("পৃষ্ঠা ","Page ")+num(b.page)+(b.total?" / "+num(b.total):"")+'</small>':"")+'</div></div>'}).join("");
+}
+var suggCache=null,suggFor="";
+function renderSuggestions(el,genre,author){
+  var q=author||genre;if(!q){el.innerHTML='<p class="rr-empty">'+T("বই পড়া শুরু করলেই আপনার পছন্দমতো বই সাজেস্ট করা হবে","Start reading and we will suggest books for you")+'</p>';return}
+  if(suggCache&&suggFor===q){paint();return}
+  el.innerHTML='<p class="rr-empty">'+T("খুঁজছি…","Finding…")+'</p>';
+  fetch("/api/search?q="+encodeURIComponent(q)).then(function(r){return r.json()}).then(function(d){suggCache=(d.results||[]).slice(0,6);suggFor=q;paint()}).catch(function(){el.innerHTML=""});
+  function paint(){el.innerHTML=suggCache.length?suggCache.map(function(b){return '<div class="rr-book"><span>🌿</span><div><b>'+esc(clean(b.name))+'</b><small>'+esc(b.folder||"")+'</small></div></div>'}).join(""):'<p class="rr-empty">'+T("সাজেশন পাওয়া যায়নি","No suggestions yet")+'</p>'}
+}
+function shareCard(fin,life,st,topAuthor){
+  var c=document.createElement("canvas");c.width=1080;c.height=1080;var x=c.getContext("2d");
+  var g=x.createLinearGradient(0,0,1080,1080);g.addColorStop(0,"#0b6e3f");g.addColorStop(1,"#123f2a");x.fillStyle=g;x.fillRect(0,0,1080,1080);
+  x.fillStyle="#fff";x.textAlign="center";x.font="bold 72px sans-serif";x.fillText(T("আমার পড়ার বাগিচা","My Reading Garden"),540,170);
+  x.font="44px sans-serif";
+  x.fillText(T("শেষ করা বই: ","Finished books: ")+num(fin),540,330);
+  x.fillText(T("পড়ার সময়: ","Reading time: ")+num(life)+T(" মিনিট"," min"),540,430);
+  x.fillText(T("টানা ধারা: ","Streak: ")+num(st)+T(" দিন"," days"),540,530);
+  if(topAuthor)x.fillText(T("প্রিয় লেখক: ","Favourite author: ")+topAuthor,540,640);
+  x.font="bold 52px sans-serif";x.fillText("🌳 বই অরণ্য · Boi Aranya",540,880);
+  x.font="36px sans-serif";x.fillText("boi-aranya.pages.dev",540,950);
+  var a=document.createElement("a");a.download="boi-aranya-reading-card.png";a.href=c.toDataURL("image/png");a.click();
+}
+function render(){
+  var host=document.getElementById("readingRoom");if(!host)return;
+  data=load();
+  var today=Math.round((data.days[dayKey()]||0)/60),week=Math.round(sumDays(7)/60),month=Math.round(sumDays(30)/60);
+  var life=Math.round(Object.keys(data.days).reduce(function(s,k){return s+data.days[k]},0)/60);
+  var st=streak(),sb=shelfBooks();
+  var writers={},genres={};
+  sb.finished.concat(sb.half).forEach(function(b){var a=authorOf(b.n,b.f);if(a)writers[a]=(writers[a]||0)+1;var g=genreOf(b.f);if(g)genres[g]=(genres[g]||0)+1});
+  var topW=Object.keys(writers).sort(function(a,b){return writers[b]-writers[a]})[0]||"";
+  var topG=Object.keys(genres).sort(function(a,b){return genres[b]-genres[a]})[0]||"";
+  var max7=1,days7=[];
+  for(var i=6;i>=0;i--){var d=new Date();d.setDate(d.getDate()-i);var v=Math.round((data.days[dayKey(d)]||0)/60);days7.push({d:d,v:v});if(v>max7)max7=v}
+  var dn=en()?["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]:["রবি","সোম","মঙ্গল","বুধ","বৃহ","শুক্র","শনি"];
+  host.innerHTML=
+  '<div class="rr-hero"><div class="rr-garden">'+garden(st,sb.finished.length)+'<div><h3>'+T("পড়ার বাগিচা","Reading Garden")+'</h3><p>'+T("আজ ","Today ")+num(today)+T(" মিনিট পড়েছেন"," min read")+' · 🔥 '+num(st)+T(" দিনের ধারা"," day streak")+'</p></div></div>'+
+  '<div class="rr-stats">'+
+  [[today,T("আজ মিনিট","Today min")],[week,T("৭ দিনে মিনিট","Week min")],[month,T("মাসে মিনিট","Month min")],[life,T("মোট মিনিট","Lifetime min")]].map(function(s){return '<div><b>'+num(s[0])+'</b><span>'+s[1]+'</span></div>'}).join("")+'</div>'+
+  '<div class="rr-chart">'+days7.map(function(x){return '<div><i style="height:'+Math.max(4,Math.round(x.v/max7*64))+'px"></i><span>'+dn[x.d.getDay()]+'</span><small>'+num(x.v)+'</small></div>'}).join("")+'</div>'+
+  (badges(sb.finished.length,st,life).length?'<div class="rr-badges">'+badges(sb.finished.length,st,life).map(function(b){return '<span>🏅 '+b+'</span>'}).join("")+'</div>':"")+
+  '<button class="rr-share" type="button">'+T("📸 আমার পড়ার কার্ড ডাউনলোড করুন","📸 Download my reading card")+'</button></div>'+
+  '<div class="rr-grid"><section><h4>'+T("✅ শেষ করা বই","✅ Finished books")+' ('+num(sb.finished.length)+')</h4>'+listHtml(sb.finished,T("এখনো কোনো বই শেষ হয়নি","No finished books yet"))+'</section>'+
+  '<section><h4>'+T("📖 অর্ধেক পড়া বই","📖 Half-read books")+'</h4>'+listHtml(sb.half,T("অর্ধেক পড়া বই নেই","No half-read books"))+'</section>'+
+  '<section><h4>'+T("✍️ যেসব লেখক পড়েছেন","✍️ Writers you read")+'</h4>'+(Object.keys(writers).length?Object.keys(writers).sort(function(a,b){return writers[b]-writers[a]}).slice(0,10).map(function(w){return '<div class="rr-book"><span>✍️</span><div><b>'+esc(w)+'</b><small>'+num(writers[w])+T("টি বই"," books")+'</small></div></div>'}).join(""):'<p class="rr-empty">'+T("এখনো লেখকের তালিকা তৈরি হয়নি","No writers yet")+'</p>')+'</section>'+
+  '<section><h4>'+T("🌿 আপনার জন্য সাজেশন","🌿 Suggested for you")+'</h4><div id="rrSugg"></div></section></div>';
+  host.querySelector(".rr-share").onclick=function(){shareCard(sb.finished.length,life,st,topW)};
+  renderSuggestions(host.querySelector("#rrSugg"),topG,topW);
+}
+window.boiRenderReadingRoom=render;
+document.addEventListener("DOMContentLoaded",render);
+var mo=new MutationObserver(function(){var m=document.querySelector("main");if(m&&m.classList.contains("shelf-mode"))render()});
+document.addEventListener("DOMContentLoaded",function(){var m=document.querySelector("main");if(m)mo.observe(m,{attributes:true,attributeFilter:["class"]})});
+})();
+
 </script>
 <script src="audio.js?v=20261216lang" defer></script>
 </body>
