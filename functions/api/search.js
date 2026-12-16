@@ -2,7 +2,7 @@
 // the real backend address stays server-side. Result links are rewritten
 // to opaque encrypted tokens (/api/book?t=..., /api/cover?t=...) so no
 // storage address or file ID ever reaches a visitor.
-import { EXEC, seal } from "../_shared.js";
+import { execUrl, seal } from "../_shared.js";
 
 function idFrom(url, param) {
   if (!url) return "";
@@ -17,6 +17,8 @@ export async function onRequestGet(context) {
     "Access-Control-Allow-Origin": "*",
     "Cache-Control": "public, max-age=60, s-maxage=600, stale-while-revalidate=86400"
   };
+  const EXEC = execUrl(context.env);
+  if (!EXEC) return new Response(JSON.stringify({ ok: false, error: "backend not configured" }), { status: 503, headers });
   // Recent searches must stay fresh: handle them before the edge cache
   // so a new search can appear in the list within seconds, not minutes.
   if (url.searchParams.get("recent")) {
@@ -27,7 +29,7 @@ export async function onRequestGet(context) {
         "Content-Type": "application/json; charset=utf-8",
         "Access-Control-Allow-Origin": "*",
         "Cache-Control": "public, max-age=0, s-maxage=60"
-      } });
+      }});
     } catch (e) {
       return new Response(JSON.stringify({ recent: [] }), { status: 200, headers });
     }
@@ -61,11 +63,11 @@ export async function onRequestGet(context) {
           const bookId = idFrom(r.read, "read") || idFrom(r.dl, "dl");
           const coverId = idFrom(r.cover, "img");
           if (bookId) {
-            const t = await seal(bookId);
-            r.read = "/api/book?t=" + t + "&name=" + encodeURIComponent(r.name || "book.pdf");
-            r.dl = "/api/book?t=" + t + "&dl=1&name=" + encodeURIComponent(r.name || "book.pdf");
+            const tk = await seal(bookId, context.env);
+            r.read = "/api/book?t=" + tk + "&name=" + encodeURIComponent(r.name || "book.pdf");
+            r.dl = "/api/book?t=" + tk + "&dl=1&name=" + encodeURIComponent(r.name || "book.pdf");
           }
-          r.cover = coverId ? ("/api/cover?t=" + await seal(coverId)) : "";
+          r.cover = coverId ? ("/api/cover?t=" + await seal(coverId, context.env)) : "";
         }));
       }
     }
