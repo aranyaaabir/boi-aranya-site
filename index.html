@@ -8085,7 +8085,9 @@ function renderChallenge(el){
         chNotice={kind:"err",text:T("আগের লিংকটা আর কাজ করছে না, নতুন করে বানান","That link no longer works, create a new one")};
         renderChallenge(live);return;
       }
-      box.innerHTML='<p class="rr-ch-msg err" role="alert">'+T("চ্যালেঞ্জের হিসাব আনা যায়নি, একটু পরে আবার খুলুন","Could not load the challenge, reopen in a bit")+'</p>';
+      var gd=(j&&j.error)?String(j.error):"";if(j&&j.stage)gd+=" · "+String(j.stage);if(j&&j.detail)gd+=": "+String(j.detail).slice(0,180);
+      try{console.error("getChallenge failed",j)}catch(e){}
+      box.innerHTML='<p class="rr-ch-msg err" role="alert">'+esc(T("চ্যালেঞ্জের হিসাব আনা যায়নি, একটু পরে আবার খুলুন","Could not load the challenge, reopen in a bit")+(gd?" ("+gd+")":""))+'</p>';
       return;
     }
     function side(r,label){return r?'<div class="rr-book"><span>🔥</span><div><b>'+esc(r.name)+(r.me?T(" (আপনি)"," (you)"):"")+'</b><small>'+num(r.streak)+T(" দিনের ধারা · এই সপ্তাহে "," day streak · this week ")+num(r.weekMin)+T(" মিনিট"," min")+'</small></div></div>':'<p class="rr-empty">'+label+'</p>'}
@@ -8124,7 +8126,15 @@ function createChallenge(el){
     }else if(err==="timeout"){
       chNotice={kind:"err",text:T("সার্ভার জবাব দিচ্ছে না, ইন্টারনেট দেখে আবার চেষ্টা করুন","The server is not responding, check your connection and retry")};
     }else{
-      chNotice={kind:"err",text:T("লিংক বানানো যায়নি, একটু পরে আবার চেষ্টা করুন","Could not create the link, please retry in a bit")};
+      /* Keep the server stage/detail visible (small, under the main
+         message) so a backend failure is diagnosable from a
+         screenshot instead of a generic error. */
+      var detail=(j&&j.error)?String(j.error):"";
+      if(j&&j.stage)detail+=(detail?" · ":"")+String(j.stage);
+      if(j&&j.detail)detail+=(detail?": ":"")+String(j.detail).slice(0,180);
+      if(err&&!detail)detail=String(err);
+      try{console.error("createChallenge failed",j||err)}catch(e){}
+      chNotice={kind:"err",text:T("লিংক বানানো যায়নি, একটু পরে আবার চেষ্টা করুন","Could not create the link, please retry in a bit")+(detail?" ("+detail+")":"")};
     }
     rrToast(chNotice.text);
     renderChallenge(live);
@@ -8153,6 +8163,10 @@ function createChallenge(el){
           rrToast(T("এই চ্যালেঞ্জে ইতিমধ্যে দুজন আছেন","This challenge already has two people"));
         }else if(j&&j.error==="not_found"){
           rrToast(T("এই চ্যালেঞ্জ লিংকটা কাজ করছে না","This challenge link does not work"));
+        }else{
+          var jd=(j&&j.error)?String(j.error):"";if(j&&j.stage)jd+=" · "+String(j.stage);if(j&&j.detail)jd+=": "+String(j.detail).slice(0,180);
+          try{console.error("joinChallenge failed",j)}catch(e){}
+          rrToast(T("চ্যালেঞ্জে যোগ দেওয়া যায়নি","Could not join the challenge")+(jd?" ("+jd+")":""));
         }
       }).catch(function(){});
     }else if(tries>20)clearInterval(iv);
