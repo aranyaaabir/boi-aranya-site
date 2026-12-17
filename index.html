@@ -1512,7 +1512,7 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
     // bytes with Range support, so the first page renders while the
     // rest streams in. If a book ever comes back as a plain 200 full
     // body (the Apps Script fallback), pdf.js handles that too.
-    pdfjsLib.getDocument({ url: readUrl + "&name=" + encodeURIComponent(name), disableRange: false, rangeChunkSize: 65536, disableAutoFetch: true }).promise
+    (function(){ var pdfUrl = readUrl + "&name=" + encodeURIComponent(name); return fetch(pdfUrl, { headers: { Range: "bytes=0-65535" } }).then(function(r){ var cr = r.headers.get("Content-Range") || ""; var total = parseInt((cr.split("/")[1] || "0"), 10); if (!r.ok || !total) throw new Error("range probe failed"); return r.arrayBuffer().then(function(buf){ var transport = new pdfjsLib.PDFDataRangeTransport(total, new Uint8Array(buf)); transport.requestDataRange = function(begin, end){ fetch(pdfUrl, { headers: { Range: "bytes=" + begin + "-" + (end - 1) } }).then(function(rr){ return rr.arrayBuffer(); }).then(function(chunk){ transport.onDataRange(begin, new Uint8Array(chunk)); }).catch(function(){}); }; return pdfjsLib.getDocument({ range: transport, disableAutoFetch: true }).promise; }); }); })()
       .then(function(doc){
         if (mySeq !== readerOpenSeq){ try { doc.destroy(); } catch(e){} return; }
         pdfDoc = doc;
