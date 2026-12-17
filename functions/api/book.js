@@ -118,7 +118,7 @@ async function serveFromAppsScript(context, url, id, name, dl, blocked, range) {
   return res;
 }
 
-export async function onRequestGet(context) {
+export async function onRequestOptions() { return new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "Range, X-Boi-Reader", "Access-Control-Max-Age": "86400" }}); } export async function onRequestGet(context) {
   const url = new URL(context.request.url);
   const name = url.searchParams.get("name") || "book.pdf";
   const dl = url.searchParams.get("dl");
