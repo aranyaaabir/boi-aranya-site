@@ -25,7 +25,7 @@ function typeFor(name) {
 
 // Direct-from-Drive serving. Returns a Response, or null when the
 // Drive path is unavailable and the caller should fall back.
-async function serveFromDrive(context, url, id, name, dl) {
+async function serveFromDrive(context, url, id, name, dl, blocked) {
   if (!driveConfigured(context.env)) return null;
   const range = context.request.headers.get("Range");
   const cache = caches.default;
@@ -33,7 +33,7 @@ async function serveFromDrive(context, url, id, name, dl) {
   // Range requests always go to Drive (the Cache API cannot slice a
   // stored body per-request reliably); full-file requests reuse the
   // edge cache exactly like the old path did.
-  if (!range) {
+  if (!range && !blocked) {
     try {
       const hit = await cache.match(cacheKey);
       if (hit) return hit;
@@ -50,30 +50,32 @@ async function serveFromDrive(context, url, id, name, dl) {
   if (crange) headers.set("Content-Range", crange);
   headers.set("Accept-Ranges",
     upstream.headers.get("Accept-Ranges") || "bytes");
-  headers.set("Cache-Control", "public, max-age=86400");
+  headers.set("Cache-Control", blocked ? "private, no-store" : "public, max-age=86400");
   if (dl) {
     headers.set("Content-Disposition",
       "attachment; filename*=UTF-8''" + encodeURIComponent(name));
   }
   const res = new Response(upstream.body,
     { status: upstream.status, headers });
-  if (!range && upstream.status === 200) {
+  if (!range && !blocked && upstream.status === 200) {
     try { context.waitUntil(cache.put(cacheKey, res.clone())); } catch (e) {}
   }
   return res;
 }
 
 // Original Apps Script proxy path, unchanged — the fallback.
-async function serveFromAppsScript(context, url, id, name, dl) {
+async function serveFromAppsScript(context, url, id, name, dl, blocked, range) {
   // Edge-cache each book file for a day: repeat reads/downloads of the
   // same book are served from Cloudflare's cache and never reach the
   // backend, so download floods cannot drain the backend quota.
   const cache = caches.default;
   const cacheKey = new Request(url.toString(), { method: "GET" });
-  try {
-    const hit = await cache.match(cacheKey);
-    if (hit) return hit;
-  } catch (e) {}
+  if (!blocked) {
+    try {
+      const hit = await cache.match(cacheKey);
+      if (hit) return hit;
+    } catch (e) {}
+  }
   let text;
   try {
     const exec = execUrl(context.env);
@@ -90,13 +92,31 @@ async function serveFromAppsScript(context, url, id, name, dl) {
   const bytes = decodeBase64(text);
   const headers = new Headers();
   headers.set("Content-Type", typeFor(name));
-  headers.set("Cache-Control", "public, max-age=86400");
+  headers.set("Cache-Control", blocked ? "private, no-store" : "public, max-age=86400");
+  headers.set("Accept-Ranges", "bytes");
+  // Blocked PDF via fallback: serve only the requested slice as a
+  // proper 206, never the whole file in one response.
+  if (blocked && range) {
+    const start = range.start;
+    const end = Math.min(range.end, bytes.length - 1);
+    if (start >= bytes.length) {
+      return new Response("Range not satisfiable", { status: 416,
+        headers: { "Content-Range": "bytes */" + bytes.length } });
+    }
+    headers.set("Content-Range",
+      "bytes " + start + "-" + end + "/" + bytes.length);
+    headers.set("Content-Length", String(end - start + 1));
+    return new Response(bytes.slice(start, end + 1),
+      { status: 206, headers });
+  }
   if (dl) {
     headers.set("Content-Disposition",
       "attachment; filename*=UTF-8''" + encodeURIComponent(name));
   }
   const res = new Response(bytes, { status: 200, headers });
-  try { context.waitUntil(cache.put(cacheKey, res.clone())); } catch (e) {}
+  if (!blocked) {
+    try { context.waitUntil(cache.put(cacheKey, res.clone())); } catch (e) {}
+  }
   return res;
 }
 
@@ -116,21 +136,55 @@ export async function onRequestGet(context) {
   // reading speed and behaviour are unchanged. The check runs before
   // either serving path, so an edge-cached download copy cannot slip
   // past a block added later. Any failure here fails open, as before.
-  if (dl) {
-    try {
-      const tk = token || await seal(id, context.env);
-      if (await isDownloadBlocked({ token: tk, name, origin: url.origin })) {
-        return new Response("ডাউনলোড বন্ধ আছে", {
-          status: 403,
-          headers: {
-            "Content-Type": "text/plain; charset=utf-8",
-            "Cache-Control": "no-store"
-          }
-        });
+  // Hardening (2026-12-17, user: aro kothin kore dao): a download-off
+  // book no longer serves its file to a plain reading link either.
+  // Removing dl=1 and pasting the link, or saving the one full-file
+  // response from DevTools, used to hand over the whole PDF. Now a
+  // blocked book is served only to the site reader itself (custom
+  // X-Boi-Reader header, which a pasted link / address-bar navigation
+  // cannot send) and, for PDFs, only in Range slices of at most
+  // 1 MB, which is how pdf.js already reads (64 KB chunks), so
+  // reading speed and smoothness are unchanged. EPUB/MOBI readers
+  // fetch the whole file by design, so they keep that path but only
+  // with the reader header and no-store. Download-on books skip all
+  // of this: direct links and downloads work exactly as before.
+  // Honest limit: a technical user can still script many range
+  // requests and reassemble, or screenshot pages; this raises the
+  // effort from one click to real work, it cannot make copying
+  // impossible while reading stays smooth.
+  let blocked = false;
+  try {
+    const tk = token || await seal(id, context.env);
+    blocked = await isDownloadBlocked({ token: tk, name, origin: url.origin });
+  } catch (e) { blocked = false; }
+  if (blocked) {
+    const deny = () => new Response("ডাউনলোড বন্ধ আছে", {
+      status: 403,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-store"
       }
-    } catch (e) {}
+    });
+    if (dl) return deny();
+    if (context.request.headers.get("X-Boi-Reader") !== "1") return deny();
+    const lower = (name || "").toLowerCase();
+    const isPdf = lower.endsWith(".pdf");
+    let range = null;
+    if (isPdf) {
+      const m = /^bytes=(\d+)-(\d*)$/.exec(
+        context.request.headers.get("Range") || "");
+      if (!m) return deny();
+      const start = parseInt(m[1], 10);
+      const end = m[2] ? parseInt(m[2], 10) : start + 1048575;
+      if (!(end >= start) || end - start + 1 > 1048576) return deny();
+      range = { start, end };
+    }
+    const viaDriveBlocked =
+      await serveFromDrive(context, url, id, name, dl, true);
+    if (viaDriveBlocked) return viaDriveBlocked;
+    return serveFromAppsScript(context, url, id, name, dl, true, range);
   }
-  const viaDrive = await serveFromDrive(context, url, id, name, dl);
+  const viaDrive = await serveFromDrive(context, url, id, name, dl, false);
   if (viaDrive) return viaDrive;
-  return serveFromAppsScript(context, url, id, name, dl);
+  return serveFromAppsScript(context, url, id, name, dl, false, null);
 }
