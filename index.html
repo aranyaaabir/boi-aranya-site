@@ -4731,7 +4731,7 @@ function adminToggle(token, block, btn){
       // with it; only clear when the slot still holds the rejected
       // token itself (or nothing usable).
       if (force){
-        if (rejectedToken && st.idToken && st.idToken !== rejectedToken && tokenUsable()){
+        if (st.idToken && st.idToken !== rejectedToken && tokenUsable()){
           finish(true);
           return;
         }
@@ -8044,8 +8044,7 @@ function waitAuthReady(maxMs){
 function challengeApi(payload){
   var delays=[0,2000,5000,10000];
   function attempt(i){
-    return waitAuthReady(i===0?30000:15000).then(function(ready){
-      if(!ready)return{ok:false,error:"auth"};
+    return waitAuthReady(i===0?30000:15000).then(function(ready){ if(!ready){ if(i+1>=delays.length)return{ok:false,error:"auth"}; return new Promise(function(res){setTimeout(res,delays[i+1])}).then(function(){return attempt(i+1)}); }
       if(!window.boiAcctApi)return{ok:false,error:"auth"};
       return window.boiAcctApi(payload).then(function(j){
         if(j&&j.ok)return j;
