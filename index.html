@@ -1512,7 +1512,7 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
     // bytes with Range support, so the first page renders while the
     // rest streams in. If a book ever comes back as a plain 200 full
     // body (the Apps Script fallback), pdf.js handles that too.
-    pdfjsLib.getDocument({ url: readUrl + "&name=" + encodeURIComponent(name),      httpHeaders: { "X-Boi-Reader": "1" } }).promise
+    pdfjsLib.getDocument({ url: readUrl + "&name=" + encodeURIComponent(name) }).promise
       .then(function(doc){
         if (mySeq !== readerOpenSeq){ try { doc.destroy(); } catch(e){} return; }
         pdfDoc = doc;
