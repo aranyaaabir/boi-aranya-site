@@ -389,7 +389,7 @@ async function fetchMetaMap(origin) {
 
 // True only when an active admin download-block covers this book.
 // Never throws.
-export async function isDownloadBlocked(opts) {
+const resultCache = new Map(); export async function isDownloadBlocked(opts) { const key = ((opts && opts.token) || "") + "|" + ((opts && opts.name) || ""); const hit = resultCache.get(key); if (hit && Date.now() - hit.at < 60000) return hit.blocked; let blocked = false; try { blocked = await checkDownloadBlocked(opts); } catch (e) { blocked = false; } resultCache.set(key, { at: Date.now(), blocked }); return blocked; } async function checkDownloadBlocked(opts) {
   try {
     const token = (opts && opts.token) || "";
     const state = await fetchBlockedState();
