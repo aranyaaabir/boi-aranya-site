@@ -4772,6 +4772,30 @@ function adminToggle(token, block, btn){
   }
   window.boiAcctApi = function(payload){ return baAcctApi(payload); };
   window.boiAcctUser = function(){ return baAcctState().user; };
+  // A restored session paints the profile (boiAcctUser) long before
+  // GSI auto-select delivers a usable ID token, so "signed in" alone
+  // is NOT auth-ready: calls made in that window go out with an empty
+  // token and fail auth. Challenge join/load waits on these instead.
+  window.boiAcctAuthReady = function(){
+    var st = baAcctState();
+    return !!(st.user && st.idToken && st.tokenExp && (st.tokenExp * 1000 - Date.now() > 60000));
+  };
+  window.boiAcctWaitAuth = function(ms){
+    var limit = (typeof ms === "number" && ms > 0) ? ms : 30000;
+    if (window.boiAcctAuthReady()) return Promise.resolve(true);
+    // No restored session: nothing to wait for here (a manual sign-in
+    // is the caller's longer poll). With a session, kick the silent
+    // renewal once and poll for the credential to land.
+    if (!baAcctState().user && !baAcctSessionLoad()) return Promise.resolve(false);
+    try { baAcctRefreshToken(); } catch(e){}
+    return new Promise(function(resolve){
+      var started = Date.now();
+      var iv = setInterval(function(){
+        if (window.boiAcctAuthReady()){ clearInterval(iv); resolve(true); }
+        else if (Date.now() - started >= limit){ clearInterval(iv); resolve(false); }
+      }, 250);
+    });
+  };
   function baAcctApi(payload, retried){
     if (GUEST_MODE) return Promise.resolve({ ok: false, error: "guest" }); /* guest mode: never call the accounts endpoint */ payload.idToken = baAcctState().idToken; if (baAcctState().user && baAcctState().user.name) payload.name = baAcctState().user.name;
     return fetch(BOI_ACCOUNTS_ENDPOINT, {
@@ -7993,7 +8017,52 @@ function paintTop(el){
     return '<div class="rr-book"><span>'+(i===0?"🥇":i===1?"🥈":i===2?"🥉":"📚")+'</span><div><b>'+esc(r.name)+(r.me?T(" (আপনি)"," (you)"):"")+'</b><small>'+num(r.weekMin)+T(" মিনিট · 🔥 "," min · 🔥 ")+num(r.streak)+T(" দিন"," days")+'</small></div></div>';
   }).join("");
 }
-var chBusy=false,chNotice=null;
+var chBusy=false,chNotice=null,chGetFlight=null,chJoinStarted="";
+function authReady(){
+  try{
+    if(window.boiAcctAuthReady)return !!window.boiAcctAuthReady();
+  }catch(e){}
+  return signedIn();
+}
+function waitAuthReady(maxMs){
+  if(authReady())return Promise.resolve(true);
+  if(window.boiAcctWaitAuth){
+    try{return window.boiAcctWaitAuth(maxMs)}catch(e){}
+  }
+  return new Promise(function(resolve){
+    var started=Date.now();
+    var iv=setInterval(function(){
+      if(authReady()){clearInterval(iv);resolve(true)}
+      else if(Date.now()-started>=maxMs){clearInterval(iv);resolve(false)}
+    },400);
+  });
+}
+/* Challenge calls that must survive the sign-in race: a fresh
+   ?challenge= link (or the shelf panel) can fire while the profile
+   is restored but the Google token has not landed yet, so the first
+   attempt fails auth. Wait for auth, then retry auth/network/server
+   a few times with backoff instead of giving up on the first error.
+   Definitive answers (full/not_found/forbidden) return at once. */
+function challengeApi(payload){
+  var delays=[0,2000,5000,10000];
+  function attempt(i){
+    return waitAuthReady(i===0?30000:15000).then(function(ready){
+      if(!ready)return{ok:false,error:"auth"};
+      if(!window.boiAcctApi)return{ok:false,error:"auth"};
+      return window.boiAcctApi(payload).then(function(j){
+        if(j&&j.ok)return j;
+        var err=j&&j.error?String(j.error):"";
+        if(err==="full"||err==="not_found"||err==="forbidden")return j;
+        if(i+1>=delays.length)return j||{ok:false,error:"server"};
+        return new Promise(function(res){setTimeout(res,delays[i+1])}).then(function(){return attempt(i+1)});
+      },function(){
+        if(i+1>=delays.length)return{ok:false,error:"network"};
+        return new Promise(function(res){setTimeout(res,delays[i+1])}).then(function(){return attempt(i+1)});
+      });
+    });
+  }
+  return attempt(0);
+}
 function challengeCode(){
   try{var c=localStorage.getItem("boiChallengeCode")||"";return /^[a-z0-9]+$/i.test(c)?c:""}catch(e){return""}
 }
@@ -8043,6 +8112,47 @@ function liveChallengeEl(el){
   var live=document.getElementById("rrChallenge");
   return live||el;
 }
+function loadChallengeSides(el,code){
+  var box0=el&&el.querySelector("#rrChSides");
+  if(box0)box0.innerHTML='<p class="rr-empty">'+T("চ্যালেঞ্জের হিসাব আনা হচ্ছে…","Loading the challenge…")+'</p>';
+  /* render() can rebuild the shelf several times while one load is
+     waiting on auth; share that load instead of stacking retries. */
+  if(!chGetFlight||chGetFlight.code!==code){
+    chGetFlight={code:code,promise:challengeApi({action:"getChallenge",code:code})};
+    chGetFlight.promise.then(function(){if(chGetFlight&&chGetFlight.code===code)chGetFlight=null},
+      function(){if(chGetFlight&&chGetFlight.code===code)chGetFlight=null});
+  }
+  chGetFlight.promise.then(function(j){
+    var live=liveChallengeEl(el),box=live&&live.querySelector("#rrChSides");if(!box)return;
+    if(challengeCode()!==code)return;
+    if(!j||!j.ok){
+      if(j&&(j.error==="not_found"||j.error==="forbidden")){
+        /* Stale code (other account / deleted): forget it so a fresh
+           link can be created instead of showing a dead one. */
+        try{localStorage.removeItem("boiChallengeCode")}catch(e){}
+        chNotice={kind:"err",text:T("আগের লিংকটা আর কাজ করছে না, নতুন করে বানান","That link no longer works, create a new one")};
+        renderChallenge(live);return;
+      }
+      var gd=(j&&j.error)?String(j.error):"";if(j&&j.stage)gd+=" · "+String(j.stage);if(j&&j.detail)gd+=": "+String(j.detail).slice(0,180);
+      try{console.error("getChallenge failed",j)}catch(e){}
+      box.innerHTML='<p class="rr-ch-msg err" role="alert">'+esc(T("চ্যালেঞ্জের হিসাব আনা যায়নি","Could not load the challenge")+(gd?" ("+gd+")":""))+'</p>'
+        +'<button class="rr-ch-btn" type="button" id="rrChRetry">'+T("আবার চেষ্টা করুন","Try again")+'</button>';
+      var rb=box.querySelector("#rrChRetry");
+      if(rb)rb.onclick=function(){renderChallenge(liveChallengeEl(el))};
+      return;
+    }
+    function side(r,label){return r?'<div class="rr-book"><span>🔥</span><div><b>'+esc(r.name)+(r.me?T(" (আপনি)"," (you)"):"")+'</b><small>'+num(r.streak)+T(" দিনের ধারা · এই সপ্তাহে "," day streak · this week ")+num(r.weekMin)+T(" মিনিট"," min")+'</small></div></div>':'<p class="rr-empty">'+label+'</p>'}
+    box.innerHTML=side(j.creator,"")+side(j.joiner,T("বন্ধু এখনো যোগ দেননি","Your friend has not joined yet"));
+  }).catch(function(){
+    var live=liveChallengeEl(el),box=live&&live.querySelector("#rrChSides");
+    if(box){
+      box.innerHTML='<p class="rr-ch-msg err" role="alert">'+T("চ্যালেঞ্জের হিসাব আনা যায়নি","Could not load the challenge")+'</p>'
+        +'<button class="rr-ch-btn" type="button" id="rrChRetry">'+T("আবার চেষ্টা করুন","Try again")+'</button>';
+      var rb=box.querySelector("#rrChRetry");
+      if(rb)rb.onclick=function(){renderChallenge(liveChallengeEl(el))};
+    }
+  });
+}
 function renderChallenge(el){
   if(!el)return;
   if(!signedIn()){
@@ -8075,27 +8185,7 @@ function renderChallenge(el){
   if(inp){inp.value=link;inp.onclick=function(){inp.select()}}
   var cp=el.querySelector("#rrChCopy");if(cp)cp.onclick=function(){copyChallengeLink(link)};
   var sh=el.querySelector("#rrChShare");if(sh)sh.onclick=function(){shareChallengeLink(link)};
-  window.boiAcctApi({action:"getChallenge",code:code}).then(function(j){
-    var live=liveChallengeEl(el),box=live&&live.querySelector("#rrChSides");if(!box)return;
-    if(!j||!j.ok){
-      if(j&&(j.error==="not_found"||j.error==="forbidden")){
-        /* Stale code (other account / deleted): forget it so a fresh
-           link can be created instead of showing a dead one. */
-        try{localStorage.removeItem("boiChallengeCode")}catch(e){}
-        chNotice={kind:"err",text:T("আগের লিংকটা আর কাজ করছে না, নতুন করে বানান","That link no longer works, create a new one")};
-        renderChallenge(live);return;
-      }
-      var gd=(j&&j.error)?String(j.error):"";if(j&&j.stage)gd+=" · "+String(j.stage);if(j&&j.detail)gd+=": "+String(j.detail).slice(0,180);
-      try{console.error("getChallenge failed",j)}catch(e){}
-      box.innerHTML='<p class="rr-ch-msg err" role="alert">'+esc(T("চ্যালেঞ্জের হিসাব আনা যায়নি, একটু পরে আবার খুলুন","Could not load the challenge, reopen in a bit")+(gd?" ("+gd+")":""))+'</p>';
-      return;
-    }
-    function side(r,label){return r?'<div class="rr-book"><span>🔥</span><div><b>'+esc(r.name)+(r.me?T(" (আপনি)"," (you)"):"")+'</b><small>'+num(r.streak)+T(" দিনের ধারা · এই সপ্তাহে "," day streak · this week ")+num(r.weekMin)+T(" মিনিট"," min")+'</small></div></div>':'<p class="rr-empty">'+label+'</p>'}
-    box.innerHTML=side(j.creator,"")+side(j.joiner,T("বন্ধু এখনো যোগ দেননি","Your friend has not joined yet"));
-  }).catch(function(){
-    var live=liveChallengeEl(el),box=live&&live.querySelector("#rrChSides");
-    if(box)box.innerHTML='<p class="rr-ch-msg err" role="alert">'+T("চ্যালেঞ্জের হিসাব আনা যায়নি, একটু পরে আবার খুলুন","Could not load the challenge, reopen in a bit")+'</p>';
-  });
+  loadChallengeSides(el,code);
 }
 function createChallenge(el){
   if(chBusy)return;
@@ -8107,8 +8197,7 @@ function createChallenge(el){
   }
   chBusy=true;chNotice=null;
   renderChallenge(liveChallengeEl(el));
-  var settled=false;
-  var timer=setTimeout(function(){finish(null,"timeout")},25000);
+  var settled=false,timer=null;
   function finish(j,err){
     if(settled)return;settled=true;clearTimeout(timer);chBusy=false;
     var live=liveChallengeEl(el);
@@ -8139,37 +8228,73 @@ function createChallenge(el){
     rrToast(chNotice.text);
     renderChallenge(live);
   }
-  try{
-    window.boiAcctApi({action:"createChallenge"}).then(function(j){finish(j)},function(){finish(null,"network")});
-  }catch(e){finish(null,"network")}
+  /* Clicked right after page load, the profile can be restored while
+     the Google token is still landing; wait for it instead of
+     sending an empty token and failing auth. On success
+     renderChallenge loads both sides via loadChallengeSides, which
+     itself waits/retries, so the panel fills in after create. */
+  waitAuthReady(30000).then(function(ready){
+    if(settled)return;
+    if(!ready){finish({ok:false,error:"auth"});return}
+    timer=setTimeout(function(){finish(null,"timeout")},25000);
+    try{
+      window.boiAcctApi({action:"createChallenge"}).then(function(j){finish(j)},function(){finish(null,"network")});
+    }catch(e){finish(null,"network")}
+  });
 }
-/* Arriving from a challenge link: join once signed in. */
+/* Arriving from a challenge link: join once auth is actually ready.
+   signedIn() alone is not enough on a fresh load: the profile is
+   restored from localStorage immediately, but the Google token
+   lands seconds later, and joining in between failed auth and was
+   never retried. Poll for authReady (long enough for a manual
+   sign-in too), then join with wait/retry via challengeApi. */
 (function(){
   var m=/[?&]challenge=([a-z0-9]+)/i.exec(location.search);
   if(!m)return;
   var code=m[1];
+  if(chJoinStarted===code)return;
+  chJoinStarted=code;
   var tries=0;
   var iv=setInterval(function(){
     tries++;
-    if(signedIn()&&window.boiAcctApi){
+    if(authReady()&&window.boiAcctApi){
       clearInterval(iv);
-      window.boiAcctApi({action:"joinChallenge",code:code}).then(function(j){
+      challengeApi({action:"joinChallenge",code:code}).then(function(j){
+        var live=document.getElementById("rrChallenge");
         if(j&&j.ok){
           try{localStorage.setItem("boiChallengeCode",code)}catch(e){}
           chNotice={kind:"ok",text:T("বন্ধুর চ্যালেঞ্জে যোগ দিয়েছেন ✓","You joined your friend's challenge ✓")};
           rrToast(chNotice.text);
-          var live=document.getElementById("rrChallenge");if(live)renderChallenge(live);
+          if(live)renderChallenge(live);
         }else if(j&&j.error==="full"){
-          rrToast(T("এই চ্যালেঞ্জে ইতিমধ্যে দুজন আছেন","This challenge already has two people"));
+          chNotice={kind:"err",text:T("এই চ্যালেঞ্জে ইতিমধ্যে দুজন আছেন","This challenge already has two people")};
+          rrToast(chNotice.text);
+          if(live)renderChallenge(live);
         }else if(j&&j.error==="not_found"){
-          rrToast(T("এই চ্যালেঞ্জ লিংকটা কাজ করছে না","This challenge link does not work"));
+          chNotice={kind:"err",text:T("এই চ্যালেঞ্জ লিংকটা কাজ করছে না","This challenge link does not work")};
+          rrToast(chNotice.text);
+          if(live)renderChallenge(live);
         }else{
           var jd=(j&&j.error)?String(j.error):"";if(j&&j.stage)jd+=" · "+String(j.stage);if(j&&j.detail)jd+=": "+String(j.detail).slice(0,180);
           try{console.error("joinChallenge failed",j)}catch(e){}
-          rrToast(T("চ্যালেঞ্জে যোগ দেওয়া যায়নি","Could not join the challenge")+(jd?" ("+jd+")":""));
+          chNotice={kind:"err",text:(j&&j.error==="auth")
+            ?T("সাইন ইনের মেয়াদ শেষ হয়ে গেছে, আবার সাইন ইন করে লিংকটা খুলুন","Your sign-in has expired, sign in again and reopen the link")
+            :T("চ্যালেঞ্জে যোগ দেওয়া যায়নি","Could not join the challenge")+(jd?" ("+jd+")":"")};
+          rrToast(chNotice.text);
+          if(live)renderChallenge(live);
         }
       }).catch(function(){});
-    }else if(tries>20)clearInterval(iv);
+    }else if(tries>300){
+      clearInterval(iv);
+      /* Never became auth-ready: leave the reason in the panel
+         instead of failing silently. No toast for a guest who
+         simply has not signed in yet. */
+      chNotice={kind:"err",text:signedIn()
+        ?T("সাইন ইনের মেয়াদ শেষ হয়ে গেছে, আবার সাইন ইন করে লিংকটা খুলুন","Your sign-in has expired, sign in again and reopen the link")
+        :T("বন্ধুর চ্যালেঞ্জে যোগ দিতে সাইন ইন করুন","Sign in to join your friend's challenge")};
+      var live2=document.getElementById("rrChallenge");
+      if(live2)renderChallenge(live2);
+    }
   },1000);
 })();
 window.boiRenderReadingRoom=render;
