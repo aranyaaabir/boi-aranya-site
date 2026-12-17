@@ -1537,7 +1537,7 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
         if (mySeq !== readerOpenSeq) return;
         msg.textContent = readBlockedNow(readUrl)
           ? t("বইটা এখানে খোলা যাচ্ছে না — একটু পরে আবার চেষ্টা করুন।", "This book can't be opened here — please try again shortly.")
-          : t("বইটা এখানে খোলা যাচ্ছে না — ডাউনলোড করে পড়ুন।", "This book can't open here — please use Download."); msg.textContent += " [" + (e && e.name) + ": " + (e && e.message) + "]";
+          : t("বইটা এখানে খোলা যাচ্ছে না — ডাউনলোড করে পড়ুন।", "This book can't open here — please use Download."); 
       });
   }
 
@@ -1817,7 +1817,7 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
         if (mySeq !== readerOpenSeq) return;
         box.textContent = readBlockedNow(readUrl)
           ? t("বইটা এখানে খোলা যাচ্ছে না — একটু পরে আবার চেষ্টা করুন।", "This book can't be opened here — please try again shortly.")
-          : t("বইটা এখানে খোলা যাচ্ছে না — ডাউনলোড করে পড়ুন।", "This book can't open here — please use Download."); box.textContent += " [" + (e && e.name) + ": " + (e && e.message) + "]";
+          : t("বইটা এখানে খোলা যাচ্ছে না — ডাউনলোড করে পড়ুন।", "This book can't open here — please use Download.");  
       });
   }
 
