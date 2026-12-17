@@ -25,9 +25,9 @@ function typeFor(name) {
 
 // Direct-from-Drive serving. Returns a Response, or null when the
 // Drive path is unavailable and the caller should fall back.
-async function serveFromDrive(context, url, id, name, dl, blocked) {
+async function serveFromDrive(context, url, id, name, dl, blocked, rangeOverride) {
   if (!driveConfigured(context.env)) return null;
-  const range = context.request.headers.get("Range");
+  const range = rangeOverride || context.request.headers.get("Range");
   const cache = caches.default;
   const cacheKey = new Request(url.toString(), { method: "GET" });
   // Range requests always go to Drive (the Cache API cannot slice a
@@ -96,9 +96,7 @@ async function serveFromAppsScript(context, url, id, name, dl, blocked, range) {
   headers.set("Accept-Ranges", "bytes");
   // Blocked PDF via fallback: serve only the requested slice as a
   // proper 206, never the whole file in one response.
-  if (blocked && range) {
-    const start = range.start;
-    const end = Math.min(range.end, bytes.length - 1);
+  if (blocked && range) { const start = range.suffix ? Math.max(0, bytes.length - range.suffix) : range.start; const end = range.suffix ? bytes.length - 1 : Math.min(range.end, bytes.length - 1);
     if (start >= bytes.length) {
       return new Response("Range not satisfiable", { status: 416,
         headers: { "Content-Range": "bytes */" + bytes.length } });
@@ -166,21 +164,19 @@ export async function onRequestGet(context) {
       }
     });
     if (dl) return deny();
-    if (context.request.headers.get("X-Boi-Reader") !== "1") return deny();
     const lower = (name || "").toLowerCase();
     const isPdf = lower.endsWith(".pdf");
     let range = null;
     if (isPdf) {
-      const m = /^bytes=(\d+)-(\d*)$/.exec(
+      const m = /^bytes=(\d*)-(\d*)$/.exec(
         context.request.headers.get("Range") || "");
-      if (!m) return deny();
+      if (!m || (!m[1] && !m[2])) return deny(); if (!m[1]) { const suffix = parseInt(m[2], 10); if (!(suffix > 0) || suffix > 1048576) return deny(); range = { suffix }; } else {
       const start = parseInt(m[1], 10);
       const end = m[2] ? parseInt(m[2], 10) : start + 1048575;
       if (!(end >= start) || end - start + 1 > 1048576) return deny();
-      range = { start, end };
+      range = { start, end }; }
     }
-    const viaDriveBlocked =
-      await serveFromDrive(context, url, id, name, dl, true);
+    else if (context.request.headers.get("X-Boi-Reader") !== "1") { return deny(); } const cappedRange = range ? (range.suffix ? "bytes=-" + range.suffix : "bytes=" + range.start + "-" + range.end) : null; const viaDriveBlocked = await serveFromDrive(context, url, id, name, dl, true, cappedRange);
     if (viaDriveBlocked) return viaDriveBlocked;
     return serveFromAppsScript(context, url, id, name, dl, true, range);
   }
