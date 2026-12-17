@@ -150,7 +150,7 @@ export async function onRequestOptions() { return new Response(null, { status: 2
   // requests and reassemble, or screenshot pages; this raises the
   // effort from one click to real work, it cannot make copying
   // impossible while reading stays smooth.
-  let blocked = false; const isPdfEarly = (name || "").toLowerCase().endsWith(".pdf"); if (isPdfEarly && !dl && context.request.headers.get("Range")) { blocked = true; } else { try { const tk = token || await seal(id, context.env); blocked = await isDownloadBlocked({ token: tk, name, origin: url.origin }); } catch (e) { blocked = false; } }
+  let blocked = false; const isPdfEarly = (name || "").toLowerCase().endsWith(".pdf"); if (isPdfEarly && !dl && context.request.headers.get("Sec-Fetch-Dest") !== "document") { blocked = true; } else { try { const tk = token || await seal(id, context.env); blocked = await isDownloadBlocked({ token: tk, name, origin: url.origin }); } catch (e) { blocked = false; } }
   if (blocked) {
     const deny = () => new Response("ডাউনলোড বন্ধ আছে", {
       status: 403,
