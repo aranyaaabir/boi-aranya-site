@@ -1512,7 +1512,7 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
     // bytes with Range support, so the first page renders while the
     // rest streams in. If a book ever comes back as a plain 200 full
     // body (the Apps Script fallback), pdf.js handles that too.
-    pdfjsLib.getDocument({ url: readUrl + "&name=" + encodeURIComponent(name) }).promise
+    pdfjsLib.getDocument({ url: readUrl + "&name=" + encodeURIComponent(name),      httpHeaders: { "X-Boi-Reader": "1" } }).promise
       .then(function(doc){
         if (mySeq !== readerOpenSeq){ try { doc.destroy(); } catch(e){} return; }
         pdfDoc = doc;
@@ -1606,8 +1606,7 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
     }
     epubActive = true;
     epubZoomPct = 100;
-    fetch(readUrl + "&name=" + encodeURIComponent(name))
-      .then(function (res) { return res.arrayBuffer(); })
+    fetch(readUrl + "&name=" + encodeURIComponent(name), { headers: { "X-Boi-Reader": "1" } }) .then(function (res) { return res.arrayBuffer(); })
       .then(function (buf) { return JSZip.loadAsync(buf); })
       .then(function (zip) {
         return zip.file("META-INF/container.xml").async("text").then(function (cx) {
@@ -1798,8 +1797,7 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
   function loadMobi(name, readUrl, box, msg, blocked, mySeq){
     epubActive = true;
     epubZoomPct = 100;
-    fetch(readUrl + "&name=" + encodeURIComponent(name))
-      .then(function(res){ return res.arrayBuffer(); })
+    fetch(readUrl + "&name=" + encodeURIComponent(name), { headers: { "X-Boi-Reader": "1" } }) .then(function(res){ return res.arrayBuffer(); })
       .then(function(buf){
         if (mySeq !== readerOpenSeq) return;
         var parsed = mobiParse(new Uint8Array(buf));
