@@ -164,7 +164,7 @@ export async function onRequestOptions() { return new Response(null, { status: 2
     const isPdf = lower.endsWith(".pdf");
     let range = null;
     if (isPdf) {
-      const rangeHeader = context.request.headers.get("Range") || ""; if (!rangeHeader) { if (context.request.headers.get("Sec-Fetch-Dest") === "document") return deny(); range = { start: 0, end: 1048575 }; } else { const m = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader); if (!m || (!m[1] && !m[2])) return deny(); if (!m[1]) { const suffix = parseInt(m[2], 10); if (!(suffix > 0) || suffix > 1048576) return deny(); range = { suffix }; } else {
+      const rangeHeader = context.request.headers.get("Range") || ""; if (!rangeHeader) { if (context.request.headers.get("Sec-Fetch-Dest") === "document") return deny(); range = { start: 0, end: 65535 }; } else { const m = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader); if (!m || (!m[1] && !m[2])) return deny(); if (!m[1]) { const suffix = parseInt(m[2], 10); if (!(suffix > 0) || suffix > 1048576) return deny(); range = { suffix }; } else {
       const start = parseInt(m[1], 10);
       const end = m[2] ? parseInt(m[2], 10) : start + 1048575;
       if (!(end >= start) || end - start + 1 > 1048576) return deny();
