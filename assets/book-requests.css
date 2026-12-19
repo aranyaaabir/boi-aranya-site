@@ -7,3 +7,11 @@
 .bookreq-controls input{width:min(100%,30rem);padding:.45rem;border:1px solid var(--border);border-radius:.4rem}
 #bookReqAudit{overflow-wrap:anywhere}
 #bookReqAudit li{margin:.35rem 0}
+#reqForm [hidden]{display:none!important}
+#rqSignupOffer{margin:1rem 0 .3rem;padding:1rem;border:1px solid var(--border);border-radius:14px;background:var(--card)}
+#rqSignupTitle,#rqSignupOffer p{margin:0 0 .55rem}
+.rq-signup-actions{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.rq-signup-actions button{margin:0}
+#rqBookSummary{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin:.75rem 0}
+#rqSignedReady{margin:.5rem 0}
+@media(max-width:500px){.rq-signup-actions button{width:100%}}

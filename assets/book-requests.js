@@ -63,10 +63,62 @@
     baAcctCloseMenu();showShelf();loadMine(false);
     var h=get("bookReqMineTitle");h.focus();h.scrollIntoView({block:"nearest"});
   }
-  get("reqOpen").addEventListener("click",function(){
+  var rqJoining=false, rqCompact=false, rqEnteredEmail="";
+  function paintRequestIdentity(){
     var account=mineAccount(), email=get("rqEmail"), phone=get("rqPhone");
-    if(email){ if(account)email.value=account; else if(email.readOnly)email.value=""; email.readOnly=!!account; }
-    if(phone){if(account)phone.value="";phone.disabled=!!account;}
+    if(account){
+      if(!email.readOnly)rqEnteredEmail=email.value;
+      email.value=account;
+    } else if(email.readOnly){email.value=rqEnteredEmail;rqEnteredEmail="";}
+    email.readOnly=!!account;
+    phone.disabled=!!account;
+    ["rqGuestName","rqGuestPhone","rqGuestHelp"].forEach(function(id){get(id).hidden=!!account;});
+    var compact=!!(account&&rqCompact&&get("rqTitle").value.trim());
+    get("rqBookSummary").hidden=!compact;
+    get("rqDraftFields").hidden=compact;
+    get("rqDraftNote").hidden=compact;
+    get("rqSignedReady").hidden=!(account&&rqCompact);
+    get("rqSummaryTitle").textContent=compact?[get("rqTitle").value.trim(),get("rqAuthor").value.trim()].filter(Boolean).join(" · "):"";
+  }
+  window.baBookReqHideGuestOffer=function(){
+    get("rqSignupOffer").hidden=true;
+    get("rqSubmit").hidden=false;
+  };
+  window.baBookReqOpenForm=function(){
+    rqJoining=false;rqCompact=false;
+    window.baBookReqHideGuestOffer();
+    get("rqStatus").textContent="";
+    paintRequestIdentity();
+  };
+  window.baBookReqCloseForm=function(){
+    rqJoining=false;rqCompact=false;
+    window.baBookReqHideGuestOffer();
+  };
+  window.baBookReqGuestOffer=function(){
+    get("rqStatus").textContent="";
+    get("rqSignupOffer").hidden=false;
+    get("rqSubmit").hidden=true;
+    get("rqSignupOffer").focus();
+    get("rqSignupOffer").scrollIntoView({block:"nearest"});
+  };
+  get("rqSignupGoogle").addEventListener("click",function(){
+    if(!baAcctState().gsiReady){
+      get("rqStatus").textContent=t("Google সাইন ইন এখনও লোড হচ্ছে। একটু পরে আবার চাপুন, অথবা অ্যাকাউন্ট ছাড়াই পাঠান।","Google sign-in is still loading. Try again in a moment, or send without an account.");
+      return;
+    }
+    rqJoining=true;
+    get("rqStatus").textContent=t("Google অ্যাকাউন্ট বেছে নিন। লেখা তথ্য এখানেই থাকবে।","Choose your Google account. Your draft will stay here.");
+    baAcctSignInClick();
+  });
+  window.baBookReqIdentityChanged=function(){
+    if(!get("reqModal").classList.contains("open")||!mineAccount())return;
+    var cameFromOffer=rqJoining;
+    if(cameFromOffer){rqJoining=false;rqCompact=true;window.baBookReqHideGuestOffer();get("rqStatus").textContent="";}
+    paintRequestIdentity();
+    if(cameFromOffer)get("rqSubmit").focus();
+  };
+  get("rqEditDraft").addEventListener("click",function(){
+    rqCompact=false;paintRequestIdentity();get("rqTitle").focus();
   });
   get("acctMenuRequests").addEventListener("click",openMine);
   get("acctMenuShelf").addEventListener("click",function(){loadMine(false);});
@@ -90,7 +142,7 @@
         t("অনুরোধ জমা হয়েছে। অবস্থার পরিবর্তন প্রোফাইল ও ইমেইলে পাবেন। ","Request submitted. Status changes are shown in your profile and sent by email. ")));
       var b=node("button",t("আমার অনুরোধ","My requests"));b.type="button";b.className="tool-btn";
       b.addEventListener("click",function(){closeReq();openMine();});st.appendChild(b);
-      if(!j.duplicate){get("rqTitle").value="";get("rqAuthor").value="";get("rqNote").value="";}
+      if(!j.duplicate){get("rqTitle").value="";get("rqAuthor").value="";get("rqNote").value="";rqCompact=false;paintRequestIdentity();}
     }).catch(function(){if(mineAccount()===email)st.textContent=err();})
       .finally(function(){btn.disabled=false;});
   };

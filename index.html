@@ -1212,21 +1212,42 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
       <button id="reqClose" type="button" aria-label="Close">✕</button>
     </div>
     <div id="reqForm">
+      <p id="rqSignedReady" role="status" hidden data-bn="সাইন ইন হয়েছে। নিচের ইমেইলে অনুরোধের আপডেট পাবেন।" data-en="You’re signed in. Request updates will go to the email below.">সাইন ইন হয়েছে। নিচের ইমেইলে অনুরোধের আপডেট পাবেন।</p>
+      <div id="rqBookSummary" hidden><strong id="rqSummaryTitle"></strong>
+        <button id="rqEditDraft" class="tool-btn" type="button" data-bn="বইয়ের তথ্য বদলান" data-en="Edit book details">বইয়ের তথ্য বদলান</button>
+      </div>
+      <div id="rqDraftFields">
       <label data-bn="বইয়ের নাম *" data-en="Book title *">বইয়ের নাম *</label>
       <input id="rqTitle" type="text">
       <label data-bn="লেখক" data-en="Author">লেখক</label>
       <input id="rqAuthor" type="text">
-      <label data-bn="আপনার নাম" data-en="Your name">আপনার নাম</label>
+      </div>
+      <div id="rqGuestName">
+      <label for="rqName" data-bn="আপনার নাম" data-en="Your name">আপনার নাম</label>
       <input id="rqName" type="text">
-      <label data-bn="আপনার ইমেইল *" data-en="Your email *">আপনার ইমেইল *</label>
+      </div>
+      <label for="rqEmail" data-bn="আপনার ইমেইল *" data-en="Your email *">আপনার ইমেইল *</label>
       <input id="rqEmail" type="email" autocomplete="email" placeholder="example@gmail.com">
-      <p class="req-note" data-bn="আমরা শুধু ইমেইলে উত্তর দিই।" data-en="We reply by email only.">আমরা শুধু ইমেইলে উত্তর দিই।</p>
-      <label data-bn="ফোন নম্বর (ঐচ্ছিক)" data-en="Phone number (optional)">ফোন নম্বর (ঐচ্ছিক)</label>
-      <input id="rqPhone" type="tel" autocomplete="tel">
-      <label data-bn="মন্তব্য" data-en="Note">মন্তব্য</label>
-      <textarea id="rqNote"></textarea>
+      <p class="req-note" id="rqGuestHelp" data-bn="আমরা শুধু ইমেইলে উত্তর দিই।" data-en="We reply by email only.">আমরা শুধু ইমেইলে উত্তর দিই।</p>
+      <div id="rqGuestPhone">
+        <label for="rqPhone" data-bn="ফোন নম্বর (ঐচ্ছিক)" data-en="Phone number (optional)">ফোন নম্বর (ঐচ্ছিক)</label>
+        <input id="rqPhone" type="tel" autocomplete="tel">
+      </div>
+      <div id="rqDraftNote">
+        <label for="rqNote" data-bn="মন্তব্য" data-en="Note">মন্তব্য</label>
+        <textarea id="rqNote"></textarea>
+      </div>
       <button class="comm-btn" id="rqSubmit" type="button" data-bn="অনুরোধ পাঠান" data-en="Send request">অনুরোধ পাঠান</button>
-      <p id="rqStatus"></p>
+      <section id="rqSignupOffer" aria-labelledby="rqSignupTitle" tabindex="-1" hidden>
+        <h4 id="rqSignupTitle" data-bn="দুই ক্লিকে Google দিয়ে অ্যাকাউন্ট করুন" data-en="Create an account in two clicks with Google">দুই ক্লিকে Google দিয়ে অ্যাকাউন্ট করুন</h4>
+        <p data-bn="আপনার প্রোফাইল থেকেই অনুরোধ করা বইয়ের আপডেট জানুন। বই যোগ হলে ইমেইল ও ‘বইটি দেখুন’ লিংক পাবেন।" data-en="Track your book request right from your profile. When the book is added, get an email and a View Book link.">আপনার প্রোফাইল থেকেই অনুরোধ করা বইয়ের আপডেট জানুন। বই যোগ হলে ইমেইল ও ‘বইটি দেখুন’ লিংক পাবেন।</p>
+        <p data-bn="এছাড়াও বইয়ের তাক, পড়ার অগ্রগতি আর হাইলাইট সেভ করতে পারবেন।" data-en="You can also save your bookshelf, reading progress, and highlights.">এছাড়াও বইয়ের তাক, পড়ার অগ্রগতি আর হাইলাইট সেভ করতে পারবেন।</p>
+        <div class="rq-signup-actions">
+          <button class="comm-btn" id="rqSignupGoogle" type="button" data-bn="Google দিয়ে অ্যাকাউন্ট করুন" data-en="Create account with Google">Google দিয়ে অ্যাকাউন্ট করুন</button>
+          <button class="tool-btn" id="rqContinueGuest" type="button" data-bn="অ্যাকাউন্ট ছাড়াই পাঠান" data-en="Send without an account">অ্যাকাউন্ট ছাড়াই পাঠান</button>
+        </div>
+      </section>
+      <p id="rqStatus" role="status"></p>
     </div>
   </div>
 </div>
@@ -4247,6 +4268,7 @@ function adminToggle(token, block, btn){
     reqOpener = document.getElementById("reqOpen");
     reqPreviousOverflow = document.body.style.overflow;
     reqModal.classList.add("open");
+    if (window.baBookReqOpenForm) window.baBookReqOpenForm();
     document.body.style.overflow = "hidden";
     reqFocusTimer = setTimeout(function(){
       var f = document.getElementById("rqTitle");
@@ -4257,6 +4279,7 @@ function adminToggle(token, block, btn){
     if (!reqModal.classList.contains("open")) return;
     clearTimeout(reqFocusTimer);
     reqModal.classList.remove("open");
+    if (window.baBookReqCloseForm) window.baBookReqCloseForm();
     document.body.style.overflow = reqPreviousOverflow;
     if (reqOpener && reqOpener.isConnected) reqOpener.focus();
   }
@@ -4277,7 +4300,7 @@ function adminToggle(token, block, btn){
     var d = v.replace(/[^0-9]/g, "");
     return d.length >= 7 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) === false;
   }
-  document.getElementById("rqSubmit").addEventListener("click", function(){
+  function sendBookRequest(asGuest){
     var title = document.getElementById("rqTitle").value.trim();
     var author = document.getElementById("rqAuthor").value.trim();
     var name = document.getElementById("rqName").value.trim();
@@ -4286,6 +4309,7 @@ function adminToggle(token, block, btn){
     var note = document.getElementById("rqNote").value.trim();
     var st = document.getElementById("rqStatus");
     var btn = document.getElementById("rqSubmit");
+    if (btn.disabled) return;
     if (!title){
       st.textContent = t("বইয়ের নামটা অন্তত লিখুন।", "Please write at least the book's title.");
       return;
@@ -4293,10 +4317,6 @@ function adminToggle(token, block, btn){
     if (window.boiAcctUser && window.boiAcctUser() && window.baBookReqSubmit) {
       window.baBookReqSubmit(title, author, note, st, btn);
       return;
-    }
-    if (phone){
-      showEmailOnlyPopup();
-      st.textContent = t("ফোন নম্বর দিলেও উত্তর শুধু ইমেইলেই যাবে — ইমেইলটা ঠিক করে দিন।", "Even if you give a phone number, the reply goes by email only — please give your email correctly.");
     }
     if (!contact){
       st.textContent = t("ইমেইল ঠিকানাটা লিখুন — আমরা শুধু ইমেইলে উত্তর দিই।", "Please write your email address — we reply by email only.");
@@ -4311,6 +4331,11 @@ function adminToggle(token, block, btn){
       st.textContent = t("ইমেইল ঠিকানাটা ঠিক করে লিখুন।", "Please enter a valid email address.");
       return;
     }
+    if (!asGuest && window.baBookReqGuestOffer) {
+      window.baBookReqGuestOffer();
+      return;
+    }
+    if (asGuest && window.baBookReqHideGuestOffer) window.baBookReqHideGuestOffer();
     if (phone) note = (note ? note + "\n" : "") + "ফোন: " + phone;
     btn.disabled = true;
     st.textContent = t("পাঠানো হচ্ছে… একটু অপেক্ষা করুন।", "Sending… please wait.");
@@ -4335,7 +4360,9 @@ function adminToggle(token, block, btn){
       btn.disabled = false;
       st.textContent = t("দুঃখিত, পাঠানো যায়নি। আবার চেষ্টা করুন।", "Sorry, it couldn't be sent. Please try again.");
     });
-  });
+  }
+  document.getElementById("rqSubmit").addEventListener("click", function(){ sendBookRequest(false); });
+  document.getElementById("rqContinueGuest").addEventListener("click", function(){ sendBookRequest(true); });
 
   // --- Contact form (question / suggestion / opinion) ---
   document.getElementById("ctSubmit").addEventListener("click", function(){
@@ -5092,6 +5119,7 @@ function adminToggle(token, block, btn){
     var w = st.tokenWaiters || []; st.tokenWaiters = [];
     w.forEach(function(fn){ fn(true); });
     baAcctPaintUser();
+    if (window.baBookReqIdentityChanged) window.baBookReqIdentityChanged();
     baAcctSyncFromServer();
     // A DOB save that died on an expired sign-in asked for a fresh
     // credential (baAcctDobAuthOffer); now that one has landed, retry
