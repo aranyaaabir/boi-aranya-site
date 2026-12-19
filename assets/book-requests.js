@@ -16,8 +16,9 @@
     return t("এখন করা যাচ্ছে না। আবার চেষ্টা করুন।","This did not work. Please try again.");
   }
   function call(body){
+    var owner=mineAccount();
     return Promise.resolve(window.boiAcctAuthReady&&window.boiAcctAuthReady()?true:window.boiAcctWaitAuth(6000))
-      .then(function(ok){return ok?window.boiAcctApi(body):{ok:false,error:"auth"};});
+      .then(function(ok){return ok&&owner&&owner===mineAccount()?window.boiAcctApi(body):{ok:false,error:"auth"};});
   }
   function goodPath(v){return typeof v==="string"&&/^\/book\/[a-zA-Z0-9%_-]{1,850}\/?$/.test(v);}
   function linkFor(r){

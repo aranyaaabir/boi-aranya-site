@@ -24,7 +24,7 @@ let opened;
 const window = new Node();
 const context = vm.createContext({
   document: {getElementById(id){if (!elements.has(id)) elements.set(id,new Node()); return elements.get(id);},createElement:()=>new Node()},
-  window, baAcct:state, baAcctState:()=>state, baAcctHideNotice:()=>{},
+  window, changeReaderScope(){}, baAcctSignOut(){state.user=null;run('refreshHomeReadingIdentity(null)');}, baAcct:state, baAcctState:()=>state, baAcctHideNotice:()=>{},
   BA_SESS_KEY:'boiAranyaAcct', t:(bn,en)=>locale==='bn'?bn:en,
   fmtNum:n=>n.toLocaleString(locale==='bn'?'bn-BD':'en-US'),
   shelfCleanTitle:s=>String(s||'').replace(/\.(pdf|epub)$/i,''),

@@ -3622,15 +3622,21 @@ function adminToggle(token, block, btn){
   }
 
   // Shelf state: one localStorage object { token: "want" | "read" }.
+  // Never assign the legacy, mixed-owner stores to the next reader.
+  // Account data is restored from sync. Leave the old keys untouched.
+  function readerKey(key){
+    var email = homeReadingEmail(baAcct && baAcct.user);
+    return key + (email ? ":account:" + email : ":guest");
+  }
   var SHELF_KEY = "boiAranyaShelf";
   function shelfLoad(){
     try {
-      var m = JSON.parse(localStorage.getItem(SHELF_KEY) || "{}");
+      var m = JSON.parse(localStorage.getItem(readerKey(SHELF_KEY)) || "{}");
       return (m && typeof m === "object") ? m : {};
     } catch(e){ return {}; }
   }
   function shelfSave(m){
-    try { localStorage.setItem(SHELF_KEY, JSON.stringify(m)); } catch(e){}
+    try { localStorage.setItem(readerKey(SHELF_KEY), JSON.stringify(m)); } catch(e){}
   }
   // Sidecar map { token: {n: name, f: folder} } noting WHICH book each
   // mark was made on. Tokens are opaque and a book's file id can change
@@ -3640,12 +3646,12 @@ function adminToggle(token, block, btn){
   var SHELF_NAMES_KEY = "boiAranyaShelfNames";
   function shelfNamesLoad(){
     try {
-      var m = JSON.parse(localStorage.getItem(SHELF_NAMES_KEY) || "{}");
+      var m = JSON.parse(localStorage.getItem(readerKey(SHELF_NAMES_KEY)) || "{}");
       return (m && typeof m === "object") ? m : {};
     } catch(e){ return {}; }
   }
   function shelfNamesSave(m){
-    try { localStorage.setItem(SHELF_NAMES_KEY, JSON.stringify(m)); } catch(e){}
+    try { localStorage.setItem(readerKey(SHELF_NAMES_KEY), JSON.stringify(m)); } catch(e){}
   }
   function shelfNameNote(token, name, folder){
     if (!token || !name) return;
@@ -5113,12 +5119,13 @@ function adminToggle(token, block, btn){
   }
   function baAcctPositionsLoad(){
     try {
-      var m = JSON.parse(localStorage.getItem(BA_POS_KEY) || "{}");
+      var m = JSON.parse(localStorage.getItem(readerKey(BA_POS_KEY)) || "{}");
       return (m && typeof m === "object") ? m : {};
     } catch(e){ return {}; }
   }
   function baAcctPositionsSave(){
-    try { localStorage.setItem(BA_POS_KEY, JSON.stringify(baAcctState().positions)); } catch(e){}
+    if (baAcctState().user) return;
+    try { localStorage.setItem(readerKey(BA_POS_KEY), JSON.stringify(baAcctState().positions)); } catch(e){}
   }
   // --- Durable session (owner order, 2026-12-06): a signed-in reader stays
   // signed in across refreshes and browser restarts. Only the profile
@@ -5128,17 +5135,35 @@ function adminToggle(token, block, btn){
   var BA_SESS_KEY = "boiAranyaAcct";
   var BA_SESS_TTL = 30 * 24 * 3600 * 1000;
 
-  // The legacy position store is shared with guests on this browser. Keep
-  // the homepage private: only use this account's synchronized positions
-  // and positions saved while this same account is actively reading.
+  // Signed-in positions come from account sync and edits in this session.
+  // Keep guest progress local, separate from every signed-in session.
+  function changeReaderScope(email){
+    var st = baAcctState();
+    clearTimeout(st.shelfTimer);
+    clearTimeout(st.marksTimer);
+    if (st.session){
+      st.posArmed = false;
+      closeReader();
+    }
+    shelfHealSeq++;
+    if (homeReading){
+      if (window.baBookReqClear) window.baBookReqClear();
+      exitShelf();
+    }
+    st.positions = email ? Object.create(null) : baAcctPositionsLoad();
+    st.synced = false;
+    if (window.resetReadingRoom) window.resetReadingRoom();
+    renderShelfExtras();
+    document.querySelectorAll(".card-tools[data-token]").forEach(function(el){paintShelfMarks(el.dataset.token);});
+  }
   var homeReading = null, homeReadingBook = "";
   function homeReadingEmail(user){
     return String((user && user.email) || "").trim().toLowerCase();
   }
   function refreshHomeReadingIdentity(user){
     var email = homeReadingEmail(user);
-    if (homeReading && homeReading.email === email) return;
-    if (baAcct && baAcct.session && baAcct.session.homeResume) baAcctHideNotice();
+    if ((homeReading ? homeReading.email : "") === email) return;
+    changeReaderScope(email);
     homeReading = email ? { email: email, positions: Object.create(null), edits: Object.create(null), sync: 0, open: 0, failed: false } : null;
     homeReadingBook = "";
     renderHomeContinue();
@@ -5147,7 +5172,7 @@ function adminToggle(token, block, btn){
     if (!homeReading || !ev || (ev.key !== BA_SESS_KEY && ev.key !== null)) return;
     var saved = null;
     try { saved = JSON.parse(ev.newValue || "null"); } catch(e){}
-    if (homeReadingEmail(saved && saved.user) !== homeReading.email) refreshHomeReadingIdentity(null);
+    if (homeReadingEmail(saved && saved.user) !== homeReading.email) baAcctSignOut(true);
   });
   function homeReadingActive(scope){
     return !!scope && scope === homeReading && scope.email === homeReadingEmail(baAcctState().user);
@@ -5347,23 +5372,26 @@ function adminToggle(token, block, btn){
       }, 250);
     });
   };
-  function baAcctApi(payload, retried){
+  function baAcctApi(payload, retried, scope){
+    if (!retried) scope = homeReading;
+    if (scope !== homeReading) return Promise.resolve({ok:false,error:"account_changed"});
     if (GUEST_MODE) return Promise.resolve({ ok: false, error: "guest" }); /* guest mode: never call the accounts endpoint */ payload.idToken = baAcctState().idToken; if (baAcctState().user && baAcctState().user.name) payload.name = baAcctState().user.name;
     return fetch(BOI_ACCOUNTS_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify(payload)
     }).then(function(r){ return r.json(); }).then(function(j){
+      if (scope !== homeReading) return {ok:false,error:"account_changed"};
       if (j && !j.ok && j.error === "auth" && !retried && baAcctSessionLoad()){
         return baAcctRefreshToken(true, payload.idToken).then(function(ok){
-          return ok ? baAcctApi(payload, true) : j;
+          return ok ? baAcctApi(payload, true, scope) : j;
         });
       }
       // Transient backend states (script lock busy, a spreadsheet
       // hiccup): one delayed retry instead of an instant failure.
       if (j && !j.ok && (j.error === "busy" || j.error === "server") && !retried){
         return new Promise(function(res){ setTimeout(res, 1500); }).then(function(){
-          return baAcctApi(payload, true);
+          return baAcctApi(payload, true, scope);
         });
       }
       return j;
@@ -5594,12 +5622,7 @@ function adminToggle(token, block, btn){
   // --- Shelf page sections: পড়া চলছে + আমার হাইলাইট ---
   // The continue-reading books and the highlights used to sit as loose
   // lists inside the profile dropdown; the owner asked for them on the
-  // shelf page instead, in tidy sections (2026-12-06). Both sections
-  // paint from the same local stores the menu used — baAcct positions
-  // (localStorage boiAranyaPositions, replaced by the server copy on
-  // sync) and marksLoad() (boiAranyaMarks, union-merged on sync) — so
-  // signed-in readers see their account data and signed-out readers
-  // their local data, with no new storage or backend change.
+  // shelf page instead. Both read from the current reader scope.
   function renderShelfExtras(){
     try { renderShelfContinue(); } catch(e){}
     try { renderShelfMarks(); } catch(e){}
@@ -5740,10 +5763,9 @@ function adminToggle(token, block, btn){
     // Resuming stays behind this explicit tap, and nothing else.
     stripBookParam();
   }
-  function baAcctSignOut(){
+  function baAcctSignOut(fromStorage){
     var st = baAcctState();
     st.user = null;
-    if (window.baBookReqClear) window.baBookReqClear();
     st.idToken = "";
     st.tokenExp = 0;
     st.dob = "";
@@ -5751,12 +5773,12 @@ function adminToggle(token, block, btn){
     st.dobPendingRetry = null;
     st.synced = false;
     baAcctPaintDob();
-    try { localStorage.removeItem(BA_SESS_KEY); } catch(e){}
-    try {
+    if (!fromStorage) try { localStorage.removeItem(BA_SESS_KEY); } catch(e){}
+    if (!fromStorage) try {
       if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
     } catch(e){}
     baAcctPaintUser();
-    // Local shelf + positions stay exactly as they are locally.
+
   }
 
   // --- Sync: getState on sign-in; shelf merge; position cache ---
@@ -5768,18 +5790,12 @@ function adminToggle(token, block, btn){
     var readingScope = homeReading;
     var readingSync = readingScope ? ++readingScope.sync : 0;
     baAcctApi({ action: "getState" }).then(function(j){
-      if (!j || !j.ok || !j.data || !homeReadingActive(readingScope)) return;
+      if (!j || !j.ok || !j.data || !homeReadingActive(readingScope) || readingScope.sync !== readingSync) return;
       homeReadingSync(readingScope, readingSync, j.data.positions);
       var st = baAcctState();
       st.synced = true;
-      // Positions: merge the server copy with the local one (local wins),
-      // so reading done signed-out in guest mode is not wiped by sign-in.
-      var serverPos = (j.data.positions && typeof j.data.positions === "object") ? j.data.positions : {};
-      var mergedPos = {};
-      Object.keys(serverPos).forEach(function(k){ mergedPos[k] = serverPos[k]; });
-      Object.keys(st.positions || {}).forEach(function(k){ mergedPos[k] = st.positions[k]; });
-      st.positions = mergedPos;
-      baAcctPositionsSave();
+      st.positions = readingScope.positions;
+      renderShelfContinue();
       // Date of birth (optional): paint the saved value into the menu
       // field — UNLESS a DOB save was dispatched after this getState.
       // The re-sign-in flow overlaps the two by construction (the
@@ -6211,7 +6227,7 @@ function adminToggle(token, block, btn){
     var st = baAcctState();
     if (!st.session || !st.session.token || st.page < 1) return;
     if (!st.posArmed) return; // gated: see the arming note above
-    if (st.session.homeResume && !homeReadingActive(st.session.homeResume.scope)) return;
+    if (st.session.homeScope !== homeReading) return;
     var pos = {
       page: st.page,
       pages: st.session.pages || 0,
@@ -6309,7 +6325,7 @@ function adminToggle(token, block, btn){
   }
   function marksLoad(){
     try {
-      var m = JSON.parse(localStorage.getItem(BA_MARKS_KEY) || "{}");
+      var m = JSON.parse(localStorage.getItem(readerKey(BA_MARKS_KEY)) || "{}");
       return (m && typeof m === "object") ? m : {};
     } catch(e){ return {}; }
   }
@@ -6328,7 +6344,7 @@ function adminToggle(token, block, btn){
         if (!map[token].length) delete map[token];
       });
     }
-    try { localStorage.setItem(BA_MARKS_KEY, JSON.stringify(map)); } catch(e){}
+    try { localStorage.setItem(readerKey(BA_MARKS_KEY), JSON.stringify(map)); } catch(e){}
   }
   function marksForToken(token){
     if (!token) return [];
@@ -6360,12 +6376,12 @@ function adminToggle(token, block, btn){
   // snapshot, however stale, can bring it back.
   function marksDeletedLoad(){
     try {
-      var m = JSON.parse(localStorage.getItem(BA_MARKS_DELETED_KEY) || "{}");
+      var m = JSON.parse(localStorage.getItem(readerKey(BA_MARKS_DELETED_KEY)) || "{}");
       return (m && typeof m === "object") ? m : {};
     } catch(e){ return {}; }
   }
   function marksDeletedSave(map){
-    try { localStorage.setItem(BA_MARKS_DELETED_KEY, JSON.stringify(map || {})); } catch(e){}
+    try { localStorage.setItem(readerKey(BA_MARKS_DELETED_KEY), JSON.stringify(map || {})); } catch(e){}
   }
   function marksNoteDeleted(id){
     if (!id) return;
@@ -8437,7 +8453,7 @@ if(typeof toggleLang==="function"){
 <script>
 (function(){
 "use strict";
-var KEY="boiReadingRoomV1";
+var KEY=readerKey("boiReadingRoomV1");
 function load(){try{var d=JSON.parse(localStorage.getItem(KEY)||"{}");return{days:d.days||{},books:d.books||{},optOut:!!d.optOut}}catch(e){return{days:{},books:{},optOut:false}}}
 function save(d){try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}}
 function dayKey(t){var d=new Date(t||Date.now());return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
@@ -8478,6 +8494,11 @@ function pullReading(){
     else syncState="local";
   }).catch(function(){syncState="local"});
 }
+window.resetReadingRoom=function(){
+  KEY=readerKey("boiReadingRoomV1");
+  data=load();lastTick=lastPush=0;syncState="local";chCache=null;
+  document.getElementById("readingRoom").replaceChildren();
+};
 window.boiReadingSyncPull=pullReading;
 
 function readerOpen(){var o=document.getElementById("readerOverlay");return o&&o.classList.contains("open")&&document.visibilityState==="visible"}
@@ -8494,10 +8515,7 @@ setInterval(tick,5000);document.addEventListener("visibilitychange",tick);window
 function sumDays(n){var s=0,today=new Date();for(var i=0;i<n;i++){var d=new Date(today);d.setDate(today.getDate()-i);s+=data.days[dayKey(d)]||0}return s}
 function streak(){var s=0,d=new Date();if(!(data.days[dayKey(d)]>0))d.setDate(d.getDate()-1);while(data.days[dayKey(d)]>0){s++;d.setDate(d.getDate()-1)}return s}
 function shelfBooks(){
-  var marks={},names={},pos={};
-  try{marks=JSON.parse(localStorage.getItem("boiAranyaShelf")||"{}")}catch(e){}
-  try{names=JSON.parse(localStorage.getItem("boiAranyaShelfNames")||"{}")}catch(e){}
-  try{pos=JSON.parse(localStorage.getItem("boiAranyaPositions")||"{}")}catch(e){}
+  var marks=shelfLoad(),names=shelfNamesLoad(),pos=baAcctState().positions;
   var finished=[],half=[];
   Object.keys(marks).forEach(function(tk){if(marks[tk]==="read"&&names[tk])finished.push(names[tk])});
   Object.keys(pos).forEach(function(tk){var p=pos[tk];if(p&&p.name&&p.page>0)half.push({n:p.name,f:p.folder||"",page:p.page,total:p.total||0})});
