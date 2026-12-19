@@ -10,7 +10,8 @@
 // If the catalogue cannot be fetched after retries the build FAILS, so a
 // broken deployment never replaces the working production site.
 // Homepage is not modified or loaded with anything extra.
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { buildSearchShards, MAX_SHARD_BYTES, SEARCH_INDEX_VERSION } from "../functions/_lib/search-index.mjs";
 
 const SITE = "https://boi-aranya.pages.dev";
 const CHUNK = 1000;
@@ -280,6 +281,25 @@ try {
     ["প্রফুল্লচন্দ্র রায়", "প্রফুল্ল চন্দ্র রায়"],
     ["উজ্জ্বলকুমার দাস", "উজ্জ্বল কুমার দাস"]
   ];
+  // Build the search shards from the same already-public catalogue response.
+  // The book-page index and sitemap formats and their slugs are unchanged.
+  const search = buildSearchShards(rows, AUTHOR_PAIRS);
+  const searchDir = "search-index";
+  mkdirSync(searchDir, { recursive: true });
+  let writtenShards = 0;
+  const generated = Date.now();
+  search.shards.forEach((records, bucket) => {
+    const json = JSON.stringify({v: SEARCH_INDEX_VERSION, generated, rows: records});
+    if (Buffer.byteLength(json) > MAX_SHARD_BYTES) {
+      console.warn(`Search shard ${bucket} exceeded its safe size; queries will use live search`);
+      writeFileSync(`${searchDir}/${bucket}.json`, JSON.stringify({v: SEARCH_INDEX_VERSION, generated, rows: []}));
+    } else {
+      writeFileSync(`${searchDir}/${bucket}.json`, json);
+    }
+    writtenShards++;
+  });
+  console.log(`Generated ${writtenShards} search shards from ${search.count} catalogue files`);
+
   const normAuthorKey = s => String(s || "").normalize("NFC").replace(/\./g, "").replace(/\s+/g, "").trim().toLowerCase();
   const AUTHOR_DISPLAY = new Map();
   for (const [bn, lat] of AUTHOR_PAIRS) {

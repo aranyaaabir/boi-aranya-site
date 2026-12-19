@@ -3,6 +3,7 @@
 // to opaque encrypted tokens (/api/book?t=..., /api/cover?t=...) so no
 // storage address or file ID ever reaches a visitor.
 import { execUrl, seal } from "../_shared.js";
+import { serveIndexedSearch } from "../_lib/search-route.mjs";
 
 function idFrom(url, param) {
   if (!url) return "";
@@ -17,6 +18,12 @@ export async function onRequestGet(context) {
     "Access-Control-Allow-Origin": "*",
     "Cache-Control": "public, max-age=60, s-maxage=600, stale-while-revalidate=86400"
   };
+  // Speculative hits and autocomplete are separate from submitted search:
+  // they never call Apps Script or alter recent/popular counts.
+  const suggest = url.searchParams.get("suggest") === "1";
+  if (url.searchParams.has("q") && (suggest || url.searchParams.get("fast") === "1")) {
+    return serveIndexedSearch(context, url.searchParams.get("q") || "", suggest);
+  }
   const EXEC = execUrl(context.env);
   if (!EXEC) return new Response(JSON.stringify({ ok: false, error: "backend not configured" }), { status: 503, headers: { ...headers, "Cache-Control": "no-store" } });
   // Recent searches must stay fresh: handle them before the edge cache
