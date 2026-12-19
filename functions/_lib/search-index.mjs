@@ -120,7 +120,7 @@ function scoreFields(fields, query, tokens, points) {
   }
   return score;
 }
-export function searchShard(rows, query, suggest = false) {
+export function searchShard(rows, query, suggest = false, candidates = false) {
   const normalized = normalizeSearch(query);
   const tokens = queryTerms(normalized);
   if (!tokens.length) return [];
@@ -146,7 +146,8 @@ export function searchShard(rows, query, suggest = false) {
     const key = suggest ? match.kind + "|" + normalizeSearch(match.text) : name + "\n" + folder;
     if (seen.has(key)) continue;
     seen.add(key);
-    if (suggest) out.push({ text: match.text, detail: match.detail, kind: match.kind });
+    if (candidates) out.push(rows[match.i]);
+    else if (suggest) out.push({ text: match.text, detail: match.detail, kind: match.kind });
     else {
       const suffix = Array.isArray(packedRead) ? "&name=" + encodeURIComponent(name) : "";
       const read = Array.isArray(packedRead) ? packedRead[0] + suffix : packedRead;
