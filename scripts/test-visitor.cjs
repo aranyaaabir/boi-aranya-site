@@ -133,7 +133,8 @@ async function main(){
     };
     await login("a");
     await p.evaluate(()=>document.querySelector("#acctMenuRequests").click());
-    await p.locator("#bookReqMineList a").waitFor({state:"attached"});
+    await p.locator("#bookReqMineList a").waitFor({state:"visible"});
+    await p.locator("#bookReqMineList a").click({trial:true});
     assert.equal(await p.locator("#bookReqMineList a").getAttribute("href"),"/book/sample/");
     await login("b");
     assert.deepEqual(await p.evaluate(()=>Object.keys(baAcctState().positions)),["b"]);

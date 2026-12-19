@@ -1,4 +1,6 @@
 #adminOverlay [hidden],#bookReqMine[hidden],#bookReqMine [hidden]{display:none!important}
+/* The shelf hides sections intended for its modal. Requests are inline. */
+#shelfView > #bookReqMine:not([hidden]){display:block;order:6}
 .bookreq-nav{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.75rem 0}
 .bookreq-nav [aria-pressed=true]{outline:2px solid currentColor;outline-offset:2px}
 .bookreq-row{display:grid;gap:.4rem;padding:.8rem;margin:.45rem 0;border:1px solid var(--border);border-radius:10px;overflow-wrap:anywhere}
