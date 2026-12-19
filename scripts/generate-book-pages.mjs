@@ -1,20 +1,36 @@
-// Full SEO rollout generator. Run at Cloudflare Pages build time:
+// Dynamic book pages generator. Run at Cloudflare Pages build time:
 //   node scripts/generate-book-pages.mjs
-// Fetches the live catalogue, writes one lightweight static page per unique
-// book under book/<slug>/ plus a sitemap index with chunked sitemaps.
-// Fallback: any error -> exit 0, existing files untouched, deploy never fails.
+// Fetches the live catalogue and writes ONE compact book-index.json plus a
+// sitemap index with chunked sitemaps. It does NOT write one HTML file per
+// book (that exceeded Cloudflare Pages' 20,000-file deployment limit at
+// 20,013 books). functions/book/[[slug]].js serves every /book/<slug>/ page
+// from a single template using book-index.json, with the exact same slug,
+// title, author and sitemap logic as the old static generator, so existing
+// book links keep working unchanged.
+// If the catalogue cannot be fetched after retries the build FAILS, so a
+// broken deployment never replaces the working production site.
 // Homepage is not modified or loaded with anything extra.
-import { writeFileSync, mkdirSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 
 const SITE = "https://boi-aranya.pages.dev";
 const CHUNK = 1000;
 try {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 60000);
-  const res = await fetch(`${SITE}/api/all`, { signal: ctrl.signal });
-  clearTimeout(timer);
-  if (!res.ok) throw new Error(`catalogue HTTP ${res.status}`);
-  const data = await res.json();
+  let data = null, lastErr = null;
+  for (let attempt = 1; attempt <= 3 && !data; attempt++) {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 90000);
+      const res = await fetch(`${SITE}/api/all`, { signal: ctrl.signal });
+      clearTimeout(timer);
+      if (!res.ok) throw new Error(`catalogue HTTP ${res.status}`);
+      data = await res.json();
+    } catch (e) {
+      lastErr = e;
+      console.error(`catalogue fetch attempt ${attempt} failed: ${e.message}`);
+      if (attempt < 3) await new Promise(r => setTimeout(r, 5000 * attempt));
+    }
+  }
+  if (!data) throw lastErr || new Error("catalogue fetch failed");
   const rows = Array.isArray(data.results) ? data.results : [];
   if (rows.length < 100) throw new Error(`catalogue too small: ${rows.length}`);
 
@@ -313,19 +329,25 @@ try {
     used.add(slug); b.slug = slug;
   }
 
-  for (const b of list) {
-    const url = `${SITE}/book/${encodeURIComponent(b.slug)}/`;
-    const fmts = [...b.formats].join(", ");
-    const desc = `${b.title}${b.author ? ` — ${b.author}` : ""}। বই অরণ্যে বইটি খুঁজুন, অনলাইনে পড়ুন ও ডাউনলোড করুন (${fmts})।`;
-    const ld = { "@context": "https://schema.org", "@type": "Book", name: b.title,
-      ...(b.author ? { author: { "@type": "Person", name: b.author } } : {}),
-      inLanguage: b.lang, ...(b.genre ? { genre: b.genre } : {}), url,
-      isPartOf: { "@type": "WebSite", name: "বই অরণ্য — Boi Aranya", url: `${SITE}/` } };
-    if (b.year) ld.datePublished = b.year;
-    const html = `<!DOCTYPE html>\n<html lang="${b.lang}">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width, initial-scale=1.0">\n<title>${esc(b.title)}${b.author ? ` — ${esc(b.author)}` : ""} | বই অরণ্য</title>\n<meta name="description" content="${esc(desc)}">\n<link rel="canonical" href="${url}">\n<meta property="og:type" content="book">\n<meta property="og:site_name" content="বই অরণ্য — Boi Aranya">\n<meta property="og:title" content="${esc(b.title)}${b.author ? ` — ${esc(b.author)}` : ""}">\n<meta property="og:description" content="${esc(desc)}">\n<meta property="og:url" content="${url}">\n<meta property="og:image" content="${SITE}/icon-512.png">\n<meta name="twitter:card" content="summary">\n<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>\n<style>body{font-family:"Noto Sans Bengali",Georgia,serif;background:#f4f6f1;color:#22301f;margin:0;line-height:1.7}main{max-width:680px;margin:0 auto;padding:48px 22px}a{color:#2e5d33}h1{line-height:1.35}.card{background:#fff;border:1px solid #d8e0d2;border-radius:16px;padding:28px}.btn{display:inline-block;background:#2e5d33;color:#fff;text-decoration:none;padding:10px 20px;border-radius:999px;margin-top:14px}</style>\n</head>\n<body>\n<main>\n<p><a href="/">বই অরণ্য — Boi Aranya</a></p>\n<div class="card">\n<h1>${esc(b.title)}</h1>\n${b.author ? `<p>লেখক: ${esc(b.author)}</p>\n` : ""}<p>${b.genre ? `ধরন: ${esc(b.genre)} · ` : ""}ফরম্যাট: ${fmts}</p>\n<p>${esc(desc)}</p>\n<a class="btn" href="/?q=${encodeURIComponent(b.title)}">বই অরণ্যে পড়ুন</a>\n</div>\n</main>\n</body>\n</html>\n`;
-    mkdirSync(`book/${b.slug}`, { recursive: true });
-    writeFileSync(`book/${b.slug}/index.html`, html);
-  }
+  // One compact index for the dynamic book-page Function. Array rows keep
+  // the file small: [slug, title, author, genre, lang, year, formats].
+  // Display fields are trimmed; slug/title/author derivation above is
+  // unchanged from the static generator, so old /book/<slug>/ links match.
+  const index = {
+    v: 1,
+    generated: new Date().toISOString(),
+    count: list.length,
+    books: list.map(b => [
+      b.slug,
+      b.title,
+      String(b.author || "").trim(),
+      String(b.genre || "").trim(),
+      b.lang,
+      b.year || "",
+      [...b.formats].join(", ")
+    ])
+  };
+  writeFileSync("book-index.json", JSON.stringify(index));
 
   // Sitemap index + chunks (homepage first in chunk 1).
   const urls = [`${SITE}/`, ...list.map(b => `${SITE}/book/${encodeURIComponent(b.slug)}/`)];
@@ -340,8 +362,8 @@ try {
     chunks.map((_, i) => `  <sitemap><loc>${SITE}/sitemap-${i + 1}.xml</loc></sitemap>`).join("\n") +
     `\n</sitemapindex>\n`;
   writeFileSync("sitemap.xml", idx);
-  console.log(`generated ${list.length} book pages, ${urls.length} urls, ${chunks.length} sitemap chunks`);
+  console.log(`Generated dynamic book index: ${list.length} books in book-index.json (0 per-book HTML files), ${urls.length} sitemap urls, ${chunks.length} sitemap chunks, ${chunks.length + 2} generated files total`);
 } catch (e) {
-  console.error("SEO generation skipped, keeping existing files:", e.message);
-  process.exit(0); // fallback: never fail the deploy
+  console.error("Book index generation FAILED, failing build so broken book pages do not deploy:", e.message);
+  process.exit(1);
 }
