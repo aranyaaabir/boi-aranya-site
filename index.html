@@ -2256,14 +2256,14 @@ function renderStats(){
         return filterDisplayBooks(data.results);
       });
     }
-    if (fastController) fetchResults(searchUrl + "&fast=1", fastController.signal)
+    var fastLoad = fastController ? fetchResults(searchUrl + "&fast=1", fastController.signal)
       .then(function(rows){
         if (liveDone || mySearchSeq !== searchSeq || !rows.length) return;
         // Give a quick, usable first result without making the snapshot
         // authoritative for recent books, transliteration, or empty searches.
         provisional = rows;
         renderResults({results:rows}, "checking");
-      }).catch(function(){}).finally(function(){ clearTimeout(fastTimer); });
+      }).catch(function(){}).finally(function(){ clearTimeout(fastTimer); }) : Promise.resolve();
 
     fetchResults(comics ? "/api/all" : searchUrl, controller.signal)
       .then(function(rows){
@@ -2299,11 +2299,15 @@ function renderStats(){
         };
         results.addEventListener("focusout",onLeaving);
       }).catch(function(e){
-        if (mySearchSeq !== searchSeq) return;
-        if (provisional) {
-          renderResultStatus(searchLastResults || provisional, "unavailable");
-        } else if (e.name === "AbortError") setSearchMessage("খুঁজতে সময় বেশি লাগছে।","The search took too long.",null,true);
-        else setSearchMessage("এখন বই খোঁজা যাচ্ছে না।","Search is temporarily unavailable.",null,true);
+        // The live backend can fail before the indexed request arrives.
+        // Let that already bounded request finish before declaring failure.
+        return fastLoad.then(function(){
+          if (mySearchSeq !== searchSeq) return;
+          if (provisional) {
+            renderResultStatus(searchLastResults || provisional, "unavailable");
+          } else if (e.name === "AbortError") setSearchMessage("খুঁজতে সময় বেশি লাগছে।","The search took too long.",null,true);
+          else setSearchMessage("এখন বই খোঁজা যাচ্ছে না।","Search is temporarily unavailable.",null,true);
+        });
       }).finally(function(){
         liveDone = true;
         if (fastController) fastController.abort();
