@@ -1,0 +1,79 @@
+import { normalizeSearch, searchBucket, searchShard, MAX_SHARD_BYTES, SEARCH_INDEX_VERSION } from "./search-index.mjs";
+
+// Worker memory is bounded even with diverse searches. In-flight reads of
+// the same shard share a promise, and missing shards are not cached.
+const MEMORY_LIMIT = 6 * 1024 * 1024;
+const SHARD_AGE = 60_000;
+const MAX_AGE = 30 * 86400 * 1000;
+const shards = new Map();
+const pending = new Map();
+let bytes = 0;
+
+async function getShard(context, bucket, started) {
+  // Bound state to this Pages asset origin. The asset binding reads the
+  // current deployment (including Preview) without production secrets.
+  const url = new URL(`/search-index/${bucket}.json`, context.request.url);
+  const key = url.href;
+  const hit = shards.get(key);
+  if (hit) {
+    shards.delete(key);
+    bytes -= hit.size;
+    if (hit.until > started) {
+      shards.set(key, hit);
+      bytes += hit.size;
+      return hit.data;
+    }
+  }
+  const loading = pending.get(key);
+  if (loading) return loading;
+  if (pending.size >= 8) return null;
+  const task = (async () => {
+    try {
+      if (!context.env?.ASSETS) return null;
+      const res = await context.env.ASSETS.fetch(url.toString());
+      if (!res.ok || (Number(res.headers.get("Content-Length")) || 0) > MAX_SHARD_BYTES) return null;
+      const source = await res.text();
+      if (source.length > MAX_SHARD_BYTES) return null;
+      const data = JSON.parse(source);
+      if (!data || data.v !== SEARCH_INDEX_VERSION || !Array.isArray(data.rows)
+        || !Number.isFinite(data.generated) || data.generated > started + 60_000
+        || started - data.generated > MAX_AGE) return null;
+      const size = source.length * 2;
+      while (bytes + size > MEMORY_LIMIT && shards.size) {
+        const old = shards.keys().next().value;
+        bytes -= shards.get(old).size;
+        shards.delete(old);
+      }
+      shards.set(key, { data, size, until: started + SHARD_AGE });
+      bytes += size;
+      return data;
+    } catch {
+      return null;
+    }
+  })();
+  pending.set(key, task);
+  try { return await task; } finally { pending.delete(key); }
+}
+
+export async function serveIndexedSearch(context, query, suggest) {
+  const started = Date.now();
+  let data = null;
+  let matches = [];
+  // Limit user-controlled parsing; URLs and output are independently capped.
+  if (query.length <= 120 && normalizeSearch(query).length >= (suggest ? 2 : 3)) {
+    const bucket = searchBucket(query);
+    if (bucket !== -1) data = await getShard(context, bucket, started);
+    if (data) {
+      try { matches = searchShard(data.rows, query, suggest); }
+      catch { data = null; } // don't interfere with the authoritative endpoint
+    }
+  }
+  return new Response(JSON.stringify({ ok: true, indexed: Boolean(data),
+    ...(suggest ? { suggestions: matches } : { results: matches }),
+    ...(data ? { generated: data.generated } : {})
+  }), { headers: {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": data ? "public, max-age=30" : "no-store",
+    "Server-Timing": `search-index;dur=${Date.now() - started}`
+  }});
+}

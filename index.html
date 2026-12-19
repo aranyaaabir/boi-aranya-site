@@ -99,6 +99,17 @@
   }
   .searchbox button.searchx-clear:hover{background:var(--accent-soft); color:var(--accent); opacity:1;}
   .searchbox button.searchx-clear[hidden]{display:none;}
+  .search-suggestions{position:absolute;inset-inline:0;top:calc(100% + 5px);z-index:15;
+    margin:0;padding:4px;list-style:none;max-height:min(40vh,290px);overflow:auto;background:var(--card);
+    border:1px solid var(--border);border-radius:14px;box-shadow:0 8px 24px #0003;text-align:start;}
+  .search-suggestions[hidden]{display:none;}
+  .search-suggestions [role=option]{display:flex;flex-direction:column;justify-content:center;
+    min-height:44px;padding:6px 10px;cursor:pointer;border-radius:9px;color:var(--ink);overflow-wrap:anywhere;}
+  .search-suggestions [aria-selected=true],.search-suggestions [role=option]:hover{background:var(--accent-soft);}
+  .search-suggestions small{color:var(--muted);}
+  #searchRequestBook{margin:.55em auto 0;padding:7px 13px;border:1px solid var(--border);
+    border-radius:10px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer;}
+  #searchRequestBook:not([hidden]){display:block;}
   body.searchx-on .searchx-home{display:none !important;}
   .hint{text-align:center; color:var(--muted); font-size:.9rem;}
   .chips{
@@ -874,6 +885,49 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
 @media(min-width:641px){#shelfModal{align-items:center;padding:24px}.shelf-modal-sheet{border-radius:24px;max-height:100%}}
 @media(max-width:640px){#shelfModal{bottom:40px}.shelf-card{padding:14px}.shelf-modal-sheet{max-height:100%}}
 @media(prefers-reduced-motion:reduce){.shelf-modal-sheet{animation:none}.shelf-card{transition:none}}
+  .card-mobile-name,.card-mobile-volume{display:none;}
+  @media (max-width:560px){
+    .book{padding:12px; gap:8px 10px;}
+    .book .cover{top:12px; right:12px;}
+    .book:has(.cover) .info{padding-right:64px;}
+    .book .actions{margin-top:3px;}
+    .all-row{padding:12px; gap:10px;}
+    .book .name,.all-row .name{line-height:1.4; overflow-wrap:anywhere; word-break:normal;}
+    .book .card-desktop-name,.all-row .card-desktop-name{display:none;}
+    .card-mobile-name{display:inline;}
+    .card-mobile-volume{display:inline-block; margin-inline:7px 0; color:var(--muted); font-size:.82rem;}
+    .book .path,.all-row .path,.book .boi-counts,.all-row .boi-counts{display:none;}
+    .book .author-line,.all-row .author-line{margin-top:0; overflow-wrap:anywhere;}
+    .book .author-link,.all-row .author-link{min-height:26px;}
+    .book .fmt,.all-row .fmt{margin-inline:7px 0;}
+    .book .actions,.all-row .actions{gap:6px;}
+    .book .actions > .read,.all-row .actions > .read{
+      flex:2 1 0; min-width:0; min-height:44px; font-weight:700;
+      color:#fff; background:var(--accent-strong,#2e5d33); border-color:var(--accent-strong,#2e5d33); padding:7px 8px;
+    }
+    .book .actions > .read:hover,.all-row .actions > .read:hover{background:var(--accent-strong,#2e5d33); opacity:.9;}
+    .book .actions > .dl,.all-row .actions > .dl{
+      flex:1 1 0; min-height:44px; min-width:max-content; align-content:center; padding:7px 9px; font-size:.85rem;
+      color:var(--ink); background:var(--card); border:1px solid var(--border); overflow-wrap:anywhere;
+    }
+    .book .card-tools,.all-row .card-tools{gap:5px; margin-top:5px;}
+    .book .card-tools .tool-btn,.all-row .card-tools .tool-btn{min-height:32px; padding:3px 8px;}
+  }
+  #homeContinue{
+    max-width:720px; margin:18px auto 0; padding:14px 16px; text-align:start;
+    border:1px solid var(--border); border-radius:14px; background:var(--card);
+  }
+  #homeContinueTitle{margin:0 0 7px; color:var(--accent); font-size:1.05rem;}
+  .home-continue-card{display:flex; align-items:center; gap:10px; justify-content:space-between; min-width:0;}
+  .home-continue-book{min-width:0; overflow-wrap:anywhere;}
+  #homeContinueBook{display:block; font-size:.98rem;}
+  #homeContinuePage,#homeContinueStatus{color:var(--muted); font-size:.85rem; margin:0;}
+  #homeContinueStatus:not(:empty){margin-top:7px;}
+  #homeContinueOpen{
+    flex-shrink:0; min-height:44px; padding:7px 13px; border-radius:10px; border:0;
+    cursor:pointer; background:var(--accent-strong,#2e5d33); color:#fff; font:inherit; font-weight:650;
+  }
+  #homeContinueOpen:focus-visible{outline:2px solid var(--accent); outline-offset:3px;}
 </style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2e5d33">
@@ -1001,17 +1055,32 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
     <form class="searchbox" onsubmit="return doSearch(event)">
       <label class="search-label" for="q" data-bn="বই বা লেখক খুঁজুন" data-en="Search for a book or author">বই বা লেখক খুঁজুন</label>
       <span class="searchx-wrap">
-        <input id="q" aria-describedby="bookSearchHint" type="text" autocomplete="off"
+        <input id="q" role="combobox" aria-autocomplete="list" aria-controls="bookSearchSuggestions"
+               aria-expanded="false" aria-describedby="bookSearchHint" type="text" autocomplete="off"
                data-bn-ph="বই বা লেখকের নাম লিখুন… (বাংলা বা English)"
                data-en-ph="Type a book or author name… (Bengali or English)"
                placeholder="বই বা লেখকের নাম লিখুন… (বাংলা বা English)">
         <button type="button" id="searchxClear" class="searchx-clear" aria-label="Clear search" title="Clear search" hidden>✕</button>
+        <ul id="bookSearchSuggestions" class="search-suggestions" role="listbox"
+            aria-label="Search suggestions" hidden></ul>
       </span>
       <button type="submit" data-bn="খুঁজুন" data-en="Search">খুঁজুন</button>
     </form>
     <p class="hint" id="bookSearchHint" data-bn="বাংলা নাম ইংরেজি শব্দে লিখলেও চলবে — যেমন satkahon, tintin"
        data-en="You can type a Bengali name in English letters too — e.g. satkahon, tintin">
        বাংলা নাম ইংরেজি শব্দে লিখলেও চলবে — যেমন satkahon, tintin</p>
+
+    <section id="homeContinue" class="searchx-home" aria-labelledby="homeContinueTitle" hidden>
+      <h2 id="homeContinueTitle" data-bn="পড়া চালিয়ে যান" data-en="Continue reading">পড়া চালিয়ে যান</h2>
+      <div class="home-continue-card">
+        <div class="home-continue-book">
+          <strong id="homeContinueBook"></strong>
+          <p id="homeContinuePage"></p>
+        </div>
+        <button id="homeContinueOpen" type="button" aria-describedby="homeContinueBook homeContinuePage" data-bn="পড়ুন" data-en="Resume">পড়ুন</button>
+      </div>
+      <p id="homeContinueStatus" role="status"></p>
+    </section>
 
     <div class="browse-tabs searchx-home">
       <button class="tab-btn active" id="tabTotal" type="button" onclick="showBrowse('total')"><span data-bn="মোট সংখ্যা" data-en="Totals">মোট সংখ্যা</span></button>
@@ -1112,7 +1181,7 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
     <div id="authorList"></div>
   </section>
 
-  <div id="status"><span id="searchMessage" role="status" aria-live="polite"></span><button type="button" id="searchRetry" data-bn="আবার চেষ্টা করুন" data-en="Retry" hidden>আবার চেষ্টা করুন</button></div>
+  <div id="status"><span id="searchMessage" role="status" aria-live="polite"></span><button type="button" id="searchRetry" data-bn="আবার চেষ্টা করুন" data-en="Retry" hidden>আবার চেষ্টা করুন</button><button type="button" id="searchRequestBook" data-bn="বইটির অনুরোধ করুন" data-en="Request this book" hidden>বইটির অনুরোধ করুন</button></div>
   <div id="searchFmtRow" class="catbrowse-filters" hidden></div>
   <section id="results"></section>
 
@@ -1471,6 +1540,7 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
     });
     document.getElementById("langToggle").textContent = (curLang === "bn") ? "English" : "বাংলা";
     if (typeof updateSearchMessage === "function") updateSearchMessage();
+    renderHomeContinue();
     document.documentElement.lang = curLang;
     document.title = (curLang === "bn") ? "বই অরণ্য, Boi Aranya" : "Boi Aranya, a forest of books";
     if (typeof window.boiRenderNotices === "function") window.boiRenderNotices();
@@ -1496,7 +1566,7 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
     if (!readUrl) return;
     readUrl = String(readUrl).replace(/([?&])dl=1(&|$)/, function(m, p1, p2){ return p2 ? p1 : ""; });
     var mySeq = ++readerOpenSeq;
-    baAcctReaderOpened(name, readUrl, (opts && opts.folder) || "");
+    baAcctReaderOpened(name, readUrl, (opts && opts.folder) || "", opts && opts.homeResume);
     track("read_book", { book_name: name });
     boiLogEvent(baAcctTokenFromUrl(readUrl), "read");
     document.getElementById("readerTitle").textContent = name;
@@ -2059,7 +2129,7 @@ function renderStats(){
   });
   function doSearch(e){
     e.preventDefault();
-    runSearch(document.getElementById("q").value.trim());
+    if (!suggestionComposing) runSearch(document.getElementById("q").value.trim());
     return false;
   }
 
@@ -2121,13 +2191,15 @@ function renderStats(){
   function updateSearchMessage(){
     var message = document.getElementById("searchMessage");
     var retry = document.getElementById("searchRetry");
+    var requestBook = document.getElementById("searchRequestBook");
     if (!message || !retry) return;
     message.textContent = searchMessage ? (searchMessage.count == null ? "" : fmtNum(searchMessage.count)) +
       t(searchMessage.bn, searchMessage.en) : "";
     retry.hidden = !(searchMessage && searchMessage.retry);
+    if (requestBook) requestBook.hidden = !(searchMessage && searchMessage.requestTitle);
   }
-  function setSearchMessage(bn, en, count, retry){
-    searchMessage = {bn:bn,en:en,count:count,retry:retry};
+  function setSearchMessage(bn, en, count, retry, requestTitle){
+    searchMessage = {bn:bn,en:en,count:count,retry:retry,requestTitle:requestTitle};
     updateSearchMessage();
   }
   function cancelSearchRequest(){
@@ -2136,10 +2208,16 @@ function renderStats(){
   document.getElementById("searchRetry").addEventListener("click",function(){
     runSearch(document.getElementById("q").value.trim());
   });
+  document.getElementById("searchRequestBook").addEventListener("click",function(){
+    if (searchMessage && searchMessage.requestTitle) openReq(searchMessage.requestTitle, this);
+  });
   function runSearch(query){
+    closeBookSuggestions();
     cancelSearchRequest();
     var mySearchSeq = ++searchSeq;
     var results = document.getElementById("results");
+    var formatRowBuilt = false;
+    if (results.baClearSearchFocus) results.baClearSearchFocus();
     results.innerHTML = "";
     searchFmt = "all"; searchLastResults = null;
     var sfr0 = document.getElementById("searchFmtRow"); if (sfr0) sfr0.hidden = true;
@@ -2159,17 +2237,37 @@ function renderStats(){
     var cached = !comics && searchCache.get(cacheKey);
     if (cached && Date.now() - cached.at < 60000){ renderResults({results:cached.rows}); return; }
     var controller = new AbortController();
+    var fastController = comics ? null : new AbortController();
+    var provisional = null, finalRows = null, liveDone = false;
     searchRequest = controller;
+    if (fastController) controller.signal.addEventListener("abort",function(){ fastController.abort(); },{once:true});
     var timer = setTimeout(function(){ controller.abort(); }, comics ? 45000 : 12000);
+    var fastTimer = fastController && setTimeout(function(){ fastController.abort(); },1800);
     var slow = setTimeout(function(){
-      if (mySearchSeq === searchSeq) setSearchMessage("এখনও খুঁজছি, একটু সময় লাগছে…","Still searching. This is taking a little longer…");
+      if (mySearchSeq === searchSeq && !provisional) setSearchMessage("এখনও খুঁজছি, একটু সময় লাগছে…","Still searching. This is taking a little longer…");
     }, 3500);
-    fetch(comics ? "/api/all" : "/api/search?q=" + encodeURIComponent(query), {signal:controller.signal})
-      .then(function(res){ if (!res.ok) throw new Error("Search failed"); return res.json(); })
-      .then(function(data){
-        if (mySearchSeq !== searchSeq) return;
+    var searchUrl = "/api/search?q=" + encodeURIComponent(query);
+    function fetchResults(url, signal){
+      return fetch(url,{signal:signal}).then(function(res){
+        if (!res.ok) throw new Error("Search failed");
+        return res.json();
+      }).then(function(data){
         if (!data || data.ok === false || !Array.isArray(data.results)) throw new Error("Search unavailable");
-        var rows = filterDisplayBooks(data.results);
+        return filterDisplayBooks(data.results);
+      });
+    }
+    var fastLoad = fastController ? fetchResults(searchUrl + "&fast=1", fastController.signal)
+      .then(function(rows){
+        if (liveDone || mySearchSeq !== searchSeq || !rows.length) return;
+        // Give a quick, usable first result without making the snapshot
+        // authoritative for recent books, transliteration, or empty searches.
+        provisional = rows;
+        renderResults({results:rows}, "checking");
+      }).catch(function(){}).finally(function(){ clearTimeout(fastTimer); }) : Promise.resolve();
+
+    fetchResults(comics ? "/api/all" : searchUrl, controller.signal)
+      .then(function(rows){
+        if (mySearchSeq !== searchSeq) return;
         if (comics){ allBooks = rows; rows = rows.filter(isComicBook); }
         else {
           rows = searchRank(rows,query);
@@ -2177,33 +2275,87 @@ function renderStats(){
           searchCache.set(cacheKey,{at:Date.now(),rows:rows});
           if (searchCache.size > 20) searchCache.delete(searchCache.keys().next().value);
         }
-        renderResults({results:rows});
+        if (!provisional || !results.contains(document.activeElement)){
+          renderResults({results:rows}, "", !!provisional);
+          return;
+        }
+        // Don't pull focused read/download controls out from under keyboard
+        // users while the authoritative result refreshes.
+        finalRows = rows;
+        var focusTimer;
+        function onLeaving(){
+          clearTimeout(focusTimer);
+          focusTimer = setTimeout(function(){
+            if (mySearchSeq !== searchSeq || !results.contains(document.activeElement)){
+              results.baClearSearchFocus();
+              if (mySearchSeq === searchSeq) renderResults({results:finalRows}, "", true);
+            }
+          },0);
+        }
+        results.baClearSearchFocus = function(){
+          results.removeEventListener("focusout",onLeaving);
+          clearTimeout(focusTimer);
+          results.baClearSearchFocus = null;
+        };
+        results.addEventListener("focusout",onLeaving);
       }).catch(function(e){
-        if (mySearchSeq !== searchSeq) return;
-        if (e.name === "AbortError") setSearchMessage("খুঁজতে সময় বেশি লাগছে।","The search took too long.",null,true);
-        else setSearchMessage("এখন বই খোঁজা যাচ্ছে না।","Search is temporarily unavailable.",null,true);
+        // The live backend can fail before the indexed request arrives.
+        // Let that already bounded request finish before declaring failure.
+        return fastLoad.then(function(){
+          if (mySearchSeq !== searchSeq) return;
+          if (provisional) {
+            renderResultStatus(searchLastResults || provisional, "unavailable");
+          } else if (e.name === "AbortError") setSearchMessage("খুঁজতে সময় বেশি লাগছে।","The search took too long.",null,true);
+          else setSearchMessage("এখন বই খোঁজা যাচ্ছে না।","Search is temporarily unavailable.",null,true);
+        });
       }).finally(function(){
-        clearTimeout(timer); clearTimeout(slow);
+        liveDone = true;
+        if (fastController) fastController.abort();
+        clearTimeout(timer); clearTimeout(slow); clearTimeout(fastTimer);
         if (searchRequest === controller) searchRequest = null;
       });
-    function renderResults(data){
-      results.innerHTML = "";
-      if (data && data.results) searchLastResults = data.results;
-      var sfr = document.getElementById("searchFmtRow");
-      if (!data || !data.results || data.results.length === 0){
-        if (sfr) sfr.hidden = true;
-        setSearchMessage("কোনো বই পাওয়া যায়নি। নামটা অন্যভাবে লিখে আবার চেষ্টা করে দেখুন।", "No books found. Try a different spelling and search again.");
-        searchxScroll();
-        return;
-      }
-      if (sfr){ sfr.hidden = false; fmtChipsBuild(sfr, searchFmt, function(f){ searchFmt = f; renderResults({ results: searchLastResults }); }); }
-      var shown = searchFmt === "all" ? data.results : data.results.filter(function(r){ return fmtOfBook(r.name) === searchFmt; });
-      if (!shown.length){
+    var renderedState;
+    function renderResultStatus(rows, state){
+      renderedState = state;
+      var shown = searchFmt === "all" ? rows : rows.filter(function(r){ return fmtOfBook(r.name) === searchFmt; });
+      if (!rows.length) {
+        if (comics) setSearchMessage("কোনো কমিকস পাওয়া যায়নি।","No comics found.");
+        else setSearchMessage("কোনো বই পাওয়া যায়নি। অন্য বানানে খুঁজুন বা বইটির অনুরোধ করুন।",
+          "No books found. Try a different spelling or request this book.",null,false,query);
+      } else if (state === "checking") {
+        setSearchMessage(shown.length ? " টি ফাইল পাওয়া গেছে। আরও ফল খুঁজছি…" : "এই ফরম্যাটে আরও ফল খুঁজছি…",
+          shown.length ? " found so far. Checking for more…" : "Checking for more files in this format…",shown.length || null);
+      } else if (state === "unavailable") {
+        setSearchMessage(" টি ফাইল দেখাচ্ছি। পুরো অনুসন্ধান এখন করা যাচ্ছে না।",
+          " shown. Live search is temporarily unavailable.",shown.length,true);
+      } else if (!shown.length){
         setSearchMessage("এই ফরম্যাটে কোনো বই পাওয়া যায়নি।", "No books found in this format.");
-        searchxScroll();
-        return;
+      } else {
+        setSearchMessage(" টি ফাইল পাওয়া গেছে", shown.length === 1 ? " file found" : " files found", shown.length);
       }
-      setSearchMessage(" টি ফাইল পাওয়া গেছে", shown.length === 1 ? " file found" : " files found", shown.length);
+      return shown;
+    }
+    function renderResults(data, state, skipScroll){
+      results.innerHTML = "";
+      searchLastResults = data.results || [];
+      var sfr = document.getElementById("searchFmtRow");
+      if (sfr){
+        sfr.hidden = !searchLastResults.length;
+        if (searchLastResults.length && !formatRowBuilt) {
+          formatRowBuilt = true;
+          fmtChipsBuild(sfr, searchFmt, function(f){
+            searchFmt = f;
+            Array.from(sfr.children).forEach(function(b,i){
+              var active = ["all","PDF","EPUB","MOBI"][i] === f;
+              b.classList.toggle("on",active);
+              b.setAttribute("aria-pressed",String(active));
+            });
+            renderResults({results:searchLastResults},renderedState,true);
+          });
+          Array.from(sfr.children).forEach(function(b,i){ b.setAttribute("aria-pressed",String(i === 0)); });
+        }
+      }
+      var shown = renderResultStatus(searchLastResults,state);
       var _frag = document.createDocumentFragment();
       searchEditionGroups(shown).forEach(function(entry){
         if (entry.rows.length === 1){ _frag.appendChild(buildSearchCard(entry.rows[0])); return; }
@@ -2217,7 +2369,7 @@ function renderStats(){
         _frag.appendChild(detail);
       });
       results.appendChild(_frag);
-      searchxScroll();
+      if (!skipScroll) searchxScroll();
     }
     function buildSearchCard(r){
         var div = document.createElement("div");
@@ -2241,8 +2393,7 @@ function renderStats(){
         left.className = "info";
         var nm = document.createElement("div");
         nm.className = "name";
-        nm.textContent = String(r.name || "").replace(/_/g, " ").replace(/[✪★]/g, "").replace(/\s+/g, " ").trim();
-        var fb = fmtBadge(r.name); if (fb) nm.appendChild(fb);
+        appendCardName(nm, r);
         var pt = document.createElement("div");
         pt.className = "path"; pt.textContent = r.folder || "";
         left.appendChild(nm); left.appendChild(pt);
@@ -2278,6 +2429,102 @@ function renderStats(){
   var searchxActive = false;
   var searchxQ = document.getElementById("q");
   var searchxBtn = document.getElementById("searchxClear");
+  var suggestionList = document.getElementById("bookSearchSuggestions");
+  var suggestionTimer, suggestionController, suggestionSerial = 0, suggestionActive = -1;
+  var suggestionItems = [], suggestionComposing = false;
+  function closeBookSuggestions(){
+    if (!suggestionList) return;
+    suggestionSerial++;
+    clearTimeout(suggestionTimer);
+    suggestionTimer = null;
+    if (suggestionController) suggestionController.abort();
+    suggestionController = null;
+    suggestionItems = [];
+    suggestionActive = -1;
+    suggestionList.replaceChildren();
+    suggestionList.hidden = true;
+    searchxQ.setAttribute("aria-expanded","false");
+    searchxQ.removeAttribute("aria-activedescendant");
+  }
+  function suggestBookInput(){
+    closeBookSuggestions();
+    var q = searchxQ.value.trim();
+    if (!suggestionList || suggestionComposing || q.length < 2 || q.length > 120) return;
+    var serial = suggestionSerial;
+    suggestionTimer = setTimeout(function(){
+      suggestionTimer = null;
+      var c = new AbortController();
+      suggestionController = c;
+      var deadline = setTimeout(function(){ c.abort(); },2000);
+      fetch("/api/search?suggest=1&q=" + encodeURIComponent(q),{signal:c.signal})
+        .then(function(res){ if(!res.ok) throw new Error("Suggestions unavailable"); return res.json(); })
+        .then(function(data){
+          if (serial !== suggestionSerial || document.activeElement !== searchxQ || q !== searchxQ.value.trim() ||
+              !data || !Array.isArray(data.suggestions)) return;
+          suggestionItems = data.suggestions.filter(function(item){
+            return item && typeof item.text === "string" && item.text.trim() &&
+              (item.kind === "title" || item.kind === "author");
+          }).slice(0,6);
+          suggestionList.setAttribute("aria-label",t("খোঁজার পরামর্শ","Search suggestions"));
+          suggestionItems.forEach(function(item,i){
+            var li = document.createElement("li");
+            li.id = "bookSuggestion-" + i;
+            li.setAttribute("role","option");
+            li.setAttribute("aria-selected","false");
+            var name = document.createElement("span");
+            name.textContent = item.text;
+            li.appendChild(name);
+            var detail = document.createElement("small");
+            detail.textContent = item.kind === "author" ? t("লেখক","Author") :
+              (item.detail || t("বই","Book"));
+            li.appendChild(detail);
+            li.addEventListener("mousedown",function(e){ e.preventDefault(); }); // focus stays on combobox
+            li.addEventListener("click",function(){ chooseBookSuggestion(i); });
+            suggestionList.appendChild(li);
+          });
+          suggestionList.hidden = !suggestionItems.length;
+          searchxQ.setAttribute("aria-expanded",suggestionItems.length ? "true" : "false");
+        }).catch(function(){}).finally(function(){
+          clearTimeout(deadline);
+          if (suggestionController === c) suggestionController = null;
+        });
+    },200);
+  }
+  function chooseBookSuggestion(i){
+    if (!suggestionItems[i]) return;
+    searchxQ.value = suggestionItems[i].text;
+    runSearch(searchxQ.value.trim());
+  }
+  searchxQ.addEventListener("keydown",function(e){
+    if (e.isComposing || suggestionComposing || e.keyCode === 229) return;
+    if (e.key === "Escape" && (suggestionTimer || suggestionController || !suggestionList.hidden)){
+      if (!suggestionList.hidden) e.preventDefault();
+      closeBookSuggestions();
+    } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && suggestionItems.length){
+      e.preventDefault();
+      var n = suggestionItems.length;
+      suggestionActive = suggestionActive < 0 ? (e.key === "ArrowDown" ? 0 : n-1) :
+        (suggestionActive + (e.key === "ArrowDown" ? 1 : n-1)) % n;
+      Array.from(suggestionList.children).forEach(function(el,i){
+        el.setAttribute("aria-selected",String(i === suggestionActive));
+      });
+      var el = suggestionList.children[suggestionActive];
+      searchxQ.setAttribute("aria-activedescendant",el.id);
+      el.scrollIntoView({block:"nearest"});
+    } else if (e.key === "Enter" && suggestionActive >= 0){
+      e.preventDefault();
+      chooseBookSuggestion(suggestionActive);
+    } else if (e.key === "Tab") closeBookSuggestions();
+  });
+  searchxQ.addEventListener("compositionstart",function(){ suggestionComposing = true; closeBookSuggestions(); });
+  searchxQ.addEventListener("compositionend",function(){ suggestionComposing = false; suggestBookInput(); });
+  searchxQ.addEventListener("blur",function(){ setTimeout(function(){
+    if (document.activeElement !== searchxQ) closeBookSuggestions();
+  },150); });
+  document.addEventListener("pointerdown",function(e){
+    if (!searchxQ.parentNode.contains(e.target)) closeBookSuggestions();
+  });
+
   function searchxSync(){
     if (searchxBtn) searchxBtn.hidden = !(searchxQ.value.length || searchxActive);
   }
@@ -2287,11 +2534,14 @@ function renderStats(){
     searchxSync();
   }
   function searchxOff(refocus){
+    closeBookSuggestions();
     searchSeq++;
     cancelSearchRequest();
     searchxActive = false;
     document.body.classList.remove("searchx-on");
-    document.getElementById("results").innerHTML = "";
+    var resultList = document.getElementById("results");
+    if (resultList.baClearSearchFocus) resultList.baClearSearchFocus();
+    resultList.innerHTML = "";
     searchMessage = null;
     updateSearchMessage();
     var sfr = document.getElementById("searchFmtRow"); if (sfr) sfr.hidden = true;
@@ -2313,10 +2563,34 @@ function renderStats(){
   }
   searchxQ.addEventListener("input", function(){
     if (!searchxQ.value && searchxActive) searchxOff(false);
-    else searchxSync();
+    else { searchxSync(); suggestBookInput(); }
   });
   searchxSync();
 
+  function appendCardName(label, book){
+    var name = String(book.name || "").replace(/_/g, " ").replace(/[✪★]/g, "").replace(/\s+/g, " ").trim();
+    var stem = name.replace(/\.(pdf|epub|mobi)$/i, "");
+    var parts = stem.split(/\s+[-–—]\s+/);
+    var volumes = [];
+    while (parts.length > 1 && isVolumeSeg(parts[parts.length - 1])) volumes.unshift(parts.pop());
+    var author = authorOf(book);
+    if (author && parts.length > 1){
+      var last = parts[parts.length - 1].replace(/\([০-৯0-9]{4}\)\s*$/, "").replace(/\s+boimate\s+com\s*$/i, "").trim();
+      if (authorKey(last) === authorKey(author)) parts.pop();
+    }
+    var full = document.createElement("span");
+    full.className = "card-desktop-name"; full.textContent = name;
+    var mobile = document.createElement("span");
+    mobile.className = "card-mobile-name"; mobile.textContent = parts.join(" — ") || stem;
+    label.appendChild(full); label.appendChild(mobile);
+    if (volumes.length){
+      var volume = document.createElement("span");
+      volume.className = "card-mobile-volume"; volume.textContent = volumes.join(" · ");
+      label.appendChild(volume);
+    }
+    var badge = fmtBadge(book.name);
+    if (badge) label.appendChild(badge);
+  }
   function fmtBadge(name){
     var m = /\.([a-z0-9]+)$/i.exec(String(name || ""));
     if (!m) return null;
@@ -2499,8 +2773,7 @@ function renderStats(){
       row.appendChild(coverBox);
       var info = document.createElement("div"); info.className = "info";
       var nm = document.createElement("div"); nm.className = "name";
-      nm.textContent = String(r.name || "").replace(/_/g, " ").replace(/[✪★]/g, "").replace(/\s+/g, " ").trim();
-      var fb2 = fmtBadge(r.name); if (fb2) nm.appendChild(fb2);
+      appendCardName(nm, r);
       var pt = document.createElement("div"); pt.className = "path"; pt.textContent = r.folder || "";
       info.appendChild(nm); info.appendChild(pt);
       appendAuthorLine(info, r);
@@ -3563,8 +3836,7 @@ function adminToggle(token, block, btn){
     row.appendChild(coverBox);
     var info = document.createElement("div"); info.className = "info";
     var nm = document.createElement("div"); nm.className = "name";
-    nm.textContent = String(r.name || "").replace(/_/g, " ").replace(/[✪★]/g, "").replace(/\s+/g, " ").trim();
-    var fb = fmtBadge(r.name); if (fb) nm.appendChild(fb);
+    appendCardName(nm, r);
     var pt = document.createElement("div"); pt.className = "path"; pt.textContent = r.folder || "";
     info.appendChild(nm); info.appendChild(pt);
     appendAuthorLine(info, r, opts && opts.hideAuthor);
@@ -4263,9 +4535,10 @@ function adminToggle(token, block, btn){
   // --- Book request modal (in-site premium form; lands in the registry) ---
   var reqModal = document.getElementById("reqModal");
   var reqOpener = null, reqFocusTimer, reqPreviousOverflow = "";
-  function openReq(){
+  function openReq(prefill, opener){
     if (reqModal.classList.contains("open")) return;
-    reqOpener = document.getElementById("reqOpen");
+    reqOpener = opener || document.getElementById("reqOpen");
+    if (typeof prefill === "string") document.getElementById("rqTitle").value = prefill;
     reqPreviousOverflow = document.body.style.overflow;
     reqModal.classList.add("open");
     if (window.baBookReqOpenForm) window.baBookReqOpenForm();
@@ -4854,6 +5127,106 @@ function adminToggle(token, block, btn){
   // in the background via GSI auto-select. Sign-out clears this record.
   var BA_SESS_KEY = "boiAranyaAcct";
   var BA_SESS_TTL = 30 * 24 * 3600 * 1000;
+
+  // The legacy position store is shared with guests on this browser. Keep
+  // the homepage private: only use this account's synchronized positions
+  // and positions saved while this same account is actively reading.
+  var homeReading = null, homeReadingBook = "";
+  function homeReadingEmail(user){
+    return String((user && user.email) || "").trim().toLowerCase();
+  }
+  function refreshHomeReadingIdentity(user){
+    var email = homeReadingEmail(user);
+    if (homeReading && homeReading.email === email) return;
+    if (baAcct && baAcct.session && baAcct.session.homeResume) baAcctHideNotice();
+    homeReading = email ? { email: email, positions: Object.create(null), edits: Object.create(null), sync: 0, open: 0, failed: false } : null;
+    homeReadingBook = "";
+    renderHomeContinue();
+  }
+  window.addEventListener("storage", function(ev){
+    if (!homeReading || !ev || (ev.key !== BA_SESS_KEY && ev.key !== null)) return;
+    var saved = null;
+    try { saved = JSON.parse(ev.newValue || "null"); } catch(e){}
+    if (homeReadingEmail(saved && saved.user) !== homeReading.email) refreshHomeReadingIdentity(null);
+  });
+  function homeReadingActive(scope){
+    return !!scope && scope === homeReading && scope.email === homeReadingEmail(baAcctState().user);
+  }
+  function homeReadingSync(scope, sync, positions){
+    if (!homeReadingActive(scope) || sync !== scope.sync) return;
+    var result = Object.create(null);
+    if (positions && typeof positions === "object"){
+      Object.keys(positions).forEach(function(token){ result[token] = positions[token]; });
+    }
+    Object.keys(scope.edits).forEach(function(token){
+      var local = scope.edits[token], remote = result[token];
+      if (remote && String(remote.updated || "") > local.updated) delete scope.edits[token];
+      else result[token] = local;
+    });
+    scope.positions = result;
+    renderHomeContinue();
+  }
+  function homeReadingSave(token, position, scope, deferPaint){
+    if (!token || !homeReadingActive(scope)) return;
+    scope.edits[token] = position;
+    scope.positions[token] = position;
+    if (!deferPaint) renderHomeContinue();
+  }
+  function renderHomeContinue(){
+    var view = document.getElementById("homeContinue");
+    if (!view) return;
+    var scope = homeReading;
+    var token = "", latest = null;
+    if (homeReadingActive(scope)){
+      Object.keys(scope.positions).forEach(function(key){
+        var pos = scope.positions[key];
+        if (!key || !pos || !Number.isFinite(Number(pos.page)) || !(pos.page > 0)) return;
+        if (!latest || String(pos.updated || "") > String(latest.updated || "")){
+          token = key;
+          latest = pos;
+        }
+      });
+    }
+    if (homeReadingBook !== token && scope) scope.failed = false;
+    homeReadingBook = token;
+    view.hidden = !latest;
+    document.getElementById("homeContinueBook").textContent = latest
+      ? (shelfCleanTitle(latest.title) || t("নামহীন বই", "Untitled book")) : "";
+    document.getElementById("homeContinuePage").textContent = latest
+      ? t("পৃষ্ঠা ", "Page ") + fmtNum(+latest.page) + (+latest.pages > 0 ? " / " + fmtNum(+latest.pages) : "") : "";
+    document.getElementById("homeContinueStatus").textContent = latest && scope.failed
+      ? t("বইটি খোলা যায়নি। আবার চেষ্টা করুন।", "Could not open this book. Try again.") : "";
+  }
+  document.getElementById("homeContinueOpen").addEventListener("click", function(){
+    var scope = homeReading;
+    var token = homeReadingBook;
+    if (!homeReadingActive(scope) || !token || !scope.positions[token] || !(scope.positions[token].page > 0)) return;
+    var open = ++scope.open;
+    var readerSeq = readerOpenSeq;
+    scope.failed = false;
+    renderHomeContinue();
+    function current(){
+      return homeReadingActive(scope) && open === scope.open && readerSeq === readerOpenSeq
+        && token === homeReadingBook && !!scope.positions[token] && scope.positions[token].page > 0;
+    }
+    function present(r){
+      if (!current()) return;
+      if (r && (r.read || r.dl)){
+        openReader(r.name, r.read || r.dl, { folder: r.folder, homeResume: { scope: scope, position: scope.positions[token] } });
+      } else {
+        scope.failed = true;
+        renderHomeContinue();
+      }
+    }
+    // Only resolve when tapped; if the catalogue is already loaded, use it.
+    // Do not fetch the full catalogue (20k+ books) just to resume one.
+    var record = allBooks && allBooks.find(function(book){ return bookToken(book) === token; });
+    if (record){ present(record); return; }
+    fetch("/api/resolve?t=" + encodeURIComponent(token))
+      .then(function(r){ if (!r.ok) return null; return r.json(); })
+      .then(function(j){ present(j && j.ok && j.result); })
+      .catch(function(){ present(null); });
+  });
   function baAcctSessionSave(){
     var st = baAcctState();
     try {
@@ -5154,6 +5527,7 @@ function adminToggle(token, block, btn){
   }
   function baAcctPaintUser(){
     var st = baAcctState();
+    refreshHomeReadingIdentity(st.user);
     var signInBtn = document.getElementById("acctSignIn");
     var userBox = document.getElementById("acctUser");
     if (!signInBtn || !userBox) return;
@@ -5250,6 +5624,7 @@ function adminToggle(token, block, btn){
       updated: new Date().toISOString()
     };
     baAcctPositionsSave();
+    homeReadingSave(token, st.positions[token], homeReading);
     // If that book is open in the reader right now, disarm the saver
     // so closing the reader does not write the position straight back.
     if (st.session && st.session.token === token){
@@ -5289,6 +5664,8 @@ function adminToggle(token, block, btn){
       }).catch(function(){});
     });
     baAcctPositionsSave();
+    tokens.forEach(function(token){ homeReadingSave(token, st.positions[token], homeReading, true); });
+    renderHomeContinue();
     renderShelfContinue();
   }
   function renderShelfContinue(){
@@ -5388,8 +5765,11 @@ function adminToggle(token, block, btn){
     // after this getState went out, the snapshot below predates it
     // and must not rewind the DOB (see the guard in the handler).
     var seqAtDispatch = baAcctState().dobSaveSeq;
+    var readingScope = homeReading;
+    var readingSync = readingScope ? ++readingScope.sync : 0;
     baAcctApi({ action: "getState" }).then(function(j){
-      if (!j || !j.ok || !j.data) return;
+      if (!j || !j.ok || !j.data || !homeReadingActive(readingScope)) return;
+      homeReadingSync(readingScope, readingSync, j.data.positions);
       var st = baAcctState();
       st.synced = true;
       // Positions: merge the server copy with the local one (local wins),
@@ -5632,10 +6012,11 @@ function adminToggle(token, block, btn){
   // section index (each chapter renders as one .epub-sec block, also in
   // one continuous scroll). How the current page is derived from the
   // scroll position is documented above baAcctPageEls below.
-  function baAcctReaderOpened(name, readUrl, folder){
+  function baAcctReaderOpened(name, readUrl, folder, homeResume){
     var st = baAcctState();
     baAcctHideNotice();
-    st.session = { token: baAcctTokenFromUrl(readUrl), title: name || "", folder: folder || "", kind: "", pages: 0 };
+    st.session = { token: baAcctTokenFromUrl(readUrl), title: name || "", folder: folder || "",
+      kind: "", pages: 0, homeScope: homeReading, homeResume: homeResume || null };
     st.page = 0;
     st.noticeTarget = 0;
     // Position saving starts disarmed for every new book (see the
@@ -5662,7 +6043,9 @@ function adminToggle(token, block, btn){
     var pcBtn = document.getElementById("readerPageCard");
     if (pcBtn) pcBtn.hidden = kind !== "pdf";
     if (!st.session.token) return; // guest mode: positions are local, no sign-in needed
-    var pos = st.positions[st.session.token];
+    var resume = st.session.homeResume;
+    if (resume && !homeReadingActive(resume.scope)) return;
+    var pos = resume ? resume.position : st.positions[st.session.token];
     if (!pos || !pos.page) return;
     var target = pos.page;
     if (pos.pages && totalPages && pos.pages !== totalPages){
@@ -5673,6 +6056,7 @@ function adminToggle(token, block, btn){
     target = Math.max(1, Math.min(target, totalPages || target));
     if (target <= 1) return;
     st.noticeTarget = target;
+    if (resume){ baAcctJumpToSaved(); return; }
     var txt = document.getElementById("readerPosText");
     var go = document.getElementById("readerPosGo");
     var notice = document.getElementById("readerPosNotice");
@@ -5827,6 +6211,7 @@ function adminToggle(token, block, btn){
     var st = baAcctState();
     if (!st.session || !st.session.token || st.page < 1) return;
     if (!st.posArmed) return; // gated: see the arming note above
+    if (st.session.homeResume && !homeReadingActive(st.session.homeResume.scope)) return;
     var pos = {
       page: st.page,
       pages: st.session.pages || 0,
@@ -5835,6 +6220,7 @@ function adminToggle(token, block, btn){
     };
     st.positions[st.session.token] = pos;
     baAcctPositionsSave();
+    homeReadingSave(st.session.token, pos, st.session.homeScope);
     if (st.user) baAcctApi({ // server sync only when signed in; local save above is enough for guests
       action: "savePosition",
       bookToken: st.session.token,
@@ -5864,6 +6250,7 @@ function adminToggle(token, block, btn){
     if (!box || !st.session || !st.noticeTarget) return;
     st.posArmed = true; // jumping to the saved page is real engagement
     var target = st.noticeTarget;
+    var session = st.session;
     function findEl(){
       if (st.session && (st.session.kind === "epub" || st.session.kind === "mobi")){
         return box.querySelectorAll(".epub-sec")[target - 1] || null;
@@ -5875,7 +6262,7 @@ function adminToggle(token, block, btn){
     baAcctHideNotice();
     // Page heights settle as nearby pages render; re-align once shortly.
     setTimeout(function(){
-      if (!baAcctState().session) return;
+      if (baAcctState().session !== session || (session.homeResume && !homeReadingActive(session.homeResume.scope))) return;
       var el2 = findEl();
       if (el2) box.scrollTop = Math.max(0, el2.offsetTop - 12);
     }, 900);
@@ -7876,8 +8263,7 @@ function cbRow(b){
   row.appendChild(coverBox);
   var info=document.createElement("div"); info.className="info";
   var nm=document.createElement("div"); nm.className="name";
-  nm.textContent=String(b.name||"").replace(/_/g," ").replace(/[✪★]/g,"").replace(/\s+/g," ").trim();
-  var fb=fmtBadge(b.name); if(fb) nm.appendChild(fb);
+  appendCardName(nm, b);
   var pt=document.createElement("div"); pt.className="path"; pt.textContent=b.folder||"";
   info.appendChild(nm); info.appendChild(pt);
   appendAuthorLine(info, b);
@@ -8514,7 +8900,7 @@ function info(d){
  var node=document.getElementById(d.node),count=0,sub="";
  if(node){
    var rows=node.querySelectorAll(d.rows);count=rows.length;
-   if(rows.length){var t=rows[0].querySelector(".ci-title,.name");sub=t?t.textContent.replace(/\s+/g," ").trim():""}
+   if(rows.length){var t=rows[0].querySelector(".ci-title,.card-desktop-name")||rows[0].querySelector(".name");sub=t?t.textContent.replace(/\s+/g," ").trim():""}
  }
  if(d.key==="later"&&!node){
    try{var l=JSON.parse(localStorage.getItem("baListenLater")||"[]");if(Array.isArray(l)){count=l.length;sub=l.length?(l[l.length-1].title||""):""}}catch(e){}
