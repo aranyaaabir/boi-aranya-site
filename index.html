@@ -917,6 +917,7 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
           <div id="acctMenuName"></div>
           <div id="acctMenuEmail"></div>
         </div>
+        <button id="acctMenuRequests" class="acct-menu-item" type="button" data-bn="আমার বইয়ের অনুরোধ" data-en="My book requests">আমার বইয়ের অনুরোধ</button>
         <button id="acctMenuShelf" class="acct-menu-item" type="button" data-bn="আমার বইয়ের তাক" data-en="My bookshelf">আমার বইয়ের তাক</button>
         <button id="acctMenuContinue" class="acct-menu-item" type="button" data-bn="পড়া চালিয়ে যান" data-en="Continue reading">পড়া চালিয়ে যান</button>
         <button id="acctMenuMarks" class="acct-menu-item" type="button" data-bn="আমার হাইলাইট" data-en="My highlights">আমার হাইলাইট</button>
@@ -1074,6 +1075,11 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
       <button class="all-back" type="button" onclick="exitShelf()"><span data-bn="← ফিরে যান" data-en="← Back">← ফিরে যান</span></button>
     </div>
     <div id="readingRoom"></div>
+    <section id="bookReqMine" class="shelf-sec" aria-labelledby="bookReqMineTitle" hidden>
+      <h4 id="bookReqMineTitle" class="shelf-group" tabindex="-1" data-bn="আমার বইয়ের অনুরোধ" data-en="My book requests">আমার বইয়ের অনুরোধ</h4>
+      <div id="bookReqMineList"></div><p id="bookReqMineStatus" role="status"></p>
+      <button id="bookReqMineMore" class="tool-btn" type="button" data-bn="আরও দেখুন" data-en="Show more" hidden>আরও দেখুন</button>
+    </section>
     <div id="shelfCards" aria-label="Shelf sections"></div>
     <div id="shelfSecContinue" class="shelf-sec">
       <h4 class="shelf-group"><span data-bn="📖 পড়া চলছে" data-en="📖 Continue reading">📖 পড়া চলছে</span><button id="shelfContinueClear" class="shelf-clear-all" type="button" data-bn="সব মুছুন" data-en="Clear all" hidden>সব মুছুন</button></h4>
@@ -1291,9 +1297,16 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
 <div id="adminOverlay">
   <div class="admin-box">
     <div class="admin-head">
-      <h3 data-bn="অ্যাডমিন — ডাউনলোড বন্ধ" data-en="Admin — Block downloads">অ্যাডমিন — ডাউনলোড বন্ধ</h3>
+      <h3 data-bn="বই অরণ্য অ্যাডমিন" data-en="Boi Aranya Admin">বই অরণ্য অ্যাডমিন</h3>
       <button id="adminClose" class="card-close-btn" type="button" data-bn="বন্ধ করুন" data-en="Close">বন্ধ করুন</button>
     </div>
+    <div class="bookreq-nav" aria-label="Admin sections">
+      <button class="tool-btn" type="button" data-admin-pane="summary" aria-controls="baAdmin-summary" aria-pressed="true" data-bn="সারসংক্ষেপ" data-en="Overview">সারসংক্ষেপ</button>
+      <button class="tool-btn" type="button" data-admin-pane="requests" aria-controls="baAdmin-requests" aria-pressed="false" data-bn="বই ও অনুরোধ" data-en="Books &amp; Requests">বই ও অনুরোধ</button>
+      <button class="tool-btn" type="button" data-admin-pane="settings" aria-controls="baAdmin-settings" aria-pressed="false" data-bn="সেটিংস" data-en="Settings">সেটিংস</button>
+    </div>
+    <section id="baAdmin-summary">
+    <p id="bookReqStats" role="status"></p>
     <p class="admin-note" data-bn="Block করলে বইয়ের ডাউনলোড বোতাম লুকিয়ে যাবে — পড়া, হাইলাইট আর কার্ড আগের মতোই চলবে।" data-en="Blocking hides a book's download button — reading, highlights and cards keep working.">Block করলে বইয়ের ডাউনলোড বোতাম লুকিয়ে যাবে — পড়া, হাইলাইট আর কার্ড আগের মতোই চলবে।</p>
     <h4 class="admin-sec" data-bn="ব্যবহারকারী" data-en="Users">ব্যবহারকারী</h4>
     <div class="admin-stats">
@@ -1326,6 +1339,20 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
     <h4 class="admin-sec" data-bn="প্রোফাইলের তালিকা" data-en="Profiles">প্রোফাইলের তালিকা</h4>
     <div id="adminUserList"></div>
     <p id="adminUsersNote" class="admin-stats-note"></p>
+    </section>
+    <section id="baAdmin-requests" hidden>
+      <h4 class="admin-sec" data-bn="লগইন করা পাঠকের অনুরোধ" data-en="Signed-in readers’ requests">লগইন করা পাঠকের অনুরোধ</h4>
+      <div class="bookreq-nav"><label for="bookReqFilter" data-bn="অবস্থা" data-en="Status">অবস্থা</label>
+      <select id="bookReqFilter">
+        <option value="" data-bn="সব" data-en="All">সব</option>
+        <option value="new" data-bn="নতুন" data-en="New">নতুন</option>
+        <option value="looking" data-bn="খোঁজা হচ্ছে" data-en="Looking for it">খোঁজা হচ্ছে</option>
+        <option value="added" data-bn="যোগ হয়েছে" data-en="Added">যোগ হয়েছে</option>
+      </select><button id="bookReqAdminRefresh" class="tool-btn" type="button" data-bn="রিফ্রেশ" data-en="Refresh">রিফ্রেশ</button></div>
+      <p id="bookReqAdminStatus" role="status"></p><div id="bookReqAdminList"></div>
+      <button id="bookReqAdminMore" class="tool-btn" type="button" data-bn="আরও দেখুন" data-en="Show more" hidden>আরও দেখুন</button>
+    </section>
+    <section id="baAdmin-settings" hidden>
     <input id="adminSearch" type="search" autocomplete="off">
     <div id="adminResults"></div>
     <h4 class="admin-sec" data-bn="বন্ধ আছে" data-en="Currently blocked">বন্ধ আছে</h4>
@@ -1340,18 +1367,22 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
 <select id="adminCategoryPick"></select>
 <button class="tool-btn" type="button" onclick="adminBlockCategory()">বিভাগের সব বই বন্ধ</button>
 <div class="admin-sub">সব বই</div>
-<button class="tool-btn" type="button" onclick="adminBlockAllArm()">সব বইয়ের ডাউনলোড বন্ধ</button>
+<button id="bookReqBlockAll" class="tool-btn" type="button" onclick="adminBlockAllArm()">সব বইয়ের ডাউনলোড বন্ধ</button>
 <div id="adminAllConfirm" style="display:none">
-<p class="admin-warn">সব বইয়ের ডাউনলোড বন্ধ হবে। নিশ্চিত করতে নিচের বোতামে চাপ দিন।</p>
-<button class="tool-btn" type="button" onclick="adminBlockAllConfirm()">হ্যাঁ, সব বন্ধ করুন</button>
+  <p id="bookReqImpact" class="admin-warn"></p>
+  <label><input type="checkbox" id="bookReqConfirmCheck"> <span data-bn="বুঝেছি, এই নিয়ম সব বইয়ের ডাউনলোডে প্রযোজ্য হবে" data-en="I understand this applies to downloads for every book">বুঝেছি, এই নিয়ম সব বইয়ের ডাউনলোডে প্রযোজ্য হবে</span></label>
+<button class="tool-btn" type="button" id="bookReqConfirmButton" onclick="adminBlockAllConfirm()" disabled>হ্যাঁ, সব বন্ধ করুন</button>
 <button class="tool-btn" type="button" onclick="adminBlockAllCancel()">বাতিল</button>
 </div>
 <p class="admin-status" id="adminRuleStatus"></p>
+<h4 class="admin-sec" data-bn="ডাউনলোড নিয়মের ইতিহাস" data-en="Download rule history">ডাউনলোড নিয়মের ইতিহাস</h4>
+<div id="bookReqAudit"></div>
 <h4 class="admin-sec">নোটিশ লাইন</h4>
 <p class="admin-note">প্রতি লাইনে একটা করে নোটিশ লিখুন। সেভ করলে সাইটের নিচের চলন্ত লাইনে সবার আগে এগুলো দেখাবে। খালি রাখলে শুধু সাধারণ নোটিশগুলো চলবে।</p>
 <textarea id="adminNotices" rows="4" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:10px;font-family:inherit;" placeholder="এক লাইনে একটা নোটিশ"></textarea>
 <button class="tool-btn" type="button" onclick="adminSaveNotices()">নোটিশ সেভ করুন</button>
 <p class="admin-status" id="adminNoticeStatus"></p>
+    </section>
   </div>
 </div>
 
@@ -2640,6 +2671,7 @@ dlRulesLoadLocal();
     var ov = document.getElementById("adminOverlay");
     if (!ov) return;
     ov.classList.add("show");
+    if (window.baBookReqAdminPane) window.baBookReqAdminPane("summary");
     var inp = document.getElementById("adminSearch");
     if (inp) inp.placeholder = t("বইয়ের নাম বা লেখক লিখুন…", "Type a book title or author…");
     adminRenderBlocked();
@@ -2654,6 +2686,7 @@ dlRulesLoadLocal();
   function adminClose(){
     var ov = document.getElementById("adminOverlay");
     if (ov) ov.classList.remove("show");
+    adminBlockAllCancel();
   }
   function baSourceClassify(referrer, selfHost){
     if (!referrer) return "direct";
@@ -3057,12 +3090,26 @@ function adminRuleUnblock(type, value){ adminRuleSet(type, value, false); }
 function adminBlockAllArm(){
   var c = document.getElementById("adminAllConfirm");
   if (c) c.style.display = "block";
+  var check = document.getElementById("bookReqConfirmCheck");
+  var confirm = document.getElementById("bookReqConfirmButton");
+  var title = document.getElementById("bookReqImpact");
+  var total = statsData ? Number(statsData.total) : NaN;
+  title.textContent = Number.isFinite(total) && total > 0
+    ? t("এই নিয়ম সব বইয়ের জন্য। বর্তমানে ক্যাটালগে ", "This rule applies to the entire library, currently ") + fmtNum(total) + t("টি বই আছে। পড়া বন্ধ হবে না।", " books. Reading will still be available.")
+    : t("এই নিয়ম সব বইয়ের জন্য। বর্তমান সংখ্যা পাওয়া যায়নি। পড়া বন্ধ হবে না।", "This applies to every book. The current count is unavailable. Reading will still be available.");
+  check.checked = false;
+  confirm.disabled = true;
+  check.focus();
 }
 function adminBlockAllCancel(){
   var c = document.getElementById("adminAllConfirm");
   if (c) c.style.display = "none";
+  document.getElementById("bookReqConfirmCheck").checked = false;
+  document.getElementById("bookReqConfirmButton").disabled = true;
 }
 function adminBlockAllConfirm(){
+  if (!adminIsAdmin() || !document.getElementById("bookReqConfirmCheck").checked ||
+      document.getElementById("adminAllConfirm").style.display === "none") return;
   adminBlockAllCancel();
   adminRuleSet("all", "", true);
 }
@@ -3098,7 +3145,9 @@ function adminRuleAttempt(type, value, blocked, isRetry){
     if (j && j.ok){
       if (Array.isArray(j.rules)) dlRulesSave(j.rules);
       if (Array.isArray(j.blocked)) dlBlockedSave(j.blocked);
-      adminRuleStatus(blocked ? t("ডাউনলোড বন্ধ করা হয়েছে।", "Download blocked.") : t("ডাউনলোড খুলে দেওয়া হয়েছে।", "Download unblocked."));
+      adminRuleStatus((blocked ? t("ডাউনলোড বন্ধ করা হয়েছে।", "Download blocked.") : t("ডাউনলোড খুলে দেওয়া হয়েছে।", "Download unblocked.")) +
+        (j.auditRecorded === false ? t(" পরিবর্তন হয়েছে, কিন্তু লগ লেখা যায়নি।", " The change was saved, but the log could not be written.") : ""));
+      if (window.baBookReqLoadAudit) window.baBookReqLoadAudit();
       adminRenderResults();
       adminRenderBlocked();
     } else if (j && j.error === "auth"){
@@ -4241,6 +4290,10 @@ function adminToggle(token, block, btn){
       st.textContent = t("বইয়ের নামটা অন্তত লিখুন।", "Please write at least the book's title.");
       return;
     }
+    if (window.boiAcctUser && window.boiAcctUser() && window.baBookReqSubmit) {
+      window.baBookReqSubmit(title, author, note, st, btn);
+      return;
+    }
     if (phone){
       showEmailOnlyPopup();
       st.textContent = t("ফোন নম্বর দিলেও উত্তর শুধু ইমেইলেই যাবে — ইমেইলটা ঠিক করে দিন।", "Even if you give a phone number, the reply goes by email only — please give your email correctly.");
@@ -5285,6 +5338,7 @@ function adminToggle(token, block, btn){
   function baAcctSignOut(){
     var st = baAcctState();
     st.user = null;
+    if (window.baBookReqClear) window.baBookReqClear();
     st.idToken = "";
     st.tokenExp = 0;
     st.dob = "";
@@ -8575,5 +8629,7 @@ document.addEventListener("DOMContentLoaded",function(){
 })();
 </script>
 <script src="audio.js?v=20261216final" defer></script>
+<link rel="stylesheet" href="/assets/book-requests.css">
+<script src="/assets/book-requests.js" defer></script>
 </body>
 </html>

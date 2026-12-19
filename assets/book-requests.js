@@ -1,0 +1,181 @@
+(function(){
+  "use strict";
+  var get=function(id){return document.getElementById(id);};
+  var mineSeq=0, adminSeq=0, auditSeq=0, adminPage=0, minePage=0, pane="summary";
+  var currentMine="";
+  var statusLabels={new:["নতুন","New"],looking:["খোঁজা হচ্ছে","Looking for it"],added:["যোগ হয়েছে","Added"]};
+  function node(tag,text){var e=document.createElement(tag);if(text!=null)e.textContent=text;return e;}
+  function say(pair){return t(pair[0],pair[1]);}
+  function mineAccount(){var u=window.boiAcctUser&&window.boiAcctUser();return u&&String(u.email||"").toLowerCase()||"";}
+  function err(result){
+    if(result&&result.error==="auth")return t("আবার সাইন ইন করুন।","Please sign in again.");
+    if(result&&result.error==="bad_action")return t("অনুরোধ ট্র্যাকিং এখনো চালু হয়নি।","Request tracking is not active yet.");
+    if(result&&result.error==="open_limit")return t("আপনার ২০টি অনুরোধ অপেক্ষায় আছে।","You already have 20 open requests.");
+    if(result&&["invalid_book_url","book_not_found"].includes(result.error))return t("বই অরণ্যের সচল বইয়ের লিংক দিন।","Enter a working Boi Aranya book link.");
+    if(result&&result.error==="stale")return t("অবস্থা বদলে গেছে। আগে রিফ্রেশ করুন।","This request changed. Refresh first.");
+    return t("এখন করা যাচ্ছে না। আবার চেষ্টা করুন।","This did not work. Please try again.");
+  }
+  function call(body){
+    return Promise.resolve(window.boiAcctAuthReady&&window.boiAcctAuthReady()?true:window.boiAcctWaitAuth(6000))
+      .then(function(ok){return ok?window.boiAcctApi(body):{ok:false,error:"auth"};});
+  }
+  function goodPath(v){return typeof v==="string"&&/^\/book\/[a-zA-Z0-9%_-]{1,850}\/?$/.test(v);}
+  function linkFor(r){
+    if(r.status!=="added"||!goodPath(r.bookPath))return null;
+    var a=node("a",t("বইটি দেখুন","View Book"));a.className="tool-btn";a.href=r.bookPath;return a;
+  }
+  function rowFor(r){
+    var row=node("article");row.className="bookreq-row";
+    row.appendChild(node("strong",r.title));
+    if(r.author)row.appendChild(node("span",r.author));
+    if(r.note)row.appendChild(node("p",r.note));
+    var badge=node("span",say(statusLabels[r.status]||statusLabels.new));
+    var when=new Date(r.updatedAt);
+    if(!isNaN(when.getTime()))badge.textContent+=" · "+when.toLocaleDateString(document.documentElement.lang==="en"?"en-GB":"bn-BD");
+    row.appendChild(badge);var link=linkFor(r);if(link)row.appendChild(link);
+    return row;
+  }
+  window.baBookReqClear=function(){
+    mineSeq++;adminSeq++;auditSeq++;currentMine="";minePage=0;
+    get("bookReqMine").hidden=true;get("bookReqMineList").replaceChildren();get("bookReqMineStatus").textContent="";
+    get("bookReqAdminList").replaceChildren();get("bookReqAudit").replaceChildren();get("bookReqStats").textContent="";
+    if(typeof adminClose==="function")adminClose();
+  };
+  function loadMine(append){
+    var email=mineAccount(), seq=++mineSeq, region=get("bookReqMine"), list=get("bookReqMineList"), st=get("bookReqMineStatus");
+    if(!email){window.baBookReqClear();return;}
+    if(email!==currentMine){list.replaceChildren();currentMine=email;append=false;}
+    region.hidden=false;
+    var page=append?minePage+1:0;
+    get("bookReqMineMore").hidden=true;
+    st.textContent=t("অনুরোধ দেখা হচ্ছে…","Loading requests…");
+    return call({action:"myBookRequests",page:page}).then(function(j){
+      if(seq!==mineSeq||mineAccount()!==email)return;
+      if(!j||!j.ok){st.textContent=err(j);return;}
+      if(!append)list.replaceChildren();
+      j.requests.forEach(function(r){list.appendChild(rowFor(r));});
+      minePage=page;
+      st.textContent=list.childElementCount?"":t("এখনও কোনো বইয়ের অনুরোধ নেই।","You have not requested any books yet.");
+      get("bookReqMineMore").hidden=!j.hasMore;
+    }).catch(function(){if(seq===mineSeq&&mineAccount()===email)st.textContent=err();});
+  }
+  function openMine(){
+    baAcctCloseMenu();showShelf();loadMine(false);
+    var h=get("bookReqMineTitle");h.focus();h.scrollIntoView({block:"nearest"});
+  }
+  get("reqOpen").addEventListener("click",function(){
+    var account=mineAccount(), email=get("rqEmail"), phone=get("rqPhone");
+    if(email){ if(account)email.value=account; else if(email.readOnly)email.value=""; email.readOnly=!!account; }
+    if(phone){if(account)phone.value="";phone.disabled=!!account;}
+  });
+  get("acctMenuRequests").addEventListener("click",openMine);
+  get("acctMenuShelf").addEventListener("click",function(){loadMine(false);});
+  get("bookReqMineMore").addEventListener("click",function(){loadMine(true);});
+  var observer=new MutationObserver(function(){
+    if(document.querySelector("main").classList.contains("shelf-mode")&&mineAccount()&&!get("bookReqMine").hidden&&currentMine!==mineAccount())loadMine(false);
+    else if(document.querySelector("main").classList.contains("shelf-mode")&&mineAccount()&&get("bookReqMine").hidden)loadMine(false);
+  });
+  observer.observe(document.querySelector("main"),{attributes:true,attributeFilter:["class"]});
+  window.addEventListener("focus",function(){
+    if(document.querySelector("main").classList.contains("shelf-mode")&&mineAccount())loadMine(false);
+  });
+  window.baBookReqSubmit=function(title,author,note,st,btn){
+    var email=mineAccount();
+    btn.disabled=true;st.textContent=t("অনুরোধ পাঠানো হচ্ছে…","Sending your request…");
+    call({action:"submitBookRequest",title:title,author:author,note:note}).then(function(j){
+      if(mineAccount()!==email){st.textContent="";return;}
+      st.replaceChildren();
+      if(!j||!j.ok){st.textContent=err(j);return;}
+      st.appendChild(document.createTextNode(j.duplicate?t("এই বইটির অনুরোধ আগে থেকেই আছে: ","You already requested this book: ")+say(statusLabels[j.request.status]||statusLabels.new)+" · ":
+        t("অনুরোধ জমা হয়েছে। অবস্থার পরিবর্তন প্রোফাইল ও ইমেইলে পাবেন। ","Request submitted. Status changes are shown in your profile and sent by email. ")));
+      var b=node("button",t("আমার অনুরোধ","My requests"));b.type="button";b.className="tool-btn";
+      b.addEventListener("click",function(){closeReq();openMine();});st.appendChild(b);
+      if(!j.duplicate){get("rqTitle").value="";get("rqAuthor").value="";get("rqNote").value="";}
+    }).catch(function(){if(mineAccount()===email)st.textContent=err();})
+      .finally(function(){btn.disabled=false;});
+  };
+  function statLine(counts){
+    counts=counts||{};
+    get("bookReqStats").textContent=Object.keys(statusLabels).map(function(k){return say(statusLabels[k])+": "+fmtNum(counts[k]||0);}).join(" · ");
+  }
+  window.baBookReqAdminPane=function(next){
+    if(!adminIsAdmin()||!["summary","requests","settings"].includes(next))return;
+    pane=next;
+    document.querySelectorAll("[data-admin-pane]").forEach(function(b){
+      b.setAttribute("aria-pressed",String(b.dataset.adminPane===pane));
+      get("baAdmin-"+b.dataset.adminPane).hidden=b.dataset.adminPane!==pane;
+    });
+    if(pane!=="settings")adminBlockAllCancel();
+    if(pane==="settings")window.baBookReqLoadAudit();
+    else loadAdmin(false);
+  };
+  document.querySelectorAll("[data-admin-pane]").forEach(function(b){b.addEventListener("click",function(){window.baBookReqAdminPane(b.dataset.adminPane);});});
+  function adminCard(r){
+    var row=rowFor(r);
+    if(r.status==="added")return row;
+    var controls=node("div");controls.className="bookreq-controls";row.appendChild(controls);
+    var st=node("p");st.setAttribute("role","status");row.appendChild(st);
+    var inp=node("input");inp.type="text";inp.placeholder="https://boi-aranya.pages.dev/book/…";
+    inp.setAttribute("aria-label",t("যোগ করা বইয়ের লিংক","Link to the added book"));
+    function act(next){
+      if(!adminIsAdmin())return;
+      var identity=mineAccount();
+      var buttons=Array.from(controls.querySelectorAll("button"));
+      buttons.forEach(function(b){b.disabled=true;});
+      st.textContent=t("আপডেট হচ্ছে…","Saving update…");
+      call({action:"adminBookRequestUpdate",requestId:r.id,status:next,expectedStatus:r.status,bookPath:inp.value}).then(function(j){
+        if(mineAccount()!==identity||!row.isConnected)return;
+        if(!j||!j.ok){st.textContent=err(j);buttons.forEach(function(b){b.disabled=false;});return;}
+        var announcement=get("bookReqAdminStatus");
+        row.replaceWith(adminCard(j.request));
+        announcement.textContent=j.email==="failed"?t("স্ট্যাটাস সেভ হয়েছে, তবে ইমেইল পাঠানো যায়নি।","Status saved, but the email could not be sent."):
+          j.unchanged?t("আগেই আপডেট হয়েছে।","This request is already up to date."):
+          t("স্ট্যাটাস সেভ হয়েছে এবং ইমেইল পাঠানো হয়েছে।","Status saved and email sent.");
+      }).catch(function(){if(mineAccount()===identity&&row.isConnected){st.textContent=err();buttons.forEach(function(b){b.disabled=false;});}});
+    }
+    if(r.status==="new"){
+      var looking=node("button",t("খোঁজা হচ্ছে","Mark as looking"));looking.type="button";looking.className="tool-btn";
+      looking.addEventListener("click",function(){act("looking");});controls.appendChild(looking);
+    }
+    controls.appendChild(inp);
+    var added=node("button",t("বই যোগ হয়েছে","Mark as added"));added.type="button";added.className="tool-btn";
+    added.addEventListener("click",function(){act("added");});controls.appendChild(added);
+    return row;
+  }
+  function loadAdmin(append){
+    var identity=mineAccount(), seq=++adminSeq;
+    var page=append?adminPage+1:0, st=get("bookReqAdminStatus"), list=get("bookReqAdminList");
+    if(!adminIsAdmin())return;
+    if(!append)list.replaceChildren();
+    get("bookReqAdminMore").hidden=true;
+    st.textContent=t("অনুরোধ দেখানো হচ্ছে…","Loading requests…");
+    call({action:"adminBookRequests",status:get("bookReqFilter").value,page:page}).then(function(j){
+      if(seq!==adminSeq||mineAccount()!==identity||!adminIsAdmin())return;
+      if(!j||!j.ok){st.textContent=err(j);get("bookReqStats").textContent=err(j);return;}
+      statLine(j.counts);adminPage=page;
+      j.requests.forEach(function(r){list.appendChild(adminCard(r));});
+      st.textContent=list.childElementCount?"":t("এই তালিকায় কোনো অনুরোধ নেই।","No requests in this list.");
+      get("bookReqAdminMore").hidden=!j.hasMore;
+    }).catch(function(){if(seq===adminSeq&&mineAccount()===identity)st.textContent=err();});
+  }
+  get("bookReqFilter").addEventListener("change",function(){loadAdmin(false);});
+  get("bookReqAdminRefresh").addEventListener("click",function(){loadAdmin(false);});
+  get("bookReqAdminMore").addEventListener("click",function(){loadAdmin(true);});
+  get("bookReqConfirmCheck").addEventListener("change",function(){get("bookReqConfirmButton").disabled=!this.checked;});
+  window.baBookReqLoadAudit=function(){
+    if(!adminIsAdmin()||pane!=="settings")return;
+    var l=get("bookReqAudit"), identity=mineAccount(), seq=++auditSeq;
+    call({action:"adminBookDownloadAudit"}).then(function(j){
+      if(seq!==auditSeq||mineAccount()!==identity||!adminIsAdmin())return;
+      l.replaceChildren();
+      if(!j||!j.ok){l.textContent=err(j);return;}
+      var ul=node("ul");
+      j.entries.forEach(function(e){
+        var scope=e.scope==="all"?t("সব বই","All books"):e.scope+": "+e.value;
+        ul.appendChild(node("li",new Date(e.at).toLocaleString()+" · "+e.actor+" · "+scope+" · "+(e.blocked?t("বন্ধ","Blocked"):t("খোলা","Unblocked"))));
+      });
+      if(ul.childElementCount)l.appendChild(ul);
+      else l.textContent=t("নতুন কোনো পরিবর্তন লগ হয়নি।","No changes have been logged yet.");
+    }).catch(function(){if(seq===auditSeq&&mineAccount()===identity)l.textContent=err();});
+  };
+})();
