@@ -1,5 +1,6 @@
 // Dynamic book pages: serves every /book/<slug>/ from one template.
-// Data comes from /book-index.json, generated at build time from the live
+import { bookBucket } from "../_lib/book-index.mjs";
+// Data comes from /book-index/*.json, generated at build time from the live
 // catalogue by scripts/generate-book-pages.mjs (same slug logic as the old
 // per-book static pages, so existing book links keep working).
 // No per-book HTML files are deployed, so the book count can grow past
@@ -8,20 +9,21 @@
 const SITE = "https://boi-aranya.pages.dev";
 const INDEX_TTL_MS = 10 * 60 * 1000;
 
-let indexCache = null; // { at: number, map: Map<slug, row> }
+const indexCache = new Map();
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-async function loadIndex(context) {
-  if (indexCache && Date.now() - indexCache.at < INDEX_TTL_MS) return indexCache.map;
-  const url = new URL("/book-index.json", context.request.url);
-  const res = await context.env.ASSETS.fetch(url.toString());
-  if (!res.ok) throw new Error(`book-index.json HTTP ${res.status}`);
-  const data = await res.json();
-  const map = new Map();
-  for (const row of data.books || []) map.set(row[0], row);
-  indexCache = { at: Date.now(), map };
+async function loadIndex(context, slug) {
+  const url = new URL("/book-index/" + bookBucket(slug) + ".json", context.request.url);
+  const hit = indexCache.get(url.href);
+  if (hit && Date.now() - hit.at < INDEX_TTL_MS) return hit.map;
+  const res = await context.env.ASSETS.fetch(url.href);
+  if (!res.ok) throw new Error("Book index unavailable");
+  const rows = await res.json();
+  const map = new Map(rows.map(row => [row[0], row]));
+  indexCache.set(url.href, { at: Date.now(), map });
+  if (indexCache.size > 4) indexCache.delete(indexCache.keys().next().value);
   return map;
 }
 
@@ -92,11 +94,11 @@ export async function onRequest(context) {
 
   let row = null;
   try {
-    const map = await loadIndex(context);
+    const map = await loadIndex(context, slug);
     row = map.get(slug) || null;
   } catch (_) {
-    // Index unavailable: try any committed static page, else 404.
-    return (await staticFallback(context, slug)) || notFound();
+    // A transient asset error is not evidence that the book was removed.
+    return (await staticFallback(context, slug)) || new Response("Try again later", {status:503});
   }
   if (!row) return (await staticFallback(context, slug)) || notFound();
 

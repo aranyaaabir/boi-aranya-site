@@ -64,7 +64,20 @@ export async function serveIndexedSearch(context, query, suggest) {
     const bucket = searchBucket(query);
     if (bucket !== -1) data = await getShard(context, bucket, started);
     if (data) {
-      try { matches = searchShard(data.rows, query, suggest); }
+      try {
+        if (!data.parts || data.parts === 1) matches = searchShard(data.rows, query, suggest);
+        else {
+          // Keep only each part's highest ranked candidates, preserving
+          // catalog order for ties, then rank the union with the same rules.
+          const candidates = searchShard(data.rows, query, suggest, true);
+          for (let i = 1; i < data.parts; i++) {
+            const part = await getShard(context, bucket + "-" + i, started);
+            if (!part || part.generated !== data.generated) throw new Error("Incomplete index");
+            candidates.push(...searchShard(part.rows, query, suggest, true));
+          }
+          matches = searchShard(candidates, query, suggest);
+        }
+      }
       catch { data = null; } // don't interfere with the authoritative endpoint
     }
   }

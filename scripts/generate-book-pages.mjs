@@ -1,15 +1,16 @@
 // Dynamic book pages generator. Run at Cloudflare Pages build time:
 //   node scripts/generate-book-pages.mjs
-// Fetches the live catalogue and writes ONE compact book-index.json plus a
+// Fetches the live catalogue and writes a partitioned book index plus a
 // sitemap index with chunked sitemaps. It does NOT write one HTML file per
 // book (that exceeded Cloudflare Pages' 20,000-file deployment limit at
 // 20,013 books). functions/book/[[slug]].js serves every /book/<slug>/ page
-// from a single template using book-index.json, with the exact same slug,
+// from a single template using a slug bucket, with the exact same slug,
 // title, author and sitemap logic as the old static generator, so existing
 // book links keep working unchanged.
 // If the catalogue cannot be fetched after retries the build FAILS, so a
 // broken deployment never replaces the working production site.
 // Homepage is not modified or loaded with anything extra.
+import { BOOK_BUCKETS, bookBucket } from "../functions/_lib/book-index.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { buildSearchShards, MAX_SHARD_BYTES, SEARCH_INDEX_VERSION } from "../functions/_lib/search-index.mjs";
 
@@ -289,14 +290,23 @@ try {
   let writtenShards = 0;
   const generated = Date.now();
   search.shards.forEach((records, bucket) => {
-    const json = JSON.stringify({v: SEARCH_INDEX_VERSION, generated, rows: records});
-    if (Buffer.byteLength(json) > MAX_SHARD_BYTES) {
-      console.warn(`Search shard ${bucket} exceeded its safe size; queries will use live search`);
-      writeFileSync(`${searchDir}/${bucket}.json`, JSON.stringify({v: SEARCH_INDEX_VERSION, generated, rows: []}));
-    } else {
-      writeFileSync(`${searchDir}/${bucket}.json`, json);
+    // Split at record boundaries. Part zero advertises how many siblings
+    // to fetch. A hot author prefix must never become an empty bucket.
+    const parts = [[]];
+    let bytes = 128;
+    for (const record of records) {
+      const size = Buffer.byteLength(JSON.stringify(record)) + 1;
+      if (size + 128 > MAX_SHARD_BYTES) throw new Error("Search record too large");
+      if (bytes + size > MAX_SHARD_BYTES) { parts.push([]); bytes = 128; }
+      parts.at(-1).push(record);
+      bytes += size;
     }
-    writtenShards++;
+    parts.forEach((rows, i) => {
+      const key = i ? bucket + "-" + i : bucket;
+      writeFileSync(searchDir + "/" + key + ".json",
+        JSON.stringify({v: SEARCH_INDEX_VERSION, generated, parts: parts.length, rows}));
+      writtenShards++;
+    });
   });
   console.log(`Generated ${writtenShards} search shards from ${search.count} catalogue files`);
 
@@ -349,7 +359,7 @@ try {
     used.add(slug); b.slug = slug;
   }
 
-  // One compact index for the dynamic book-page Function. Array rows keep
+  // Partition the index for the dynamic book-page Function. Array rows keep
   // the file small: [slug, title, author, genre, lang, year, formats].
   // Display fields are trimmed; slug/title/author derivation above is
   // unchanged from the static generator, so old /book/<slug>/ links match.
@@ -367,7 +377,13 @@ try {
       [...b.formats].join(", ")
     ])
   };
-  writeFileSync("book-index.json", JSON.stringify(index));
+  mkdirSync("book-index", { recursive: true });
+  const buckets = Array.from({length: BOOK_BUCKETS}, () => []);
+  for (const row of index.books) buckets[bookBucket(row[0])].push(row);
+  buckets.forEach((books, i) => writeFileSync("book-index/" + i + ".json", JSON.stringify(books)));
+  writeFileSync("book-index.json", JSON.stringify({
+    v: 2, generated: index.generated, count: index.count, buckets: BOOK_BUCKETS
+  }));
 
   // Sitemap index + chunks (homepage first in chunk 1).
   const urls = [`${SITE}/`, ...list.map(b => `${SITE}/book/${encodeURIComponent(b.slug)}/`)];
@@ -382,7 +398,7 @@ try {
     chunks.map((_, i) => `  <sitemap><loc>${SITE}/sitemap-${i + 1}.xml</loc></sitemap>`).join("\n") +
     `\n</sitemapindex>\n`;
   writeFileSync("sitemap.xml", idx);
-  console.log(`Generated dynamic book index: ${list.length} books in book-index.json (0 per-book HTML files), ${urls.length} sitemap urls, ${chunks.length} sitemap chunks, ${chunks.length + 2} generated files total`);
+  console.log(`Generated dynamic book index: ${list.length} books in ${BOOK_BUCKETS} buckets (0 per-book HTML files), ${urls.length} sitemap urls, ${chunks.length} sitemap chunks, ${chunks.length + 2 + BOOK_BUCKETS + writtenShards} generated files total`);
 } catch (e) {
   console.error("Book index generation FAILED, failing build so broken book pages do not deploy:", e.message);
   process.exit(1);

@@ -174,6 +174,7 @@
   .all-head h3{color:var(--accent); font-size:1.15rem;}
   .all-back{background:var(--accent); color:#fff; border:none; border-radius:999px; padding:8px 16px; font:inherit; font-weight:600; cursor:pointer; flex-shrink:0;}
   #allStatus{color:var(--muted); text-align:center; margin:10px 0;}
+  #results > :first-child.book, #results > :first-child > .book:nth-child(2){content-visibility:visible;}
   .book,.all-row{content-visibility:auto; contain-intrinsic-size:auto 96px;}
   .all-row{background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px 14px; margin-bottom:10px; display:flex; gap:12px;}
   .all-row .cover{width:46px; height:64px; flex-shrink:0; overflow:hidden; border-radius:6px; border:1.5px solid var(--border); background:var(--accent-soft); display:flex; align-items:center; justify-content:center;}
@@ -678,6 +679,11 @@
   }
   :root[data-night="1"] body{background:linear-gradient(180deg,#182114 0%, var(--bg) 340px);}
   :root[data-night="1"] .searchbox input{background:#141c13;}
+  :root[data-night="1"] .searchbox button[type="submit"],
+  :root[data-night="1"] .catbrowse-fmt.on,
+  :root[data-night="1"] .book a.dl{color:#10160f;background:#6aa84f;}
+  #q:focus-visible, #readerOverlay button:focus-visible{outline:3px solid var(--accent);outline-offset:2px;}
+  #readerOverlay button:focus-visible{outline-color:#fff;}
   :root[data-night="1"] #allMore{background:var(--card);}
   /* The pull cord (FeralUI-inspired, hand-built): a light-switch cord
      hanging from the top of the page; pull it to switch day/night. */
@@ -890,7 +896,8 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
     .book{padding:12px; gap:8px 10px;}
     .book .cover{top:12px; right:12px;}
     .book:has(.cover) .info{padding-right:64px;}
-    .book .actions{margin-top:3px;}
+    .book .actions{margin-top:3px; flex-wrap:wrap;}
+    .book .actions > .ba-listen-btn{flex:1 1 100%;}
     .all-row{padding:12px; gap:10px;}
     .book .name,.all-row .name{line-height:1.4; overflow-wrap:anywhere; word-break:normal;}
     .book .card-desktop-name,.all-row .card-desktop-name{display:none;}
@@ -1335,12 +1342,12 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
   <button id="installClose" aria-label="Close">×</button>
 </div>
 
-<div id="readerOverlay">
+<div id="readerOverlay" role="dialog" aria-modal="true" aria-labelledby="readerTitle" tabindex="-1">
   <div id="readerBar">
     <span id="readerTitle"></span>
     <span id="readerProgress" hidden></span>
-    <button class="rbtn" onclick="zoomPages(-0.2)">−</button>
-    <button class="rbtn" onclick="zoomPages(0.2)">+</button>
+    <button class="rbtn" aria-label="ছোট করুন / Zoom out" onclick="zoomPages(-0.2)">−</button>
+    <button class="rbtn" aria-label="বড় করুন / Zoom in" onclick="zoomPages(0.2)">+</button>
     <button id="readerPageCard" class="rbtn" type="button" hidden data-bn="🖼️ পেজ কার্ড" data-en="🖼️ Page card">🖼️ পেজ কার্ড</button>
     <button id="readerNight" onclick="toggleNight()" data-bn="🌙 রাতের মোড" data-en="🌙 Night mode">🌙 রাতের মোড</button>
     <button id="readerClose" onclick="closeReader()" data-bn="বন্ধ করুন" data-en="Close">বন্ধ করুন</button>
@@ -1508,8 +1515,6 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
   var GUEST_MODE = false; /* TEMPORARY GUEST MODE: when true, the shelf, continue-reading and highlights views render from the browser's local store without sign-in, and the accounts endpoint is never called. Flip back to false to restore login gating. Sign-in code stays intact. */ var curLang = "bn";
   try {
@@ -1562,6 +1567,30 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
 
   var pdfDoc = null, pdfScale = 1, pageObserver = null, readerOpenSeq = 0;
 
+  var readerLibraries = {}, readerOpener;
+  function readerLibrary(key, src){
+    if (window[key]) return Promise.resolve();
+    if (!readerLibraries[key]) readerLibraries[key] = new Promise(function(resolve,reject){
+      var script = document.createElement("script");
+      script.src = "https://cdnjs.cloudflare.com/ajax/libs/" + src;
+      script.onload = function(){ if (window[key]) resolve(); else reject(); };
+      script.onerror = reject;
+      document.head.appendChild(script);
+    }).catch(function(e){ delete readerLibraries[key]; throw e; });
+    return readerLibraries[key];
+  }
+  document.getElementById("readerOverlay").addEventListener("keydown", function(e){
+    if (e.defaultPrevented || e.isComposing) return;
+    if (e.key === "Escape"){ e.stopPropagation(); closeReader(); return; }
+    if (e.key !== "Tab") return;
+    var tabs = Array.from(this.querySelectorAll('button:not([disabled]),a[href],input,[tabindex="0"]'))
+      .filter(function(el){return el.getClientRects().length;});
+    var first = tabs[0], last = tabs[tabs.length-1];
+    if (first && e.target === (e.shiftKey ? first : last)){
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    }
+  });
   function openReader(name, readUrl, opts){
     if (!readUrl) return;
     readUrl = String(readUrl).replace(/([?&])dl=1(&|$)/, function(m, p1, p2){ return p2 ? p1 : ""; });
@@ -1578,7 +1607,9 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
       pcBtn.textContent = t("🖼️ পেজ কার্ড", "🖼️ Page card");
       pcBtn.hidden = true;
     }
+    readerOpener = document.activeElement;
     document.getElementById("readerOverlay").classList.add("open");
+    document.getElementById("readerClose").focus({preventScroll:true});
     document.body.style.overflow = "hidden";
     var box = document.getElementById("readerPages");
     box.innerHTML = "";
@@ -1589,8 +1620,14 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
     var lowerName = (name || "").toLowerCase();
     // Download-blocked books never auto-download and never get the
     // download fallback (admin dashboard, 2026-12-07).
-    var readBlocked = dlBlocked(baAcctTokenFromUrl(readUrl));
-    if (lowerName.endsWith(".epub")){ loadEpub(name, readUrl, box, msg, readBlocked, mySeq); return; }
+    var readBlocked = readBlockedNow(readUrl);
+    if (!/[?&]name=/.test(readUrl)) readUrl += "&name=" + encodeURIComponent(name);
+    if (lowerName.endsWith(".epub")){
+      readerLibrary("JSZip","jszip/3.10.1/jszip.min.js").catch(function(){}).then(function(){
+        if (mySeq === readerOpenSeq) loadEpub(name, readUrl, box, msg, readBlocked, mySeq);
+      });
+      return;
+    }
     if (lowerName.endsWith(".mobi")){ loadMobi(name, readUrl, box, msg, readBlocked, mySeq); return; }
     if (!lowerName.endsWith(".pdf")){
       if (readBlocked){
@@ -1606,20 +1643,35 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
       }
       return;
     }
-    if (typeof pdfjsLib === "undefined"){
-      msg.textContent = readBlocked
-        ? t("রিডার লোড হয়নি — একটু পরে আবার চেষ্টা করুন।", "The reader failed to load — please try again shortly.")
-        : t("রিডার লোড হয়নি — ডাউনলোড করে পড়ুন।", "The reader failed to load — please use Download.");
-      return;
-    }
-    pdfjsLib.GlobalWorkerOptions.workerSrc =
-      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     pdfScale = 1;
-    // Range/streaming left ON (pdf.js defaults): /api/book now serves
-    // bytes with Range support, so the first page renders while the
-    // rest streams in. If a book ever comes back as a plain 200 full
-    // body (the Apps Script fallback), pdf.js handles that too.
-    (function(){ var pdfUrl = readUrl + "&name=" + encodeURIComponent(name); return fetch(pdfUrl, { headers: { Range: "bytes=0-65535" } }).then(function(r){ var cr = r.headers.get("Content-Range") || ""; var total = parseInt((cr.split("/")[1] || "0"), 10); if (!r.ok || !total) throw new Error("range probe failed"); return r.arrayBuffer().then(function(buf){ var transport = new pdfjsLib.PDFDataRangeTransport(total, new Uint8Array(buf)); transport.requestDataRange = function(begin, end){ fetch(pdfUrl, { headers: { Range: "bytes=" + begin + "-" + (end - 1) } }).then(function(rr){ return rr.arrayBuffer(); }).then(function(chunk){ transport.onDataRange(begin, new Uint8Array(chunk)); }).catch(function(){}); }; return pdfjsLib.getDocument({ range: transport, disableAutoFetch: true }).promise; }); }); })()
+    Promise.all([
+      readerLibrary("pdfjsLib","pdf.js/3.11.174/pdf.min.js"),
+      fetch(readUrl, {headers:{Range:"bytes=0-65535"}})
+    ]).then(async function(pair){
+      var response = pair[1];
+      if (!response.ok || mySeq !== readerOpenSeq) throw new Error("PDF unavailable");
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      var bytes = new Uint8Array(await response.arrayBuffer());
+      // The Apps Script fallback may ignore Range and send the whole PDF.
+      if (response.status === 200) return pdfjsLib.getDocument({data:bytes}).promise;
+      var total = Number((response.headers.get("Content-Range") || "").split("/")[1]);
+      if (response.status !== 206 || !total) throw new Error("Invalid range");
+      var transport = new pdfjsLib.PDFDataRangeTransport(total,bytes);
+      var task = pdfjsLib.getDocument({range:transport,disableAutoFetch:true});
+      transport.requestDataRange = function(begin,end){
+        fetch(readUrl,{headers:{Range:"bytes="+begin+"-"+(end-1)}}).then(function(r){
+          if (r.status !== 206) throw new Error("Missing range");
+          return r.arrayBuffer();
+        }).then(function(chunk){
+          transport.onDataRange(begin,new Uint8Array(chunk));
+        }).catch(function(){
+          task.destroy();
+          if (mySeq === readerOpenSeq) box.textContent = t("আবার চেষ্টা করুন।","Please try again.");
+        });
+      };
+      return task.promise;
+    })
       .then(function(doc){
         if (mySeq !== readerOpenSeq){ try { doc.destroy(); } catch(e){} return; }
         pdfDoc = doc;
@@ -1629,6 +1681,10 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
         for (var i = 1; i <= doc.numPages; i++){
           var c = document.createElement("canvas");
           c.dataset.page = i;
+          // Reserve portrait space before lazy rendering so a saved page
+          // is not positioned using the default 300x150 canvas geometry.
+          c.style.width = width+"px";
+          c.style.height = Math.round(width*1.414)+"px";
           box.appendChild(c);
           canvases.push(c);
         }
@@ -1713,7 +1769,7 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
     }
     epubActive = true;
     epubZoomPct = 100;
-    fetch(readUrl + "&name=" + encodeURIComponent(name), { headers: { "X-Boi-Reader": "1" } }) .then(function (res) { return res.arrayBuffer(); })
+    fetch(readUrl, { headers: { "X-Boi-Reader": "1" } }) .then(function (res) { return res.arrayBuffer(); })
       .then(function (buf) { return JSZip.loadAsync(buf); })
       .then(function (zip) {
         return zip.file("META-INF/container.xml").async("text").then(function (cx) {
@@ -1904,7 +1960,7 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
   function loadMobi(name, readUrl, box, msg, blocked, mySeq){
     epubActive = true;
     epubZoomPct = 100;
-    fetch(readUrl + "&name=" + encodeURIComponent(name), { headers: { "X-Boi-Reader": "1" } }) .then(function(res){ return res.arrayBuffer(); })
+    fetch(readUrl, { headers: { "X-Boi-Reader": "1" } }) .then(function(res){ return res.arrayBuffer(); })
       .then(function(buf){
         if (mySeq !== readerOpenSeq) return;
         var parsed = mobiParse(new Uint8Array(buf));
@@ -1972,6 +2028,8 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
     // back inside this book.
     stripBookParam();
     document.getElementById("readerOverlay").classList.remove("open");
+    if (readerOpener && readerOpener.isConnected) readerOpener.focus({preventScroll:true});
+    readerOpener = null;
     document.body.style.overflow = "";
     if (pageObserver){ pageObserver.disconnect(); pageObserver = null; }
     if (pdfDoc){ pdfDoc.destroy(); pdfDoc = null; }
@@ -2164,6 +2222,14 @@ function renderStats(){
       .sort(function(a,b){ return b.points-a.points || a.i-b.i; })
       .map(function(entry){ return entry.row; });
   }
+  // Full search may omit aliases or editions known to the build index.
+  // Prefer current links on overlap (opaque tokens can be regenerated).
+  function mergeSearchMatches(live, indexed, query){
+    function key(row){ return JSON.stringify([row.folder || "", row.name]); }
+    var current = new Set(live.map(key));
+    var extra = (indexed || []).filter(function(row){ return !current.has(key(row)); });
+    return searchRank(live.concat(extra), query);
+  }
   function searchEditionGroups(rows){
     var entries = [], groups = new Map();
     rows.forEach(function(row){
@@ -2218,6 +2284,7 @@ function renderStats(){
     var results = document.getElementById("results");
     var formatRowBuilt = false;
     if (results.baClearSearchFocus) results.baClearSearchFocus();
+    delete results.dataset.bookQuery;
     results.innerHTML = "";
     searchFmt = "all"; searchLastResults = null;
     var sfr0 = document.getElementById("searchFmtRow"); if (sfr0) sfr0.hidden = true;
@@ -2238,13 +2305,13 @@ function renderStats(){
     if (cached && Date.now() - cached.at < 60000){ renderResults({results:cached.rows}); return; }
     var controller = new AbortController();
     var fastController = comics ? null : new AbortController();
-    var provisional = null, finalRows = null, liveDone = false;
+    var provisional = null, finalRows = null, liveDone = false, liveVisible = false;
     searchRequest = controller;
     if (fastController) controller.signal.addEventListener("abort",function(){ fastController.abort(); },{once:true});
     var timer = setTimeout(function(){ controller.abort(); }, comics ? 45000 : 12000);
-    var fastTimer = fastController && setTimeout(function(){ fastController.abort(); },1800);
+    var fastTimer = fastController && setTimeout(function(){ fastController.abort(); },3500);
     var slow = setTimeout(function(){
-      if (mySearchSeq === searchSeq && !provisional) setSearchMessage("এখনও খুঁজছি, একটু সময় লাগছে…","Still searching. This is taking a little longer…");
+      if (mySearchSeq === searchSeq && !provisional && !liveVisible) setSearchMessage("এখনও খুঁজছি, একটু সময় লাগছে…","Still searching. This is taking a little longer…");
     }, 3500);
     var searchUrl = "/api/search?q=" + encodeURIComponent(query);
     function fetchResults(url, signal){
@@ -2261,22 +2328,37 @@ function renderStats(){
         if (liveDone || mySearchSeq !== searchSeq || !rows.length) return;
         // Give a quick, usable first result without making the snapshot
         // authoritative for recent books, transliteration, or empty searches.
-        provisional = rows;
-        renderResults({results:rows}, "checking");
+        provisional = searchRank(rows,query);
+        if (!liveVisible) renderResults({results:provisional}, "checking");
       }).catch(function(){}).finally(function(){ clearTimeout(fastTimer); }) : Promise.resolve();
 
     fetchResults(comics ? "/api/all" : searchUrl, controller.signal)
-      .then(function(rows){
+      .then(async function(rows){
         if (mySearchSeq !== searchSeq) return;
         if (comics){ allBooks = rows; rows = rows.filter(isComicBook); }
         else {
-          rows = searchRank(rows,query);
+          if (!provisional){
+            // A cached live response can arrive first. Show it immediately
+            // but wait for the bounded index before announcing an empty set.
+            if (rows.length){
+              liveVisible = true;
+              renderResults({results:searchRank(rows,query)}, "checking");
+            }
+            await fastLoad;
+            if (mySearchSeq !== searchSeq) return;
+          }
+          rows = mergeSearchMatches(rows, provisional, query);
           searchCache.delete(cacheKey);
           searchCache.set(cacheKey,{at:Date.now(),rows:rows});
           if (searchCache.size > 20) searchCache.delete(searchCache.keys().next().value);
         }
-        if (!provisional || !results.contains(document.activeElement)){
-          renderResults({results:rows}, "", !!provisional);
+        if (searchLastResults && rows.length === searchLastResults.length &&
+            rows.every(function(r,i){ return r === searchLastResults[i]; })){
+          renderResultStatus(rows, "");
+          return;
+        }
+        if ((!liveVisible && !provisional) || !results.contains(document.activeElement)){
+          renderResults({results:rows}, "", liveVisible || !!provisional);
           return;
         }
         // Don't pull focused read/download controls out from under keyboard
@@ -2368,7 +2450,11 @@ function renderStats(){
         entry.rows.forEach(function(row){ detail.appendChild(buildSearchCard(row)); });
         _frag.appendChild(detail);
       });
+      // Audio suggestions must follow the submitted query, even on an
+      // empty render with no child mutation for the observer to see.
       results.appendChild(_frag);
+      results.dataset.bookQuery = searchFmt === "all" ? query : "";
+      results.dispatchEvent(new Event("bookresults"));
       if (!skipScroll) searchxScroll();
     }
     function buildSearchCard(r){
@@ -2400,7 +2486,7 @@ function renderStats(){
         appendAuthorLine(left, r);
         div.appendChild(left);
         appendCardTools(left, r);
-        if (r.dl){
+        if (r.read || r.dl){
           var actions = document.createElement("div");
           actions.className = "actions";
           var rb = document.createElement("button");
@@ -2408,6 +2494,8 @@ function renderStats(){
           var readUrl = r.read || r.dl || "";
           rb.onclick = (function(nm, ru, fo){ return function(){ openReader(nm, ru, { folder: fo }); }; })(r.name, readUrl, r.folder);
           actions.appendChild(rb);
+          div.appendChild(actions);
+          if (!r.dl) return div;
           var dlTk = bookToken(r);
           var a = document.createElement("a");
           a.className = "dl";
@@ -2418,7 +2506,6 @@ function renderStats(){
           a.textContent = t("ডাউনলোড", "Download");
           a.addEventListener("click", (function(nm){ return function(){ track("download_book", { book_name: nm }); }; })(r.name));
           actions.appendChild(a);
-          div.appendChild(actions);
         }
         return div;
     }
@@ -2516,7 +2603,7 @@ function renderStats(){
       chooseBookSuggestion(suggestionActive);
     } else if (e.key === "Tab") closeBookSuggestions();
   });
-  searchxQ.addEventListener("compositionstart",function(){ suggestionComposing = true; closeBookSuggestions(); });
+  searchxQ.addEventListener("compositionstart",function(){ suggestionComposing = true; if (searchxActive) searchxOff(false); else closeBookSuggestions(); });
   searchxQ.addEventListener("compositionend",function(){ suggestionComposing = false; suggestBookInput(); });
   searchxQ.addEventListener("blur",function(){ setTimeout(function(){
     if (document.activeElement !== searchxQ) closeBookSuggestions();
@@ -2541,6 +2628,7 @@ function renderStats(){
     document.body.classList.remove("searchx-on");
     var resultList = document.getElementById("results");
     if (resultList.baClearSearchFocus) resultList.baClearSearchFocus();
+    delete resultList.dataset.bookQuery;
     resultList.innerHTML = "";
     searchMessage = null;
     updateSearchMessage();
@@ -2562,7 +2650,8 @@ function renderStats(){
     });
   }
   searchxQ.addEventListener("input", function(){
-    if (!searchxQ.value && searchxActive) searchxOff(false);
+    if (searchxActive && !suggestionComposing) searchxOff(false);
+    if (!searchxQ.value) closeBookSuggestions();
     else { searchxSync(); suggestBookInput(); }
   });
   searchxSync();
@@ -3622,15 +3711,21 @@ function adminToggle(token, block, btn){
   }
 
   // Shelf state: one localStorage object { token: "want" | "read" }.
+  // Never assign the legacy, mixed-owner stores to the next reader.
+  // Account data is restored from sync. Leave the old keys untouched.
+  function readerKey(key){
+    var email = homeReadingEmail(baAcct && baAcct.user);
+    return key + (email ? ":account:" + email : ":guest");
+  }
   var SHELF_KEY = "boiAranyaShelf";
   function shelfLoad(){
     try {
-      var m = JSON.parse(localStorage.getItem(SHELF_KEY) || "{}");
+      var m = JSON.parse(localStorage.getItem(readerKey(SHELF_KEY)) || "{}");
       return (m && typeof m === "object") ? m : {};
     } catch(e){ return {}; }
   }
   function shelfSave(m){
-    try { localStorage.setItem(SHELF_KEY, JSON.stringify(m)); } catch(e){}
+    try { localStorage.setItem(readerKey(SHELF_KEY), JSON.stringify(m)); } catch(e){}
   }
   // Sidecar map { token: {n: name, f: folder} } noting WHICH book each
   // mark was made on. Tokens are opaque and a book's file id can change
@@ -3640,12 +3735,12 @@ function adminToggle(token, block, btn){
   var SHELF_NAMES_KEY = "boiAranyaShelfNames";
   function shelfNamesLoad(){
     try {
-      var m = JSON.parse(localStorage.getItem(SHELF_NAMES_KEY) || "{}");
+      var m = JSON.parse(localStorage.getItem(readerKey(SHELF_NAMES_KEY)) || "{}");
       return (m && typeof m === "object") ? m : {};
     } catch(e){ return {}; }
   }
   function shelfNamesSave(m){
-    try { localStorage.setItem(SHELF_NAMES_KEY, JSON.stringify(m)); } catch(e){}
+    try { localStorage.setItem(readerKey(SHELF_NAMES_KEY), JSON.stringify(m)); } catch(e){}
   }
   function shelfNameNote(token, name, folder){
     if (!token || !name) return;
@@ -5113,12 +5208,13 @@ function adminToggle(token, block, btn){
   }
   function baAcctPositionsLoad(){
     try {
-      var m = JSON.parse(localStorage.getItem(BA_POS_KEY) || "{}");
+      var m = JSON.parse(localStorage.getItem(readerKey(BA_POS_KEY)) || "{}");
       return (m && typeof m === "object") ? m : {};
     } catch(e){ return {}; }
   }
   function baAcctPositionsSave(){
-    try { localStorage.setItem(BA_POS_KEY, JSON.stringify(baAcctState().positions)); } catch(e){}
+    if (baAcctState().user) return;
+    try { localStorage.setItem(readerKey(BA_POS_KEY), JSON.stringify(baAcctState().positions)); } catch(e){}
   }
   // --- Durable session (owner order, 2026-12-06): a signed-in reader stays
   // signed in across refreshes and browser restarts. Only the profile
@@ -5128,17 +5224,35 @@ function adminToggle(token, block, btn){
   var BA_SESS_KEY = "boiAranyaAcct";
   var BA_SESS_TTL = 30 * 24 * 3600 * 1000;
 
-  // The legacy position store is shared with guests on this browser. Keep
-  // the homepage private: only use this account's synchronized positions
-  // and positions saved while this same account is actively reading.
+  // Signed-in positions come from account sync and edits in this session.
+  // Keep guest progress local, separate from every signed-in session.
+  function changeReaderScope(email){
+    var st = baAcctState();
+    clearTimeout(st.shelfTimer);
+    clearTimeout(st.marksTimer);
+    if (st.session){
+      st.posArmed = false;
+      closeReader();
+    }
+    shelfHealSeq++;
+    if (homeReading){
+      if (window.baBookReqClear) window.baBookReqClear();
+      exitShelf();
+    }
+    st.positions = email ? Object.create(null) : baAcctPositionsLoad();
+    st.synced = false;
+    if (window.resetReadingRoom) window.resetReadingRoom();
+    renderShelfExtras();
+    document.querySelectorAll(".card-tools[data-token]").forEach(function(el){paintShelfMarks(el.dataset.token);});
+  }
   var homeReading = null, homeReadingBook = "";
   function homeReadingEmail(user){
     return String((user && user.email) || "").trim().toLowerCase();
   }
   function refreshHomeReadingIdentity(user){
     var email = homeReadingEmail(user);
-    if (homeReading && homeReading.email === email) return;
-    if (baAcct && baAcct.session && baAcct.session.homeResume) baAcctHideNotice();
+    if ((homeReading ? homeReading.email : "") === email) return;
+    changeReaderScope(email);
     homeReading = email ? { email: email, positions: Object.create(null), edits: Object.create(null), sync: 0, open: 0, failed: false } : null;
     homeReadingBook = "";
     renderHomeContinue();
@@ -5147,7 +5261,7 @@ function adminToggle(token, block, btn){
     if (!homeReading || !ev || (ev.key !== BA_SESS_KEY && ev.key !== null)) return;
     var saved = null;
     try { saved = JSON.parse(ev.newValue || "null"); } catch(e){}
-    if (homeReadingEmail(saved && saved.user) !== homeReading.email) refreshHomeReadingIdentity(null);
+    if (homeReadingEmail(saved && saved.user) !== homeReading.email) baAcctSignOut(true);
   });
   function homeReadingActive(scope){
     return !!scope && scope === homeReading && scope.email === homeReadingEmail(baAcctState().user);
@@ -5347,23 +5461,26 @@ function adminToggle(token, block, btn){
       }, 250);
     });
   };
-  function baAcctApi(payload, retried){
+  function baAcctApi(payload, retried, scope){
+    if (!retried) scope = homeReading;
+    if (scope !== homeReading) return Promise.resolve({ok:false,error:"account_changed"});
     if (GUEST_MODE) return Promise.resolve({ ok: false, error: "guest" }); /* guest mode: never call the accounts endpoint */ payload.idToken = baAcctState().idToken; if (baAcctState().user && baAcctState().user.name) payload.name = baAcctState().user.name;
     return fetch(BOI_ACCOUNTS_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify(payload)
     }).then(function(r){ return r.json(); }).then(function(j){
+      if (scope !== homeReading) return {ok:false,error:"account_changed"};
       if (j && !j.ok && j.error === "auth" && !retried && baAcctSessionLoad()){
         return baAcctRefreshToken(true, payload.idToken).then(function(ok){
-          return ok ? baAcctApi(payload, true) : j;
+          return ok ? baAcctApi(payload, true, scope) : j;
         });
       }
       // Transient backend states (script lock busy, a spreadsheet
       // hiccup): one delayed retry instead of an instant failure.
       if (j && !j.ok && (j.error === "busy" || j.error === "server") && !retried){
         return new Promise(function(res){ setTimeout(res, 1500); }).then(function(){
-          return baAcctApi(payload, true);
+          return baAcctApi(payload, true, scope);
         });
       }
       return j;
@@ -5594,12 +5711,7 @@ function adminToggle(token, block, btn){
   // --- Shelf page sections: পড়া চলছে + আমার হাইলাইট ---
   // The continue-reading books and the highlights used to sit as loose
   // lists inside the profile dropdown; the owner asked for them on the
-  // shelf page instead, in tidy sections (2026-12-06). Both sections
-  // paint from the same local stores the menu used — baAcct positions
-  // (localStorage boiAranyaPositions, replaced by the server copy on
-  // sync) and marksLoad() (boiAranyaMarks, union-merged on sync) — so
-  // signed-in readers see their account data and signed-out readers
-  // their local data, with no new storage or backend change.
+  // shelf page instead. Both read from the current reader scope.
   function renderShelfExtras(){
     try { renderShelfContinue(); } catch(e){}
     try { renderShelfMarks(); } catch(e){}
@@ -5740,10 +5852,9 @@ function adminToggle(token, block, btn){
     // Resuming stays behind this explicit tap, and nothing else.
     stripBookParam();
   }
-  function baAcctSignOut(){
+  function baAcctSignOut(fromStorage){
     var st = baAcctState();
     st.user = null;
-    if (window.baBookReqClear) window.baBookReqClear();
     st.idToken = "";
     st.tokenExp = 0;
     st.dob = "";
@@ -5751,12 +5862,12 @@ function adminToggle(token, block, btn){
     st.dobPendingRetry = null;
     st.synced = false;
     baAcctPaintDob();
-    try { localStorage.removeItem(BA_SESS_KEY); } catch(e){}
-    try {
+    if (!fromStorage) try { localStorage.removeItem(BA_SESS_KEY); } catch(e){}
+    if (!fromStorage) try {
       if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
     } catch(e){}
     baAcctPaintUser();
-    // Local shelf + positions stay exactly as they are locally.
+
   }
 
   // --- Sync: getState on sign-in; shelf merge; position cache ---
@@ -5768,18 +5879,12 @@ function adminToggle(token, block, btn){
     var readingScope = homeReading;
     var readingSync = readingScope ? ++readingScope.sync : 0;
     baAcctApi({ action: "getState" }).then(function(j){
-      if (!j || !j.ok || !j.data || !homeReadingActive(readingScope)) return;
+      if (!j || !j.ok || !j.data || !homeReadingActive(readingScope) || readingScope.sync !== readingSync) return;
       homeReadingSync(readingScope, readingSync, j.data.positions);
       var st = baAcctState();
       st.synced = true;
-      // Positions: merge the server copy with the local one (local wins),
-      // so reading done signed-out in guest mode is not wiped by sign-in.
-      var serverPos = (j.data.positions && typeof j.data.positions === "object") ? j.data.positions : {};
-      var mergedPos = {};
-      Object.keys(serverPos).forEach(function(k){ mergedPos[k] = serverPos[k]; });
-      Object.keys(st.positions || {}).forEach(function(k){ mergedPos[k] = st.positions[k]; });
-      st.positions = mergedPos;
-      baAcctPositionsSave();
+      st.positions = readingScope.positions;
+      renderShelfContinue();
       // Date of birth (optional): paint the saved value into the menu
       // field — UNLESS a DOB save was dispatched after this getState.
       // The re-sign-in flow overlaps the two by construction (the
@@ -6211,7 +6316,7 @@ function adminToggle(token, block, btn){
     var st = baAcctState();
     if (!st.session || !st.session.token || st.page < 1) return;
     if (!st.posArmed) return; // gated: see the arming note above
-    if (st.session.homeResume && !homeReadingActive(st.session.homeResume.scope)) return;
+    if (st.session.homeScope !== homeReading) return;
     var pos = {
       page: st.page,
       pages: st.session.pages || 0,
@@ -6231,6 +6336,8 @@ function adminToggle(token, block, btn){
   function baAcctReaderClosed(){
     var st = baAcctState();
     if (st.saveTimer){ clearTimeout(st.saveTimer); st.saveTimer = null; }
+    // Close can precede the throttled scroll callback by up to 120 ms.
+    if (st.posArmed) st.page = baAcctComputePage() || st.page;
     baAcctSaveNow();
     baAcctUnwatch();
     baAcctHideNotice();
@@ -6309,7 +6416,7 @@ function adminToggle(token, block, btn){
   }
   function marksLoad(){
     try {
-      var m = JSON.parse(localStorage.getItem(BA_MARKS_KEY) || "{}");
+      var m = JSON.parse(localStorage.getItem(readerKey(BA_MARKS_KEY)) || "{}");
       return (m && typeof m === "object") ? m : {};
     } catch(e){ return {}; }
   }
@@ -6328,7 +6435,7 @@ function adminToggle(token, block, btn){
         if (!map[token].length) delete map[token];
       });
     }
-    try { localStorage.setItem(BA_MARKS_KEY, JSON.stringify(map)); } catch(e){}
+    try { localStorage.setItem(readerKey(BA_MARKS_KEY), JSON.stringify(map)); } catch(e){}
   }
   function marksForToken(token){
     if (!token) return [];
@@ -6360,12 +6467,12 @@ function adminToggle(token, block, btn){
   // snapshot, however stale, can bring it back.
   function marksDeletedLoad(){
     try {
-      var m = JSON.parse(localStorage.getItem(BA_MARKS_DELETED_KEY) || "{}");
+      var m = JSON.parse(localStorage.getItem(readerKey(BA_MARKS_DELETED_KEY)) || "{}");
       return (m && typeof m === "object") ? m : {};
     } catch(e){ return {}; }
   }
   function marksDeletedSave(map){
-    try { localStorage.setItem(BA_MARKS_DELETED_KEY, JSON.stringify(map || {})); } catch(e){}
+    try { localStorage.setItem(readerKey(BA_MARKS_DELETED_KEY), JSON.stringify(map || {})); } catch(e){}
   }
   function marksNoteDeleted(id){
     if (!id) return;
@@ -8437,7 +8544,7 @@ if(typeof toggleLang==="function"){
 <script>
 (function(){
 "use strict";
-var KEY="boiReadingRoomV1";
+var KEY=readerKey("boiReadingRoomV1");
 function load(){try{var d=JSON.parse(localStorage.getItem(KEY)||"{}");return{days:d.days||{},books:d.books||{},optOut:!!d.optOut}}catch(e){return{days:{},books:{},optOut:false}}}
 function save(d){try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}}
 function dayKey(t){var d=new Date(t||Date.now());return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
@@ -8478,6 +8585,11 @@ function pullReading(){
     else syncState="local";
   }).catch(function(){syncState="local"});
 }
+window.resetReadingRoom=function(){
+  KEY=readerKey("boiReadingRoomV1");
+  data=load();lastTick=lastPush=0;syncState="local";chCache=null;
+  document.getElementById("readingRoom").replaceChildren();
+};
 window.boiReadingSyncPull=pullReading;
 
 function readerOpen(){var o=document.getElementById("readerOverlay");return o&&o.classList.contains("open")&&document.visibilityState==="visible"}
@@ -8494,10 +8606,7 @@ setInterval(tick,5000);document.addEventListener("visibilitychange",tick);window
 function sumDays(n){var s=0,today=new Date();for(var i=0;i<n;i++){var d=new Date(today);d.setDate(today.getDate()-i);s+=data.days[dayKey(d)]||0}return s}
 function streak(){var s=0,d=new Date();if(!(data.days[dayKey(d)]>0))d.setDate(d.getDate()-1);while(data.days[dayKey(d)]>0){s++;d.setDate(d.getDate()-1)}return s}
 function shelfBooks(){
-  var marks={},names={},pos={};
-  try{marks=JSON.parse(localStorage.getItem("boiAranyaShelf")||"{}")}catch(e){}
-  try{names=JSON.parse(localStorage.getItem("boiAranyaShelfNames")||"{}")}catch(e){}
-  try{pos=JSON.parse(localStorage.getItem("boiAranyaPositions")||"{}")}catch(e){}
+  var marks=shelfLoad(),names=shelfNamesLoad(),pos=baAcctState().positions;
   var finished=[],half=[];
   Object.keys(marks).forEach(function(tk){if(marks[tk]==="read"&&names[tk])finished.push(names[tk])});
   Object.keys(pos).forEach(function(tk){var p=pos[tk];if(p&&p.name&&p.page>0)half.push({n:p.name,f:p.folder||"",page:p.page,total:p.total||0})});
@@ -9042,7 +9151,7 @@ document.addEventListener("DOMContentLoaded",function(){
 });
 })();
 </script>
-<script src="audio.js?v=20261216final" defer></script>
+<script src="audio.js?v=20261219results" defer></script>
 <link rel="stylesheet" href="/assets/book-requests.css">
 <script src="/assets/book-requests.js" defer></script>
 </body>

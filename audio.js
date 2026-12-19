@@ -1075,7 +1075,7 @@
       if (card.querySelector(".ba-listen-btn")) return;
       var nameEl = card.querySelector(".name");
       if (!nameEl) return;
-      var entry = findForBookName(nameEl.textContent);
+      var entry = findForBookName((nameEl.querySelector(".card-desktop-name") || nameEl).textContent);
       if (!entry) return;
       var actions = card.querySelector(".actions");
       if (!actions) {
@@ -1094,8 +1094,7 @@
     injectAudioOnly(results);
   }
   function injectAudioOnly(results) {
-    var q = document.getElementById("q");
-    var query = norm(q && q.value);
+    var query = norm(results.dataset.bookQuery);
     if (!query || query.length < 2) return;
     /* Already injected for this query and still in the DOM: the
        MutationObserver + 1s interval would otherwise rescan all
@@ -1146,9 +1145,10 @@
       div.appendChild(cover); div.appendChild(info); div.appendChild(actions);
       results.appendChild(div);
       injected++;
-      var status = document.getElementById("status");
-      if (status && /কোনো বই পাওয়া যায়নি/.test(status.textContent)) {
-        status.textContent = L("অডিওবুক পাওয়া গেছে","Audiobook found");
+      // Never overwrite #status itself, which owns retry and request controls.
+      var message = document.getElementById("searchMessage");
+      if (message && window.searchMessage && window.searchMessage.requestTitle) {
+        message.textContent = L("অডিওবুক পাওয়া গেছে","Audiobook found");
       }
     });
     results.dataset.baAudioQuery = query;
@@ -1724,7 +1724,6 @@
       if (e.key === "baListenLater") { paintLaterButtons(); renderLaterShelf(); }
     });
     var results = document.getElementById("results");
-    var q = document.getElementById("q");
     if (!results) return;
     var started = false;
     function start() {
@@ -1738,14 +1737,12 @@
         /* Perf: MutationObserver above is enough; a 1s interval rescanned 10k entries forever. */
       });
     }
-    if (q) q.addEventListener("input", start, { once: true });
-    results.addEventListener("click", start, { once: true });
-    /* Also start when results appear without typing (browse/share link). */
-    var boot = new MutationObserver(function () {
-      if (results.children.length) { boot.disconnect(); start(); }
+    // Avoid fetching the entire audio catalog during composition or typing.
+    results.addEventListener("bookresults", function(){
+      if (!started) start();
+      else if (registry && !results.children.length) decorateResults();
     });
-    boot.observe(results, { childList: true });
-    if (results.children.length) { boot.disconnect(); start(); }
+    if (results.dataset.bookQuery) start();
     try {
       if (new URLSearchParams(window.location.search).get("audio")) start();
     } catch (e) {}
