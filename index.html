@@ -174,6 +174,7 @@
   .all-head h3{color:var(--accent); font-size:1.15rem;}
   .all-back{background:var(--accent); color:#fff; border:none; border-radius:999px; padding:8px 16px; font:inherit; font-weight:600; cursor:pointer; flex-shrink:0;}
   #allStatus{color:var(--muted); text-align:center; margin:10px 0;}
+  #results > :first-child.book, #results > :first-child > .book:nth-child(2){content-visibility:visible;}
   .book,.all-row{content-visibility:auto; contain-intrinsic-size:auto 96px;}
   .all-row{background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px 14px; margin-bottom:10px; display:flex; gap:12px;}
   .all-row .cover{width:46px; height:64px; flex-shrink:0; overflow:hidden; border-radius:6px; border:1.5px solid var(--border); background:var(--accent-soft); display:flex; align-items:center; justify-content:center;}
@@ -678,6 +679,11 @@
   }
   :root[data-night="1"] body{background:linear-gradient(180deg,#182114 0%, var(--bg) 340px);}
   :root[data-night="1"] .searchbox input{background:#141c13;}
+  :root[data-night="1"] .searchbox button[type="submit"],
+  :root[data-night="1"] .catbrowse-fmt.on,
+  :root[data-night="1"] .book a.dl{color:#10160f;background:#6aa84f;}
+  #q:focus-visible, #readerOverlay button:focus-visible{outline:3px solid var(--accent);outline-offset:2px;}
+  #readerOverlay button:focus-visible{outline-color:#fff;}
   :root[data-night="1"] #allMore{background:var(--card);}
   /* The pull cord (FeralUI-inspired, hand-built): a light-switch cord
      hanging from the top of the page; pull it to switch day/night. */
@@ -890,7 +896,8 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
     .book{padding:12px; gap:8px 10px;}
     .book .cover{top:12px; right:12px;}
     .book:has(.cover) .info{padding-right:64px;}
-    .book .actions{margin-top:3px;}
+    .book .actions{margin-top:3px; flex-wrap:wrap;}
+    .book .actions > .ba-listen-btn{flex:1 1 100%;}
     .all-row{padding:12px; gap:10px;}
     .book .name,.all-row .name{line-height:1.4; overflow-wrap:anywhere; word-break:normal;}
     .book .card-desktop-name,.all-row .card-desktop-name{display:none;}
@@ -2277,6 +2284,7 @@ function renderStats(){
     var results = document.getElementById("results");
     var formatRowBuilt = false;
     if (results.baClearSearchFocus) results.baClearSearchFocus();
+    delete results.dataset.bookQuery;
     results.innerHTML = "";
     searchFmt = "all"; searchLastResults = null;
     var sfr0 = document.getElementById("searchFmtRow"); if (sfr0) sfr0.hidden = true;
@@ -2442,7 +2450,11 @@ function renderStats(){
         entry.rows.forEach(function(row){ detail.appendChild(buildSearchCard(row)); });
         _frag.appendChild(detail);
       });
+      // Audio suggestions must follow the submitted query, even on an
+      // empty render with no child mutation for the observer to see.
       results.appendChild(_frag);
+      results.dataset.bookQuery = searchFmt === "all" ? query : "";
+      results.dispatchEvent(new Event("bookresults"));
       if (!skipScroll) searchxScroll();
     }
     function buildSearchCard(r){
@@ -2616,6 +2628,7 @@ function renderStats(){
     document.body.classList.remove("searchx-on");
     var resultList = document.getElementById("results");
     if (resultList.baClearSearchFocus) resultList.baClearSearchFocus();
+    delete resultList.dataset.bookQuery;
     resultList.innerHTML = "";
     searchMessage = null;
     updateSearchMessage();
@@ -9138,7 +9151,7 @@ document.addEventListener("DOMContentLoaded",function(){
 });
 })();
 </script>
-<script src="audio.js?v=20261216final" defer></script>
+<script src="audio.js?v=20261219results" defer></script>
 <link rel="stylesheet" href="/assets/book-requests.css">
 <script src="/assets/book-requests.js" defer></script>
 </body>

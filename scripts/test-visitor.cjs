@@ -5,7 +5,7 @@
 const {chromium}=require("playwright-core");
 const assert=require("node:assert/strict");
 const JSZip=require("jszip");
-const fs=require("node:fs");
+
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const preview=process.argv[2], site=preview||"https://fixture.invalid";
 const books=["pdf","epub"].map(ext=>({
@@ -27,6 +27,7 @@ async function main(){
     for(const n of pages)zip.file(n+".html","<html><body><p>Chapter "+n+" content ".repeat(300)+"</p></body></html>");
     const epub=await zip.generateAsync({type:"nodebuffer"});
     const errors=[], submitted=[], requests=[];
+    let audioLoads=0;
     p.on("pageerror",e=>{errors.push(e.message);console.error(e.message)});
     let full=true;
     await p.route("**/*",async route=>{
@@ -43,7 +44,8 @@ async function main(){
         if(body.action==="myBookRequests")return json({ok:true,requests:[{status:"added",title:"Test",bookPath:"/book/sample/"}]});
         return json({ok:true});
       }
-      if(u.origin===site&&(path==="/"||path.startsWith("/assets/book-requests."))&&r.method()==="GET"){
+      if(path==="/audio.json"){audioLoads++;return json({books:[{title:"empty",youtube_id:"synthetic1"},{title:"সাতকাহন",youtube_id:"synthetic2"}]})}
+      if(u.origin===site&&(path==="/"||path==="/audio.js"||path.startsWith("/assets/book-requests."))&&r.method()==="GET"){
         if(preview)return route.continue();
         return route.fulfill({path:path==="/"?"index.html":"."+path});
       }
@@ -77,6 +79,7 @@ async function main(){
     await input.dispatchEvent("compositionstart");
     await input.fill("সাত");await sleep(300);
     assert.equal(requests.length,0);
+    assert.equal(audioLoads,0);
     await input.dispatchEvent("compositionend");
     await p.locator("#bookSuggestion-0").waitFor();
     await input.press("ArrowDown");
@@ -86,6 +89,7 @@ async function main(){
     await read.first().waitFor();
     await sleep(350);
     assert.equal(await read.count(),2);
+    assert.equal(audioLoads,1);
     for(const width of [320,390,1280]){
       await p.setViewportSize({width,height:840});
       await read.first().scrollIntoViewIfNeeded();
@@ -115,7 +119,9 @@ async function main(){
     }
     await submit("offline");await p.locator("#searchRetry").waitFor();
     assert.equal(await read.count(),2);
+    await p.evaluate(()=>{document.documentElement.lang="bn";curLang="bn"});
     await submit("stale");await submit("empty");
+    await p.locator("[data-ba-audio]").first().waitFor();
     await p.locator("#searchRequestBook").click();await sleep(720);
     assert.equal(await p.locator("#rqTitle").inputValue(),"empty");
     assert.equal(await read.count(),0);
