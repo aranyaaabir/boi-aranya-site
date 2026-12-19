@@ -1335,12 +1335,12 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
   <button id="installClose" aria-label="Close">×</button>
 </div>
 
-<div id="readerOverlay">
+<div id="readerOverlay" role="dialog" aria-modal="true" aria-labelledby="readerTitle" tabindex="-1">
   <div id="readerBar">
     <span id="readerTitle"></span>
     <span id="readerProgress" hidden></span>
-    <button class="rbtn" onclick="zoomPages(-0.2)">−</button>
-    <button class="rbtn" onclick="zoomPages(0.2)">+</button>
+    <button class="rbtn" aria-label="ছোট করুন / Zoom out" onclick="zoomPages(-0.2)">−</button>
+    <button class="rbtn" aria-label="বড় করুন / Zoom in" onclick="zoomPages(0.2)">+</button>
     <button id="readerPageCard" class="rbtn" type="button" hidden data-bn="🖼️ পেজ কার্ড" data-en="🖼️ Page card">🖼️ পেজ কার্ড</button>
     <button id="readerNight" onclick="toggleNight()" data-bn="🌙 রাতের মোড" data-en="🌙 Night mode">🌙 রাতের মোড</button>
     <button id="readerClose" onclick="closeReader()" data-bn="বন্ধ করুন" data-en="Close">বন্ধ করুন</button>
@@ -1508,8 +1508,6 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
   var GUEST_MODE = false; /* TEMPORARY GUEST MODE: when true, the shelf, continue-reading and highlights views render from the browser's local store without sign-in, and the accounts endpoint is never called. Flip back to false to restore login gating. Sign-in code stays intact. */ var curLang = "bn";
   try {
@@ -1562,6 +1560,30 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
 
   var pdfDoc = null, pdfScale = 1, pageObserver = null, readerOpenSeq = 0;
 
+  var readerLibraries = {}, readerOpener;
+  function readerLibrary(key, src){
+    if (window[key]) return Promise.resolve();
+    if (!readerLibraries[key]) readerLibraries[key] = new Promise(function(resolve,reject){
+      var script = document.createElement("script");
+      script.src = "https://cdnjs.cloudflare.com/ajax/libs/" + src;
+      script.onload = function(){ if (window[key]) resolve(); else reject(); };
+      script.onerror = reject;
+      document.head.appendChild(script);
+    }).catch(function(e){ delete readerLibraries[key]; throw e; });
+    return readerLibraries[key];
+  }
+  document.getElementById("readerOverlay").addEventListener("keydown", function(e){
+    if (e.defaultPrevented || e.isComposing) return;
+    if (e.key === "Escape"){ e.stopPropagation(); closeReader(); return; }
+    if (e.key !== "Tab") return;
+    var tabs = Array.from(this.querySelectorAll('button:not([disabled]),a[href],input,[tabindex="0"]'))
+      .filter(function(el){return el.getClientRects().length;});
+    var first = tabs[0], last = tabs[tabs.length-1];
+    if (first && e.target === (e.shiftKey ? first : last)){
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    }
+  });
   function openReader(name, readUrl, opts){
     if (!readUrl) return;
     readUrl = String(readUrl).replace(/([?&])dl=1(&|$)/, function(m, p1, p2){ return p2 ? p1 : ""; });
@@ -1578,7 +1600,9 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
       pcBtn.textContent = t("🖼️ পেজ কার্ড", "🖼️ Page card");
       pcBtn.hidden = true;
     }
+    readerOpener = document.activeElement;
     document.getElementById("readerOverlay").classList.add("open");
+    document.getElementById("readerClose").focus({preventScroll:true});
     document.body.style.overflow = "hidden";
     var box = document.getElementById("readerPages");
     box.innerHTML = "";
@@ -1589,8 +1613,14 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
     var lowerName = (name || "").toLowerCase();
     // Download-blocked books never auto-download and never get the
     // download fallback (admin dashboard, 2026-12-07).
-    var readBlocked = dlBlocked(baAcctTokenFromUrl(readUrl));
-    if (lowerName.endsWith(".epub")){ loadEpub(name, readUrl, box, msg, readBlocked, mySeq); return; }
+    var readBlocked = readBlockedNow(readUrl);
+    if (!/[?&]name=/.test(readUrl)) readUrl += "&name=" + encodeURIComponent(name);
+    if (lowerName.endsWith(".epub")){
+      readerLibrary("JSZip","jszip/3.10.1/jszip.min.js").catch(function(){}).then(function(){
+        if (mySeq === readerOpenSeq) loadEpub(name, readUrl, box, msg, readBlocked, mySeq);
+      });
+      return;
+    }
     if (lowerName.endsWith(".mobi")){ loadMobi(name, readUrl, box, msg, readBlocked, mySeq); return; }
     if (!lowerName.endsWith(".pdf")){
       if (readBlocked){
@@ -1606,20 +1636,35 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
       }
       return;
     }
-    if (typeof pdfjsLib === "undefined"){
-      msg.textContent = readBlocked
-        ? t("রিডার লোড হয়নি — একটু পরে আবার চেষ্টা করুন।", "The reader failed to load — please try again shortly.")
-        : t("রিডার লোড হয়নি — ডাউনলোড করে পড়ুন।", "The reader failed to load — please use Download.");
-      return;
-    }
-    pdfjsLib.GlobalWorkerOptions.workerSrc =
-      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     pdfScale = 1;
-    // Range/streaming left ON (pdf.js defaults): /api/book now serves
-    // bytes with Range support, so the first page renders while the
-    // rest streams in. If a book ever comes back as a plain 200 full
-    // body (the Apps Script fallback), pdf.js handles that too.
-    (function(){ var pdfUrl = readUrl + "&name=" + encodeURIComponent(name); return fetch(pdfUrl, { headers: { Range: "bytes=0-65535" } }).then(function(r){ var cr = r.headers.get("Content-Range") || ""; var total = parseInt((cr.split("/")[1] || "0"), 10); if (!r.ok || !total) throw new Error("range probe failed"); return r.arrayBuffer().then(function(buf){ var transport = new pdfjsLib.PDFDataRangeTransport(total, new Uint8Array(buf)); transport.requestDataRange = function(begin, end){ fetch(pdfUrl, { headers: { Range: "bytes=" + begin + "-" + (end - 1) } }).then(function(rr){ return rr.arrayBuffer(); }).then(function(chunk){ transport.onDataRange(begin, new Uint8Array(chunk)); }).catch(function(){}); }; return pdfjsLib.getDocument({ range: transport, disableAutoFetch: true }).promise; }); }); })()
+    Promise.all([
+      readerLibrary("pdfjsLib","pdf.js/3.11.174/pdf.min.js"),
+      fetch(readUrl, {headers:{Range:"bytes=0-65535"}})
+    ]).then(async function(pair){
+      var response = pair[1];
+      if (!response.ok || mySeq !== readerOpenSeq) throw new Error("PDF unavailable");
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      var bytes = new Uint8Array(await response.arrayBuffer());
+      // The Apps Script fallback may ignore Range and send the whole PDF.
+      if (response.status === 200) return pdfjsLib.getDocument({data:bytes}).promise;
+      var total = Number((response.headers.get("Content-Range") || "").split("/")[1]);
+      if (response.status !== 206 || !total) throw new Error("Invalid range");
+      var transport = new pdfjsLib.PDFDataRangeTransport(total,bytes);
+      var task = pdfjsLib.getDocument({range:transport,disableAutoFetch:true});
+      transport.requestDataRange = function(begin,end){
+        fetch(readUrl,{headers:{Range:"bytes="+begin+"-"+(end-1)}}).then(function(r){
+          if (r.status !== 206) throw new Error("Missing range");
+          return r.arrayBuffer();
+        }).then(function(chunk){
+          transport.onDataRange(begin,new Uint8Array(chunk));
+        }).catch(function(){
+          task.destroy();
+          if (mySeq === readerOpenSeq) box.textContent = t("আবার চেষ্টা করুন।","Please try again.");
+        });
+      };
+      return task.promise;
+    })
       .then(function(doc){
         if (mySeq !== readerOpenSeq){ try { doc.destroy(); } catch(e){} return; }
         pdfDoc = doc;
@@ -1629,6 +1674,10 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
         for (var i = 1; i <= doc.numPages; i++){
           var c = document.createElement("canvas");
           c.dataset.page = i;
+          // Reserve portrait space before lazy rendering so a saved page
+          // is not positioned using the default 300x150 canvas geometry.
+          c.style.width = width+"px";
+          c.style.height = Math.round(width*1.414)+"px";
           box.appendChild(c);
           canvases.push(c);
         }
@@ -1713,7 +1762,7 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
     }
     epubActive = true;
     epubZoomPct = 100;
-    fetch(readUrl + "&name=" + encodeURIComponent(name), { headers: { "X-Boi-Reader": "1" } }) .then(function (res) { return res.arrayBuffer(); })
+    fetch(readUrl, { headers: { "X-Boi-Reader": "1" } }) .then(function (res) { return res.arrayBuffer(); })
       .then(function (buf) { return JSZip.loadAsync(buf); })
       .then(function (zip) {
         return zip.file("META-INF/container.xml").async("text").then(function (cx) {
@@ -1904,7 +1953,7 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
   function loadMobi(name, readUrl, box, msg, blocked, mySeq){
     epubActive = true;
     epubZoomPct = 100;
-    fetch(readUrl + "&name=" + encodeURIComponent(name), { headers: { "X-Boi-Reader": "1" } }) .then(function(res){ return res.arrayBuffer(); })
+    fetch(readUrl, { headers: { "X-Boi-Reader": "1" } }) .then(function(res){ return res.arrayBuffer(); })
       .then(function(buf){
         if (mySeq !== readerOpenSeq) return;
         var parsed = mobiParse(new Uint8Array(buf));
@@ -1972,6 +2021,8 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
     // back inside this book.
     stripBookParam();
     document.getElementById("readerOverlay").classList.remove("open");
+    if (readerOpener && readerOpener.isConnected) readerOpener.focus({preventScroll:true});
+    readerOpener = null;
     document.body.style.overflow = "";
     if (pageObserver){ pageObserver.disconnect(); pageObserver = null; }
     if (pdfDoc){ pdfDoc.destroy(); pdfDoc = null; }
@@ -6272,6 +6323,8 @@ function adminToggle(token, block, btn){
   function baAcctReaderClosed(){
     var st = baAcctState();
     if (st.saveTimer){ clearTimeout(st.saveTimer); st.saveTimer = null; }
+    // Close can precede the throttled scroll callback by up to 120 ms.
+    if (st.posArmed) st.page = baAcctComputePage() || st.page;
     baAcctSaveNow();
     baAcctUnwatch();
     baAcctHideNotice();
