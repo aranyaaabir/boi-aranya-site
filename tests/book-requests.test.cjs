@@ -58,6 +58,7 @@ test('only admins change status; validated site link only when added; one email 
   assert.equal(go('adminBookRequestUpdate','admin',{...add,bookPath:'/book/missing/'}).error,'book_not_found');
   assert.equal(go('adminBookRequestUpdate','admin',{...add,bookPath:'/book/valid',expectedStatus:'new'}).error,'stale');
   assert.equal(go('adminBookRequestUpdate','admin',{...add,bookPath:'/book/valid'}).email,'sent');
+  assert.equal(go('adminBookRequestUpdate','admin',{...add,bookPath:'/book/valid'}).unchanged,true);
   assert.equal(go('myBookRequests','a').requests[0].bookPath,'/book/valid/');
   assert.equal(mail.length,2); assert(mail.every(m=>m[0]===owners.a));
   assert(mail[1][2].includes('https://boi-aranya.pages.dev/book/valid/'));
@@ -79,4 +80,12 @@ test('UI scripts parse; both account and guest paths remain; new controls have o
   assert(html.includes('fetch("/api/request"'));assert(html.includes('window.baBookReqSubmit(title, author, note, st, btn)'));
   for(const id of ['acctMenuRequests','bookReqMine','bookReqStats','bookReqAdminList','bookReqAudit','bookReqConfirmCheck'])assert.equal(html.split('id="'+id+'"').length,2);
   assert(html.includes('!document.getElementById("bookReqConfirmCheck").checked'));
+});
+
+test('admin accepts Bengali slugs from pasted site links and rejects other destinations',()=>{
+  const f=vm.runInNewContext(ui.slice(ui.indexOf("  function adminBookPath"),ui.indexOf("  function linkFor"))+";adminBookPath",{URL});
+  const path='/book/সাতকাহন/';
+  assert.equal(f(path),encodeURI(path));
+  assert.equal(f("https://boi-aranya.pages.dev"+encodeURI(path)),encodeURI(path));
+  assert.equal(f("https://other.example"+path),"");
 });

@@ -20,6 +20,13 @@
     return Promise.resolve(window.boiAcctAuthReady&&window.boiAcctAuthReady()?true:window.boiAcctWaitAuth(6000))
       .then(function(ok){return ok&&owner&&owner===mineAccount()?window.boiAcctApi(body):{ok:false,error:"auth"};});
   }
+  function adminBookPath(value){
+    // Browsers can copy a Bengali slug as Unicode or already escaped.
+    var raw=value.trim();
+    if(!/^(?:https:\/\/boi-aranya\.pages\.dev)?\/book\/[^/?#]+\/?$/.test(raw))return "";
+    var path=new URL(raw,"https://boi-aranya.pages.dev").pathname;
+    return goodPath(path)?path:"";
+  }
   function goodPath(v){return typeof v==="string"&&/^\/book\/[a-zA-Z0-9%_-]{1,850}\/?$/.test(v);}
   function linkFor(r){
     if(r.status!=="added"||!goodPath(r.bookPath))return null;
@@ -176,7 +183,7 @@
       var buttons=Array.from(controls.querySelectorAll("button"));
       buttons.forEach(function(b){b.disabled=true;});
       st.textContent=t("আপডেট হচ্ছে…","Saving update…");
-      call({action:"adminBookRequestUpdate",requestId:r.id,status:next,expectedStatus:r.status,bookPath:inp.value}).then(function(j){
+      call({action:"adminBookRequestUpdate",requestId:r.id,status:next,expectedStatus:r.status,bookPath:adminBookPath(inp.value)}).then(function(j){
         if(mineAccount()!==identity||!row.isConnected)return;
         if(!j||!j.ok){st.textContent=err(j);buttons.forEach(function(b){b.disabled=false;});return;}
         var announcement=get("bookReqAdminStatus");
