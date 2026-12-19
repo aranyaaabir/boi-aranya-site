@@ -2164,6 +2164,14 @@ function renderStats(){
       .sort(function(a,b){ return b.points-a.points || a.i-b.i; })
       .map(function(entry){ return entry.row; });
   }
+  // Full search may omit aliases or editions known to the build index.
+  // Prefer current links on overlap (opaque tokens can be regenerated).
+  function mergeSearchMatches(live, indexed, query){
+    function key(row){ return JSON.stringify([row.folder || "", row.name]); }
+    var current = new Set(live.map(key));
+    var extra = (indexed || []).filter(function(row){ return !current.has(key(row)); });
+    return searchRank(live.concat(extra), query);
+  }
   function searchEditionGroups(rows){
     var entries = [], groups = new Map();
     rows.forEach(function(row){
@@ -2238,13 +2246,13 @@ function renderStats(){
     if (cached && Date.now() - cached.at < 60000){ renderResults({results:cached.rows}); return; }
     var controller = new AbortController();
     var fastController = comics ? null : new AbortController();
-    var provisional = null, finalRows = null, liveDone = false;
+    var provisional = null, finalRows = null, liveDone = false, liveVisible = false;
     searchRequest = controller;
     if (fastController) controller.signal.addEventListener("abort",function(){ fastController.abort(); },{once:true});
     var timer = setTimeout(function(){ controller.abort(); }, comics ? 45000 : 12000);
-    var fastTimer = fastController && setTimeout(function(){ fastController.abort(); },1800);
+    var fastTimer = fastController && setTimeout(function(){ fastController.abort(); },3500);
     var slow = setTimeout(function(){
-      if (mySearchSeq === searchSeq && !provisional) setSearchMessage("এখনও খুঁজছি, একটু সময় লাগছে…","Still searching. This is taking a little longer…");
+      if (mySearchSeq === searchSeq && !provisional && !liveVisible) setSearchMessage("এখনও খুঁজছি, একটু সময় লাগছে…","Still searching. This is taking a little longer…");
     }, 3500);
     var searchUrl = "/api/search?q=" + encodeURIComponent(query);
     function fetchResults(url, signal){
@@ -2261,22 +2269,37 @@ function renderStats(){
         if (liveDone || mySearchSeq !== searchSeq || !rows.length) return;
         // Give a quick, usable first result without making the snapshot
         // authoritative for recent books, transliteration, or empty searches.
-        provisional = rows;
-        renderResults({results:rows}, "checking");
+        provisional = searchRank(rows,query);
+        if (!liveVisible) renderResults({results:provisional}, "checking");
       }).catch(function(){}).finally(function(){ clearTimeout(fastTimer); }) : Promise.resolve();
 
     fetchResults(comics ? "/api/all" : searchUrl, controller.signal)
-      .then(function(rows){
+      .then(async function(rows){
         if (mySearchSeq !== searchSeq) return;
         if (comics){ allBooks = rows; rows = rows.filter(isComicBook); }
         else {
-          rows = searchRank(rows,query);
+          if (!provisional){
+            // A cached live response can arrive first. Show it immediately
+            // but wait for the bounded index before announcing an empty set.
+            if (rows.length){
+              liveVisible = true;
+              renderResults({results:searchRank(rows,query)}, "checking");
+            }
+            await fastLoad;
+            if (mySearchSeq !== searchSeq) return;
+          }
+          rows = mergeSearchMatches(rows, provisional, query);
           searchCache.delete(cacheKey);
           searchCache.set(cacheKey,{at:Date.now(),rows:rows});
           if (searchCache.size > 20) searchCache.delete(searchCache.keys().next().value);
         }
-        if (!provisional || !results.contains(document.activeElement)){
-          renderResults({results:rows}, "", !!provisional);
+        if (searchLastResults && rows.length === searchLastResults.length &&
+            rows.every(function(r,i){ return r === searchLastResults[i]; })){
+          renderResultStatus(rows, "");
+          return;
+        }
+        if ((!liveVisible && !provisional) || !results.contains(document.activeElement)){
+          renderResults({results:rows}, "", liveVisible || !!provisional);
           return;
         }
         // Don't pull focused read/download controls out from under keyboard
@@ -2400,7 +2423,7 @@ function renderStats(){
         appendAuthorLine(left, r);
         div.appendChild(left);
         appendCardTools(left, r);
-        if (r.dl){
+        if (r.read || r.dl){
           var actions = document.createElement("div");
           actions.className = "actions";
           var rb = document.createElement("button");
@@ -2408,6 +2431,8 @@ function renderStats(){
           var readUrl = r.read || r.dl || "";
           rb.onclick = (function(nm, ru, fo){ return function(){ openReader(nm, ru, { folder: fo }); }; })(r.name, readUrl, r.folder);
           actions.appendChild(rb);
+          div.appendChild(actions);
+          if (!r.dl) return div;
           var dlTk = bookToken(r);
           var a = document.createElement("a");
           a.className = "dl";
@@ -2418,7 +2443,6 @@ function renderStats(){
           a.textContent = t("ডাউনলোড", "Download");
           a.addEventListener("click", (function(nm){ return function(){ track("download_book", { book_name: nm }); }; })(r.name));
           actions.appendChild(a);
-          div.appendChild(actions);
         }
         return div;
     }
@@ -2516,7 +2540,7 @@ function renderStats(){
       chooseBookSuggestion(suggestionActive);
     } else if (e.key === "Tab") closeBookSuggestions();
   });
-  searchxQ.addEventListener("compositionstart",function(){ suggestionComposing = true; closeBookSuggestions(); });
+  searchxQ.addEventListener("compositionstart",function(){ suggestionComposing = true; if (searchxActive) searchxOff(false); else closeBookSuggestions(); });
   searchxQ.addEventListener("compositionend",function(){ suggestionComposing = false; suggestBookInput(); });
   searchxQ.addEventListener("blur",function(){ setTimeout(function(){
     if (document.activeElement !== searchxQ) closeBookSuggestions();
@@ -2562,7 +2586,8 @@ function renderStats(){
     });
   }
   searchxQ.addEventListener("input", function(){
-    if (!searchxQ.value && searchxActive) searchxOff(false);
+    if (searchxActive && !suggestionComposing) searchxOff(false);
+    if (!searchxQ.value) closeBookSuggestions();
     else { searchxSync(); suggestBookInput(); }
   });
   searchxSync();
