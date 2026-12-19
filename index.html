@@ -125,6 +125,10 @@
   .chip .cnt{color:var(--muted); font-size:.82rem;}
   .tab-btn .cnt{opacity:.75; font-size:.82rem;}
   #panelWriter{max-height:320px; overflow-y:auto;}
+  .searchbox .search-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+  .search-editions{grid-column:1/-1;padding:10px 14px;border:1px solid var(--border,#73936f);border-radius:12px;margin-bottom:10px;}
+  .search-editions summary{cursor:pointer;font-weight:700;padding:6px;}
+  #searchRetry{margin-inline-start:.55em;}
   #status{text-align:center; color:var(--muted); margin:26px 0 6px; min-height:1.4em;}
   #results{max-width:720px; margin:0 auto; display:flex; flex-direction:column; gap:12px;}
   .book{
@@ -799,7 +803,14 @@ html{scrollbar-color:#3f5a3c #121c12}
   #noticeBar .nb-tag::after{content:"";position:absolute;right:-12px;top:0;bottom:0;width:12px;background:#1e4023;clip-path:polygon(0 0,100% 50%,0 100%);}
   #noticeBar .nb-wrap{flex:1;overflow:hidden;display:flex;align-items:center;}
   #noticeBar .nb-track{display:inline-flex;align-items:center;white-space:nowrap;width:max-content;padding-left:28px;will-change:transform;animation:nbScroll 40s linear infinite;}
-  #noticeBar:hover .nb-track,#noticeBar:active .nb-track{animation-play-state:paused;}
+  #noticeBar .nb-wrap:hover .nb-track,#noticeBar .nb-wrap:focus-within .nb-track,#noticeBar.nb-paused .nb-track{animation-play-state:paused;}
+  #noticePause{flex:0 0 auto;color:#fff;background:#1e4023;border:0;padding:0 10px;cursor:pointer;}
+  #noticePause:focus-visible{outline:2px solid #ffe9a8;outline-offset:-3px;}
+  @media(prefers-reduced-motion:reduce){
+    #noticeBar .nb-wrap{overflow-x:auto;}
+    #noticeBar .nb-track{animation:none;}
+    #noticeBar .nb-copy,#noticePause{display:none;}
+  }
   #noticeBar .nb-item a{color:#ffe9a8;font-weight:600;text-decoration:none;}
   #noticeBar .nb-sep{margin:0 26px;opacity:.65;}
   @keyframes nbScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
@@ -987,8 +998,9 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
        বইয়ের বনে স্বাগতম। পছন্দের বইটা খুঁজুন, এখানেই পড়ুন, চাইলে ডাউনলোডও করে নিন।</p>
 
     <form class="searchbox" onsubmit="return doSearch(event)">
+      <label class="search-label" for="q" data-bn="বই বা লেখক খুঁজুন" data-en="Search for a book or author">বই বা লেখক খুঁজুন</label>
       <span class="searchx-wrap">
-        <input id="q" type="text" autocomplete="off"
+        <input id="q" aria-describedby="bookSearchHint" type="text" autocomplete="off"
                data-bn-ph="বই বা লেখকের নাম লিখুন… (বাংলা বা English)"
                data-en-ph="Type a book or author name… (Bengali or English)"
                placeholder="বই বা লেখকের নাম লিখুন… (বাংলা বা English)">
@@ -996,7 +1008,7 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
       </span>
       <button type="submit" data-bn="খুঁজুন" data-en="Search">খুঁজুন</button>
     </form>
-    <p class="hint" data-bn="বাংলা নাম ইংরেজি শব্দে লিখলেও চলবে — যেমন satkahon, tintin"
+    <p class="hint" id="bookSearchHint" data-bn="বাংলা নাম ইংরেজি শব্দে লিখলেও চলবে — যেমন satkahon, tintin"
        data-en="You can type a Bengali name in English letters too — e.g. satkahon, tintin">
        বাংলা নাম ইংরেজি শব্দে লিখলেও চলবে — যেমন satkahon, tintin</p>
 
@@ -1036,7 +1048,7 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
     </div>
 
     <div class="chips popular searchx-home" id="popularChips">
-      <span class="chips-label" data-bn="সাম্প্রতিক খোঁজ" data-en="Recent searches">সাম্প্রতিক খোঁজ</span>
+      <span class="chips-label" data-bn="বাছাই করা বই ও লেখক" data-en="Featured books and authors">বাছাই করা বই ও লেখক</span>
       <button class="chip" onclick="chipSearch('সাতকাহন')"><span data-bn="সাতকাহন" data-en="Satkahon">সাতকাহন</span></button>
       <button class="chip" onclick="chipSearch('টিনটিন')"><span data-bn="টিনটিন" data-en="Tintin">টিনটিন</span></button>
       <button class="chip" onclick="chipSearch('হুমায়ূন আহমেদ')"><span data-bn="হুমায়ূন আহমেদ" data-en="Humayun Ahmed">হুমায়ূন আহমেদ</span></button>
@@ -1094,7 +1106,7 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
     <div id="authorList"></div>
   </section>
 
-  <p id="status"></p>
+  <div id="status"><span id="searchMessage" role="status" aria-live="polite"></span><button type="button" id="searchRetry" data-bn="আবার চেষ্টা করুন" data-en="Retry" hidden>আবার চেষ্টা করুন</button></div>
   <div id="searchFmtRow" class="catbrowse-filters" hidden></div>
   <section id="results"></section>
 
@@ -1406,6 +1418,7 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
       el.title = (curLang === "bn") ? el.getAttribute("data-bn-title") : el.getAttribute("data-en-title");
     });
     document.getElementById("langToggle").textContent = (curLang === "bn") ? "English" : "বাংলা";
+    if (typeof updateSearchMessage === "function") updateSearchMessage();
     document.documentElement.lang = curLang;
     document.title = (curLang === "bn") ? "বই অরণ্য, Boi Aranya" : "Boi Aranya, a forest of books";
     if (typeof window.boiRenderNotices === "function") window.boiRenderNotices();
@@ -1421,34 +1434,6 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
     if (typeof allBooks !== "undefined" && allBooks) rebuildAllList();
     if (document.querySelector("main").classList.contains("shelf-mode")){ renderShelf(); renderShelfExtras(); }
     if (document.querySelector("main").classList.contains("author-mode")) renderAuthorPage();
-  }
-
-  function loadRecent(){
-    fetch("/api/search?recent=1").then(function(res){ return res.json(); })
-      .then(function(data){
-        var terms = (data && data.recent) || (data && data.popular) || [];
-        if (!terms || terms.length < 3) {
-          // Backend not updated yet: fall back to the old popular list
-          // so the chips never go blank during rollout.
-          return fetch("/api/search?popular=1").then(function(res){ return res.json(); })
-            .then(function(pdata){ terms = (pdata && pdata.popular) || []; renderRecent(terms); });
-        }
-        renderRecent(terms);
-        try { localStorage.setItem("boiRecentCacheV1", JSON.stringify(terms.slice(0,8))); } catch(e){}
-      }).catch(function(){});
-  }
-  function renderRecent(terms){
-        if (!terms || terms.length < 3) return;
-        var box = document.getElementById("popularChips");
-        var label = box.querySelector(".chips-label");
-        box.innerHTML = "";
-        if (label) box.appendChild(label);
-        terms.slice(0, 8).forEach(function(term){
-          var b = document.createElement("button");
-          b.className = "chip"; b.textContent = term;
-          b.onclick = function(){ chipSearch(term); };
-          box.appendChild(b);
-        });
   }
 
   function t(bn, en){ return (curLang === "bn") ? bn : en; }
@@ -2027,53 +2012,162 @@ function renderStats(){
   }
 
   var searchFmt = "all", searchLastResults = null, searchSeq = 0;
+  var searchRequest = null, searchCache = new Map(), searchMessage = null;
+  var searchAliases = new Map([
+    ["satkahon", "সাতকাহন"], ["shatkahon", "সাতকাহন"], ["tintin", "টিনটিন"],
+    ["feluda", "ফেলুদা"], ["humayun ahmed", "হুমায়ূন আহমেদ"],
+    ["sherlock holmes", "শার্লক হোমস"]
+  ]);
+  function searchNormalize(value){
+    return String(value || "").normalize("NFKC").toLowerCase()
+      .replace(/[\u200b-\u200d\ufeff]/g, "").replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+  }
+  function searchTitle(name){
+    return String(name || "").replace(/\.(pdf|epub|mobi)$/i, "").replace(/_/g, " ")
+      .split(/\s+[-–—]\s+/)[0].trim();
+  }
+  function searchRank(rows, query){
+    var q = searchNormalize(query);
+    var keys = [q, searchNormalize(searchAliases.get(q))].filter(Boolean);
+    function score(row){
+      var title = searchNormalize(searchTitle(row.name));
+      var author = searchNormalize(authorOf(row));
+      return keys.reduce(function(best, key){
+        var points = title === key ? 4 : title.startsWith(key + " ") ? 3 :
+          (" " + title + " ").includes(" " + key + " ") ? 2 : author === key ? 1 : 0;
+        return Math.max(best, points);
+      }, 0);
+    }
+    return rows.map(function(row, i){ return {row:row, i:i, points:score(row)}; })
+      .sort(function(a,b){ return b.points-a.points || a.i-b.i; })
+      .map(function(entry){ return entry.row; });
+  }
+  function searchEditionGroups(rows){
+    var entries = [], groups = new Map();
+    rows.forEach(function(row){
+      var title = searchTitle(row.name);
+      var tailVolumes = String(row.name || "").replace(/\.(pdf|epub|mobi)$/i, "")
+        .replace(/_/g, " ").split(/\s+[-–—]\s+/).slice(1).filter(isVolumeSeg);
+      if (tailVolumes.length) title += " — " + tailVolumes.join(" — ");
+      var author = authorKey(authorOf(row));
+      var normalized = searchNormalize(title);
+      var format = fmtOfBook(row.name);
+      if (!normalized || !author || !format){ entries.push({rows:[row]}); return; }
+      var key = JSON.stringify([normalized,author]);
+      var entry = groups.get(key);
+      if (!entry){
+        entry = {title:title, rows:[], formats:new Set()};
+        groups.set(key,entry); entries.push(entry);
+      }
+      entry.rows.push(row); entry.formats.add(format);
+    });
+    return entries.flatMap(function(entry){
+      return entry.formats && entry.formats.size > 1 ? [entry] :
+        entry.rows.map(function(row){ return {rows:[row]}; });
+    });
+  }
+  function updateSearchMessage(){
+    var message = document.getElementById("searchMessage");
+    var retry = document.getElementById("searchRetry");
+    if (!message || !retry) return;
+    message.textContent = searchMessage ? (searchMessage.count == null ? "" : fmtNum(searchMessage.count)) +
+      t(searchMessage.bn, searchMessage.en) : "";
+    retry.hidden = !(searchMessage && searchMessage.retry);
+  }
+  function setSearchMessage(bn, en, count, retry){
+    searchMessage = {bn:bn,en:en,count:count,retry:retry};
+    updateSearchMessage();
+  }
+  function cancelSearchRequest(){
+    if (searchRequest){ searchRequest.abort(); searchRequest = null; }
+  }
+  document.getElementById("searchRetry").addEventListener("click",function(){
+    runSearch(document.getElementById("q").value.trim());
+  });
   function runSearch(query){
-    var status = document.getElementById("status");
+    cancelSearchRequest();
+    var mySearchSeq = ++searchSeq;
     var results = document.getElementById("results");
     results.innerHTML = "";
     searchFmt = "all"; searchLastResults = null;
     var sfr0 = document.getElementById("searchFmtRow"); if (sfr0) sfr0.hidden = true;
     if (!query || query.length < 3){
-      status.textContent = t("অন্তত ৩ অক্ষর লিখুন।", "Please type at least 3 characters.");
+      setSearchMessage("অন্তত ৩ অক্ষর লিখুন।", "Please type at least 3 characters.");
       return;
     }
-    var mySearchSeq = ++searchSeq;
-    status.textContent = t("খুঁজছি…", "Searching…");
+    setSearchMessage("খুঁজছি…", "Searching…");
     searchxOn();
     track("search", { search_term: query });
-    if (query === "কমিকস" || query.toLowerCase() === "comics"){
-      var doneComics = function(list){ if (mySearchSeq === searchSeq) renderResults({ results: (list || []).filter(isComicBook) }); };
-      if (typeof allBooks !== "undefined" && allBooks && allBooks.length) doneComics(allBooks);
-      else fetch("/api/all").then(function(r){ return r.json(); }).then(function(d){ allBooks = filterDisplayBooks(d && d.results); doneComics(allBooks); }).catch(function(){ if (mySearchSeq === searchSeq) status.textContent = t("খুঁজতে সমস্যা হয়েছে, আবার চেষ্টা করুন।", "Something went wrong — please try again."); });
+    var comics = query === "কমিকস" || query.toLowerCase() === "comics";
+    if (comics && Array.isArray(allBooks) && allBooks.length){
+      renderResults({results:allBooks.filter(isComicBook)});
       return;
     }
-    fetch("/api/search?q=" + encodeURIComponent(query))
-      .then(function(res){ return res.json(); })
-      .then(function(data){ if (mySearchSeq === searchSeq) renderResults(data); })
-      .catch(function(){
+    var cacheKey = query.normalize("NFC").toLowerCase().replace(/\s+/g," ");
+    var cached = !comics && searchCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < 60000){ renderResults({results:cached.rows}); return; }
+    var controller = new AbortController();
+    searchRequest = controller;
+    var timer = setTimeout(function(){ controller.abort(); }, comics ? 45000 : 12000);
+    var slow = setTimeout(function(){
+      if (mySearchSeq === searchSeq) setSearchMessage("এখনও খুঁজছি, একটু সময় লাগছে…","Still searching. This is taking a little longer…");
+    }, 3500);
+    fetch(comics ? "/api/all" : "/api/search?q=" + encodeURIComponent(query), {signal:controller.signal})
+      .then(function(res){ if (!res.ok) throw new Error("Search failed"); return res.json(); })
+      .then(function(data){
         if (mySearchSeq !== searchSeq) return;
-        status.textContent = t("খুঁজতে সমস্যা হয়েছে, আবার চেষ্টা করুন।", "Something went wrong — please try again.");
+        if (!data || data.ok === false || !Array.isArray(data.results)) throw new Error("Search unavailable");
+        var rows = filterDisplayBooks(data.results);
+        if (comics){ allBooks = rows; rows = rows.filter(isComicBook); }
+        else {
+          rows = searchRank(rows,query);
+          searchCache.delete(cacheKey);
+          searchCache.set(cacheKey,{at:Date.now(),rows:rows});
+          if (searchCache.size > 20) searchCache.delete(searchCache.keys().next().value);
+        }
+        renderResults({results:rows});
+      }).catch(function(e){
+        if (mySearchSeq !== searchSeq) return;
+        if (e.name === "AbortError") setSearchMessage("খুঁজতে সময় বেশি লাগছে।","The search took too long.",null,true);
+        else setSearchMessage("এখন বই খোঁজা যাচ্ছে না।","Search is temporarily unavailable.",null,true);
+      }).finally(function(){
+        clearTimeout(timer); clearTimeout(slow);
+        if (searchRequest === controller) searchRequest = null;
       });
-    function renderResults(data){ if(data) data.results = filterDisplayBooks(data.results);
+    function renderResults(data){
       results.innerHTML = "";
       if (data && data.results) searchLastResults = data.results;
       var sfr = document.getElementById("searchFmtRow");
       if (!data || !data.results || data.results.length === 0){
         if (sfr) sfr.hidden = true;
-        status.textContent = t("কোনো বই পাওয়া যায়নি। নামটা অন্যভাবে লিখে আবার চেষ্টা করে দেখুন।", "No books found. Try a different spelling and search again.");
+        setSearchMessage("কোনো বই পাওয়া যায়নি। নামটা অন্যভাবে লিখে আবার চেষ্টা করে দেখুন।", "No books found. Try a different spelling and search again.");
         searchxScroll();
         return;
       }
       if (sfr){ sfr.hidden = false; fmtChipsBuild(sfr, searchFmt, function(f){ searchFmt = f; renderResults({ results: searchLastResults }); }); }
       var shown = searchFmt === "all" ? data.results : data.results.filter(function(r){ return fmtOfBook(r.name) === searchFmt; });
       if (!shown.length){
-        status.textContent = t("এই ফরম্যাটে কোনো বই পাওয়া যায়নি।", "No books found in this format.");
+        setSearchMessage("এই ফরম্যাটে কোনো বই পাওয়া যায়নি।", "No books found in this format.");
         searchxScroll();
         return;
       }
-      status.textContent = fmtNum(shown.length) + t(" টি বই পাওয়া গেছে", " books found");
+      setSearchMessage(" টি ফাইল পাওয়া গেছে", shown.length === 1 ? " file found" : " files found", shown.length);
       var _frag = document.createDocumentFragment();
-      shown.forEach(function(r){
+      searchEditionGroups(shown).forEach(function(entry){
+        if (entry.rows.length === 1){ _frag.appendChild(buildSearchCard(entry.rows[0])); return; }
+        var detail = document.createElement("details");
+        detail.className = "search-editions";
+        detail.open = true;
+        var label = document.createElement("summary");
+        label.textContent = entry.title + " · " + Array.from(entry.formats).join(" / ");
+        detail.appendChild(label);
+        entry.rows.forEach(function(row){ detail.appendChild(buildSearchCard(row)); });
+        _frag.appendChild(detail);
+      });
+      results.appendChild(_frag);
+      searchxScroll();
+    }
+    function buildSearchCard(r){
         var div = document.createElement("div");
         div.className = "book";
         var coverBox = document.createElement("div");
@@ -2123,10 +2217,7 @@ function renderStats(){
           actions.appendChild(a);
           div.appendChild(actions);
         }
-        _frag.appendChild(div);
-      });
-      results.appendChild(_frag);
-      searchxScroll();
+        return div;
     }
   }
 
@@ -2145,10 +2236,12 @@ function renderStats(){
   }
   function searchxOff(refocus){
     searchSeq++;
+    cancelSearchRequest();
     searchxActive = false;
     document.body.classList.remove("searchx-on");
     document.getElementById("results").innerHTML = "";
-    document.getElementById("status").textContent = "";
+    searchMessage = null;
+    updateSearchMessage();
     var sfr = document.getElementById("searchFmtRow"); if (sfr) sfr.hidden = true;
     searchFmt = "all"; searchLastResults = null;
     searchxSync();
@@ -2293,10 +2386,7 @@ function renderStats(){
   });
 
   applyLang();
-  try { var _rc = JSON.parse(localStorage.getItem("boiRecentCacheV1") || "[]");
-    if (_rc.length >= 3) renderRecent(_rc); } catch(e){}
-  if (window.requestIdleCallback) requestIdleCallback(loadRecent, { timeout: 3000 });
-  else setTimeout(loadRecent, 800);
+  try { localStorage.removeItem("boiRecentCacheV1"); } catch(e){}
 
   // --- All books view ---
   var allBooks = null, allShown = 0, allRenderedLang = null;
@@ -4102,14 +4192,24 @@ function adminToggle(token, block, btn){
 
   // --- Book request modal (in-site premium form; lands in the registry) ---
   var reqModal = document.getElementById("reqModal");
+  var reqOpener = null, reqFocusTimer, reqPreviousOverflow = "";
   function openReq(){
+    if (reqModal.classList.contains("open")) return;
+    reqOpener = document.getElementById("reqOpen");
+    reqPreviousOverflow = document.body.style.overflow;
     reqModal.classList.add("open");
     document.body.style.overflow = "hidden";
-    setTimeout(function(){ var f = document.getElementById("rqTitle"); if (f) f.focus(); }, 60);
+    reqFocusTimer = setTimeout(function(){
+      var f = document.getElementById("rqTitle");
+      if (f && reqModal.classList.contains("open")) f.focus();
+    }, 60);
   }
   function closeReq(){
+    if (!reqModal.classList.contains("open")) return;
+    clearTimeout(reqFocusTimer);
     reqModal.classList.remove("open");
-    document.body.style.overflow = "";
+    document.body.style.overflow = reqPreviousOverflow;
+    if (reqOpener && reqOpener.isConnected) reqOpener.focus();
   }
   document.getElementById("reqOpen").addEventListener("click", openReq);
   document.getElementById("reqClose").addEventListener("click", closeReq);
@@ -7782,6 +7882,7 @@ if(typeof toggleLang==="function"){
 <div id="noticeBar" aria-label="নোটিশ">
   <div class="nb-tag" data-bn="নোটিশ" data-en="Notice">নোটিশ</div>
   <div class="nb-wrap"><div class="nb-track" id="noticeTrack"></div></div>
+  <button type="button" id="noticePause" aria-pressed="false">থামান</button>
 </div>
 <script>
 (function(){
@@ -7803,7 +7904,7 @@ if(typeof toggleLang==="function"){
   function render(list){
     var track=document.getElementById("noticeTrack"); if(!track) return;
     var html=list.map(function(n){return '<span class="nb-item">'+n+'</span><span class="nb-sep">🌿</span>';}).join("");
-    track.innerHTML=html+html;
+    track.innerHTML=html+'<span class="nb-copy" aria-hidden="true" inert>'+html+'</span>';
     requestAnimationFrame(function(){
       var w=track.scrollWidth/2;
       if(w>0) track.style.animationDuration=Math.max(18,Math.round(w/90))+"s";
@@ -7828,7 +7929,19 @@ if(typeof toggleLang==="function"){
   // closed flag from the earlier version so it comes back for all.
   try{sessionStorage.removeItem("boiNoticeClosed");}catch(e){}
   try{localStorage.removeItem("boiNoticeClosed");}catch(e){}
+  var noticePause = document.getElementById("noticePause");
+  function syncNoticePause(){
+    var paused = document.getElementById("noticeBar").classList.contains("nb-paused");
+    var en = noticeLang() === "en";
+    noticePause.textContent = en ? (paused ? "Resume" : "Pause") : (paused ? "চালু করুন" : "থামান");
+    noticePause.setAttribute("aria-pressed", String(paused));
+  }
+  noticePause.addEventListener("click",function(){
+    document.getElementById("noticeBar").classList.toggle("nb-paused");
+    syncNoticePause();
+  });
   window.boiRenderNotices = function(){
+    syncNoticePause();
     var en = noticeLang() === "en";
     var custom = adminNotices.filter(function(n){ return !en || !/[\u0980-\u09FF]/.test(n); });
     render(custom.concat(en ? DEFAULT_NOTICES_EN : DEFAULT_NOTICES_BN));

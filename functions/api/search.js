@@ -18,7 +18,7 @@ export async function onRequestGet(context) {
     "Cache-Control": "public, max-age=60, s-maxage=600, stale-while-revalidate=86400"
   };
   const EXEC = execUrl(context.env);
-  if (!EXEC) return new Response(JSON.stringify({ ok: false, error: "backend not configured" }), { status: 503, headers });
+  if (!EXEC) return new Response(JSON.stringify({ ok: false, error: "backend not configured" }), { status: 503, headers: { ...headers, "Cache-Control": "no-store" } });
   // Recent searches must stay fresh: handle them before the edge cache
   // so a new search can appear in the list within seconds, not minutes.
   if (url.searchParams.get("recent")) {
@@ -53,8 +53,12 @@ export async function onRequestGet(context) {
     }
     const q = url.searchParams.get("q") || "";
     const nc = url.searchParams.get("nocount") ? "&nocount=1" : "";
+    const started = Date.now();
     const up = await fetch(EXEC + "?q=" + encodeURIComponent(q) + nc, { redirect: "follow" });
+    if (!up.ok) throw new Error("Search upstream failed");
     const data = await up.json();
+    const upstreamMs = Date.now() - started;
+    if (!data || data.ok === false || !Array.isArray(data.results)) throw new Error("Invalid search response");
     if (data && Array.isArray(data.results)) {
       // Perf: seal in parallel chunks, not one-by-one.
       const rows = data.results;
@@ -71,10 +75,14 @@ export async function onRequestGet(context) {
         }));
       }
     }
-    const res = new Response(JSON.stringify(data), { status: 200, headers });
+    const res = new Response(JSON.stringify(data), { status: 200, headers: {
+      ...headers, "Server-Timing": `search-upstream;dur=${upstreamMs}, search-total;dur=${Date.now() - started}`
+    }});
     try { context.waitUntil(cache.put(cacheKey, res.clone())); } catch (e) {}
     return res;
   } catch (e) {
-    return new Response(JSON.stringify({ ok: false, results: [] }), { status: 200, headers });
+    return new Response(JSON.stringify({ ok: false, results: [] }), {
+      status: 502, headers: { ...headers, "Cache-Control": "no-store" }
+    });
   }
 }
