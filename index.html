@@ -2223,6 +2223,29 @@ function renderStats(){
     return String(name || "").replace(/\.(pdf|epub|mobi)$/i, "").replace(/_/g, " ")
       .split(/\s+[-–—]\s+/)[0].trim();
   }
+  // Fastest copy first (2026-12-22): search data carries no file size,
+  // so steer by format within the same title. EPUB/MOBI copies are
+  // almost always far smaller than a scanned PDF of the same book.
+  // If the backend ever sends a numeric size on every copy, the true
+  // smallest copy wins instead, whatever its format.
+  function copyFormatRank(row){
+    var f = fmtOfBook(row && row.name);
+    return f === "EPUB" ? 0 : f === "MOBI" ? 1 : f === "PDF" ? 2 : 3;
+  }
+  function copySize(row){
+    var s = row && (row.size != null ? row.size : row.sizeBytes);
+    s = Number(s);
+    return isFinite(s) && s > 0 ? s : null;
+  }
+  function sortCopiesFastFirst(rows){
+    var sized = rows.length > 1 && rows.every(function(r){ return copySize(r) != null; });
+    return rows.map(function(row, i){ return {row:row, i:i}; })
+      .sort(function(a, b){
+        if (sized) return copySize(a.row) - copySize(b.row) || a.i - b.i;
+        return copyFormatRank(a.row) - copyFormatRank(b.row) || a.i - b.i;
+      })
+      .map(function(entry){ return entry.row; });
+  }
   function searchRank(rows, query){
     var q = searchNormalize(query);
     var keys = [q, searchNormalize(searchAliases.get(q))].filter(Boolean);
@@ -2235,8 +2258,24 @@ function renderStats(){
         return Math.max(best, points);
       }, 0);
     }
-    return rows.map(function(row, i){ return {row:row, i:i, points:score(row)}; })
-      .sort(function(a,b){ return b.points-a.points || a.i-b.i; })
+    return rows.map(function(row, i){
+        return {row:row, i:i, points:score(row),
+          title:searchNormalize(searchTitle(row.name))};
+      })
+      .sort(function(a,b){
+        if (b.points !== a.points) return b.points - a.points;
+        // Same title, same match strength: fastest format first, so a
+        // reader is not steered to the big scan when a light copy of
+        // the very same book sits beside it. Different titles keep
+        // their existing order (volumes are never reshuffled).
+        if (a.title && a.title === b.title){
+          var sa = copySize(a.row), sb = copySize(b.row);
+          if (sa != null && sb != null && sa !== sb) return sa - sb;
+          var fr = copyFormatRank(a.row) - copyFormatRank(b.row);
+          if (fr) return fr;
+        }
+        return a.i - b.i;
+      })
       .map(function(entry){ return entry.row; });
   }
   // Full search may omit aliases or editions known to the build index.
@@ -2267,8 +2306,11 @@ function renderStats(){
       entry.rows.push(row); entry.formats.add(format);
     });
     return entries.flatMap(function(entry){
-      return entry.formats && entry.formats.size > 1 ? [entry] :
-        entry.rows.map(function(row){ return {rows:[row]}; });
+      if (!(entry.formats && entry.formats.size > 1))
+        return entry.rows.map(function(row){ return {rows:[row]}; });
+      entry.rows = sortCopiesFastFirst(entry.rows);
+      entry.fastFirst = entry.rows.length > 1;
+      return [entry];
     });
   }
   function updateSearchMessage(){
@@ -2464,7 +2506,9 @@ function renderStats(){
         var label = document.createElement("summary");
         label.textContent = entry.title + " · " + Array.from(entry.formats).join(" / ");
         detail.appendChild(label);
-        entry.rows.forEach(function(row){ detail.appendChild(buildSearchCard(row)); });
+        entry.rows.forEach(function(row, idx){
+          detail.appendChild(buildSearchCard(row, !!entry.fastFirst && idx === 0));
+        });
         _frag.appendChild(detail);
       });
       // Audio suggestions must follow the submitted query, even on an
@@ -2474,7 +2518,7 @@ function renderStats(){
       results.dispatchEvent(new Event("bookresults"));
       if (!skipScroll) searchxScroll();
     }
-    function buildSearchCard(r){
+    function buildSearchCard(r, fastFirst){
         var div = document.createElement("div");
         div.className = "book";
         var coverBox = document.createElement("div");
@@ -2497,6 +2541,12 @@ function renderStats(){
         var nm = document.createElement("div");
         nm.className = "name";
         appendCardName(nm, r);
+        if (fastFirst){
+          var fast = document.createElement("span");
+          fast.className = "fmt";
+          fast.textContent = t("দ্রুত খুলবে", "Opens fast");
+          nm.appendChild(fast);
+        }
         var pt = document.createElement("div");
         pt.className = "path"; pt.textContent = r.folder || "";
         left.appendChild(nm); left.appendChild(pt);
