@@ -330,34 +330,65 @@ function categoryOf(r) {
 
 // --- Cached lookups -------------------------------------------------
 let blockedCache = { at: 0, data: null };
+let blockedInFlight = null;
 let metaCache = { at: 0, map: null };
+const BLOCKED_EDGE_KEY = "https://boi-aranya.pages.dev/__blocked_state_cache__";
 
+function blockedDataFromJson(j) {
+  if (!j || !j.ok || !Array.isArray(j.blocked)) return null;
+  return {
+    blocked: new Set(j.blocked.filter(Boolean)),
+    rules: (Array.isArray(j.rules) ? j.rules : []).filter(
+      (x) => x && (x.type === "author" || x.type === "category" || x.type === "all"))
+  };
+}
+
+// Reader range requests call this on every 64KB chunk. The old code
+// awaited a 2-3s Apps Script round trip whenever a fresh Worker
+// isolate handled a chunk, so big PDFs appeared stuck on mobile.
+// Now: isolate cache 10 min, shared edge cache 10 min, one in-flight
+// refresh shared by concurrent chunks, and a hard 900ms timeout so a
+// slow backend can never stall reading (last known state wins).
 async function fetchBlockedState() {
   const now = Date.now();
-  if (blockedCache.data && now - blockedCache.at < 60000) return blockedCache.data;
-  try {
-    const up = await fetch(ACCOUNTS_ENDPOINT, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: "getBlocked" }),
-      redirect: "follow"
-    });
-    const j = await up.json();
-    if (j && j.ok && Array.isArray(j.blocked)) {
-      blockedCache = {
-        at: now,
-        data: {
-          blocked: new Set(j.blocked.filter(Boolean)),
-          rules: (Array.isArray(j.rules) ? j.rules : []).filter(
-            (x) => x && (x.type === "author" || x.type === "category" || x.type === "all"))
-        }
-      };
-      return blockedCache.data;
-    }
-  } catch (e) {}
-  // Backend unreachable or malformed: keep enforcing the last known
-  // state if we have one; otherwise fail open (previous behaviour).
-  return blockedCache.data;
+  if (blockedCache.data && now - blockedCache.at < 600000) return blockedCache.data;
+  if (blockedInFlight) return blockedInFlight;
+  blockedInFlight = (async () => {
+    try {
+      const hit = await caches.default.match(BLOCKED_EDGE_KEY);
+      if (hit) {
+        const data = blockedDataFromJson(await hit.json());
+        if (data) { blockedCache = { at: Date.now(), data }; return data; }
+      }
+    } catch (e) {}
+    try {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 900);
+      const up = await fetch(ACCOUNTS_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "getBlocked" }),
+        redirect: "follow",
+        signal: ctl.signal
+      });
+      clearTimeout(timer);
+      const j = await up.json();
+      const data = blockedDataFromJson(j);
+      if (data) {
+        blockedCache = { at: Date.now(), data };
+        try {
+          await caches.default.put(BLOCKED_EDGE_KEY, new Response(
+            JSON.stringify(j),
+            { headers: { "Content-Type": "application/json",
+                         "Cache-Control": "public, max-age=600" } }));
+        } catch (e) {}
+        return data;
+      }
+    } catch (e) {}
+    return blockedCache.data;
+  })();
+  try { return await blockedInFlight; }
+  finally { blockedInFlight = null; }
 }
 
 function tokenFromUrl(u) {
@@ -389,7 +420,7 @@ async function fetchMetaMap(origin) {
 
 // True only when an active admin download-block covers this book.
 // Never throws.
-const resultCache = new Map(); export async function isDownloadBlocked(opts) { const key = ((opts && opts.token) || "") + "|" + ((opts && opts.name) || ""); const hit = resultCache.get(key); if (hit && Date.now() - hit.at < 60000) return hit.blocked; let blocked = false; try { blocked = await checkDownloadBlocked(opts); } catch (e) { blocked = false; } resultCache.set(key, { at: Date.now(), blocked }); return blocked; } async function checkDownloadBlocked(opts) {
+export async function isDownloadBlocked(opts) {
   try {
     const token = (opts && opts.token) || "";
     const state = await fetchBlockedState();
