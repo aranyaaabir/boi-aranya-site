@@ -1194,15 +1194,16 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
 
   <section class="community">
     <div class="comm-card">
-      <h3 data-bn="📩 বইয়ের অনুরোধ" data-en="📩 Request a book">📩 বইয়ের অনুরোধ</h3>
-      <p data-bn="যে বইটা খুঁজে পাচ্ছেন না, অনুরোধ রেখে যান। আমরা খুঁজে পেলে লাইব্রেরিতে যোগ করে দেব।" data-en="Can't find a book? Leave a request — we'll add it to the library when we find it.">যে বইটা খুঁজে পাচ্ছেন না, অনুরোধ রেখে যান। আমরা খুঁজে পেলে লাইব্রেরিতে যোগ করে দেব।</p>
+      <h3 data-bn="📩 বই খুঁজে পাচ্ছেন না? অনুরোধ করুন" data-en="📩 Can't find a book? Request it">📩 বই খুঁজে পাচ্ছেন না? অনুরোধ করুন</h3>
+      <p data-bn="যে বইটা খুঁজে পাচ্ছেন না, অনুরোধ রেখে যান। আমরা খুঁজে পেলে লাইব্রেরিতে যোগ করে দেব।" data-en="Can't find a book? Leave a request and we will add it to the library when we find it.">যে বইটা খুঁজে পাচ্ছেন না, অনুরোধ রেখে যান। আমরা খুঁজে পেলে লাইব্রেরিতে যোগ করে দেব।</p>
       <button class="comm-btn" id="reqOpen" type="button" data-bn="অনুরোধ করুন" data-en="Make a request">অনুরোধ করুন</button>
     </div>
     <div class="comm-card">
-      <h3 data-bn="📤 বই contribute করুন" data-en="📤 Contribute a book">📤 বই contribute করুন</h3>
-      <p data-bn="আপনার সংগ্রহে এমন বই আছে যা এখানে নেই? পাঠিয়ে দিন — আমরা সাজিয়ে লাইব্রেরিতে যোগ করে দেব।" data-en="Have a book that's missing here? Send it in — we'll file it into the library.">আপনার সংগ্রহে এমন বই আছে যা এখানে নেই? পাঠিয়ে দিন — আমরা সাজিয়ে লাইব্রেরিতে যোগ করে দেব।</p>
+      <h3 data-bn="📤 আপনার কাছে বইয়ের ফাইল আছে? পাঠান" data-en="📤 Have the book file? Send it">📤 আপনার কাছে বইয়ের ফাইল আছে? পাঠান</h3>
+      <p data-bn="আপনার সংগ্রহে এমন বই আছে যা এখানে নেই? ফাইলটা পাঠিয়ে দিন, আমরা সাজিয়ে লাইব্রেরিতে যোগ করে দেব।" data-en="Have a book file that is missing here? Send the file and we will file it into the library.">আপনার সংগ্রহে এমন বই আছে যা এখানে নেই? ফাইলটা পাঠিয়ে দিন, আমরা সাজিয়ে লাইব্রেরিতে যোগ করে দেব।</p>
       <button class="comm-btn" id="contribToggle" type="button" data-bn="বই পাঠান" data-en="Send a book">বই পাঠান</button>
       <div id="contribForm">
+        <p data-bn="শুধু ফাইল থাকলেই এখানে পাঠান। বই চাইতে অনুরোধ করুন ব্যবহার করুন।" data-en="Only send here if you have the file. To ask for a book, use Request.">শুধু ফাইল থাকলেই এখানে পাঠান। বই চাইতে অনুরোধ করুন ব্যবহার করুন।</p>
         <label data-bn="বইয়ের নাম *" data-en="Book title *">বইয়ের নাম *</label>
         <input id="cfTitle" type="text">
         <label data-bn="লেখক *" data-en="Author *">লেখক *</label>
@@ -1211,8 +1212,8 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
         <input id="cfName" type="text">
         <label data-bn="আপনার ইমেইল (ধন্যবাদ মেইল পেতে)" data-en="Your email (to get a thank-you mail)">আপনার ইমেইল (ধন্যবাদ মেইল পেতে)</label>
         <input id="cfEmail" type="email" autocomplete="email">
-        <label data-bn="বইয়ের ফাইল (PDF / EPUB / MOBI, সর্বোচ্চ 25 MB)" data-en="Book file (PDF / EPUB / MOBI, max 25 MB)">বইয়ের ফাইল (PDF / EPUB / MOBI, সর্বোচ্চ 25 MB)</label>
-        <input id="cfFile" type="file" accept=".pdf,.epub,.mobi">
+        <label data-bn="বইয়ের ফাইল * (PDF / EPUB / MOBI, সর্বোচ্চ 25 MB)" data-en="Book file * (PDF / EPUB / MOBI, max 25 MB)">বইয়ের ফাইল * (PDF / EPUB / MOBI, সর্বোচ্চ 25 MB)</label>
+        <input id="cfFile" type="file" accept=".pdf,.epub,.mobi" required>
         <button class="comm-btn" id="cfSubmit" type="button" data-bn="পাঠিয়ে দিন" data-en="Send it in">পাঠিয়ে দিন</button>
         <p id="cfStatus"></p>
       </div>
