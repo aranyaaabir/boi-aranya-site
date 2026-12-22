@@ -116,7 +116,11 @@
     display:grid; grid-template-columns:repeat(4,1fr); gap:10px;
     max-width:680px; margin:22px auto 4px;
   }
-  .chips.popular{grid-template-columns:repeat(5,1fr);}
+  .chips.popular{grid-template-columns:repeat(4,1fr);}
+  .chips.popular .chips-label{display:flex;align-items:center;justify-content:center;gap:6px;}
+  .recent-live-dot{width:7px;height:7px;border-radius:50%;background:#4ade80;display:inline-block;flex:0 0 auto;animation:recentPulse 1.8s ease-in-out infinite;}
+  @keyframes recentPulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.45;transform:scale(.85);}}
+  .chip.recent-chip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .chip{
     border:1px solid var(--border); background:var(--card); color:var(--ink);
     border-radius:12px; padding:10px 8px; cursor:pointer; font-size:.95rem;
@@ -1125,12 +1129,14 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
     </div>
 
     <div class="chips popular searchx-home" id="popularChips">
-      <span class="chips-label" data-bn="বাছাই করা বই ও লেখক" data-en="Featured books and authors">বাছাই করা বই ও লেখক</span>
-      <button class="chip" onclick="chipSearch('সাতকাহন')"><span data-bn="সাতকাহন" data-en="Satkahon">সাতকাহন</span></button>
-      <button class="chip" onclick="chipSearch('টিনটিন')"><span data-bn="টিনটিন" data-en="Tintin">টিনটিন</span></button>
-      <button class="chip" onclick="chipSearch('হুমায়ূন আহমেদ')"><span data-bn="হুমায়ূন আহমেদ" data-en="Humayun Ahmed">হুমায়ূন আহমেদ</span></button>
-      <button class="chip" onclick="chipSearch('ফেলুদা')"><span data-bn="ফেলুদা" data-en="Feluda">ফেলুদা</span></button>
-      <button class="chip" onclick="chipSearch('শার্লক')"><span data-bn="শার্লক হোমস" data-en="Sherlock Holmes">শার্লক হোমস</span></button>
+      <span class="chips-label"><span class="recent-live-dot" aria-hidden="true"></span><span data-bn="লাইভ রিসেন্ট সার্চ" data-en="Live recent searches">লাইভ রিসেন্ট সার্চ</span></span>
+      <span id="recentSearchList" style="display:contents">
+        <button class="chip recent-chip" onclick="chipSearch('সাতকাহন')"><span data-bn="সাতকাহন" data-en="Satkahon">সাতকাহন</span></button>
+        <button class="chip recent-chip" onclick="chipSearch('টিনটিন')"><span data-bn="টিনটিন" data-en="Tintin">টিনটিন</span></button>
+        <button class="chip recent-chip" onclick="chipSearch('হুমায়ূন আহমেদ')"><span data-bn="হুমায়ূন আহমেদ" data-en="Humayun Ahmed">হুমায়ূন আহমেদ</span></button>
+        <button class="chip recent-chip" onclick="chipSearch('ফেলুদা')"><span data-bn="ফেলুদা" data-en="Feluda">ফেলুদা</span></button>
+        <button class="chip recent-chip" onclick="chipSearch('শার্লক')"><span data-bn="শার্লক হোমস" data-en="Sherlock Holmes">শার্লক হোমস</span></button>
+      </span>
     </div>
   </section>
 
@@ -1680,6 +1686,7 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
           if (r.status !== 206) throw new Error("Missing range");
           return r.arrayBuffer();
         }).then(function(chunk){
+          if (mySeq !== readerOpenSeq) return;
           transport.onDataRange(begin,new Uint8Array(chunk));
         }).catch(function(){
           // Keep the reader alive; pdf.js can re-request the range.
@@ -2070,6 +2077,81 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
     runSearch(term);
   }
 
+  // --- Live public recent searches (instant optimistic + polling) ---
+  var recentSearchItems = [];
+  var recentSearchKey = "";
+  var recentSearchBusy = false;
+  var lastLocalRecent = null;
+  function cleanRecentTerm(term){
+    return String(term || "").replace(/[\x00-\x1f\x7f]+/g, " ").trim().slice(0, 60);
+  }
+  function renderRecentSearches(list){
+    var holder = document.getElementById("recentSearchList");
+    if (!holder || !Array.isArray(list) || !list.length) return;
+    var nextKey = list.join("\n");
+    if (nextKey === recentSearchKey) return;
+    recentSearchKey = nextKey;
+    holder.textContent = "";
+    list.slice(0, 8).forEach(function(term){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip recent-chip";
+      b.title = term;
+      b.textContent = term;
+      b.addEventListener("click", function(){ chipSearch(term); });
+      holder.appendChild(b);
+    });
+  }
+  function mergeRecentWithLocal(list){
+    if (!lastLocalRecent || Date.now() - lastLocalRecent.at > 12000) return list;
+    var s = lastLocalRecent.term;
+    var k = s.toLowerCase();
+    var out = [s];
+    for (var i = 0; i < list.length && out.length < 8; i++){
+      if (list[i].toLowerCase() !== k) out.push(list[i]);
+    }
+    return out;
+  }
+  function pushRecentSearchLocal(term){
+    var s = cleanRecentTerm(term);
+    if (s.length < 3) return;
+    lastLocalRecent = { term: s, at: Date.now() };
+    recentSearchItems = mergeRecentWithLocal(recentSearchItems);
+    renderRecentSearches(recentSearchItems);
+  }
+  function loadRecentSearches(){
+    if (recentSearchBusy) return;
+    recentSearchBusy = true;
+    fetch("/api/search?recent=1", { cache: "no-store" })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){
+        if (!d || !Array.isArray(d.recent) || !d.recent.length) return;
+        var seen = new Set();
+        var clean = [];
+        for (var i = 0; i < d.recent.length && clean.length < 8; i++){
+          var s = cleanRecentTerm(d.recent[i]);
+          var k = s.toLowerCase();
+          if (s.length < 2 || seen.has(k)) continue;
+          seen.add(k);
+          clean.push(s);
+        }
+        if (clean.length){
+          recentSearchItems = mergeRecentWithLocal(clean);
+          renderRecentSearches(recentSearchItems);
+        }
+      })
+      .catch(function(){})
+      .finally(function(){ recentSearchBusy = false; });
+  }
+  loadRecentSearches();
+  setInterval(function(){
+    if (document.hidden || document.body.classList.contains("searchx-on")) return;
+    loadRecentSearches();
+  }, 15000);
+  document.addEventListener("visibilitychange", function(){
+    if (!document.hidden) loadRecentSearches();
+  });
+
   // --- Live counts: totals / categories / writers ---
   var statsData = null;
   var CATMAP = {
@@ -2246,6 +2328,13 @@ function renderStats(){
       })
       .map(function(entry){ return entry.row; });
   }
+  function searchEditionTitle(name){
+    var title = searchTitle(name);
+    var vols = String(name || "").replace(/\.(pdf|epub|mobi)$/i, "")
+      .replace(/_/g, " ").split(/\s+[-–—]\s+/).slice(1)
+      .filter(function(seg){ return typeof isVolumeSeg === "function" && isVolumeSeg(seg); });
+    return vols.length ? title + " — " + vols.join(" — ") : title;
+  }
   function searchRank(rows, query){
     var q = searchNormalize(query);
     var keys = [q, searchNormalize(searchAliases.get(q))].filter(Boolean);
@@ -2260,14 +2349,14 @@ function renderStats(){
     }
     return rows.map(function(row, i){
         return {row:row, i:i, points:score(row),
-          title:searchNormalize(searchTitle(row.name))};
+          title:searchNormalize(searchEditionTitle(row.name))};
       })
       .sort(function(a,b){
         if (b.points !== a.points) return b.points - a.points;
-        // Same title, same match strength: fastest format first, so a
-        // reader is not steered to the big scan when a light copy of
-        // the very same book sits beside it. Different titles keep
-        // their existing order (volumes are never reshuffled).
+        // Same title + volume, same match strength: fastest format first,
+        // so a reader is not steered to the big scan when a light copy of
+        // the very same book sits beside it. Different volumes keep
+        // their existing order.
         if (a.title && a.title === b.title){
           var sa = copySize(a.row), sb = copySize(b.row);
           if (sa != null && sb != null && sa !== sb) return sa - sb;
@@ -2354,6 +2443,7 @@ function renderStats(){
     setSearchMessage("খুঁজছি…", "Searching…");
     searchxOn();
     track("search", { search_term: query });
+    pushRecentSearchLocal(query);
     var comics = query === "কমিকস" || query.toLowerCase() === "comics";
     if (comics && Array.isArray(allBooks) && allBooks.length){
       renderResults({results:allBooks.filter(isComicBook)});
@@ -2410,6 +2500,7 @@ function renderStats(){
           searchCache.delete(cacheKey);
           searchCache.set(cacheKey,{at:Date.now(),rows:rows});
           if (searchCache.size > 20) searchCache.delete(searchCache.keys().next().value);
+          setTimeout(loadRecentSearches, 800);
         }
         if (searchLastResults && rows.length === searchLastResults.length &&
             rows.every(function(r,i){ return r === searchLastResults[i]; })){

@@ -134,6 +134,7 @@ export async function fetchDriveFile(env, id, range) {
         { headers: h, redirect: "manual" });
       hops++;
     }
+    if (resp.status === 401 && tokenCache && tokenCache.token === token) tokenCache = null;
     if (resp.status === 200 || resp.status === 206) return resp;
     return null;
   } catch (e) {

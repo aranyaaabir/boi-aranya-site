@@ -29,16 +29,48 @@ export async function onRequestGet(context) {
   // Recent searches must stay fresh: handle them before the edge cache
   // so a new search can appear in the list within seconds, not minutes.
   if (url.searchParams.get("recent")) {
+    const recentHeaders = {
+      "Content-Type": "application/json; charset=utf-8",
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "no-store"
+    };
+    const recentCache = caches.default;
+    const recentKey = new Request(url.origin + "/api/search?recent=1", { method: "GET" });
+    try {
+      const hit = await recentCache.match(recentKey);
+      if (hit) {
+        return new Response(hit.body, { status: 200, headers: recentHeaders });
+      }
+    } catch (e) {}
     try {
       const up = await fetch(EXEC + "?recent=1", { redirect: "follow" });
+      if (!up.ok) throw new Error("recent failed");
       const data = await up.json();
-      return new Response(JSON.stringify(data), { status: 200, headers: {
-        "Content-Type": "application/json; charset=utf-8",
-        "Access-Control-Allow-Origin": "*",
-        "Cache-Control": "public, max-age=0, s-maxage=60"
-      }});
+      const raw = data && Array.isArray(data.recent) ? data.recent : [];
+      const seen = new Set();
+      const clean = [];
+      for (const item of raw) {
+        if (typeof item !== "string") continue;
+        const s = item.replace(/[\x00-\x1f\x7f]+/g, " ").trim().slice(0, 60);
+        const k = s.toLowerCase();
+        if (s.length < 2 || seen.has(k)) continue;
+        seen.add(k);
+        clean.push(s);
+        if (clean.length >= 8) break;
+      }
+      const body = JSON.stringify({ recent: clean });
+      try {
+        context.waitUntil(recentCache.put(recentKey, new Response(body, {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "public, max-age=5"
+          }
+        })));
+      } catch (e) {}
+      return new Response(body, { status: 200, headers: recentHeaders });
     } catch (e) {
-      return new Response(JSON.stringify({ recent: [] }), { status: 200, headers });
+      return new Response(JSON.stringify({ recent: [] }), { status: 200, headers: recentHeaders });
     }
   }
   // Edge-cache identical searches for 10 minutes: repeat queries (the

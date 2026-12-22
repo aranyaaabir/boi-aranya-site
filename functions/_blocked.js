@@ -361,9 +361,9 @@ async function fetchBlockedState() {
         if (data) { blockedCache = { at: Date.now(), data }; return data; }
       }
     } catch (e) {}
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 900);
     try {
-      const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 900);
       const up = await fetch(ACCOUNTS_ENDPOINT, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -371,7 +371,6 @@ async function fetchBlockedState() {
         redirect: "follow",
         signal: ctl.signal
       });
-      clearTimeout(timer);
       const j = await up.json();
       const data = blockedDataFromJson(j);
       if (data) {
@@ -385,6 +384,7 @@ async function fetchBlockedState() {
         return data;
       }
     } catch (e) {}
+    finally { clearTimeout(timer); }
     return blockedCache.data;
   })();
   try { return await blockedInFlight; }
