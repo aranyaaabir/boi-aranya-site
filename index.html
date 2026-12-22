@@ -1647,6 +1647,9 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
     pdfScale = 1;
     // Range fetch with retry: one slow/failed chunk must not kill
     // the whole book on mobile networks (2026-12-22 reader fix).
+    // 1 MB chunks: each /api/book range costs ~1.3s fixed overhead,
+    // so pdf.js default 64 KB chunks made big scans take minutes.
+    // 1 MB is also the server cap for download-blocked PDFs.
     function fetchRangeRetry(begin, end, tries){
       return fetch(readUrl, {headers:{Range:"bytes="+begin+"-"+end}}).then(function(r){
         if ((r.status === 206 || r.status === 200) && r.ok) return r;
@@ -1659,7 +1662,7 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
     }
     Promise.all([
       readerLibrary("pdfjsLib","pdf.js/3.11.174/pdf.min.js"),
-      fetchRangeRetry(0, 262143, 3)
+      fetchRangeRetry(0, 1048575, 3)
     ]).then(async function(pair){
       var response = pair[1];
       if (!response.ok || mySeq !== readerOpenSeq) throw new Error("PDF unavailable");
@@ -1671,7 +1674,7 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
       var total = Number((response.headers.get("Content-Range") || "").split("/")[1]);
       if (response.status !== 206 || !total) throw new Error("Invalid range");
       var transport = new pdfjsLib.PDFDataRangeTransport(total,bytes);
-      var task = pdfjsLib.getDocument({range:transport,disableAutoFetch:true});
+      var task = pdfjsLib.getDocument({range:transport,disableAutoFetch:true,rangeChunkSize:1048576});
       transport.requestDataRange = function(begin,end){
         fetchRangeRetry(begin, end - 1, 3).then(function(r){
           if (r.status !== 206) throw new Error("Missing range");
