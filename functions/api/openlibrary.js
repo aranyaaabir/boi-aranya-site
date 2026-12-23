@@ -138,8 +138,64 @@ function olWords(s) {
     .replace(/_/g, " ")
     .split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
 }
+
+/* Strip a leading author prefix, ONLY when it matches this book's
+   own author: "Jane Austen's Pride and Prejudice", "Austen's ...",
+   "Jane Austen: ...", "Austen, Jane: ...", "Jane Austen - ...",
+   "রবীন্দ্রনাথের গীতবিতান" key as the plain title. A non-author
+   possessive ("Charlotte's Web", "Dickens's Pride..." under Jane
+   Austen) and a bare first name ("Jane's Diary") never strip. */
+function olAuthorPrefixOk(prefixWords, author, bengali) {
+  var authWords = olAuthorWords(author);
+  if (!authWords.length || !prefixWords.length || prefixWords.length > 5) return false;
+  var matched = prefixWords.filter(function (w) { return authWords.indexOf(w) !== -1; });
+  if (!matched.length) return false;
+  if (!prefixWords.every(function (w) {
+    return authWords.indexOf(w) !== -1 || w.length === 1;
+  })) {
+    var surname = authWords[authWords.length - 1];
+    if (!(prefixWords.length > authWords.length &&
+          prefixWords[prefixWords.length - 1] === surname &&
+          matched.indexOf(surname) !== -1)) return false;
+  }
+  if (bengali) return true;
+  return matched.indexOf(authWords[authWords.length - 1]) !== -1 ||
+         authWords.every(function (w) { return matched.indexOf(w) !== -1; });
+}
+function olStripAuthorPrefix(t, author) {
+  if (!olAuthorWords(author).length) return t;
+  var s = String(t || "").replace(/[’‘`]/g, "'");
+  var trimmed = s.trim(), re = /('s|s'|')\s+/g, mm;
+  while ((mm = re.exec(trimmed)) !== null) {
+    var prefix = trimmed.slice(0, mm.index);
+    if (prefix.length >= 2 && prefix.length <= 60 &&
+        olAuthorPrefixOk(olWords(prefix.replace(/^by\s+/i, "")), author,
+                         /[\u0980-\u09FF]/.test(prefix)))
+      return trimmed.slice(mm.index + mm[0].length);
+    re.lastIndex = mm.index + 1;
+  }
+  var m;
+  var toks = s.trim().split(/\s+/);
+  for (var n = Math.min(4, toks.length - 1); n >= 1; n--) {
+    var cand = toks.slice(0, n);
+    if (cand[0] === "লেখক" && n > 1) cand = cand.slice(1);
+    var last = olWords(cand[cand.length - 1])[0] || "";
+    var bare = last.replace(/(\u09c7র|এর|র)$/, "");
+    if (bare === last || !bare) continue;
+    var candWords = olWords(cand.slice(0, -1).join(" ")).concat([bare]);
+    if (olAuthorPrefixOk(candWords, author, true))
+      return toks.slice(n).join(" ");
+  }
+  m = /^(.{2,60}?)\s*[:：]\s+(.+)$/.exec(s.trim()) ||
+      /^(.{2,60}?)\s+[-–—]\s+(.+)$/.exec(s.trim());
+  if (m && olAuthorPrefixOk(olWords(m[1].replace(/^by\s+/i, "")), author,
+                            /[\u0980-\u09FF]/.test(m[1])))
+    return m[2];
+  return t;
+}
 function olTitleKey(title, author) {
   var t = String(title || "").replace(/\.(pdf|epub|mobi)\s*$/i, "");
+  t = olStripAuthorPrefix(t, author);
   var vol = "";
   var vm = /(?:vol(?:ume)?|part|book|খণ্ড|খন্ড|পর্ব|ভাগ)\s*[-:.]?\s*([0-9০-৯]+|[ivxlcdm]+)/i.exec(t);
   if (vm) vol = olWords(vm[1]).join("");
