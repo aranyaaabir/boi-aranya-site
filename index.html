@@ -698,15 +698,15 @@
      hanging from the top of the page; pull it to switch day/night. */
   #cordWrap{position:fixed; top:0; right:max(36px, calc((100vw - 980px)/2 + 36px)); width:280px; height:180px; z-index:45; pointer-events:none;}
   #cordCanvas{position:absolute; inset:0;}
-  #cordKnob{
-    position:absolute; left:0; top:0; width:28px; height:28px; border-radius:50%;
-    background:radial-gradient(circle at 35% 30%, #fdfdf8, #cfd4c6 70%, #a9b09c);
-    border:1px solid rgba(34,48,31,.35); box-shadow:0 3px 8px rgba(0,0,0,.35);
+  #cordWrap #cordKnob{
+    position:absolute; left:0; top:0; width:28px; height:42px; background:none; border:none; box-shadow:none; border-radius:0;
+    transition:filter .18s ease; filter:drop-shadow(0 0 10px rgba(255,190,60,.75));
+    cursor:grab; pointer-events:auto; padding:0; touch-action:none;
     cursor:grab; pointer-events:auto; padding:0; touch-action:none;
   }
-  #cordKnob:active{cursor:grabbing;}
+  #cordKnob svg{display:block;width:28px;height:42px;overflow:visible;pointer-events:none;} #cordKnob .bulb-glow{fill:#ffcf5e;opacity:.55;} #cordKnob .bulb-glass{fill:#fff3b0;stroke:#d99a26;} #cordKnob .bulb-filament{stroke:#f59e0b;} #cordKnob .bulb-socket{fill:#5d6a5a;} #cordKnob:hover{filter:drop-shadow(0 0 10px rgba(255,190,60,.75)) brightness(1.08);} #cordKnob:active{cursor:grabbing;}
   #cordKnob:focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
-  :root[data-night="1"] #cordKnob{background:radial-gradient(circle at 35% 30%, #ffe9a8, #e8b64c 70%, #b57f22); border-color:rgba(0,0,0,.4);}
+  :root[data-night="1"] #cordKnob{filter:none;} :root[data-night="1"] #cordKnob .bulb-glow{opacity:0;} :root[data-night="1"] #cordKnob .bulb-glass{fill:rgba(178,196,206,.30);stroke:#7d8a91;} :root[data-night="1"] #cordKnob .bulb-filament{stroke:#7d8a91;} :root[data-night="1"] #cordKnob:hover{filter:brightness(1.08);}
   @media (max-width:560px){ #cordWrap{height:150px;} }
 
 
@@ -971,7 +971,7 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
-<div id="cordWrap" aria-hidden="false"><canvas id="cordCanvas" width="280" height="180"></canvas><button id="cordKnob" type="button" aria-pressed="false" data-bn-title="টান দিন, রাত/দিন বদলান" data-en-title="Pull to switch night/day" title="টান দিন, রাত/দিন বদলান"></button></div>
+<div id="cordWrap" aria-hidden="false"><canvas id="cordCanvas" width="280" height="180"></canvas><button id="cordKnob" type="button" aria-pressed="false" data-bn-title="টান দিন, রাত/দিন বদলান" data-en-title="Pull to switch night/day" title="টান দিন, রাত/দিন বদলান"><svg viewBox="0 0 28 42" aria-hidden="true"><circle class="bulb-glow" cx="14" cy="27" r="13"/><rect class="bulb-socket" x="9" y="0" width="10" height="8" rx="2"/><path class="bulb-glass" d="M10 8h8c0 3.2 5 5.2 5 11a9 9 0 1 1-18 0c0-5.8 5-7.8 5-11z"/><path class="bulb-filament" fill="none" d="M11.6 25l1.2-3.2 1.2 3.2 1.2-3.2 1.2 3.2"/></svg></button></div>
 <header>
   <a class="brand" href="./"><span data-bn="বই অরণ্য" data-en="Boi Aranya">বই অরণ্য</span><small data-bn="বইয়ের এক সবুজ বন" data-en="BOI ARANYA — A FOREST OF BOOKS">বইয়ের এক সবুজ বন</small></a>
   <button class="lang-toggle" id="langToggle" onclick="toggleLang()">English</button>
