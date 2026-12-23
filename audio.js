@@ -10,6 +10,29 @@
       .replace(/[।.,:;!?'"“”‘’()\[\]{}|/\\_-]+/g, " ")
       .replace(/\s+/g, " ").trim();
   }
+  /* Whole-token containment on norm()ed text. A short title like তা
+     must not match inside a longer word: সঞ্চয়িতা ends with তা, and
+     the old query.indexOf(t) reverse-substring test injected the
+     unrelated audio তা by বুদ্ধদেব গুহ into সঞ্চয়িতা searches. */
+  function hasToken(hay, needle) {
+    return !!needle && (" " + hay + " ").indexOf(" " + needle + " ") >= 0;
+  }
+  /* Does an audio entry (normed title t, author a) match a normed
+     search query? Rules:
+     - exact title/author always matches;
+     - reverse match (title inside a longer query, e.g. "তা বুদ্ধদেব
+       গুহ") only when the title is whole token(s) in the query, so
+       1-2 character titles never match inside another word;
+     - a short query (<3 chars, e.g. তা, মা) only matches a whole
+       token of the title/author, not a substring of a longer word;
+     - longer queries keep the old substring behaviour. */
+  function audioQueryMatch(t, a, query) {
+    if (!query) return false;
+    if (t === query || a === query) return true;
+    if (hasToken(query, t)) return true;
+    if (query.length < 3) return hasToken(t, query) || hasToken(a, query);
+    return t.indexOf(query) >= 0 || a.indexOf(query) >= 0;
+  }
   function entryKey(e){ return e.youtube_id || e.embed_url || e.stream_url || e.original_url || norm(e.title); }
   function coverUrl(e){ return e.cover_url || (e.youtube_id ? "https://i.ytimg.com/vi/"+e.youtube_id+"/hqdefault.jpg" : ""); }
   function track(name, params) {
@@ -1109,7 +1132,7 @@
       if (entry._baNormTitle == null) entry._baNormTitle = norm(entry.title);
       if (entry._baNormAuthor == null) entry._baNormAuthor = norm(entry.author);
       var t = entry._baNormTitle, a = entry._baNormAuthor;
-      if (t.indexOf(query) < 0 && a.indexOf(query) < 0 && query.indexOf(t) < 0) return;
+      if (!audioQueryMatch(t, a, query)) return;
       if (results.querySelector('[data-ba-audio="' + entryKey(entry).replace(/"/g,'') + '"]')) return;
       var div = document.createElement("div");
       div.className = "book";
@@ -1351,9 +1374,10 @@
     audioPool = registry.filter(function (e) {
       if (audioFmt !== "all" && entryFormat(e) !== audioFmt) return false;
       if (!audioQuery) return true;
-      return norm(e.title).indexOf(audioQuery) >= 0 ||
-        norm(e.author).indexOf(audioQuery) >= 0 ||
-        norm(e.channel).indexOf(audioQuery) >= 0;
+      return audioQueryMatch(norm(e.title), norm(e.author), audioQuery) ||
+        (audioQuery.length < 3
+          ? hasToken(norm(e.channel), audioQuery)
+          : norm(e.channel).indexOf(audioQuery) >= 0);
     });
     audioShown = 0;
     var list = document.getElementById("baAudioList");
@@ -1387,7 +1411,7 @@
     var t = norm(entry.title), a = norm(entry.author);
     for (i = 0; i < results.length; i++) {
       r = results[i];
-      if (norm(r.name).indexOf(t) === 0 &&
+      if (t && (norm(r.name) === t || norm(r.name).indexOf(t + " ") === 0) &&
           (!a || norm(r.name).indexOf(a) >= 0 ||
            norm(r.folder).indexOf(a) >= 0)) return r;
     }
