@@ -34,6 +34,142 @@
     return e;
   }
   function norm(s) { return String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ""); }
+
+// --- Duplicate suppression (user screenshot 23 Dec 2026: Pride and
+// Prejudice shown as several same title/author cards). One card per
+// normalized title+author, against the local catalogue (client) and
+// within Open Library results (both layers, so a cached old API
+// response is still deduped). Title cleaning strips a trailing
+// "by <author>", edition segments ("Norton Critical Ed, 3e (edited
+// by ...)", illustrated/revised/reprint editions) and file
+// extensions, cautiously: a clearly different volume/part/book/
+// khanda number stays in the key, so volumes never merge. Author
+// matching tolerates word order and a missing first name
+// ("Austen" vs "Jane Austen"); a missing author on either side
+// matches on title alone. Best format wins: EPUB, then PDF, then
+// MOBI; ties keep the earlier (more downloaded) result. Counts and
+// the upstream query are untouched: dedupe only drops display cards.
+function olWords(s) {
+  return String(s || "").toLowerCase()
+    .replace(/[০-৯]/g, function (c) { return "০১২৩৪৫৬৭৮৯".indexOf(c); })
+    .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/_/g, " ")
+    .split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+}
+function olTitleKey(title, author) {
+  var t = String(title || "").replace(/\.(pdf|epub|mobi)\s*$/i, "");
+  var vol = "";
+  var vm = /(?:vol(?:ume)?|part|book|খণ্ড|খন্ড|পর্ব|ভাগ)\s*[-:.]?\s*([0-9০-৯]+|[ivxlcdm]+)/i.exec(t);
+  if (vm) vol = olWords(vm[1]).join("");
+  // Drop bracketed edition/editor notes, keep bracketed volumes.
+  t = t.replace(/[\(\[][^)\]]*[\)\]]/g, function (seg) {
+    return /(vol|volume|part|book|খণ্ড|খন্ড|পর্ব|ভাগ)/i.test(seg) ? " " : " ";
+  });
+  // Drop a trailing edition segment after , ; : or a dash:
+  // "Pride and Prejudice, Norton Critical Ed, 3e" -> first segment.
+  var slash = t.split("/");
+  if (slash.length > 1 && slash[0].trim().length >= 3 &&
+      /[\u0980-\u09FF]/.test(slash[0]) !== /[\u0980-\u09FF]/.test(slash.slice(1).join("/")))
+    t = slash[0];
+  var segs = t.split(/\s*[,;:]\s*|\s+[-–—]\s+/);
+  var kept = [segs[0]];
+  for (var i = 1; i < segs.length; i++) {
+    if (/\b(edition|ed\.?|edited|editor|illustrated|revised|reprint|norton|critical|unabridged|abridged)\b/i.test(segs[i])) break;
+    var segWords = olWords(segs[i]), authWords = olWords(author);
+    // Generic subtitles and a repeated author segment are not a
+    // different book: ": a novel : in three volumes", "- Jane Austen".
+    if (/^(a )?(novel|story|tale)( in (one|two|three|four|five|six|\d+) volumes?)?$/.test(segWords.join(" "))) continue;
+    if (/^in (one|two|three|four|five|six|\d+) volumes?$/.test(segWords.join(" "))) continue;
+    if (authWords.length && segWords.length &&
+        segWords.every(function (w) { return authWords.indexOf(w) !== -1; })) continue;
+    kept.push(segs[i]);
+  }
+  t = kept.join(" ");
+  var words = olWords(t);
+  // Strip trailing "by <author>" (author known or short tail).
+  var byAt = words.lastIndexOf("by");
+  if (byAt > 0 && words.length - byAt <= 5) {
+    var tail = words.slice(byAt + 1), aw = olWords(author);
+    if (!aw.length || tail.some(function (w) { return aw.indexOf(w) !== -1; }))
+      words = words.slice(0, byAt);
+  }
+  // Strip trailing author name without "by" ("Title - Jane Austen"
+  // already split above; "Title Jane Austen" file-style names).
+  var aw2 = olWords(author);
+  if (aw2.length && words.length > aw2.length &&
+      aw2.every(function (w, j) { return words[words.length - aw2.length + j] === w; }))
+    words = words.slice(0, words.length - aw2.length);
+  words = words.filter(function (w, j) {
+    if (j === 0 && (w === "the" || w === "a" || w === "an")) return false;
+    if (/^[0-9]+(st|nd|rd|th)$/.test(w)) return false;
+    return ["edition","ed","edited","illustrated","revised","reprint"].indexOf(w) === -1;
+  });
+  // Volume words/number live in the vol suffix, not the title body.
+  if (vol) {
+    var vi = words.findIndex(function (w) {
+      return ["vol","volume","part","book","খণ্ড","খন্ড","পর্ব","ভাগ"].indexOf(w) !== -1;
+    });
+    if (vi !== -1) words = words.slice(0, vi).concat(words.slice(vi + 2));
+  }
+  return words.join(" ") + (vol ? "|v=" + vol : "");
+}
+function olAuthorWords(author) {
+  if (/^(not available|unknown|n\/?a)$/i.test(String(author || "").trim())) return [];
+  return olWords(author).filter(function (w) {
+    return w.length > 1 && ["dr","sir","sri","shri","prof","professor"].indexOf(w) === -1;
+  });
+}
+function olSameBook(aTitle, aAuthor, bTitle, bAuthor) {
+  if (!aTitle || aTitle !== bTitle) return false;
+  var a = olAuthorWords(aAuthor), b = olAuthorWords(bAuthor);
+  if (!a.length || !b.length) return true;
+  var small = a.length <= b.length ? a : b, big = a.length <= b.length ? b : a;
+  return small.every(function (w) { return big.indexOf(w) !== -1; });
+}
+function olFormatRank(book) {
+  var f = String(book.format || book.download || book.pdf || "").toLowerCase();
+  if (f.indexOf("epub") !== -1) return 0;
+  if (f.indexOf("pdf") !== -1) return 1;
+  if (f.indexOf("mobi") !== -1) return 2;
+  return 3;
+}
+// localBooks: [{title, author}] already shown by the site search.
+// Returns OL books with local duplicates removed and one card per
+// title+author, best format kept at the first-seen position.
+function olDedupe(books, localBooks) {
+  var local = (localBooks || []).map(function (b) {
+    return { key: olTitleKey(b.title, b.author), author: b.author };
+  }).filter(function (b) { return b.key; });
+  var out = [], seen = [];
+  (books || []).forEach(function (book) {
+    var key = olTitleKey(book.title, book.author);
+    if (!key) return;
+    if (local.some(function (l) { return olSameBook(key, book.author, l.key, l.author); })) return;
+    var at = -1;
+    for (var i = 0; i < seen.length; i++) {
+      if (olSameBook(key, book.author, seen[i].key, seen[i].author)) { at = i; break; }
+    }
+    if (at === -1) { seen.push({ key: key, author: book.author }); out.push(book); }
+    else if (olFormatRank(book) < olFormatRank(out[at])) out[at] = book;
+  });
+  // A complete (no-volume) edition supersedes its volume parts:
+  // Pride and Prejudice + Vol.1 + Vol.3 shows once. Parts alone
+  // (no complete edition anywhere) each stay. A local complete
+  // copy likewise suppresses OL parts; a local single volume does
+  // not suppress an OL complete edition.
+  return out.filter(function (book, i) {
+    var key = seen[i].key;
+    if (key.indexOf("|v=") === -1) return true;
+    var base = key.split("|v=")[0];
+    var superseded = local.some(function (l) {
+      return l.key.indexOf("|v=") === -1 && olSameBook(base, book.author, l.key, l.author);
+    }) || seen.some(function (e, j) {
+      return j !== i && e.key === base && olSameBook(base, book.author, e.key, e.author);
+    });
+    return !superseded;
+  });
+}
+
   // Every read/download URL goes through our own proxy endpoint so
   // the browser never navigates to archive.org (the old iframe
   // reader showed the browser PDF viewer's archive.org address and
@@ -175,41 +311,118 @@
     ov.appendChild(bar); ov.appendChild(frame); ov.appendChild(foot);
     document.body.appendChild(ov);
   }
+  // Card markup mirrors the site's own search card exactly
+  // (.book > .cover + .info(.name+.fmt, .author-line, .card-tools)
+  // + .actions(button.read, a.dl)) so index.html CSS styles it
+  // identically in day/night and on mobile: dark/light card, title
+  // left, format badge, author line, small cover/tree thumb at the
+  // right on mobile, share/want/read chips, big green read and
+  // light-green download side by side. No inline card styles and
+  // no huge cover. শুনুন appears only when the book carries audio.
+  var OL_SHELF_KEY = "boiAranyaOlShelf";
+  function olShelfLoad() {
+    try { var m = JSON.parse(localStorage.getItem(OL_SHELF_KEY) || "{}"); return (m && typeof m === "object") ? m : {}; }
+    catch (e) { return {}; }
+  }
+  function bookFormat(book) {
+    var f = String(book.format || "").toUpperCase();
+    if (/^(PDF|EPUB|MOBI)$/.test(f)) return f;
+    var m = /\.(pdf|epub|mobi)($|\?)/i.exec(book.download || book.pdf || "");
+    return m ? m[1].toUpperCase() : "PDF";
+  }
   function card(book) {
-    var c = el("div", "ol-card");
-    c.style.cssText = "border:1px solid var(--border,#ddd);background:var(--card,#fff);color:var(--ink,#22301f);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px";
-    var img = document.createElement("img");
-    img.src = book.cover; img.alt = ""; img.loading = "lazy";
-    img.style.cssText = "width:100%;height:160px;object-fit:cover;border-radius:6px;background:#1a2e1f";
-    img.onerror = function () { img.remove(); };
-    c.appendChild(img);
-    c.appendChild(el("strong", "", book.title));
-    c.appendChild(el("small", "", [book.author, book.year].filter(Boolean).join(" · ")));
-    var row = el("div");
-    row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:auto";
-    // Same look as the site's own card buttons (.all-row button.read
-    // / a.dl in index.html): read = card bg + green border/text,
-    // download = solid green + white text, 9px 18px, radius 10px.
-    // Inline styles with the site's CSS variables (fallbacks match
-    // the light theme) because the site rules are scoped to
-    // .all-row and do not reach these cards.
+    var c = el("div", "book ol-card");
+    // Small cover thumb; tree placeholder exactly like local cards
+    // when there is no cover or it fails to load.
+    var coverBox = el("div", "cover");
+    var ph = el("span", "ph", "🌳");
+    if (book.cover) {
+      var img = document.createElement("img");
+      img.src = book.cover; img.alt = ""; img.loading = "lazy";
+      img.onerror = function () { img.replaceWith(ph); };
+      coverBox.appendChild(img);
+    } else coverBox.appendChild(ph);
+    c.appendChild(coverBox);
+
+    var info = el("div", "info");
+    var nm = el("div", "name");
+    nm.appendChild(document.createTextNode(book.title || ""));
+    nm.appendChild(el("span", "fmt", bookFormat(book)));
+    info.appendChild(nm);
+
+    var author = /^(not available|unknown|n\/?a)$/i.test(String(book.author || "").trim())
+      ? "" : String(book.author || "").trim();
+    if (author || book.year) {
+      var line = el("div", "author-line");
+      if (author) {
+        line.appendChild(document.createTextNode(isEn() ? "Author: " : "লেখক: "));
+        line.appendChild(el("span", "author-link", author));
+      }
+      if (book.year) line.appendChild(document.createTextNode((author ? " · " : "") + book.year));
+      info.appendChild(line);
+    }
+
+    // Share / want / read chips, same classes and labels as local
+    // cards. Want/read persist locally per Open Library id (the
+    // site shelf keys on catalogue tokens these books do not have).
+    var tools = el("div", "card-tools");
+    var share = el("button", "tool-btn share-btn", "🔗 " + (isEn() ? "Share" : "শেয়ার"));
+    share.type = "button";
+    share.onclick = function () {
+      var url = location.origin + location.pathname + "?q=" + encodeURIComponent(book.title || "");
+      var data = { title: book.title || "", text: (book.title || "") + (author ? " · " + author : ""), url: url };
+      if (navigator.share) navigator.share(data).catch(function () {});
+      else if (navigator.clipboard && navigator.clipboard.writeText)
+        navigator.clipboard.writeText(url).then(function () {
+          var old = share.textContent;
+          share.textContent = isEn() ? "Link copied" : "লিংক কপি হয়েছে";
+          setTimeout(function () { share.textContent = old; }, 1600);
+        }).catch(function () {});
+    };
+    tools.appendChild(share);
+    var shelf = olShelfLoad();
+    [["want", isEn() ? "Want to read" : "পড়তে চাই"],
+     ["read", isEn() ? "Read it" : "পড়েছি"]].forEach(function (pair) {
+      var b = el("button", "tool-btn mark-btn", pair[1]);
+      b.type = "button";
+      b.setAttribute("data-mark", pair[0]);
+      if (shelf[book.id] && shelf[book.id].mark === pair[0]) b.classList.add("on");
+      b.onclick = function () {
+        var map = olShelfLoad();
+        if (map[book.id] && map[book.id].mark === pair[0]) delete map[book.id];
+        else map[book.id] = { mark: pair[0], title: book.title, author: author, ts: Date.now() };
+        try { localStorage.setItem(OL_SHELF_KEY, JSON.stringify(map)); } catch (e) {}
+        tools.querySelectorAll(".mark-btn").forEach(function (x) {
+          x.classList.toggle("on", !!(map[book.id] && map[book.id].mark === x.getAttribute("data-mark")));
+        });
+      };
+      tools.appendChild(b);
+    });
+    info.appendChild(tools);
+    c.appendChild(info);
+
+    var actions = el("div", "actions");
     var btn = el("button", "read", isEn() ? "Read" : "পড়ুন");
     btn.type = "button";
-    btn.style.cssText = "background:var(--card,#fff);color:var(--accent,#2e5d33);" +
-      "border:1.5px solid var(--accent,#2e5d33);padding:9px 18px;border-radius:10px;" +
-      "font:inherit;font-size:.95rem;cursor:pointer";
     btn.onclick = function () { reader(book); };
-    row.appendChild(btn);
+    actions.appendChild(btn);
     var dlHref = downloadUrl(book);
     if (dlHref) {
       var dl = el("a", "dl", isEn() ? "Download" : "ডাউনলোড");
       dl.href = dlHref;
       dl.setAttribute("download", "");
-      dl.style.cssText = "background:var(--accent,#2e5d33);color:#fff;text-decoration:none;" +
-        "padding:9px 18px;border-radius:10px;font-size:.95rem;display:inline-block";
-      row.appendChild(dl);
+      actions.appendChild(dl);
     }
-    c.appendChild(row);
+    var audioUrl = book.audio || book.audioUrl || book.listenUrl || "";
+    if (audioUrl) {
+      var listen = el("button", "ba-listen-btn", "🎧 " + (isEn() ? "Listen" : "শুনুন"));
+      listen.type = "button";
+      listen.style.cssText = "flex:1 1 100%;min-height:44px;border:1px solid var(--border,#d8e0d2);" +
+        "border-radius:10px;background:#f2f2f2;color:#22301f;font:inherit;cursor:pointer";
+      listen.onclick = function () { window.open(audioUrl, "_blank", "noopener"); };
+      actions.appendChild(listen);
+    }
+    c.appendChild(actions);
     return c;
   }
   var searchToken = 0, searchCache = {}, searchTimer = null;
@@ -246,14 +459,24 @@
     delete msg.dataset.olOrigText;
     delete msg.dataset.olOrigReqHidden;
   }
-  function existingTitles(results) {
-    var set = {};
-    results.querySelectorAll(".book, article, li").forEach(function (n) {
-      if (n.id === "ol-search-results" || n.closest("#ol-search-results")) return;
-      var t = norm(n.textContent);
-      if (t) set[t] = true;
+  // Local catalogue cards already on screen: .book .name holds the
+  // title plus a format badge, .author-line .author-link the author.
+  function existingBooks(results) {
+    var books = [];
+    results.querySelectorAll(".book").forEach(function (n) {
+      if (n.closest("#ol-search-results")) return;
+      var nameEl = n.querySelector(".name");
+      var title = "";
+      if (nameEl) {
+        var clone = nameEl.cloneNode(true);
+        clone.querySelectorAll(".fmt").forEach(function (b) { b.remove(); });
+        title = clone.textContent.trim();
+      }
+      if (!title) return;
+      var authorEl = n.querySelector(".author-link");
+      books.push({ title: title, author: authorEl ? authorEl.textContent.trim() : "" });
     });
-    return set;
+    return books;
   }
   function appendSearchResults(query) {
     var results = document.getElementById("results");
@@ -269,10 +492,7 @@
       var legacy = document.getElementById("open-library");
       if (legacy) legacy.remove();
       if (!d || !d.ok || !d.books || !d.books.length) { restoreStatus(query); return; }
-      var have = existingTitles(results);
-      var books = d.books.filter(function (b) {
-        return !Object.keys(have).some(function (t) { return t.indexOf(norm(b.title)) !== -1; });
-      });
+      var books = olDedupe(d.books, existingBooks(results));
       if (!books.length) { restoreStatus(query); return; }
       var mainCount = results.querySelectorAll(".book").length;
       var box = el("div");
@@ -281,7 +501,7 @@
       box.appendChild(el("h3", "", (isEn() ? "More results" : "আরও ফলাফল") +
         " · " + fmt(books.length) + (isEn() ? "" : "টি")));
       var grid = el("div");
-      grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:10px";
+      grid.style.cssText = "display:flex;flex-direction:column;gap:12px;margin-top:10px";
       books.forEach(function (b) { grid.appendChild(card(b)); });
       box.appendChild(grid);
       // Main search empty: cards go first so they are immediately
@@ -381,6 +601,7 @@
       if (e.key === "Enter") setTimeout(scheduleSearchHook, 1500);
     });
   }
+  window.BoiAranyaOpenLibrary = { dedupe: olDedupe, titleKey: olTitleKey, card: card };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 })();
