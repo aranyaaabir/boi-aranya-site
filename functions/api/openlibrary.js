@@ -60,6 +60,142 @@ const BASE = "mediatype:texts" +
   " OR (date:[1930 TO 9999] AND licenseurl:(*publicdomain*)" +
   " AND collection:government-documents AND NOT collection:publicsafetycode))";
 
+
+// --- Duplicate suppression (user screenshot 23 Dec 2026: Pride and
+// Prejudice shown as several same title/author cards). One card per
+// normalized title+author, against the local catalogue (client) and
+// within Open Library results (both layers, so a cached old API
+// response is still deduped). Title cleaning strips a trailing
+// "by <author>", edition segments ("Norton Critical Ed, 3e (edited
+// by ...)", illustrated/revised/reprint editions) and file
+// extensions, cautiously: a clearly different volume/part/book/
+// khanda number stays in the key, so volumes never merge. Author
+// matching tolerates word order and a missing first name
+// ("Austen" vs "Jane Austen"); a missing author on either side
+// matches on title alone. Best format wins: EPUB, then PDF, then
+// MOBI; ties keep the earlier (more downloaded) result. Counts and
+// the upstream query are untouched: dedupe only drops display cards.
+function olWords(s) {
+  return String(s || "").toLowerCase()
+    .replace(/[০-৯]/g, function (c) { return "০১২৩৪৫৬৭৮৯".indexOf(c); })
+    .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/_/g, " ")
+    .split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+}
+function olTitleKey(title, author) {
+  var t = String(title || "").replace(/\.(pdf|epub|mobi)\s*$/i, "");
+  var vol = "";
+  var vm = /(?:vol(?:ume)?|part|book|খণ্ড|খন্ড|পর্ব|ভাগ)\s*[-:.]?\s*([0-9০-৯]+|[ivxlcdm]+)/i.exec(t);
+  if (vm) vol = olWords(vm[1]).join("");
+  // Drop bracketed edition/editor notes, keep bracketed volumes.
+  t = t.replace(/[\(\[][^)\]]*[\)\]]/g, function (seg) {
+    return /(vol|volume|part|book|খণ্ড|খন্ড|পর্ব|ভাগ)/i.test(seg) ? " " : " ";
+  });
+  // Drop a trailing edition segment after , ; : or a dash:
+  // "Pride and Prejudice, Norton Critical Ed, 3e" -> first segment.
+  var slash = t.split("/");
+  if (slash.length > 1 && slash[0].trim().length >= 3 &&
+      /[\u0980-\u09FF]/.test(slash[0]) !== /[\u0980-\u09FF]/.test(slash.slice(1).join("/")))
+    t = slash[0];
+  var segs = t.split(/\s*[,;:]\s*|\s+[-–—]\s+/);
+  var kept = [segs[0]];
+  for (var i = 1; i < segs.length; i++) {
+    if (/\b(edition|ed\.?|edited|editor|illustrated|revised|reprint|norton|critical|unabridged|abridged)\b/i.test(segs[i])) break;
+    var segWords = olWords(segs[i]), authWords = olWords(author);
+    // Generic subtitles and a repeated author segment are not a
+    // different book: ": a novel : in three volumes", "- Jane Austen".
+    if (/^(a )?(novel|story|tale)( in (one|two|three|four|five|six|\d+) volumes?)?$/.test(segWords.join(" "))) continue;
+    if (/^in (one|two|three|four|five|six|\d+) volumes?$/.test(segWords.join(" "))) continue;
+    if (authWords.length && segWords.length &&
+        segWords.every(function (w) { return authWords.indexOf(w) !== -1; })) continue;
+    kept.push(segs[i]);
+  }
+  t = kept.join(" ");
+  var words = olWords(t);
+  // Strip trailing "by <author>" (author known or short tail).
+  var byAt = words.lastIndexOf("by");
+  if (byAt > 0 && words.length - byAt <= 5) {
+    var tail = words.slice(byAt + 1), aw = olWords(author);
+    if (!aw.length || tail.some(function (w) { return aw.indexOf(w) !== -1; }))
+      words = words.slice(0, byAt);
+  }
+  // Strip trailing author name without "by" ("Title - Jane Austen"
+  // already split above; "Title Jane Austen" file-style names).
+  var aw2 = olWords(author);
+  if (aw2.length && words.length > aw2.length &&
+      aw2.every(function (w, j) { return words[words.length - aw2.length + j] === w; }))
+    words = words.slice(0, words.length - aw2.length);
+  words = words.filter(function (w, j) {
+    if (j === 0 && (w === "the" || w === "a" || w === "an")) return false;
+    if (/^[0-9]+(st|nd|rd|th)$/.test(w)) return false;
+    return ["edition","ed","edited","illustrated","revised","reprint"].indexOf(w) === -1;
+  });
+  // Volume words/number live in the vol suffix, not the title body.
+  if (vol) {
+    var vi = words.findIndex(function (w) {
+      return ["vol","volume","part","book","খণ্ড","খন্ড","পর্ব","ভাগ"].indexOf(w) !== -1;
+    });
+    if (vi !== -1) words = words.slice(0, vi).concat(words.slice(vi + 2));
+  }
+  return words.join(" ") + (vol ? "|v=" + vol : "");
+}
+function olAuthorWords(author) {
+  if (/^(not available|unknown|n\/?a)$/i.test(String(author || "").trim())) return [];
+  return olWords(author).filter(function (w) {
+    return w.length > 1 && ["dr","sir","sri","shri","prof","professor"].indexOf(w) === -1;
+  });
+}
+function olSameBook(aTitle, aAuthor, bTitle, bAuthor) {
+  if (!aTitle || aTitle !== bTitle) return false;
+  var a = olAuthorWords(aAuthor), b = olAuthorWords(bAuthor);
+  if (!a.length || !b.length) return true;
+  var small = a.length <= b.length ? a : b, big = a.length <= b.length ? b : a;
+  return small.every(function (w) { return big.indexOf(w) !== -1; });
+}
+function olFormatRank(book) {
+  var f = String(book.format || book.download || book.pdf || "").toLowerCase();
+  if (f.indexOf("epub") !== -1) return 0;
+  if (f.indexOf("pdf") !== -1) return 1;
+  if (f.indexOf("mobi") !== -1) return 2;
+  return 3;
+}
+// localBooks: [{title, author}] already shown by the site search.
+// Returns OL books with local duplicates removed and one card per
+// title+author, best format kept at the first-seen position.
+function olDedupe(books, localBooks) {
+  var local = (localBooks || []).map(function (b) {
+    return { key: olTitleKey(b.title, b.author), author: b.author };
+  }).filter(function (b) { return b.key; });
+  var out = [], seen = [];
+  (books || []).forEach(function (book) {
+    var key = olTitleKey(book.title, book.author);
+    if (!key) return;
+    if (local.some(function (l) { return olSameBook(key, book.author, l.key, l.author); })) return;
+    var at = -1;
+    for (var i = 0; i < seen.length; i++) {
+      if (olSameBook(key, book.author, seen[i].key, seen[i].author)) { at = i; break; }
+    }
+    if (at === -1) { seen.push({ key: key, author: book.author }); out.push(book); }
+    else if (olFormatRank(book) < olFormatRank(out[at])) out[at] = book;
+  });
+  // A complete (no-volume) edition supersedes its volume parts:
+  // Pride and Prejudice + Vol.1 + Vol.3 shows once. Parts alone
+  // (no complete edition anywhere) each stay. A local complete
+  // copy likewise suppresses OL parts; a local single volume does
+  // not suppress an OL complete edition.
+  return out.filter(function (book, i) {
+    var key = seen[i].key;
+    if (key.indexOf("|v=") === -1) return true;
+    var base = key.split("|v=")[0];
+    var superseded = local.some(function (l) {
+      return l.key.indexOf("|v=") === -1 && olSameBook(base, book.author, l.key, l.author);
+    }) || seen.some(function (e, j) {
+      return j !== i && e.key === base && olSameBook(base, book.author, e.key, e.author);
+    });
+    return !superseded;
+  });
+}
+
 function clean(s, n) {
   return String(s == null ? "" : s).replace(/[\x00-\x1f\x7f]+/g, " ").trim().slice(0, n || 200);
 }
@@ -119,7 +255,8 @@ export async function onRequestGet(context) {
   const api = new URL("https://archive.org/advancedsearch.php");
   api.searchParams.set("q", query);
   FIELDS.forEach((f) => api.searchParams.append("fl[]", f));
-  api.searchParams.set("rows", String(rows));
+  const fetchRows = page === 1 ? Math.min(48, rows * 3) : rows;
+  api.searchParams.set("rows", String(fetchRows));
   api.searchParams.set("page", String(page));
   api.searchParams.append("sort[]", "downloads desc");
   api.searchParams.set("output", "json");
@@ -136,25 +273,32 @@ export async function onRequestGet(context) {
       const title = clean(d.title, 200);
       if (!id || !title || seen.has(id)) continue;
       seen.add(id);
+      const formats = (Array.isArray(d.format) ? d.format : [d.format]).map((f) => String(f || ""));
+      // Best format first (EPUB opens fast, then PDF); the download
+      // proxy resolves the exact filename from item metadata on
+      // click, so search needs no per-book metadata fan-out (fast).
+      const ext = formats.some((f) => /^EPUB$/i.test(f)) ? ".epub" : ".pdf";
       books.push({
         id,
         title,
         author: clean(Array.isArray(d.creator) ? d.creator[0] : d.creator, 120),
         year: clean(d.date, 4),
         language: clean(Array.isArray(d.language) ? d.language[0] : d.language, 10),
+        format: ext.slice(1),
+        downloads: Number(d.downloads) || 0,
         cover: "https://archive.org/services/img/" + encodeURIComponent(id),
-        // Primary format from search metadata; the download proxy
-        // resolves the exact filename from item metadata on click,
-        // so search needs no per-book metadata fan-out (fast).
         pdf: "",
         download: "https://archive.org/download/" + encodeURIComponent(id) + "/" +
-          encodeURIComponent(id) + ((Array.isArray(d.format) ? d.format : [d.format]).some((f) => /PDF$/.test(f)) ? ".pdf" : ".epub"),
+          encodeURIComponent(id) + ext,
         source: "Internet Archive",
       });
     }
-    books.forEach((b) => { if (/\.pdf$/.test(b.download)) b.pdf = b.download; });
+    // One card per title+author (see olDedupe); total stays the
+    // trusted upstream numFound, only display cards are deduped.
+    const deduped = olDedupe(books, []).slice(0, rows);
+    deduped.forEach((b) => { if (/\.pdf$/.test(b.download)) b.pdf = b.download; });
     return new Response(
-      JSON.stringify({ ok: true, total: resp.numFound || 0, page, rows, books, source: "Internet Archive" }),
+      JSON.stringify({ ok: true, total: resp.numFound || 0, page, rows, books: deduped, source: "Internet Archive" }),
       { status: 200, headers }
     );
   } catch (e) {
