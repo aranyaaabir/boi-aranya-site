@@ -35,19 +35,50 @@ export async function onRequest(context) {
   }
   if (!EXT_RE.test(segments[segments.length - 1])) return bad("Unsupported file type");
 
-  const upstreamUrl = "https://archive.org/download/" + encodeURIComponent(id) +
-    "/" + segments.map(encodeURIComponent).join("/");
   const headers = { "User-Agent": "BoiAranya/1.0 (+https://boi-aranya.pages.dev/)" };
   const range = req.headers.get("Range");
   if (range) headers["Range"] = range;
-
-  let up;
-  try {
-    up = await fetch(upstreamUrl, { method: req.method, headers, redirect: "follow" });
-  } catch (e) {
-    return bad("Download temporarily unavailable", 502);
+  const fileUrl = (segs) => "https://archive.org/download/" + encodeURIComponent(id) +
+    "/" + segs.map(encodeURIComponent).join("/");
+  async function tryFetch(segs) {
+    // archive.org 302s to ia*.us/eu.archive.org; follow it. Retry once
+    // on transient 429/502/503 (their download nodes flap), and if a
+    // HEAD is refused, fall back to GET.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const r = await fetch(fileUrl(segs), { method: req.method, headers, redirect: "follow" });
+        if (r.ok || r.status === 206) return r;
+        if (req.method === "HEAD" && (r.status === 403 || r.status === 405)) {
+          const g = await fetch(fileUrl(segs), { method: "GET", headers, redirect: "follow" });
+          if (g.ok || g.status === 206) return g;
+        }
+        if (![429, 502, 503].includes(r.status) || attempt === 1) return r;
+      } catch (e) {
+        if (attempt === 1) return null;
+      }
+    }
+    return null;
   }
-  if (!up.ok && up.status !== 206) return bad("Download temporarily unavailable", 502);
+  let up = await tryFetch(segments);
+  if (!up || (!up.ok && up.status !== 206)) {
+    // Guessed/stale filename (e.g. <id>.pdf when the real file is
+    // named differently): resolve the actual file from metadata.
+    try {
+      const m = await fetch("https://archive.org/metadata/" + encodeURIComponent(id), { headers });
+      if (m.ok) {
+        const md = await m.json();
+        const ext = (segments[segments.length - 1].match(EXT_RE) || [".pdf"])[0].toLowerCase();
+        const files = (md.files || []).map((f) => f.name || "")
+          .filter((n) => n.toLowerCase().endsWith(ext));
+        const pick = files.find((n) => !/_text\.pdf$/i.test(n)) || files[0];
+        if (pick && pick !== segments.join("/")) {
+          const retry = await tryFetch(pick.split("/"));
+          if (retry && (retry.ok || retry.status === 206)) up = retry;
+        }
+      }
+    } catch (e) { /* fall through to error below */ }
+  }
+  if (!up || (!up.ok && up.status !== 206)) return bad("Download temporarily unavailable", 502);
 
   const filename = safeFilename(url.searchParams.get("name"), segments[segments.length - 1]);
   const out = new Headers();
