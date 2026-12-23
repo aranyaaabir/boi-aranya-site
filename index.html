@@ -5481,36 +5481,72 @@ function adminToggle(token, block, btn){
     document.getElementById("homeContinueStatus").textContent = latest && scope.failed
       ? t("বইটি খোলা যায়নি। আবার চেষ্টা করুন।", "Could not open this book. Try again.") : "";
   }
-  document.getElementById("homeContinueOpen").addEventListener("click", function(){
+    document.getElementById("homeContinueOpen").addEventListener("click", function(){
+    var btn = this;
     var scope = homeReading;
     var token = homeReadingBook;
-    if (!homeReadingActive(scope) || !token || !scope.positions[token] || !(scope.positions[token].page > 0)) return;
+    var status = document.getElementById("homeContinueStatus");
+    function fail(){
+      btn.disabled = false;
+      btn.textContent = t("পড়ুন", "Resume");
+      if (scope) scope.failed = true;
+      renderHomeContinue();
+      if (status) status.textContent = t("বইটি খোলা যায়নি। আবার চেষ্টা করুন।", "Could not open this book. Try again.");
+    }
+    if (!homeReadingActive(scope) || !token || !scope.positions[token] || !(scope.positions[token].page > 0)){
+      if (status) status.textContent = t("বইটি খোলা যায়নি। আবার চেষ্টা করুন।", "Could not open this book. Try again.");
+      return;
+    }
     var open = ++scope.open;
-    var readerSeq = readerOpenSeq;
+    var position = scope.positions[token];
     scope.failed = false;
-    renderHomeContinue();
+    btn.disabled = true;
+    btn.textContent = t("খুলছে…", "Opening…");
+    if (status) status.textContent = t("অপেক্ষা করুন, বইটি খুলছে…", "Please wait, opening the book…");
     function current(){
-      return homeReadingActive(scope) && open === scope.open && readerSeq === readerOpenSeq
-        && token === homeReadingBook && !!scope.positions[token] && scope.positions[token].page > 0;
+      return homeReadingActive(scope) && open === scope.open;
     }
     function present(r){
       if (!current()) return;
       if (r && (r.read || r.dl)){
-        openReader(r.name, r.read || r.dl, { folder: r.folder, homeResume: { scope: scope, position: scope.positions[token] } });
+        btn.disabled = false;
+        btn.textContent = t("পড়ুন", "Resume");
+        if (status) status.textContent = "";
+        openReader(r.name, r.read || r.dl, { folder: r.folder, homeResume: { scope: scope, position: position } });
       } else {
-        scope.failed = true;
-        renderHomeContinue();
+        searchFallback();
       }
     }
-    // Only resolve when tapped; if the catalogue is already loaded, use it.
-    // Do not fetch the full catalogue (20k+ books) just to resume one.
+    var fellBack = false;
+    function searchFallback(){
+      if (fellBack || !current()){ if (current()) fail(); return; }
+      fellBack = true;
+      var title = String(position.title || "").replace(/\.(epub|pdf|mobi)$/i, "").trim();
+      if (!title){ fail(); return; }
+      fetch("/api/search?q=" + encodeURIComponent(title))
+        .then(function(r){ return r.ok ? r.json() : null; })
+        .then(function(j){
+          var list = (j && j.results) || [];
+          var rec = list.find(function(b){ return b.name === position.title; }) || list[0];
+          if (rec && (rec.read || rec.dl) && current()){
+            btn.disabled = false;
+            btn.textContent = t("পড়ুন", "Resume");
+            if (status) status.textContent = "";
+            openReader(rec.name, rec.read || rec.dl, { folder: rec.folder, homeResume: { scope: scope, position: position } });
+          } else if (current()) fail();
+        })
+        .catch(function(){ if (current()) fail(); });
+    }
     var record = allBooks && allBooks.find(function(book){ return bookToken(book) === token; });
     if (record){ present(record); return; }
-    fetch("/api/resolve?t=" + encodeURIComponent(token))
+    var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var kill = ctl ? setTimeout(function(){ ctl.abort(); }, 20000) : null;
+    fetch("/api/resolve?t=" + encodeURIComponent(token), ctl ? { signal: ctl.signal } : undefined)
       .then(function(r){ if (!r.ok) return null; return r.json(); })
-      .then(function(j){ present(j && j.ok && j.result); })
-      .catch(function(){ present(null); });
+      .then(function(j){ if (kill) clearTimeout(kill); present(j && j.ok && j.result); })
+      .catch(function(){ if (kill) clearTimeout(kill); searchFallback(); });
   });
+
   function baAcctSessionSave(){
     var st = baAcctState();
     try {
@@ -9361,6 +9397,6 @@ if(p){
 setTimeout(maybeShow,120000);
 })();
 </script>
-<script src="/openlibrary.js" defer></script>
+<script src="/openlibrary.js?v=20261223-3" defer></script>
 </body>
 </html>
