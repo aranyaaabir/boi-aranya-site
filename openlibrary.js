@@ -126,6 +126,45 @@ function olSameBook(aTitle, aAuthor, bTitle, bAuthor) {
   var small = a.length <= b.length ? a : b, big = a.length <= b.length ? b : a;
   return small.every(function (w) { return big.indexOf(w) !== -1; });
 }
+
+// Author trust: archive.org creator arrays / duplicate editions can
+// carry a wrong or publisher name first (live bug 23 Dec 2026:
+// "Sanchayita Ed. 6th" shown with Kazi Nazrul Islam; the book is
+// Rabindranath Tagore's, Nazrul's similar title is Sanchita).
+// Prefer a whitelisted PD author / a creator named in the title
+// over creator[0], and never let a dedupe merge downgrade a known
+// author to a missing/conflicting one.
+var OL_PD_AUTHOR_WORDS = ["rabindranath","tagore","thakur","saratchandra","bibhutibhushan","bibhutibhusan","manik","jibanananda","sukumar","upendrakishore","upendrakishor","bankim","rokeya","madhusudan","vidyasagar","mosharraf","dwijendralal","pramatha","abanindranath","satinath","premchand","jaishankar","nirala","iqbal","manto","ghalib","shibli","bharati","bharathi","vallathol","kumaran"];
+function olAuthorScore(author, title) {
+  var words = olAuthorWords(author);
+  if (!words.length) return -10;
+  var score = 0, tw = olWords(title);
+  words.forEach(function (w) {
+    if (OL_PD_AUTHOR_WORDS.indexOf(w) !== -1) score += 10;
+    if (tw.indexOf(w) !== -1) score += 5;
+  });
+  if (/\b(press|publishing|publisher|classics|library|university)\b/i.test(author)) score -= 8;
+  return score;
+}
+function olBetterAuthor(a, b, title) {
+  if (!olAuthorWords(a).length) return b || a || "";
+  if (!olAuthorWords(b).length) return a;
+  return olAuthorScore(b, title) > olAuthorScore(a, title) ? b : a;
+}
+// Known Bengali title -> canonical author, applied only on a
+// missing/conflicting author so a same-titled work by another
+// author in another language (Sanchayita by Dinkar, Hindi) is
+// untouched when its own creator is present and non-conflicting
+// in the API layer (language check there).
+var OL_KNOWN_TITLE_AUTHOR = { "sanchayita": "Rabindranath Tagore" };
+function olFixKnownAuthor(book) {
+  var want = OL_KNOWN_TITLE_AUTHOR[olTitleKey(book.title, "")];
+  if (!want) return book;
+  var words = olAuthorWords(book.author);
+  var conflict = /nazrul|নজরুল/i.test(String(book.author || ""));
+  if (!words.length || conflict) book.author = want;
+  return book;
+}
 function olFormatRank(book) {
   var f = String(book.format || book.download || book.pdf || "").toLowerCase();
   if (f.indexOf("epub") !== -1) return 0;
@@ -142,6 +181,7 @@ function olDedupe(books, localBooks) {
   }).filter(function (b) { return b.key; });
   var out = [], seen = [];
   (books || []).forEach(function (book) {
+    olFixKnownAuthor(book);
     var key = olTitleKey(book.title, book.author);
     if (!key) return;
     if (local.some(function (l) { return olSameBook(key, book.author, l.key, l.author); })) return;
@@ -150,7 +190,15 @@ function olDedupe(books, localBooks) {
       if (olSameBook(key, book.author, seen[i].key, seen[i].author)) { at = i; break; }
     }
     if (at === -1) { seen.push({ key: key, author: book.author }); out.push(book); }
-    else if (olFormatRank(book) < olFormatRank(out[at])) out[at] = book;
+    else {
+      // Merge keeps the more trusted author (whitelist/title match)
+      // whichever format wins, so a duplicate edition with a
+      // missing/wrong creator cannot relabel the card.
+      var bestAuthor = olBetterAuthor(out[at].author, book.author, book.title);
+      if (olFormatRank(book) < olFormatRank(out[at])) out[at] = book;
+      out[at].author = bestAuthor;
+      seen[at].author = bestAuthor;
+    }
   });
   // A complete (no-volume) edition supersedes its volume parts:
   // Pride and Prejudice + Vol.1 + Vol.3 shows once. Parts alone
