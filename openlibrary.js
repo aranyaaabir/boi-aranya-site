@@ -1,10 +1,14 @@
-// Boi Aranya — Open Library public-domain section (standalone, lazy).
+// Boi Aranya — Open Library public-domain results in main search only.
 // Add <script src="/openlibrary.js" defer></script> before </body>.
-// Injects its own section before #donation (or footer); touches nothing
-// else: chat button, notice bar and existing search stay as they are.
+// No separate section. After the site renders its own results
+// (#results fires "bookresults"), public-domain hits for the same
+// query are appended below them, even when the main search found
+// nothing (e.g. Vishnu Puran). Reader is our own overlay loading the
+// direct PDF file; no archive.org embed/branding. Small source line
+// at the reader bottom only. Existing search is never modified; if
+// archive.org is down, only these extra cards are absent.
 (function () {
   "use strict";
-  var state = { q: "", page: 1, total: 0, loading: false };
   function el(tag, cls, text) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -12,32 +16,30 @@
     return e;
   }
   function norm(s) { return String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ""); }
-  // Duplicate guard: hide Open Library hits whose title already exists in
-  // our catalogue (checked through the existing fast search endpoint).
-  function isDuplicate(title) {
-    return fetch("/api/search?fast=1&q=" + encodeURIComponent(title))
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        var items = (d && (d.books || d.results || d.items)) || [];
-        return items.some(function (b) { return norm(b.title || b.name) === norm(title); });
-      })
-      .catch(function () { return false; });
+  function pdfUrl(book) {
+    if (book.pdf) return book.pdf;
+    if (book.download && /\.pdf($|\?)/i.test(book.download)) return book.download;
+    return "";
   }
   function reader(book) {
-    var ov = el("div", "ol-reader");
-    ov.style.cssText = "position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.85);display:flex;flex-direction:column";
+    var url = pdfUrl(book);
+    if (!url) { if (book.download) window.open(book.download, "_blank", "noopener"); return; }
+    var ov = el("div", "ba-reader");
+    ov.style.cssText = "position:fixed;inset:0;z-index:9998;background:#111;display:flex;flex-direction:column";
     var bar = el("div");
-    bar.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:10px 14px;color:#fff;gap:10px";
-    bar.appendChild(el("span", "", book.title + " · Source: Internet Archive"));
+    bar.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:10px 14px;color:#fff;gap:10px;background:#1a2e1f";
+    bar.appendChild(el("span", "", book.title));
     var close = el("button", "", "✕");
     close.style.cssText = "background:none;border:0;color:#fff;font-size:20px;cursor:pointer";
     close.onclick = function () { ov.remove(); };
     bar.appendChild(close);
     var frame = document.createElement("iframe");
-    frame.src = book.read;
-    frame.style.cssText = "flex:1;border:0;width:100%";
-    frame.setAttribute("allowfullscreen", "");
-    ov.appendChild(bar); ov.appendChild(frame);
+    frame.src = url;
+    frame.title = book.title;
+    frame.style.cssText = "flex:1;border:0;width:100%;background:#fff";
+    var foot = el("div", "", "Source: Internet Archive");
+    foot.style.cssText = "padding:4px 14px;color:#9db8a4;font-size:11px;background:#1a2e1f;text-align:right";
+    ov.appendChild(bar); ov.appendChild(frame); ov.appendChild(foot);
     document.body.appendChild(ov);
   }
   function card(book) {
@@ -49,66 +51,87 @@
     c.appendChild(img);
     c.appendChild(el("strong", "", book.title));
     c.appendChild(el("small", "", [book.author, book.year].filter(Boolean).join(" · ")));
-    c.appendChild(el("small", "", "Source: Internet Archive"));
+    var row = el("div");
+    row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap";
     var btn = el("button", "", "পড়ুন");
     btn.onclick = function () { reader(book); };
-    c.appendChild(btn);
+    row.appendChild(btn);
+    if (book.download) {
+      var dl = el("a", "", "ডাউনলোড");
+      dl.href = book.download;
+      dl.target = "_blank"; dl.rel = "noopener";
+      dl.style.cssText = "text-decoration:none";
+      row.appendChild(dl);
+    }
+    c.appendChild(row);
     return c;
   }
-  function load(grid, status, more) {
-    if (state.loading) return;
-    state.loading = true;
-    status.textContent = "লোড হচ্ছে…";
-    fetch("/api/openlibrary?rows=24&page=" + state.page + (state.q ? "&q=" + encodeURIComponent(state.q) : ""))
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        state.loading = false;
-        if (!d.ok) { status.textContent = "এই মুহূর্তে Open Library পাওয়া যাচ্ছে না।"; return; }
-        state.total = d.total;
-        status.textContent = "Open Library public domain বই: " + d.total.toLocaleString("bn-BD") + "টি · Source: Internet Archive";
-        var checks = d.books.map(function (b) {
-          return isDuplicate(b.title).then(function (dup) { if (!dup) grid.appendChild(card(b)); });
-        });
-        return Promise.all(checks).then(function () {
-          more.style.display = state.page * 24 < state.total ? "" : "none";
-        });
-      })
-      .catch(function () { state.loading = false; status.textContent = "এই মুহূর্তে Open Library পাওয়া যাচ্ছে না।"; });
+  var searchToken = 0, searchCache = {}, searchTimer = null;
+  function existingTitles(results) {
+    var set = {};
+    results.querySelectorAll(".book, article, li").forEach(function (n) {
+      if (n.id === "ol-search-results" || n.closest("#ol-search-results")) return;
+      var t = norm(n.textContent);
+      if (t) set[t] = true;
+    });
+    return set;
   }
-  function init() {
-    var anchor = document.getElementById("donation") || document.querySelector("footer");
-    if (!anchor || document.getElementById("open-library")) return;
-    var sec = el("section");
-    sec.id = "open-library";
-    sec.style.cssText = "max-width:1100px;margin:32px auto;padding:0 16px";
-    sec.appendChild(el("h2", "", "Open Library থেকে আরও বই"));
-    var status = el("p", "", "");
-    var input = document.createElement("input");
-    input.placeholder = "Open Library বই খুঁজুন…";
-    input.style.cssText = "width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;margin:8px 0";
-    var grid = el("div");
-    grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px";
-    var more = el("button", "", "আরও দেখুন");
-    more.style.cssText = "margin:16px auto;display:block;padding:10px 22px";
-    more.onclick = function () { state.page += 1; load(grid, status, more); };
-    var timer;
-    input.oninput = function () {
-      clearTimeout(timer);
-      timer = setTimeout(function () {
-        state.q = input.value.trim(); state.page = 1; grid.innerHTML = "";
-        load(grid, status, more);
-      }, 500);
+  function appendSearchResults(query) {
+    var results = document.getElementById("results");
+    var input = document.getElementById("q");
+    if (!results || !query) return;
+    var token = ++searchToken;
+    var render = function (d) {
+      if (token !== searchToken) return;
+      if (input && input.value.trim() && norm(input.value) !== norm(query)) return;
+      var old = document.getElementById("ol-search-results");
+      if (old) old.remove();
+      // Remove any legacy separate section from the previous version.
+      var legacy = document.getElementById("open-library");
+      if (legacy) legacy.remove();
+      if (!d || !d.ok || !d.books || !d.books.length) return;
+      var have = existingTitles(results);
+      var books = d.books.filter(function (b) {
+        return !Object.keys(have).some(function (t) { return t.indexOf(norm(b.title)) !== -1; });
+      });
+      if (!books.length) return;
+      var box = el("div");
+      box.id = "ol-search-results";
+      box.style.cssText = "margin-top:20px";
+      box.appendChild(el("h3", "", "আরও ফলাফল"));
+      var grid = el("div");
+      grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:10px";
+      books.forEach(function (b) { grid.appendChild(card(b)); });
+      box.appendChild(grid);
+      results.appendChild(box);
     };
-    sec.appendChild(status); sec.appendChild(input); sec.appendChild(grid); sec.appendChild(more);
-    anchor.parentNode.insertBefore(sec, anchor);
-    // Lazy: only fetch when the section nears the viewport.
-    if ("IntersectionObserver" in window) {
-      var io = new IntersectionObserver(function (en) {
-        if (en[0].isIntersecting) { io.disconnect(); load(grid, status, more); }
-      }, { rootMargin: "400px" });
-      io.observe(sec);
-    } else load(grid, status, more);
+    if (searchCache[query]) { render(searchCache[query]); return; }
+    fetch("/api/openlibrary?rows=12&q=" + encodeURIComponent(query))
+      .then(function (r) { return r.json(); })
+      .then(function (d) { searchCache[query] = d; render(d); })
+      .catch(function () { /* main search unaffected */ });
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
-  else init();
+  function scheduleSearchHook() {
+    var input = document.getElementById("q");
+    var results = document.getElementById("results");
+    if (!input || !results) return;
+    var query = (results.dataset.bookQuery || input.value || "").trim();
+    if (query.length < 2) return;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function () { appendSearchResults(query); }, 450);
+  }
+  function boot() {
+    var legacy = document.getElementById("open-library");
+    if (legacy) legacy.remove();
+    var results = document.getElementById("results");
+    if (!results || results.dataset.olHook) return;
+    results.dataset.olHook = "1";
+    results.addEventListener("bookresults", scheduleSearchHook);
+    var input = document.getElementById("q");
+    if (input) input.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") setTimeout(scheduleSearchHook, 1500);
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
 })();
