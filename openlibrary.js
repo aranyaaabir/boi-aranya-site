@@ -7,6 +7,8 @@
 // direct PDF file; no archive.org embed/branding. Small source line
 // at the reader bottom only. Existing search is never modified; if
 // archive.org is down, only these extra cards are absent.
+// Homepage total (#stTotal) shows site total + Open Library total
+// (user-approved 23 Dec 2026; some titles may exist in both).
 (function () {
   "use strict";
   function el(tag, cls, text) {
@@ -188,9 +190,56 @@
     clearTimeout(searchTimer);
     searchTimer = setTimeout(function () { appendSearchResults(query); }, 450);
   }
+
+  // --- Homepage total merge ---
+  // Site renders #stTotal itself (PDF+EPUB+MOBI, Bengali or Latin
+  // numerals by language) and re-renders on language toggle, so we
+  // observe it and add the Open Library total to whatever base the
+  // site last rendered. Guarded so our own write never re-adds.
+  var olTotal = 0, olBase = 0, olMergedText = "", olApplying = false;
+  function parseCount(text) {
+    var digits = String(text || "").replace(/[০-৯]/g, function (c) {
+      return String("০১২৩৪৫৬৭৮৯".indexOf(c));
+    }).replace(/[^0-9]/g, "");
+    return digits ? parseInt(digits, 10) : 0;
+  }
+  function applyMergedTotal() {
+    var node = document.getElementById("stTotal");
+    if (!node || !olTotal || olApplying) return;
+    var text = node.textContent.trim();
+    if (text === olMergedText) return; // our own write
+    var base = parseCount(text);
+    if (!base || base < 1000 || base > 1000000) return; // "…" placeholder etc.
+    if (base === olBase + olTotal && olBase) return; // already merged value
+    olBase = base;
+    olMergedText = fmt(base + olTotal);
+    olApplying = true;
+    node.textContent = olMergedText;
+    node.dataset.olBase = String(base);
+    node.dataset.olAdded = String(olTotal);
+    olApplying = false;
+  }
+  function initMergedTotal() {
+    var node = document.getElementById("stTotal");
+    if (!node || node.dataset.olCountHook) return;
+    node.dataset.olCountHook = "1";
+    if (typeof MutationObserver !== "undefined") {
+      new MutationObserver(applyMergedTotal).observe(node, {
+        childList: true, characterData: true, subtree: true
+      });
+    }
+    fetch("/api/openlibrary?rows=1")
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var total = d && d.ok ? Number(d.total) : 0;
+        if (total > 0 && total <= 1000000) { olTotal = total; applyMergedTotal(); }
+      })
+      .catch(function () { /* homepage total stays site-only */ });
+  }
   function boot() {
     var legacy = document.getElementById("open-library");
     if (legacy) legacy.remove();
+    initMergedTotal();
     var results = document.getElementById("results");
     if (!results || results.dataset.olHook) return;
     results.dataset.olHook = "1";
