@@ -209,18 +209,21 @@ function olTitleKey(title, author) {
   if (slash.length > 1 && slash[0].trim().length >= 3 &&
       /[\u0980-\u09FF]/.test(slash[0]) !== /[\u0980-\u09FF]/.test(slash.slice(1).join("/")))
     t = slash[0];
-  var segs = t.split(/\s*[,;:]\s*|\s+[-–—]\s+/);
-  var kept = [segs[0]];
-  for (var i = 1; i < segs.length; i++) {
-    if (/\b(edition|ed\.?|edited|editor|illustrated|revised|reprint|norton|critical|unabridged|abridged)\b/i.test(segs[i])) break;
-    var segWords = olWords(segs[i]), authWords = olWords(author);
-    // Generic subtitles and a repeated author segment are not a
-    // different book: ": a novel : in three volumes", "- Jane Austen".
+  // Subtitle/year/publisher segments are edition matter, not a
+  // different book (mirrors BoiGroup.titleKey in index.html).
+  var parts = t.split(/(\s*[,;:]\s*|\s+[-–—]\s+)/);
+  var kept = [parts[0]];
+  for (var i = 2; i < parts.length; i += 2) {
+    var seg = parts[i], delim = parts[i - 1] || "";
+    if (/\b(edition|ed\.?|edited|editor|illustrated|revised|reprint|norton|critical|unabridged|abridged|press|publishing|publishers?|publications?|penguin|viking|harpercollins|macmillan|hachette|scholastic|random\s+house)\b/i.test(seg) ||
+        /^\(?\s*(1[5-9]\d\d|20\d\d)\s*\)?$/.test(seg.trim())) break;
+    var segWords = olWords(seg), authWords = olWords(author);
     if (/^(a )?(novel|story|tale)( in (one|two|three|four|five|six|\d+) volumes?)?$/.test(segWords.join(" "))) continue;
     if (/^in (one|two|three|four|five|six|\d+) volumes?$/.test(segWords.join(" "))) continue;
     if (authWords.length && segWords.length &&
         segWords.every(function (w) { return authWords.indexOf(w) !== -1; })) continue;
-    kept.push(segs[i]);
+    if (/\b(graphic\s+novel|workbook|companion|study\s+guide|summary|summarised|summarized|abridged|condensed)\b/i.test(seg)) { kept.push(seg); continue; }
+    if (delim.indexOf(",") !== -1 && segWords.length <= 3) kept.push(seg);
   }
   t = kept.join(" ");
   var words = olWords(t);
@@ -242,6 +245,15 @@ function olTitleKey(title, author) {
     if (/^[0-9]+(st|nd|rd|th)$/.test(w)) return false;
     return ["edition","ed","edited","illustrated","revised","reprint"].indexOf(w) === -1;
   });
+  while (words.length > 2 && /^(1[5-9]\d\d|20\d\d)$/.test(words[words.length - 1]))
+    words = words.slice(0, -1);
+  while (words.length > 3 && ["penguin","viking","harpercollins","macmillan",
+      "hachette","scholastic","press","publishing","publisher","publishers",
+      "publication","publications"].indexOf(words[words.length - 1]) !== -1)
+    words = words.slice(0, -1);
+  if (words.length > 4 && words[words.length - 1] === "books" &&
+      ["penguin","profile","random"].indexOf(words[words.length - 2]) !== -1)
+    words = words.slice(0, -2);
   // Volume words/number live in the vol suffix, not the title body.
   if (vol) {
     var vi = words.findIndex(function (w) {
