@@ -2683,6 +2683,14 @@ function renderStats(){
      "by <author>"; keeps a real subtitle and the volume suffix.
      A trailing standalone number 1-99 (not a year) is a part:
      "দেয়াল ২" != "দেয়াল", "1984" alone stays a title. */
+  /* Cross-script author tokens. Card author lines display the
+     Bengali spelling (authorDisplayName: Robert Greene ->
+     রবার্ট গ্রিন) while audio/external rows carry the Latin
+     spelling; without these, sameAuthor() returned false and the
+     audio/external dedupe injected a duplicate Laws of Human
+     Nature card beside the merged local card (live 23 Dec 2026,
+     groupRows itself merged the English copies fine). Keys are
+     bnFold-ed forms, matching words() output. */
   var AUTHOR_ALIAS = {
     "\u09b9\u09c1\u09ae\u09be\u09af\u09c1\u09a8": ["humayun","humayan","humayon","humayoon"],
     "\u0986\u09b9\u09ae\u09c7\u09a6": ["ahmed","ahmad"],
@@ -2723,7 +2731,84 @@ function renderStats(){
     "\u0986\u09a8\u09bf\u09b8\u09c1\u09b2": ["anisul"],
     "\u09ae\u09c1\u09b9\u09ae\u09cd\u09ae\u09a6": ["muhammad","mohammad","md"],
     "\u099c\u09be\u09ab\u09b0": ["zafar","jafar"],
-    "\u0987\u0995\u09ac\u09be\u09b2": ["iqbal"]
+    "\u0987\u0995\u09ac\u09be\u09b2": ["iqbal"],
+    "\u09b0\u09ac\u09be\u09b0\u09cd\u099f": ["robert"],
+    "\u0997\u09cd\u09b0\u09bf\u09a8": ["greene","green"],
+    "\u09ac\u09cd\u09b2\u099a": ["bloch"],
+    "\u09b8\u09cd\u099f\u09bf\u09ab\u09c7\u09a8": ["stephen"],
+    "\u0995\u09bf\u0982": ["king"],
+    "\u099c\u09c7\u09ae\u09b8": ["james"],
+    "\u0995\u09cd\u09b2\u09bf\u09af\u09be\u09b0": ["clear"],
+    "\u09a8\u09c7\u09aa\u09cb\u09b2\u09bf\u09af\u09a8": ["napoleon"],
+    "\u09b9\u09bf\u09b2": ["hill"],
+    "\u0995\u09bf\u09af\u09cb\u09b8\u09be\u0995\u09bf": ["kiyosaki"],
+    "\u0986\u0997\u09be\u09a5\u09be": ["agatha"],
+    "\u0995\u09cd\u09b0\u09bf\u09b8\u09cd\u099f\u09bf": ["christie"],
+    "\u0986\u09b0\u09cd\u09a5\u09be\u09b0": ["arthur"],
+    "\u0995\u09cb\u09a8\u09be\u09a8": ["conan"],
+    "\u09a1\u09af\u09c7\u09b2": ["doyle"],
+    "\u09b6\u09c7\u0995\u09b8\u09aa\u09bf\u09af\u09b0": ["shakespeare"],
+    "\u0989\u0987\u09b2\u09bf\u09af\u09be\u09ae": ["william"],
+    "\u099a\u09be\u09b0\u09cd\u09b2\u09b8": ["charles"],
+    "\u09a1\u09bf\u0995\u09c7\u09a8\u09cd\u09b8": ["dickens"],
+    "\u09b0\u09be\u0989\u09b2\u09bf\u0982": ["rowling"],
+    "\u09aa\u09be\u0993\u09b2\u09cb": ["paulo"],
+    "\u0995\u09cb\u09af\u09c7\u09b2\u09b9\u09cb": ["coelho"],
+    "\u09a1\u09cd\u09af\u09be\u09a8": ["dan"],
+    "\u09ac\u09cd\u09b0\u09be\u0989\u09a8": ["brown"],
+    "\u09aa\u09cd\u09af\u09be\u099f\u09be\u09b0\u09b8\u09a8": ["patterson"],
+    "\u09b9\u09be\u09b0\u09c1\u0995\u09bf": ["haruki"],
+    "\u09ae\u09c1\u09b0\u09be\u0995\u09be\u09ae\u09bf": ["murakami"],
+    "\u0995\u09c7\u0987\u0997\u09cb": ["keigo"],
+    "\u09b9\u09bf\u0997\u09be\u09b6\u09bf\u09a8\u09cb": ["higashino"],
+    "\u0995\u09be\u09ab\u0995\u09be": ["kafka"],
+    "\u09ab\u09cd\u09b0\u09be\u099e\u09cd\u099c": ["franz"],
+    "\u09a4\u09b2\u09b8\u09cd\u09a4\u09af": ["tolstoy"],
+    "\u09b2\u09bf\u0993": ["leo"],
+    "\u09ae\u09cd\u09af\u09be\u0995\u09cd\u09b8\u09bf\u09ae": ["maxim"],
+    "\u0997\u09cb\u09b0\u09cd\u0995\u09bf": ["gorky"],
+    "\u0986\u0987\u099c\u09be\u0995": ["isaac"],
+    "\u0986\u09b8\u09bf\u09ae\u09ad": ["asimov"],
+    "\u09ad\u09bf\u0995\u09cd\u099f\u09b0": ["victor"],
+    "\u09b9\u09c1\u0997\u09cb": ["hugo"],
+    "\u09ae\u09c7\u09b0\u09bf": ["mary"],
+    "\u09b6\u09c7\u09b2\u09bf": ["shelley"],
+    "\u098f\u09a1\u0997\u09be\u09b0": ["edgar"],
+    "\u0985\u09cd\u09af\u09be\u09b2\u09be\u09a8": ["allan"],
+    "\u09aa\u09cb": ["poe"],
+    "\u099c\u09c1\u09b2": ["jules"],
+    "\u09ad\u09be\u09b0\u09cd\u09a8": ["verne"],
+    "\u0989\u0987\u09b2\u09ac\u09be\u09b0": ["wilbur"],
+    "\u09b8\u09cd\u09ae\u09bf\u09a5": ["smith"],
+    "\u09b0\u09be\u09b8\u09cd\u0995\u09bf\u09a8": ["ruskin"],
+    "\u09ac\u09a8\u09cd\u09a1": ["bond"],
+    "\u09b2\u09c1\u0987": ["louis"],
+    "\u09b8\u09cd\u099f\u09bf\u09ad\u09c7\u09a8\u09b8\u09a8": ["stevenson"],
+    "\u09ab\u09bf\u0993\u09a6\u09b0": ["fyodor"],
+    "\u09a6\u09b8\u09cd\u09a4\u09af\u09c7\u09ad\u09b8\u09cd\u0995\u09bf": ["dostoevsky"],
+    "\u099a\u09c7\u09a4\u09a8": ["chetan"],
+    "\u09ad\u0997\u09a4": ["bhagat"],
+    "\u09b6\u09b6\u09bf": ["shashi"],
+    "\u09a5\u09be\u09b0\u09c1\u09b0": ["tharoor"],
+    "\u099d\u09c1\u09ae\u09cd\u09aa\u09be": ["jhumpa"],
+    "\u09b2\u09be\u09b9\u09bf\u09a1\u09bf": ["lahiri"],
+    "\u09a8\u09c7\u09b2\u09b8\u09a8": ["nelson"],
+    "\u09ae\u09cd\u09af\u09be\u09a8\u09cd\u09a1\u09c7\u09b2\u09be": ["mandela"],
+    "\u09b2\u09b0\u09c7\u09a8\u09cd\u09b8": ["lawrence"],
+    "\u09aa\u09be\u09b0\u09cd\u09b2": ["pearl"],
+    "\u09ac\u09be\u0995": ["buck"],
+    "\u0987\u09b0\u09be": ["ira"],
+    "\u09b2\u09c7\u09ad\u09bf\u09a8": ["levin"],
+    "\u09b0\u09cb\u09b2\u09bf\u09a8\u09cd\u09b8": ["rollins"],
+    "\u0995\u09cd\u09b2\u09be\u0987\u09ad": ["clive"],
+    "\u0995\u09be\u09b8\u09b2\u09be\u09b0": ["cussler"],
+    "\u09a8\u09bf\u0995\u09cb\u09b2\u09be\u0987": ["nikolai","nikolay"],
+    "\u09a8\u09cb\u09b8\u09ad": ["nosov"],
+    "\u09b9\u09c7\u09a8\u09b0\u09bf": ["henry"],
+    "\u09b0\u09be\u0987\u09a1\u09be\u09b0": ["rider"],
+    "\u09b9\u09cd\u09af\u09be\u0997\u09be\u09b0\u09cd\u09a1": ["haggard"],
+    "\u0987\u09b6\u09aa": ["aesop"],
+    "\u09ae\u09a8\u09c1": ["manu"]
   };
   var ALIAS_REV = {};
   Object.keys(AUTHOR_ALIAS).forEach(function (k) {
@@ -10454,7 +10539,7 @@ document.addEventListener("DOMContentLoaded",function(){
 });
 })();
 </script>
-<script src="audio.js?v=20261223lang1" defer></script>
+<script src="audio.js?v=20261223lang2" defer></script>
 <link rel="stylesheet" href="/assets/book-requests.css">
 <script src="/assets/book-requests.js" defer></script>
 <style>
@@ -10493,6 +10578,6 @@ if(p){
 setTimeout(maybeShow,120000);
 })();
 </script>
-<script src="/openlibrary.js?v=20261223-13" defer></script>
+<script src="/openlibrary.js?v=20261223-14" defer></script>
 </body>
 </html>

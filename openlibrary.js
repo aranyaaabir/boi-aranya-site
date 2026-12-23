@@ -222,6 +222,13 @@ function olAuthorWords(author) {
 }
 function olSameBook(aTitle, aAuthor, bTitle, bAuthor) {
   if (!aTitle || aTitle !== bTitle) return false;
+  // Local card author lines display the Bengali spelling
+  // (রবার্ট গ্রিন) while external rows carry Latin (Robert Greene):
+  // BoiGroup.sameAuthor knows the cross-script aliases, the plain
+  // token compare below does not and let a duplicate card through.
+  if (typeof window !== "undefined" && window.BoiGroup &&
+      window.BoiGroup.sameAuthor)
+    return window.BoiGroup.sameAuthor(aAuthor, bAuthor) !== false;
   var a = olAuthorWords(aAuthor), b = olAuthorWords(bAuthor);
   if (!a.length || !b.length) return true;
   var small = a.length <= b.length ? a : b, big = a.length <= b.length ? b : a;
