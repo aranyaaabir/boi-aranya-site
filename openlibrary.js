@@ -166,11 +166,27 @@ function olFixKnownAuthor(book) {
   return book;
 }
 function olFormatRank(book) {
-  var f = String(book.format || book.download || book.pdf || "").toLowerCase();
-  if (f.indexOf("epub") !== -1) return 0;
-  if (f.indexOf("pdf") !== -1) return 1;
-  if (f.indexOf("mobi") !== -1) return 2;
+  // Best format a copy carries, EPUB > PDF > MOBI. A copy whose
+  // primary field says pdf but whose formats list includes EPUB
+  // (one Archive item, several files) still ranks as EPUB.
+  var fmts = (book.formats && book.formats.length)
+    ? book.formats.join(" ").toLowerCase()
+    : String(book.format || book.download || book.pdf || "").toLowerCase();
+  if (fmts.indexOf("epub") !== -1) return 0;
+  if (fmts.indexOf("pdf") !== -1) return 1;
+  if (fmts.indexOf("mobi") !== -1) return 2;
   return 3;
+}
+function olEnforceBestFormat(book) {
+  // Grouped best must open/download its best format: EPUB first.
+  var fmts = book.formats || [];
+  var byFmt = book.downloadByFormat || {};
+  if (fmts.indexOf("EPUB") !== -1 && byFmt.EPUB) {
+    book.format = "epub"; book.download = byFmt.EPUB;
+  } else if (fmts.indexOf("PDF") !== -1 && byFmt.PDF) {
+    book.format = "pdf"; book.download = byFmt.PDF;
+  }
+  return book;
 }
 // localBooks: [{title, author}] already shown by the site search.
 // Returns OL books with local duplicates removed and one card per
@@ -217,6 +233,17 @@ function olGroupBooks(books) {
       });
     });
     book.formats = ["EPUB", "PDF", "MOBI"].filter(function (f) { return fmts.indexOf(f) !== -1; });
+    // downloadByFormat may live only on a non-best copy; merge it so
+    // the EPUB chip/download exists whenever any copy carries EPUB.
+    var mergedByFmt = {};
+    book.copies.forEach(function (c) {
+      var m = c.downloadByFormat || {};
+      ["EPUB", "PDF", "MOBI"].forEach(function (f) {
+        if (m[f] && !mergedByFmt[f]) mergedByFmt[f] = m[f];
+      });
+    });
+    if (Object.keys(mergedByFmt).length) book.downloadByFormat = mergedByFmt;
+    olEnforceBestFormat(book);
     if (!book.cover) {
       var withCover = book.copies.filter(function (c) { return c.cover; })[0];
       if (withCover) book.cover = withCover.cover;
@@ -258,6 +285,15 @@ function olGroupExternal(books, localBooks) {
       best.copies = entry.rows.map(olLightCopy);
       best.copyCount = entry.copyCount;
       best.formats = entry.formatList;
+      var mergedByFmt = {};
+      entry.rows.forEach(function (c) {
+        var m = c.downloadByFormat || {};
+        ["EPUB", "PDF", "MOBI"].forEach(function (f) {
+          if (m[f] && !mergedByFmt[f]) mergedByFmt[f] = m[f];
+        });
+      });
+      if (Object.keys(mergedByFmt).length) best.downloadByFormat = mergedByFmt;
+      olEnforceBestFormat(best);
       if (!best.cover && entry.coverRow) best.cover = entry.coverRow.cover;
       if (!best.pdf) { var pc = entry.rows.filter(function (c) { return c.pdf; })[0]; if (pc) best.pdf = pc.pdf; }
       return best;
@@ -280,7 +316,8 @@ function olGroupExternal(books, localBooks) {
   // its download button). Returns "" rather than a direct link if
   // neither identifier nor filename can be determined.
   function proxyUrl(book, inline) {
-    var src = (inline && book.pdf) || book.download || book.pdf || "";
+    var src = (book.downloadByFormat && book.downloadByFormat.EPUB) ||
+      book.download || book.pdf || "";
     var id = book.id || "", file = "";
     try {
       var u = new URL(src);
@@ -371,7 +408,8 @@ function olGroupExternal(books, localBooks) {
   }
   olRulesLoadLocal();
   function readExt(book) {
-    var src = book.pdf || book.download || "";
+    var src = (book.downloadByFormat && book.downloadByFormat.EPUB) ||
+      book.download || book.pdf || "";
     var m = /\.(pdf|epub|mobi)($|\?)/i.exec(src);
     return m ? "." + m[1].toLowerCase() : ".pdf";
   }
@@ -755,7 +793,7 @@ function olGroupExternal(books, localBooks) {
     if (searchCache[cacheKey]) { render(searchCache[cacheKey]); return; }
     var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
     var kill = ctl ? setTimeout(function () { ctl.abort(); }, 8000) : null;
-    fetch("/api/openlibrary?rows=12&" + (subject
+    fetch("/api/openlibrary?v=20261223-11&rows=12&" + (subject
         ? "subject=" + encodeURIComponent(subject)
         : "q=" + encodeURIComponent(query)),
       ctl ? { signal: ctl.signal } : undefined)
@@ -773,61 +811,97 @@ function olGroupExternal(books, localBooks) {
     searchTimer = setTimeout(function () { appendSearchResults(query); }, 450);
   }
 
-  // --- Homepage tile merge (trusted counts, see header) ---
-  // Site renders tiles itself (Bengali or Latin numerals) and
-  // re-renders on language toggle, so each tile is observed and the
-  // Open Library addition is applied to whatever base the site last
-  // rendered. Guarded per tile so our own write never re-adds.
-  var TILE_ADD = { stTotal: "total", stPdf: "pdf", stEpub: "epubOnly", stWriters: "authors" };
-  var olStats = null;
-  function parseCount(text) {
-    var digits = String(text || "").replace(/[০-৯]/g, function (c) {
-      return String("০১২৩৪৫৬৭৮৯".indexOf(c));
-    }).replace(/[^0-9]/g, "");
-    return digits ? parseInt(digits, 10) : 0;
+  // --- Homepage tiles: deterministic trusted counts ---
+  // Basis (exact, no overlap, tiles always sum):
+  //   total  = local(pdf+epub+mobi) + external total
+  //   PDF    = local pdf  + external pdf
+  //   EPUB   = local epub + external epubOnly (EPUB items with no
+  //            PDF; external items carrying both count once, as PDF)
+  //   MOBI   = local mobi (external scope has no MOBI)
+  //   writers= local writers + external distinct creators
+  //   => total === PDF + EPUB + MOBI exactly.
+  // Both inputs are fetched and validated here; tiles are written
+  // from the computed values, NEVER by adding to whatever number is
+  // currently rendered. The old add-to-rendered-base merge inherited
+  // any polluted base (stale cache / another writer) and produced
+  // overlapping format tiles (PDF 1,748,559 / EPUB 603,301 /
+  // MOBI 11,526 summing to the total by partition, not by format).
+  // A MutationObserver re-asserts the computed values when the site
+  // re-renders local-only counts (stats fetch, language toggle).
+  var TILE_IDS = ["stTotal", "stPdf", "stEpub", "stMobi", "stWriters"];
+  var olStats = null, localStats = null, mergedTiles = null;
+  function validOlStats(d) {
+    return !!(d && d.ok && d.total >= 500000 && d.total <= 5000000 &&
+      d.pdf > 0 && d.epubOnly >= 0 && d.epubOnly < 100000 &&
+      d.pdf + d.epubOnly === d.total &&
+      d.authors >= 50000 && d.authors <= 1000000);
   }
-  function applyTile(id) {
-    var node = document.getElementById(id);
-    if (!node || !olStats) return;
-    var add = Number(olStats[TILE_ADD[id]]) || 0;
-    if (!add) return;
-    var text = node.textContent.trim();
-    if (text === node.dataset.olMergedText) return; // our own write
-    var base = parseCount(text);
-    if (!base || base < 100 || base > 1000000) return; // "…" placeholder etc.
-    if (node.dataset.olBase && base === Number(node.dataset.olBase) + add) return;
-    node.dataset.olBase = String(base);
-    node.dataset.olAdded = String(add);
-    node.dataset.olMergedText = fmt(base + add);
-    node.textContent = node.dataset.olMergedText;
-    node.title = isEn() ? "Verified count" : "যাচাই করা হিসাব";
+  function validLocalStats(j) {
+    if (!j) return false;
+    var pdf = +j.pdf || 0, epub = +j.epub || 0,
+        mobi = +j.mobi || 0, w = +j.writers || 0;
+    return pdf > 0 && epub >= 0 && mobi >= 0 && w > 0 &&
+      pdf + epub + mobi >= 1000 && pdf + epub + mobi <= 200000 &&
+      w <= 100000;
   }
-  function applyTiles() { Object.keys(TILE_ADD).forEach(applyTile); }
+  function computeMergedTiles() {
+    if (!validOlStats(olStats) || !validLocalStats(localStats)) return null;
+    var pdf = (+localStats.pdf || 0) + olStats.pdf;
+    var epub = (+localStats.epub || 0) + olStats.epubOnly;
+    var mobi = +localStats.mobi || 0;
+    return {
+      stTotal: pdf + epub + mobi,
+      stPdf: pdf,
+      stEpub: epub,
+      stMobi: mobi,
+      stWriters: (+localStats.writers || 0) + olStats.authors
+    };
+  }
+  function applyTiles() {
+    if (!mergedTiles) mergedTiles = computeMergedTiles();
+    if (!mergedTiles) return;
+    TILE_IDS.forEach(function (id) {
+      var node = document.getElementById(id);
+      if (!node) return;
+      var text = fmt(mergedTiles[id]);
+      if (node.textContent.trim() !== text) node.textContent = text;
+      node.title = isEn() ? "Verified count" : "যাচাই করা হিসাব";
+    });
+  }
+  function fetchJson(url) {
+    return fetch(url).then(function (r) { return r.json(); });
+  }
   function initMergedTiles() {
     var any = false;
-    Object.keys(TILE_ADD).forEach(function (id) {
+    TILE_IDS.forEach(function (id) {
       var node = document.getElementById(id);
       if (!node || node.dataset.olCountHook) return;
       any = true;
       node.dataset.olCountHook = "1";
       if (typeof MutationObserver !== "undefined") {
-        new MutationObserver(function () { applyTile(id); }).observe(node, {
+        new MutationObserver(function () { applyTiles(); }).observe(node, {
           childList: true, characterData: true, subtree: true
         });
       }
     });
     if (!any) return;
-    var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
-    var kill = ctl ? setTimeout(function () { ctl.abort(); }, 20000) : null;
-    fetch("/api/openlibrary?stats=1&v=20261223-3", ctl ? { signal: ctl.signal } : undefined)
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        if (kill) clearTimeout(kill);
-        // Sanity guard against a broken upstream count.
-        if (d && d.ok && d.total > 0 && d.total <= 5000000 &&
-            d.pdf + d.epubOnly === d.total) { olStats = d; applyTiles(); }
-      })
-      .catch(function () { setTimeout(function(){ if(!olStats) fetch("/api/openlibrary?stats=1&v=20261223-3").then(function(r){return r.json();}).then(function(d){ if(d&&d.ok&&d.total>0&&d.pdf+d.epubOnly===d.total){olStats=d;applyTiles();} }).catch(function(){}); },3000); });
+    var langBtn = document.getElementById("langToggle");
+    if (langBtn) langBtn.addEventListener("click", function () {
+      setTimeout(applyTiles, 120);
+    });
+    function load(attempt) {
+      Promise.all([
+        fetchJson("/api/openlibrary?stats=1&v=20261223-11").catch(function () { return null; }),
+        fetchJson("/api/stats?h=" + Math.floor(Date.now() / 1800000)).catch(function () { return null; })
+      ]).then(function (res) {
+        if (validOlStats(res[0])) olStats = res[0];
+        if (validLocalStats(res[1])) localStats = res[1];
+        mergedTiles = computeMergedTiles();
+        if (mergedTiles) applyTiles();
+        else if (attempt < 2) setTimeout(function () { load(attempt + 1); }, 3000);
+      });
+    }
+    load(0);
   }
 
   // --- লেখক / বিষয় browse additions (23 Dec 2026) ---
@@ -886,7 +960,7 @@ function olGroupExternal(books, localBooks) {
       if (authorSuggestCache[q]) { render(authorSuggestCache[q]); return; }
       var token = ++authorSuggestToken;
       authorSuggestTimer = setTimeout(function () {
-        fetch("/api/openlibrary?authors=" + encodeURIComponent(q))
+        fetch("/api/openlibrary?v=20261223-11&authors=" + encodeURIComponent(q))
           .then(function (r) { return r.json(); })
           .then(function (d) {
             if (token !== authorSuggestToken) return;
@@ -903,7 +977,7 @@ function olGroupExternal(books, localBooks) {
   function loadSubjectChips(box) {
     if (subjectsLoaded) return;
     subjectsLoaded = true;
-    fetch("/api/openlibrary?subjects=1")
+    fetch("/api/openlibrary?subjects=1&v=20261223-11")
       .then(function (r) { return r.json(); })
       .then(function (d) {
         var subjects = (d && d.ok && d.subjects) || [];

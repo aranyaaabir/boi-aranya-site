@@ -671,7 +671,9 @@
       ".ba-audio-actions .primary{background:var(--accent,#2e7d32);color:#fff}" +
       ".ba-listen-btn{border:1.5px solid var(--accent,#2e7d32);background:transparent;color:var(--accent,#2e7d32);border-radius:10px;padding:12px 18px;font:inherit;cursor:pointer;line-height:1.2}" +
       ".book .actions{align-items:stretch}" +
-      ".book .actions>*{display:inline-flex;align-items:center;justify-content:center;min-height:54px;line-height:1.2;text-align:center}" +
+      ".book .actions>.read,.book .actions>.dl{display:inline-flex;align-items:center;justify-content:center;min-height:44px;height:44px;line-height:1.2;text-align:center}"+
+      ".book .actions>.dl-formats{flex:1 1 100%;display:flex;flex-direction:row;gap:6px;min-height:0}"+
+      ".book .actions>.ba-listen-btn{flex:1 1 100%;min-height:40px;height:40px;padding:6px 12px}" +
       ".ba-audio-badge{display:inline-block;background:var(--accent,#2e7d32);color:#fff;border-radius:999px;padding:2px 10px;font-size:.8rem;margin-left:8px;vertical-align:middle}";
     document.head.appendChild(style);
 
@@ -1355,7 +1357,8 @@
       "#baAudioFmtRow .ba-audio-fmt{cursor:pointer}" +
       "#baAudioMore{display:block;margin:14px auto;background:var(--card,#fff);color:var(--accent,#2e7d32);border:1.5px solid var(--accent,#2e7d32);border-radius:999px;padding:9px 22px;font:inherit;font-weight:600;cursor:pointer}" +
       "#baAudioList .actions{flex-wrap:wrap;align-items:stretch}" +
-      "#baAudioList .actions>*{flex:1 1 42%;display:inline-flex;align-items:center;justify-content:center;min-height:48px;line-height:1.2;text-align:center;box-sizing:border-box}" +
+      "#baAudioList .actions>*{flex:1 1 42%;display:inline-flex;align-items:center;justify-content:center;min-height:42px;height:42px;line-height:1.2;text-align:center;box-sizing:border-box}"+
+      "#baAudioList .actions>.dl-formats{flex:1 1 100%;display:flex;flex-direction:row;gap:6px;min-height:0;height:auto}" +
       "#baAudioList .ba-listen-btn{padding:9px 14px}" +
       ".stat-tile.ba-kpi{cursor:pointer;transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease,background .15s ease}" +
       ".stat-tile.ba-kpi:hover,.stat-tile.ba-kpi:focus-visible{border-color:var(--accent,#2e7d32)!important;transform:translateY(-3px);box-shadow:0 8px 20px rgba(46,125,50,.22);background:rgba(46,125,50,.07);outline:none}" +
@@ -1726,8 +1729,8 @@ function audioReadEntry(entry) {
     if (!tab) return;
     var span = tab.querySelector("span") || tab;
     var cached = 0;
-    try { cached = parseInt(localStorage.getItem("baAudioCount") || "0", 10) || 0; } catch (e) {}
-    if (registry) { try { localStorage.setItem("baAudioCount", String(registry.length)); } catch (e) {} }
+    try { cached = parseInt(localStorage.getItem("baAudioCountV2") || "0", 10) || 0; } catch (e) {}
+    if (registry) { try { localStorage.setItem("baAudioCountV2", String(registry.length)); } catch (e) {} }
     var n = registry ? registry.length : cached;
     var count = n ? " (" + bnFmt(n) + ")" : "";
     span.setAttribute("data-bn", "🎧 অডিও বই" + (n && !curLangIsEn() ? count : ""));

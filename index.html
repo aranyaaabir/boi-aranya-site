@@ -961,6 +961,40 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
 .fmt.copy-chip{opacity:.85;font-weight:600;margin-left:6px;}
 /* Old open-editions wrapper is no longer rendered; keep its rule
    harmless if left in place, or delete .search-editions rules. */
+
+/* Compact grouped cards (23 Dec): read/download one equal row,
+   format chips small horizontal row under them, bulb hero-only. */
+#cordWrap{position:absolute !important;}
+.book .actions,.all-row .actions{align-items:stretch;}
+.book .actions>.read,.all-row .actions>.read,
+.book .actions>.dl,.all-row .actions>.dl{
+  flex:1 1 0 !important;min-width:0 !important;min-height:44px;height:44px;
+  display:flex;align-items:center;justify-content:center;text-align:center;
+  padding:6px 8px !important;box-sizing:border-box;line-height:1.2;
+}
+.book .actions>.dl-formats,.all-row .actions>.dl-formats{
+  flex:1 1 100% !important;width:100%;min-height:0 !important;height:auto;display:flex;flex-direction:row;
+  gap:6px;flex-wrap:nowrap;margin-top:0;
+}
+.book .actions>.dl-formats .dl-chip,.all-row .actions>.dl-formats .dl-chip{
+  flex:1 1 0;min-width:0;text-align:center;padding:4px 6px;
+  font-size:.76rem;line-height:1.25;border-width:1px;box-sizing:border-box;
+}
+.book .actions>.ba-listen-btn,.all-row .actions>.ba-listen-btn{
+  flex:1 1 100% !important;min-height:40px !important;height:40px;
+}
+.book .fmt,.all-row .fmt{
+  font-size:.66rem;padding:1px 5px;margin-left:4px;letter-spacing:.2px;
+  white-space:nowrap;vertical-align:2px;
+}
+.book .name,.all-row .name{line-height:1.35;}
+@media (max-width:560px){
+  .book{padding:12px;}
+  .book .actions,.all-row .actions{gap:6px;margin-top:8px;}
+  .book .card-tools,.all-row .card-tools{margin-top:4px;}
+  .book .card-tools .tool-btn,.all-row .card-tools .tool-btn{min-height:30px;padding:2px 8px;font-size:.86rem;}
+  #cordWrap{right:-96px;}
+}
 </style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2e5d33">
@@ -2304,10 +2338,22 @@ function renderStats(){
   }
   /* Perf: paint last known counts instantly, refresh in background.
      No /api/all here: it is 15 MB / ~33 s and was the main lag. */
+  /* Local catalogue is ~21k files; reject any cached/fetched stats
+     with format counts in the hundreds of thousands (a merged or
+     overlapping-format count written into the cache would otherwise
+     paint inflated PDF/EPUB/MOBI tiles). Merged homepage tiles are
+     computed deterministically in openlibrary.js from /api/stats +
+     /api/openlibrary?stats=1, never by adding to rendered text. */
+  function validLocalStats(j){
+    if (!j) return false;
+    var pdf=+j.pdf||0, epub=+j.epub||0, mobi=+j.mobi||0, w=+j.writers||0;
+    return pdf>0 && epub>=0 && mobi>=0 && w>0 &&
+      pdf+epub+mobi>=1000 && pdf+epub+mobi<=200000 && w<=100000;
+  }
   try { var _sc = JSON.parse(localStorage.getItem("boiStatsCacheV1") || "null");
-    if (_sc && _sc.total != null){ statsData = _sc; renderStats(); } } catch(e){}
+    if (validLocalStats(_sc)){ statsData = _sc; renderStats(); } } catch(e){}
   fetch("/api/stats?h=" + Math.floor(Date.now() / 1800000)).then(function(r){ return r.json(); }).then(function(j){
-    if (j && j.total != null){ statsData = j; renderStats(); applyFilteredCounts();
+    if (validLocalStats(j)){ statsData = j; renderStats(); applyFilteredCounts();
       try { localStorage.setItem("boiStatsCacheV1", JSON.stringify(j)); } catch(e){} }
   }).catch(function(){});
   document.getElementById("langToggle").addEventListener("click", function(){
@@ -2765,10 +2811,21 @@ function renderStats(){
       entry.copyCount = entry.rows.length;
       var fmtMap = {};
       entry.rows.forEach(function (row) {
-        formatsOf(row).forEach(function (f) {
-          f = String(f).toUpperCase();
+        // A multi-format doc (one Archive item carrying EPUB+PDF)
+        // counts ONCE, under its primary/best format, while every
+        // format it carries stays listed for badges/download chips.
+        // Counting it under each format inflated Sanchayita (EPUB+PDF,
+        // PDF, EPUB+PDF) to EPUB x2 / PDF x3 with 3 extra copies for
+        // 3 docs; primary counting gives EPUB x2 / PDF, 1 extra copy.
+        var rowFmts = formatsOf(row).map(function (f) {
+          return String(f).toUpperCase();
+        });
+        var primary = rowFmts.slice().sort(function (a, b) {
+          return formatRank(a) - formatRank(b);
+        })[0];
+        rowFmts.forEach(function (f) {
           if (!fmtMap[f]) fmtMap[f] = { format: f, count: 0, best: row };
-          fmtMap[f].count++;
+          if (f === primary) fmtMap[f].count++;
         });
       });
       entry.formats = Object.keys(fmtMap).map(function (f) { return fmtMap[f]; })
@@ -9848,7 +9905,7 @@ document.addEventListener("DOMContentLoaded",function(){
 });
 })();
 </script>
-<script src="audio.js?v=20261223grouping3" defer></script>
+<script src="audio.js?v=20261223compact2" defer></script>
 <link rel="stylesheet" href="/assets/book-requests.css">
 <script src="/assets/book-requests.js" defer></script>
 <style>
@@ -9887,6 +9944,6 @@ if(p){
 setTimeout(maybeShow,120000);
 })();
 </script>
-<script src="/openlibrary.js?v=20261223-9" defer></script>
+<script src="/openlibrary.js?v=20261223-11" defer></script>
 </body>
 </html>
