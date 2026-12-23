@@ -995,6 +995,53 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
   .book .card-tools .tool-btn,.all-row .card-tools .tool-btn{min-height:30px;padding:2px 8px;font-size:.86rem;}
   #cordWrap{right:-96px;}
 }
+
+/* Mobile fit fix (23 Dec night): page rendered ~75% wide with blank
+   right side on phones. The pull-cord wrap (280px, right:-96px) is
+   the only element extending past the viewport; clip horizontal
+   overflow hard and pin every in-flow container to full width so
+   nothing can shrink or zoom the layout out. Bulb geometry and
+   scroll-away absolute positioning are unchanged. */
+html,body{width:100%;max-width:100%;overflow-x:hidden;overflow-x:clip;overscroll-behavior-x:none;}
+body{position:relative;}
+header,main,footer{width:100%;max-width:980px;margin-inline:auto;box-sizing:border-box;}
+.hero,.searchbox,.browse-tabs,.browse-panel,.chips{width:100%;box-sizing:border-box;}
+#cordWrap{contain:layout paint;}
+@media (max-width:640px){
+  header{padding:14px 16px;}
+  .brand{padding-right:104px;}
+  .lang-toggle{top:14px;right:16px;min-width:84px;padding:6px 10px;}
+  #acctBox{top:58px;right:16px;}
+  main{padding:8px 12px 150px;}
+  .hero{padding:24px 14px 20px;margin-top:10px;border-radius:18px;}
+  .hero h1{font-size:clamp(1.9rem,9vw,2.3rem);}
+  .hero p{font-size:1rem;padding-inline:2px;}
+  .searchbox{max-width:100%;flex-direction:column;gap:8px;margin-top:22px;}
+  .searchx-wrap{width:100%;min-width:0;}
+  .searchbox input{width:100%;min-width:0;box-sizing:border-box;font-size:16px;
+    padding:13px 42px 13px 14px;text-overflow:ellipsis;}
+  .searchbox>button{width:100%;padding:13px 16px;}
+  .browse-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+    max-width:100%;gap:8px;padding:0;}
+  .tab-btn{width:100%;min-width:0;white-space:normal;line-height:1.25;padding:9px 6px;}
+  .browse-panel{max-width:100%;}
+  .browse-panel.show{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+  #panelTotal{grid-template-columns:repeat(2,minmax(0,1fr));}
+  #panelTotal .stat-tile:last-child{grid-column:span 2;}
+  .stat-tile{min-width:0;padding:9px 4px;}
+  .stat-tile b{font-size:clamp(1rem,5.4vw,1.3rem);white-space:nowrap;}
+  .chips,.chips.popular{grid-template-columns:repeat(2,minmax(0,1fr));max-width:100%;}
+  .chip{min-width:0;}
+  /* Side category tab covered the hero card edge on phones; the
+     বিষয় tab already opens the same browsing, so hide it here. */
+  .catbrowse-tab{display:none !important;}
+  #cordWrap{right:-96px;}
+}
+@media (max-width:360px){
+  main{padding-inline:10px;}
+  .hero{padding-inline:12px;}
+  .brand{font-size:1.2rem;padding-right:96px;}
+}
 </style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2e5d33">
