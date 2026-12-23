@@ -1129,11 +1129,23 @@
     return a;
   }
   function audioCleanTitle(title) {
-    return String(title || "")
+    var t = String(title || "")
+      .replace(/\.(pdf|epub|mobi)\s*$/i, "")
+      .replace(/\b(z-?lib(\.org)?|oceanofpdf(\.com)?|pdfdrive(\.com)?|dokumen\.pub|annas?-?archive)\b/gi, " ")
       .replace(/^\s*(no ads!?\s*)?(audio ?book\s*[-:\u2013]\s*)/i, "")
       .replace(/[,\-\u2013]\s*narrated by\s+.*$/i, "")
       .replace(/\s*&\s*/g, " and ")
       .trim();
+    // Hyphenated slug titles ("The-Laws-of-Human-Nature-by-Robert-
+    // Greene") clean to the spaced form so BoiGroup.titleKey sees
+    // the same by-author tail as the book card. Spaced dashes
+    // ("Title - Subtitle") are left alone.
+    for (var hy = 0; hy < 8; hy++) {
+      var expanded = t.replace(/([^\s\-–—])[-–—]([^\s\-–—])/g, "$1 $2");
+      if (expanded === t) break;
+      t = expanded;
+    }
+    return t.replace(/\s+/g, " ").replace(/[\s\-–—]+$/, "").trim();
   }
   function injectAudioOnly(results) {
     var query = norm(results.dataset.bookQuery);

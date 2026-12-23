@@ -2816,6 +2816,16 @@ function renderStats(){
     t = t.replace(/^\s*@?\s*(bangla\s*boi|banglaboi|pdf\s*boi|pdfboi|boimate|boi\s*pdf)\b[\s\-:]*/i, " ")
          .replace(/^\s*@\s*\S+\s+/, " ")
          .replace(/^\s*(www\.)?[a-z0-9-]+\.(com|net|org|info|xyz)\b[\s\-:]*/i, " ");
+    // Hyphenated file-name slugs are spaced titles:
+    // "The-Laws-of-Human-Nature-by-Robert-Greene" must key like
+    // "The Laws of Human Nature by Robert Greene" (live split
+    // 23 Dec 2026). Only unspaced hyphens expand, so a spaced
+    // "Title - Author" dash stays a segment delimiter below.
+    for (var hy = 0; hy < 8; hy++) {
+      var expanded = t.replace(/([^\s\-–—])[-–—]([^\s\-–—])/g, "$1 $2");
+      if (expanded === t) break;
+      t = expanded;
+    }
     t = stripAuthorPrefix(t, author);
     var ex = extractVolume(t);
     t = ex.rest;
@@ -2853,39 +2863,60 @@ function renderStats(){
       // else: subtitle / edition segment, not a different book.
     }
     var ws = words(kept.join(" "));
-    var byAt = ws.lastIndexOf("by");
-    if (byAt > 0 && ws.length - byAt <= 7) {
-      var tail = ws.slice(byAt + 1);
-      var bySet = authorWordSet(author);
-      if (!authWords.length || tail.every(function (w) { return bySet[w]; }) ||
-          tail.some(function (w) { return authWords.indexOf(w) !== -1; }))
-        ws = ws.slice(0, byAt);
-    }
-    if (authWords.length && ws.length > 1) {
-      var authSet = authorWordSet(author), strip = 0;
-      while (strip < 4 && ws.length - strip > 1 &&
-             authSet[ws[ws.length - 1 - strip]]) strip++;
-      // Only strip a plausible author tail: at least one word, and
-      // never leave a bare number-less single generic word behind
-      // when the tail was the whole distinguishing part.
-      if (strip && ws.length - strip >= 1) ws = ws.slice(0, ws.length - strip);
-    }
     ws = ws.filter(function (w, j) {
       if (j === 0 && (w === "the" || w === "a" || w === "an")) return false;
       if (/^[0-9]+(st|nd|rd|th)$/.test(w)) return false;
       return ["edition", "ed", "edited", "illustrated", "revised", "reprint"].indexOf(w) === -1;
     });
-    // Trailing edition year / imprint baked into the main segment:
-    // "The Laws of Human Nature 2018", "... Penguin Books 2018".
-    while (ws.length > 2 && /^(1[5-9]\d\d|20\d\d)$/.test(ws[ws.length - 1]))
-      ws = ws.slice(0, -1);
-    while (ws.length > 3 && ["penguin","viking","harpercollins","macmillan",
-        "hachette","scholastic","press","publishing","publisher","publishers",
-        "publication","publications"].indexOf(ws[ws.length - 1]) !== -1)
-      ws = ws.slice(0, -1);
-    if (ws.length > 4 && ws[ws.length - 1] === "books" &&
-        ["penguin","profile","random"].indexOf(ws[ws.length - 2]) !== -1)
-      ws = ws.slice(0, -2);
+    // Trailing matter baked into the main segment, in ANY order and
+    // repeated: author name, "by <author>", edition year, source
+    // site, publisher. "... Robert Greene (2018)", "... by Robert
+    // Greene z-lib.org", "... Robert Greene 2018" and "... 2018
+    // Robert Greene" are one book; stripping only one layer in a
+    // fixed order left the author behind whenever the year came
+    // last (live Laws of Human Nature split, 23 Dec 2026). The
+    // author tail strips only words matching THIS book's author
+    // field, and never strips the whole title away.
+    var authSet = authorWordSet(author);
+    var SOURCE_TAILS = [["z","lib","org"],["z","lib"],["oceanofpdf","com"],
+      ["oceanofpdf"],["pdfdrive","com"],["pdfdrive"],["annas","archive"],
+      ["anna","archive"],["dokumen","pub"]];
+    var PUBLISHER_TAIL = ["penguin","viking","harpercollins","macmillan",
+      "hachette","scholastic","press","publishing","publisher","publishers",
+      "publication","publications"];
+    for (var round = 0; round < 8 && ws.length > 1; round++) {
+      var before = ws.length;
+      for (var si = 0; si < SOURCE_TAILS.length; si++) {
+        var st = SOURCE_TAILS[si];
+        if (ws.length > st.length &&
+            st.every(function (w, j) { return ws[ws.length - st.length + j] === w; })) {
+          ws = ws.slice(0, ws.length - st.length); break;
+        }
+      }
+      while (ws.length > 2 && /^(1[5-9]\d\d|20\d\d)$/.test(ws[ws.length - 1]))
+        ws = ws.slice(0, -1);
+      while (ws.length > 3 && PUBLISHER_TAIL.indexOf(ws[ws.length - 1]) !== -1)
+        ws = ws.slice(0, -1);
+      if (ws.length > 4 && ws[ws.length - 1] === "books" &&
+          ["penguin","profile","random"].indexOf(ws[ws.length - 2]) !== -1)
+        ws = ws.slice(0, -2);
+      var byAt = ws.lastIndexOf("by");
+      if (byAt > 0 && ws.length - byAt <= 7) {
+        var tail = ws.slice(byAt + 1);
+        if ((!authWords.length && tail.length >= 2) ||
+            tail.every(function (w) { return authSet[w] ||
+              /^(1[5-9]\d\d|20\d\d)$/.test(w); }) ||
+            tail.some(function (w) { return authWords.indexOf(w) !== -1; }))
+          ws = ws.slice(0, byAt);
+      }
+      if (authWords.length && ws.length > 1) {
+        var strip = 0;
+        while (strip < 4 && ws.length - strip > 1 &&
+               authSet[ws[ws.length - 1 - strip]]) strip++;
+        if (strip && ws.length - strip >= 1) ws = ws.slice(0, ws.length - strip);
+      }
+      if (ws.length === before) break;
+    }
     if (vol == null && ws.length > 1 && /^[0-9]+$/.test(ws[ws.length - 1])) {
       var n = parseInt(ws[ws.length - 1], 10);
       if (n >= 1 && n <= 99) { vol = n; ws = ws.slice(0, -1); }
@@ -5459,7 +5490,19 @@ function adminToggle(token, block, btn){
     return /^([০-৯0-9]+\s*(ম|য়|র্থ|ষ্ঠ|তম)?|প্রথম|দ্বিতীয়|তৃতীয়|চতুর্থ|পঞ্চম|ষষ্ঠ|সপ্তম|অষ্টম|নবম|দশম)\s*(খণ্ড|খন্ড|পর্ব|ভাগ)$/i.test(s);
   }
   function parseFileAuthor(name){
-    var n = String(name || "").replace(/\.[a-zA-Z0-9]+$/, "").replace(/_/g, " ");
+    var raw = String(name || "").replace(/\.[a-zA-Z0-9]+$/, "");
+    // Hyphenated slug with a by-author tail:
+    // "The-Laws-of-Human-Nature-by-Robert-Greene-z-lib.org" has no
+    // spaced dash segment, so the author fell back to the folder
+    // (a genre word split the card from its spaced twin).
+    var bySlug = /[-_]by[-_]([A-Za-z][A-Za-z']*(?:[-_][A-Za-z][A-Za-z']*){0,3}?)(?:[-_](?:z-?lib(?:\.org)?|oceanofpdf(?:\.com)?|pdfdrive(?:\.com)?|annas?-?archive|dokumen\.pub|[0-9]{4}))*$/i.exec(raw);
+    if (bySlug){
+      var slugAuthor = bySlug[1].replace(/[-_]+/g, " ").trim();
+      if (slugAuthor && slugAuthor.length <= 60 &&
+          (slugAuthor.indexOf(" ") !== -1 || slugAuthor.length >= 4) &&
+          NON_WRITER.indexOf(slugAuthor) === -1) return slugAuthor;
+    }
+    var n = raw.replace(/_/g, " ");
     var segs = n.split(/\s[-–]\s/);
     while (segs.length > 1 && isVolumeSeg(segs[segs.length - 1])) segs.pop();
     if (segs.length < 2) return "";
