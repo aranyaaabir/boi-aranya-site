@@ -21,9 +21,36 @@
     if (book.download && /\.pdf($|\?)/i.test(book.download)) return book.download;
     return "";
   }
+  // Download through our own proxy endpoint so the browser never
+  // navigates to archive.org. Falls back to the direct file only if
+  // the identifier/filename cannot be parsed.
+  function downloadUrl(book) {
+    var src = book.download || book.pdf || "";
+    try {
+      var u = new URL(src);
+      var parts = u.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+      // /download/<identifier>/<file...>
+      if (u.hostname === "archive.org" && parts[0] === "download" && parts.length >= 3) {
+        return "/api/openlibrary-download?id=" + encodeURIComponent(parts[1]) +
+          "&file=" + encodeURIComponent(parts.slice(2).join("/")) +
+          "&name=" + encodeURIComponent(book.title || parts[parts.length - 1]);
+      }
+    } catch (e) { /* fall through */ }
+    if (book.id) {
+      return "/api/openlibrary-download?id=" + encodeURIComponent(book.id) +
+        "&file=" + encodeURIComponent(book.id + ".pdf") +
+        "&name=" + encodeURIComponent(book.title || book.id);
+    }
+    return src;
+  }
+  function isEn() {
+    try { return (localStorage.getItem("boiAranyaLang") || "bn") === "en"; }
+    catch (e) { return false; }
+  }
+  function fmt(n) { return Number(n || 0).toLocaleString(isEn() ? "en-US" : "bn-BD"); }
   function reader(book) {
     var url = pdfUrl(book);
-    if (!url) { if (book.download) window.open(book.download, "_blank", "noopener"); return; }
+    if (!url) { if (book.download) window.location.href = downloadUrl(book); return; }
     var ov = el("div", "ba-reader");
     ov.style.cssText = "position:fixed;inset:0;z-index:9998;background:#111;display:flex;flex-direction:column";
     var bar = el("div");
@@ -47,7 +74,8 @@
     c.style.cssText = "border:1px solid #ddd;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px";
     var img = document.createElement("img");
     img.src = book.cover; img.alt = ""; img.loading = "lazy";
-    img.style.cssText = "width:100%;height:160px;object-fit:cover;border-radius:6px;background:#eee";
+    img.style.cssText = "width:100%;height:160px;object-fit:cover;border-radius:6px;background:#1a2e1f";
+    img.onerror = function () { img.remove(); };
     c.appendChild(img);
     c.appendChild(el("strong", "", book.title));
     c.appendChild(el("small", "", [book.author, book.year].filter(Boolean).join(" · ")));
@@ -56,10 +84,10 @@
     var btn = el("button", "", "পড়ুন");
     btn.onclick = function () { reader(book); };
     row.appendChild(btn);
-    if (book.download) {
+    if (book.download || book.pdf) {
       var dl = el("a", "", "ডাউনলোড");
-      dl.href = book.download;
-      dl.target = "_blank"; dl.rel = "noopener";
+      dl.href = downloadUrl(book);
+      dl.setAttribute("download", "");
       dl.style.cssText = "text-decoration:none";
       row.appendChild(dl);
     }
@@ -67,6 +95,39 @@
     return c;
   }
   var searchToken = 0, searchCache = {}, searchTimer = null;
+  // When extra results exist, the main-search status above #results
+  // ("কোনো বই পাওয়া যায়নি" + request button) is wrong/confusing.
+  // Replace it with the combined shown count and hide the request
+  // button. Original status is stashed so it can be restored if a
+  // later render for the same query has no extra results; a new
+  // main search re-renders the status itself anyway.
+  function updateStatus(query, mainCount, extraCount) {
+    var msg = document.getElementById("searchMessage");
+    var reqBtn = document.getElementById("searchRequestBook");
+    var retryBtn = document.getElementById("searchRetry");
+    if (!msg) return;
+    if (msg.dataset.olQuery !== query) {
+      msg.dataset.olOrigText = msg.textContent;
+      msg.dataset.olOrigReqHidden = reqBtn && reqBtn.hidden ? "1" : "";
+      msg.dataset.olQuery = query;
+    }
+    var total = mainCount + extraCount;
+    msg.textContent = isEn()
+      ? fmt(total) + (total === 1 ? " file found" : " files found")
+      : fmt(total) + " টি ফাইল পাওয়া গেছে";
+    if (reqBtn) reqBtn.hidden = true;
+    if (retryBtn) retryBtn.hidden = true;
+  }
+  function restoreStatus(query) {
+    var msg = document.getElementById("searchMessage");
+    if (!msg || msg.dataset.olQuery !== query || msg.dataset.olOrigText == null) return;
+    msg.textContent = msg.dataset.olOrigText;
+    var reqBtn = document.getElementById("searchRequestBook");
+    if (reqBtn) reqBtn.hidden = msg.dataset.olOrigReqHidden === "1";
+    delete msg.dataset.olQuery;
+    delete msg.dataset.olOrigText;
+    delete msg.dataset.olOrigReqHidden;
+  }
   function existingTitles(results) {
     var set = {};
     results.querySelectorAll(".book, article, li").forEach(function (n) {
@@ -89,21 +150,28 @@
       // Remove any legacy separate section from the previous version.
       var legacy = document.getElementById("open-library");
       if (legacy) legacy.remove();
-      if (!d || !d.ok || !d.books || !d.books.length) return;
+      if (!d || !d.ok || !d.books || !d.books.length) { restoreStatus(query); return; }
       var have = existingTitles(results);
       var books = d.books.filter(function (b) {
         return !Object.keys(have).some(function (t) { return t.indexOf(norm(b.title)) !== -1; });
       });
-      if (!books.length) return;
+      if (!books.length) { restoreStatus(query); return; }
+      var mainCount = results.querySelectorAll(".book").length;
       var box = el("div");
       box.id = "ol-search-results";
       box.style.cssText = "margin-top:20px";
-      box.appendChild(el("h3", "", "আরও ফলাফল"));
+      box.appendChild(el("h3", "", (isEn() ? "More results" : "আরও ফলাফল") +
+        " · " + fmt(books.length) + (isEn() ? "" : "টি")));
       var grid = el("div");
       grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:10px";
       books.forEach(function (b) { grid.appendChild(card(b)); });
       box.appendChild(grid);
-      results.appendChild(box);
+      // Main search empty: cards go first so they are immediately
+      // visible, not below an empty-state gap. Otherwise below the
+      // site's own results.
+      if (mainCount === 0 && results.firstChild) results.insertBefore(box, results.firstChild);
+      else results.appendChild(box);
+      updateStatus(query, mainCount, books.length);
     };
     if (searchCache[query]) { render(searchCache[query]); return; }
     fetch("/api/openlibrary?rows=12&q=" + encodeURIComponent(query))
