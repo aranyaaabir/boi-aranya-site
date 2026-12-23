@@ -22,7 +22,7 @@
 // is pdf/epub). Writers tile += distinct creator strings counted
 // by full scrape on the date in stats.authorsCounted (name variants
 // count separately; see endpoint header). Scope is ALL public-domain
-// languages with a readable PDF/EPUB: ~924,785 items 23 Dec 2026.
+// languages with a readable PDF/EPUB: ~2,341,153 items 23 Dec 2026.
 // Main search query carries no lang param, so it searches all
 // languages under the endpoint's strict public-domain rule.
 (function () {
@@ -177,7 +177,7 @@
   }
   function card(book) {
     var c = el("div", "ol-card");
-    c.style.cssText = "border:1px solid #ddd;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px";
+    c.style.cssText = "border:1px solid var(--border,#ddd);background:var(--card,#fff);color:var(--ink,#22301f);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px";
     var img = document.createElement("img");
     img.src = book.cover; img.alt = ""; img.loading = "lazy";
     img.style.cssText = "width:100%;height:160px;object-fit:cover;border-radius:6px;background:#1a2e1f";
@@ -186,16 +186,27 @@
     c.appendChild(el("strong", "", book.title));
     c.appendChild(el("small", "", [book.author, book.year].filter(Boolean).join(" · ")));
     var row = el("div");
-    row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap";
-    var btn = el("button", "", "পড়ুন");
+    row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:auto";
+    // Same look as the site's own card buttons (.all-row button.read
+    // / a.dl in index.html): read = card bg + green border/text,
+    // download = solid green + white text, 9px 18px, radius 10px.
+    // Inline styles with the site's CSS variables (fallbacks match
+    // the light theme) because the site rules are scoped to
+    // .all-row and do not reach these cards.
+    var btn = el("button", "read", isEn() ? "Read" : "পড়ুন");
+    btn.type = "button";
+    btn.style.cssText = "background:var(--card,#fff);color:var(--accent,#2e5d33);" +
+      "border:1.5px solid var(--accent,#2e5d33);padding:9px 18px;border-radius:10px;" +
+      "font:inherit;font-size:.95rem;cursor:pointer";
     btn.onclick = function () { reader(book); };
     row.appendChild(btn);
     var dlHref = downloadUrl(book);
     if (dlHref) {
-      var dl = el("a", "", "ডাউনলোড");
+      var dl = el("a", "dl", isEn() ? "Download" : "ডাউনলোড");
       dl.href = dlHref;
       dl.setAttribute("download", "");
-      dl.style.cssText = "text-decoration:none";
+      dl.style.cssText = "background:var(--accent,#2e5d33);color:#fff;text-decoration:none;" +
+        "padding:9px 18px;border-radius:10px;font-size:.95rem;display:inline-block";
       row.appendChild(dl);
     }
     c.appendChild(row);
@@ -346,7 +357,7 @@
     });
     if (!any) return;
     var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
-    var kill = ctl ? setTimeout(function () { ctl.abort(); }, 8000) : null;
+    var kill = ctl ? setTimeout(function () { ctl.abort(); }, 20000) : null;
     fetch("/api/openlibrary?stats=1", ctl ? { signal: ctl.signal } : undefined)
       .then(function (r) { return r.json(); })
       .then(function (d) {
