@@ -1,0 +1,67 @@
+// Boi Aranya — Open Library / Internet Archive public-domain module.
+// Separate from existing search/books: if archive.org is down this
+// endpoint returns ok:false and the rest of the site is untouched.
+// Public domain only: Bengali texts published up to 1929, English texts
+// with an explicit public-domain licence. No borrow/DRM items.
+const FIELDS = ["identifier", "title", "creator", "date", "language", "downloads"];
+const BASE = "mediatype:texts AND language:ben AND date:[1500 TO 1929]";
+
+function clean(s, n) {
+  return String(s == null ? "" : s).replace(/[\x00-\x1f\x7f]+/g, " ").trim().slice(0, n || 200);
+}
+
+export async function onRequestGet(context) {
+  const url = new URL(context.request.url);
+  const headers = {
+    "Content-Type": "application/json; charset=utf-8",
+    "Access-Control-Allow-Origin": "*",
+    "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
+  };
+  const q = clean(url.searchParams.get("q") || "", 80);
+  const page = Math.min(500, Math.max(1, parseInt(url.searchParams.get("page") || "1", 10) || 1));
+  const rows = Math.min(48, Math.max(1, parseInt(url.searchParams.get("rows") || "24", 10) || 24));
+  const lang = url.searchParams.get("lang") === "eng" ? "eng" : url.searchParams.get("lang") === "ben" ? "ben" : "";
+  let query = BASE;
+  if (lang === "ben") query = "mediatype:texts AND language:ben AND date:[1500 TO 1929]";
+  if (lang === "eng") query = "mediatype:texts AND language:eng AND licenseurl:(*publicdomain*) AND date:[1500 TO 1929]";
+  if (q) query += " AND (title:(" + q.replace(/[()"]/g, " ") + ") OR creator:(" + q.replace(/[()"]/g, " ") + "))";
+  const api = new URL("https://archive.org/advancedsearch.php");
+  api.searchParams.set("q", query);
+  FIELDS.forEach((f) => api.searchParams.append("fl[]", f));
+  api.searchParams.set("rows", String(rows));
+  api.searchParams.set("page", String(page));
+  api.searchParams.append("sort[]", "downloads desc");
+  api.searchParams.set("output", "json");
+  try {
+    const up = await fetch(api.toString(), { headers: { "User-Agent": "BoiAranya/1.0 (+https://boi-aranya.pages.dev/)" } });
+    if (!up.ok) throw new Error("archive " + up.status);
+    const data = await up.json();
+    const resp = data && data.response ? data.response : {};
+    const docs = Array.isArray(resp.docs) ? resp.docs : [];
+    const seen = new Set();
+    const books = [];
+    for (const d of docs) {
+      const id = clean(d.identifier, 120);
+      const title = clean(d.title, 200);
+      if (!id || !title || seen.has(id)) continue;
+      seen.add(id);
+      books.push({
+        id,
+        title,
+        author: clean(Array.isArray(d.creator) ? d.creator[0] : d.creator, 120),
+        year: clean(d.date, 4),
+        language: clean(Array.isArray(d.language) ? d.language[0] : d.language, 10),
+        cover: "https://archive.org/services/img/" + encodeURIComponent(id),
+        read: "https://archive.org/embed/" + encodeURIComponent(id),
+        source: "Internet Archive",
+      });
+    }
+    return new Response(
+      JSON.stringify({ ok: true, total: resp.numFound || 0, page, rows, books, source: "Internet Archive" }),
+      { status: 200, headers }
+    );
+  } catch (e) {
+    return new Response(JSON.stringify({ ok: false, error: "openlibrary unavailable", books: [], total: 0 }),
+      { status: 502, headers: { ...headers, "Cache-Control": "no-store" } });
+  }
+}
