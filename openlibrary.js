@@ -124,7 +124,7 @@ function olSameBook(aTitle, aAuthor, bTitle, bAuthor) {
   var a = olAuthorWords(aAuthor), b = olAuthorWords(bAuthor);
   if (!a.length || !b.length) return true;
   var small = a.length <= b.length ? a : b, big = a.length <= b.length ? b : a;
-  return small.every(function (w) { return big.indexOf(w) !== -1; });
+  return small.every(function (w) { return big.indexOf(w) !== -1; }) || small.some(function (
 }
 function olFormatRank(book) {
   var f = String(book.format || book.download || book.pdf || "").toLowerCase();
