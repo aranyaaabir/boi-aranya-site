@@ -503,7 +503,7 @@ function olDedupe(books, localBooks) {
     c.appendChild(actions);
     return c;
   }
-  var searchToken = 0, searchCache = {}, searchTimer = null;
+  var searchToken = 0, searchCache = {}, searchTimer = null, pendingSubject = null;
   // When extra results exist, the main-search status above #results
   // ("কোনো বই পাওয়া যায়নি" + request button) is wrong/confusing.
   // Replace it with the combined shown count and hide the request
@@ -573,13 +573,13 @@ function olDedupe(books, localBooks) {
       var books = olDedupe(d.books, existingBooks(results));
       if (!books.length) { restoreStatus(query); return; }
       var mainCount = results.querySelectorAll(".book").length;
+      // Cards merge straight into the main results: no heading,
+      // no separate section look (user rule 23 Dec 2026). The
+      // container only exists so a re-render can replace them.
       var box = el("div");
       box.id = "ol-search-results";
-      box.style.cssText = "margin-top:20px";
-      box.appendChild(el("h3", "", (isEn() ? "More results" : "আরও ফলাফল") +
-        " · " + fmt(books.length) + (isEn() ? "" : "টি")));
       var grid = el("div");
-      grid.style.cssText = "display:flex;flex-direction:column;gap:12px;margin-top:10px";
+      grid.style.cssText = "display:flex;flex-direction:column;gap:12px;margin-top:12px";
       books.forEach(function (b) { grid.appendChild(card(b)); });
       box.appendChild(grid);
       // Main search empty: cards go first so they are immediately
@@ -589,13 +589,18 @@ function olDedupe(books, localBooks) {
       else results.appendChild(box);
       updateStatus(query, mainCount, books.length);
     };
-    if (searchCache[query]) { render(searchCache[query]); return; }
+    var subject = (pendingSubject && norm(pendingSubject.label) === norm(query))
+      ? pendingSubject.subject : "";
+    var cacheKey = subject ? "subject:" + subject : query;
+    if (searchCache[cacheKey]) { render(searchCache[cacheKey]); return; }
     var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
     var kill = ctl ? setTimeout(function () { ctl.abort(); }, 8000) : null;
-    fetch("/api/openlibrary?rows=12&q=" + encodeURIComponent(query),
+    fetch("/api/openlibrary?rows=12&" + (subject
+        ? "subject=" + encodeURIComponent(subject)
+        : "q=" + encodeURIComponent(query)),
       ctl ? { signal: ctl.signal } : undefined)
       .then(function (r) { return r.json(); })
-      .then(function (d) { if (kill) clearTimeout(kill); searchCache[query] = d; render(d); })
+      .then(function (d) { if (kill) clearTimeout(kill); searchCache[cacheKey] = d; render(d); })
       .catch(function () { /* main search unaffected */ });
   }
   function scheduleSearchHook() {
@@ -635,9 +640,7 @@ function olDedupe(books, localBooks) {
     node.dataset.olAdded = String(add);
     node.dataset.olMergedText = fmt(base + add);
     node.textContent = node.dataset.olMergedText;
-    node.title = isEn()
-      ? "Site " + fmt(base) + " + Open Library " + fmt(add) + " (verified count)"
-      : "সাইট " + fmt(base) + " + Open Library " + fmt(add) + " (যাচাই করা হিসাব)";
+    node.title = isEn() ? "Verified count" : "যাচাই করা হিসাব";
   }
   function applyTiles() { Object.keys(TILE_ADD).forEach(applyTile); }
   function initMergedTiles() {
@@ -666,6 +669,117 @@ function olDedupe(books, localBooks) {
       })
       .catch(function () { setTimeout(function(){ if(!olStats) fetch("/api/openlibrary?stats=1&v=20261223-3").then(function(r){return r.json();}).then(function(d){ if(d&&d.ok&&d.total>0&&d.pdf+d.epubOnly===d.total){olStats=d;applyTiles();} }).catch(function(){}); },3000); });
   }
+
+  // --- লেখক / বিষয় browse additions (23 Dec 2026) ---
+  // No source wording in the UI (user rule): author chips appear
+  // under the existing writer search box, subject chips at the end
+  // of the existing বিষয় panel, both styled as the site's own
+  // chips. Lazy: nothing fetches until a tab is opened (subjects)
+  // or the visitor types in the writer box (authors, debounced).
+  // Local authors/topics are untouched.
+  function runMainSearch(term) {
+    if (typeof window.chipSearch === "function") { window.chipSearch(term); return; }
+    var input = document.getElementById("q");
+    if (!input) return;
+    input.value = term;
+    var form = input.closest ? input.closest("form") : null;
+    if (form && form.requestSubmit) form.requestSubmit();
+    else input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  }
+  function browseChip(label, count, onClick) {
+    var b = el("button", "chip", label);
+    b.type = "button";
+    if (count != null) {
+      var c = el("span", "cnt", " · " + fmt(count));
+      b.appendChild(c);
+    }
+    b.addEventListener("click", onClick);
+    return b;
+  }
+  var authorSuggestTimer = null, authorSuggestToken = 0, authorSuggestCache = {};
+  function initAuthorSuggest() {
+    var panel = document.getElementById("panelWriter");
+    var input = document.getElementById("writerFilter");
+    if (!panel || !input || document.getElementById("olWriterExtra")) return;
+    var box = el("div");
+    box.id = "olWriterExtra";
+    box.style.cssText = "grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px";
+    box.hidden = true;
+    var list = document.getElementById("writerList");
+    if (list && list.parentNode === panel) panel.insertBefore(box, list);
+    else panel.appendChild(box);
+    function render(authors) {
+      box.textContent = "";
+      (authors || []).forEach(function (a) {
+        if (!a || !a.name) return;
+        box.appendChild(browseChip(a.name, a.count, function () {
+          pendingSubject = null;
+          runMainSearch(a.name);
+        }));
+      });
+      box.hidden = !box.children.length;
+    }
+    input.addEventListener("input", function () {
+      var q = input.value.trim();
+      clearTimeout(authorSuggestTimer);
+      if (q.length < 2) { box.hidden = true; box.textContent = ""; return; }
+      if (authorSuggestCache[q]) { render(authorSuggestCache[q]); return; }
+      var token = ++authorSuggestToken;
+      authorSuggestTimer = setTimeout(function () {
+        fetch("/api/openlibrary?authors=" + encodeURIComponent(q))
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (token !== authorSuggestToken) return;
+            if (input.value.trim() !== q) return;
+            var authors = (d && d.ok && d.authors) || [];
+            authorSuggestCache[q] = authors;
+            render(authors);
+          })
+          .catch(function () { /* local writer list unaffected */ });
+      }, 600);
+    });
+  }
+  var subjectsLoaded = false;
+  function loadSubjectChips(box) {
+    if (subjectsLoaded) return;
+    subjectsLoaded = true;
+    fetch("/api/openlibrary?subjects=1")
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var subjects = (d && d.ok && d.subjects) || [];
+        subjects.forEach(function (sub) {
+          if (!sub || !sub.key || !sub.label) return;
+          if (sub.count != null && sub.count <= 0) return;
+          box.appendChild(browseChip(sub.label, sub.count, function () {
+            // Main search runs for the label (local books too);
+            // the merged extra cards come from the subject query.
+            pendingSubject = { label: sub.label, subject: sub.key };
+            runMainSearch(sub.label);
+          }));
+        });
+        box.hidden = !box.children.length;
+        if (!subjects.length) subjectsLoaded = false; // retry next open
+      })
+      .catch(function () { subjectsLoaded = false; });
+  }
+  function initSubjectChips() {
+    var panel = document.getElementById("panelCat");
+    if (!panel || document.getElementById("olCatExtra")) return;
+    var box = el("div");
+    box.id = "olCatExtra";
+    box.style.cssText = "grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px";
+    box.hidden = true;
+    panel.appendChild(box);
+    var maybeLoad = function () {
+      if (panel.classList.contains("show")) loadSubjectChips(box);
+    };
+    var tab = document.getElementById("tabCat");
+    if (tab) tab.addEventListener("click", function () { setTimeout(maybeLoad, 0); });
+    if (typeof MutationObserver !== "undefined")
+      new MutationObserver(maybeLoad).observe(panel, { attributes: true, attributeFilter: ["class"] });
+    maybeLoad();
+  }
+
   function boot() {
     olRulesFetch();
     window.addEventListener("focus", olRulesFetch);
@@ -678,6 +792,8 @@ function olDedupe(books, localBooks) {
     var legacy = document.getElementById("open-library");
     if (legacy) legacy.remove();
     initMergedTiles();
+    initAuthorSuggest();
+    initSubjectChips();
     var results = document.getElementById("results");
     if (!results || results.dataset.olHook) return;
     results.dataset.olHook = "1";
