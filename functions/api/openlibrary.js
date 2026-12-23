@@ -52,10 +52,32 @@ export async function onRequestGet(context) {
         year: clean(d.date, 4),
         language: clean(Array.isArray(d.language) ? d.language[0] : d.language, 10),
         cover: "https://archive.org/services/img/" + encodeURIComponent(id),
-        read: "https://archive.org/embed/" + encodeURIComponent(id),
+        pdf: "",
+        download: "https://archive.org/download/" + encodeURIComponent(id),
         source: "Internet Archive",
       });
     }
+    // Resolve exact PDF/EPUB file per book (parallel, cached at edge by
+    // the response headers) so Download starts the file directly instead
+    // of landing on archive.org. Falls back to the item download page.
+    await Promise.all(books.map(async (b) => {
+      try {
+        const m = await fetch("https://archive.org/metadata/" + encodeURIComponent(b.id),
+          { headers: { "User-Agent": "BoiAranya/1.0 (+https://boi-aranya.pages.dev/)" } });
+        if (!m.ok) return;
+        const md = await m.json();
+        const files = (md.files || []).map((f) => f.name || "")
+          .filter((n) => /\.(pdf|epub)$/i.test(n));
+        const pick = files.find((n) => /\.pdf$/i.test(n) && !/_text\.pdf$/i.test(n))
+          || files.find((n) => /\.epub$/i.test(n)) || files[0];
+        const fileUrl = (n) => "https://archive.org/download/" + encodeURIComponent(b.id) +
+          "/" + n.split("/").map(encodeURIComponent).join("/");
+        if (pick) b.download = fileUrl(pick);
+        const pdf = files.find((n) => /\.pdf$/i.test(n) && !/_text\.pdf$/i.test(n))
+          || files.find((n) => /\.pdf$/i.test(n));
+        if (pdf) b.pdf = fileUrl(pdf);
+      } catch (e) { /* keep fallback */ }
+    }));
     return new Response(
       JSON.stringify({ ok: true, total: resp.numFound || 0, page, rows, books, source: "Internet Archive" }),
       { status: 200, headers }
