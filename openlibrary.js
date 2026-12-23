@@ -128,18 +128,21 @@ function olTitleKey(title, author) {
   if (slash.length > 1 && slash[0].trim().length >= 3 &&
       /[\u0980-\u09FF]/.test(slash[0]) !== /[\u0980-\u09FF]/.test(slash.slice(1).join("/")))
     t = slash[0];
-  var segs = t.split(/\s*[,;:]\s*|\s+[-–—]\s+/);
-  var kept = [segs[0]];
-  for (var i = 1; i < segs.length; i++) {
-    if (/\b(edition|ed\.?|edited|editor|illustrated|revised|reprint|norton|critical|unabridged|abridged)\b/i.test(segs[i])) break;
-    var segWords = olWords(segs[i]), authWords = olWords(author);
-    // Generic subtitles and a repeated author segment are not a
-    // different book: ": a novel : in three volumes", "- Jane Austen".
+  // Subtitle/year/publisher segments are edition matter, not a
+  // different book (mirrors BoiGroup.titleKey in index.html).
+  var parts = t.split(/(\s*[,;:]\s*|\s+[-–—]\s+)/);
+  var kept = [parts[0]];
+  for (var i = 2; i < parts.length; i += 2) {
+    var seg = parts[i], delim = parts[i - 1] || "";
+    if (/\b(edition|ed\.?|edited|editor|illustrated|revised|reprint|norton|critical|unabridged|abridged|press|publishing|publishers?|publications?|penguin|viking|harpercollins|macmillan|hachette|scholastic|random\s+house)\b/i.test(seg) ||
+        /^\(?\s*(1[5-9]\d\d|20\d\d)\s*\)?$/.test(seg.trim())) break;
+    var segWords = olWords(seg), authWords = olWords(author);
     if (/^(a )?(novel|story|tale)( in (one|two|three|four|five|six|\d+) volumes?)?$/.test(segWords.join(" "))) continue;
     if (/^in (one|two|three|four|five|six|\d+) volumes?$/.test(segWords.join(" "))) continue;
     if (authWords.length && segWords.length &&
         segWords.every(function (w) { return authWords.indexOf(w) !== -1; })) continue;
-    kept.push(segs[i]);
+    if (/\b(graphic\s+novel|workbook|companion|study\s+guide|summary|summarised|summarized|abridged|condensed)\b/i.test(seg)) { kept.push(seg); continue; }
+    if (delim.indexOf(",") !== -1 && segWords.length <= 3) kept.push(seg);
   }
   t = kept.join(" ");
   var words = olWords(t);
@@ -161,6 +164,15 @@ function olTitleKey(title, author) {
     if (/^[0-9]+(st|nd|rd|th)$/.test(w)) return false;
     return ["edition","ed","edited","illustrated","revised","reprint"].indexOf(w) === -1;
   });
+  while (words.length > 2 && /^(1[5-9]\d\d|20\d\d)$/.test(words[words.length - 1]))
+    words = words.slice(0, -1);
+  while (words.length > 3 && ["penguin","viking","harpercollins","macmillan",
+      "hachette","scholastic","press","publishing","publisher","publishers",
+      "publication","publications"].indexOf(words[words.length - 1]) !== -1)
+    words = words.slice(0, -1);
+  if (words.length > 4 && words[words.length - 1] === "books" &&
+      ["penguin","profile","random"].indexOf(words[words.length - 2]) !== -1)
+    words = words.slice(0, -2);
   // Volume words/number live in the vol suffix, not the title body.
   if (vol) {
     var vi = words.findIndex(function (w) {
@@ -265,13 +277,15 @@ function olGroupBooks(books) {
     var key = olTitleKey(book.title, book.author);
     if (!key) return;
     var lang = olLangKey(book);
-    if (lang) key += "|lang=" + lang;
     var at = -1;
     for (var i = 0; i < seen.length; i++) {
+      // Unknown language joins a known-language twin; two known
+      // different languages (Bangla vs English) stay separate.
+      if (lang && seen[i].lang && lang !== seen[i].lang) continue;
       if (olSameBook(key, book.author, seen[i].key, seen[i].author)) { at = i; break; }
     }
     if (at === -1) {
-      seen.push({ key: key, author: book.author });
+      seen.push({ key: key, author: book.author, lang: lang });
       book.copies = [olLightCopy(book)];
       out.push(book);
     } else {
@@ -281,6 +295,7 @@ function olGroupBooks(books) {
       out[at].copies = copies;
       out[at].author = bestAuthor;
       seen[at].author = bestAuthor;
+      if (!seen[at].lang && lang) seen[at].lang = lang;
     }
   });
   out.forEach(function (book) {
@@ -311,7 +326,7 @@ function olGroupBooks(books) {
   return out;
 }
 function olLangKey(book) {
-  if (window.BoiGroup && window.BoiGroup.languageKey)
+  if (typeof window !== "undefined" && window.BoiGroup && window.BoiGroup.languageKey)
     return window.BoiGroup.languageKey(book && book.title, "", book && book.language);
   var ex = String((book && book.language) || "").toLowerCase();
   if (/^(ben|bangla|bengali|bn)$/.test(ex)) return "bn";
@@ -659,7 +674,9 @@ function olGroupExternal(books, localBooks) {
 
     var info = el("div", "info");
     var nm = el("div", "name");
-    var dispTitle = String(book.title || "");
+    var dispTitle = String(book.title || "")
+      .replace(/\(\s*(bangla|bengali|বাংলা)\s+[0-9০-৯]+\s*\)/gi, "($1)")
+      .replace(/\(\s*(bangla|bengali|বাংলা)\s*\)\s*[0-9০-৯]+(?=$|[\s\-–—])/gi, "($1)");
     if (olLangKey(book) === "bn" && !/bangla|bengali|বাংলা/i.test(dispTitle) &&
         !/[\u0980-\u09FF]/.test(dispTitle)) dispTitle += " (Bangla)";
     nm.appendChild(document.createTextNode(dispTitle));

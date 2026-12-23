@@ -1704,7 +1704,9 @@ function audioReadEntry(entry) {
         info.className = "info";
         var nm = document.createElement("div");
         nm.className = "name";
-        nm.textContent = best.title +
+        nm.textContent = String(best.title || "")
+          .replace(/\(\s*(bangla|bengali|বাংলা)\s+[0-9০-৯]+\s*\)/gi, "($1)")
+          .replace(/\(\s*(bangla|bengali|বাংলা)\s*\)\s*[0-9০-৯]+(?=$|[\s\-–—])/gi, "($1)") +
           (entry.lang === "bn" && !/bangla|bengali|বাংলা/i.test(best.title) &&
            !/[\u0980-\u09FF]/.test(best.title) ? " (Bangla)" : "");
         var badge = document.createElement("span");

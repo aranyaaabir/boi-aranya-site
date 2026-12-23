@@ -2549,10 +2549,16 @@ function renderStats(){
   }
   function searchEditionTitle(name){
     var title = searchTitle(name);
-    var vols = String(name || "").replace(/\.(pdf|epub|mobi)$/i, "")
-      .replace(/_/g, " ").split(/\s+[-–—]\s+/).slice(1)
-      .filter(function(seg){ return typeof isVolumeSeg === "function" && isVolumeSeg(seg); });
-    return vols.length ? title + " — " + vols.join(" — ") : title;
+    var segs = String(name || "").replace(/\.(pdf|epub|mobi)$/i, "")
+      .replace(/_/g, " ").split(/\s+[-–—]\s+/).slice(1);
+    var vols = segs.filter(function(seg){
+      return typeof isVolumeSeg === "function" && isVolumeSeg(seg); });
+    // Explicit identity markers after a dash are not edition matter:
+    // "Title - Graphic Novel" / "Title - Summary" stay separate cards.
+    var markers = segs.filter(function(seg){
+      return /\b(graphic\s+novel|workbook|companion|study\s+guide|summary|summarised|summarized|abridged|condensed)\b|সারাংশ|সংক্ষিপ্ত|সংক্ষেপ/i.test(seg); });
+    var extra = markers.concat(vols);
+    return extra.length ? title + " — " + extra.join(" — ") : title;
   }
   function searchRank(rows, query){
     var q = searchNormalize(query);
@@ -2822,15 +2828,29 @@ function renderStats(){
         /[\u0980-\u09FF]/.test(slash[0]) !== /[\u0980-\u09FF]/.test(slash.slice(1).join("/")))
       t = slash[0];
     var authWords = authorTokens(author);
-    var segs = t.split(/\s*[,;:]\s*|\s+[-–—]\s+/);
-    var kept = [segs[0]];
-    for (var i = 1; i < segs.length; i++) {
-      if (EDITION_RE.test(segs[i])) break;
-      var segWords = words(segs[i]);
+    // Edition matter after the main title must not split one book
+    // into two cards: subtitle, year, publisher/imprint and editor
+    // segments are dropped. Explicit identity markers stay in the
+    // key (volume already extracted above; summary/translation are
+    // separate group dimensions; graphic-novel/workbook/companion
+    // adaptations keep their marker segment). A short comma segment
+    // can be part of the real title ("Eat, Pray, Love"), so comma
+    // segments are kept unless they are edition/publisher/year.
+    var PUBLISHER_RE = /\b(press|publishing|publishers?|publications?|penguin|viking|harpercollins|simon\s*(?:and|&)?\s*schuster|macmillan|hachette|scholastic|random\s+house|profile\s+books|প্রকাশনী|প্রকাশনা)\b/i;
+    var MARKER_RE = /\b(graphic\s+novel|workbook|companion|study\s+guide|summary|summarised|summarized|abridged|condensed)\b|সারাংশ|সংক্ষিপ্ত|সংক্ষেপ|কমিকস?/i;
+    var parts = t.split(/(\s*[,;:]\s*|\s+[-–—]\s+)/);
+    var kept = [parts[0]];
+    for (var i = 2; i < parts.length; i += 2) {
+      var seg = parts[i], delim = parts[i - 1] || "";
+      if (EDITION_RE.test(seg) || PUBLISHER_RE.test(seg) ||
+          /^\(?\s*(1[5-9]\d\d|20\d\d)\s*\)?$/.test(seg.trim())) break;
+      var segWords = words(seg);
       if (!segWords.length) continue;
       if (GENERIC_SUB.test(segWords.join(" ")) || GENERIC_SUB2.test(segWords.join(" "))) continue;
       if (authWords.length && segWords.every(function (w) { return authorWordSet(author)[w]; })) continue;
-      kept.push(segs[i]);
+      if (MARKER_RE.test(seg)) { kept.push(seg); continue; }
+      if (delim.indexOf(",") !== -1 && segWords.length <= 3) kept.push(seg);
+      // else: subtitle / edition segment, not a different book.
     }
     var ws = words(kept.join(" "));
     var byAt = ws.lastIndexOf("by");
@@ -2855,6 +2875,17 @@ function renderStats(){
       if (/^[0-9]+(st|nd|rd|th)$/.test(w)) return false;
       return ["edition", "ed", "edited", "illustrated", "revised", "reprint"].indexOf(w) === -1;
     });
+    // Trailing edition year / imprint baked into the main segment:
+    // "The Laws of Human Nature 2018", "... Penguin Books 2018".
+    while (ws.length > 2 && /^(1[5-9]\d\d|20\d\d)$/.test(ws[ws.length - 1]))
+      ws = ws.slice(0, -1);
+    while (ws.length > 3 && ["penguin","viking","harpercollins","macmillan",
+        "hachette","scholastic","press","publishing","publisher","publishers",
+        "publication","publications"].indexOf(ws[ws.length - 1]) !== -1)
+      ws = ws.slice(0, -1);
+    if (ws.length > 4 && ws[ws.length - 1] === "books" &&
+        ["penguin","profile","random"].indexOf(ws[ws.length - 2]) !== -1)
+      ws = ws.slice(0, -2);
     if (vol == null && ws.length > 1 && /^[0-9]+$/.test(ws[ws.length - 1])) {
       var n = parseInt(ws[ws.length - 1], 10);
       if (n >= 1 && n <= 99) { vol = n; ws = ws.slice(0, -1); }
@@ -2962,6 +2993,14 @@ function renderStats(){
     if (/[\u0980-\u09FF]/.test(t)) return "bn";
     return "";
   }
+  /* Display title: a copy-count suffix baked into a file name is
+     not part of the title. "(Bangla 3)" / "(Bangla) 3" -> "(Bangla)".
+     A real part/volume marker elsewhere is untouched. */
+  function cleanDisplayTitle(title) {
+    return String(title || "")
+      .replace(/\(\s*(bangla|bengali|বাংলা)\s+[0-9০-৯]+\s*\)/gi, "($1)")
+      .replace(/\(\s*(bangla|bengali|বাংলা)\s*\)\s*[0-9০-৯]+(?=$|[\s\-–—])/gi, "($1)");
+  }
   function editionKey(title) {
     var t = String(title || "");
     if (/\b(summary|summarised|summarized|abridged|condensed)\b|সারাংশ|সংক্ষিপ্ত|সংক্ষেপ/i.test(t))
@@ -2987,7 +3026,11 @@ function renderStats(){
       var edition = opts.edition ? String(opts.edition(row) || "")
         : editionKey(titleOf(row));
       var key = titleKey(titleOf(row), author);
-      if (key && lang) key += "|lang=" + lang;
+      // Language separates only when BOTH sides know it and differ
+      // (Bangla translation vs English original). An unknown-language
+      // copy (Others/genre folder, no marker) joins its known-language
+      // twin instead of becoming a duplicate card; folder alone is
+      // not identity. Summary stays a hard dimension via edition.
       if (key && edition) key += "|ed=" + edition;
       if (!key) { // unkeyable row: its own card, never merged away
         var solo = makeEntry("", titleOf(row), author);
@@ -2996,7 +3039,10 @@ function renderStats(){
         entries.push(solo);
         return;
       }
-      var cands = byTitle.get(key) || [];
+      var allCands = byTitle.get(key) || [];
+      var cands = allCands.filter(function (c) {
+        return !lang || !c.lang || c.lang === lang;
+      });
       if (!cands.length && author) {
         // Cross-script twin: Bengali title vs its Latin transliteration
         // (or the reverse), same author, same consonant skeleton.
@@ -3018,9 +3064,11 @@ function renderStats(){
         var same = sameAuthor(author, c.author);
         if (same === true) { entry = c; break; }
         if (same === null) {
-          if (opts.missingAuthor === "title") { entry = c; break; }
-          if (!author && !c.author &&
-              normalizeText(folderOf(row)) === normalizeText(c._folder)) { entry = c; break; }
+          // Author missing on one/both sides: same normalized title,
+          // compatible language and same edition dimension is the
+          // same book; a different folder does not split it. Two
+          // explicitly different authors above still stay separate.
+          entry = c; break;
         }
       }
       if (!entry) {
@@ -3028,11 +3076,12 @@ function renderStats(){
         entry.lang = lang; entry.edition = edition;
         entry._folder = folderOf(row);
         entry._rawTitle = titleOf(row);
-        cands.push(entry);
-        byTitle.set(key, cands);
+        allCands.push(entry);
+        byTitle.set(key, allCands);
         entries.push(entry);
       }
       if (!entry.author && author) entry.author = author;
+      if (!entry.lang && lang) entry.lang = lang;
       addRow(entry, row, idx);
     });
 
@@ -3118,6 +3167,7 @@ function renderStats(){
     titleSkeleton: titleSkeleton,
     languageKey: languageKey,
     editionKey: editionKey,
+    cleanDisplayTitle: cleanDisplayTitle,
     authorWordSet: authorWordSet,
     formatRank: formatRank,
     FORMAT_ORDER: FORMAT_ORDER
@@ -3620,7 +3670,8 @@ function baReaderCopies(entry, fallback){
   searchxSync();
 
   function appendCardName(label, book, entry){
-    var name = String(book.name || "").replace(/_/g, " ").replace(/[✪★]/g, "").replace(/\s+/g, " ").trim();
+    var name = window.BoiGroup.cleanDisplayTitle(
+      String(book.name || "").replace(/_/g, " ").replace(/[✪★]/g, "").replace(/\s+/g, " ").trim());
     var stem = name.replace(/\.(pdf|epub|mobi)$/i, "");
     var parts = stem.split(/\s+[-–—]\s+/);
     var volumes = [];
