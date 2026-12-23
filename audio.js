@@ -1125,14 +1125,59 @@
     if (results.dataset.baAudioQuery === query &&
         results.querySelectorAll("[data-ba-audio]").length ===
           (+results.dataset.baAudioCount || 0)) return;
-    var injected = 0;
+    // Collect candidates first, then group: same book from several
+    // channels (Pride and Prejudice x3) is ONE card with an
+    // "N audio" chip, best entry kept for শুনুন.
+    var cands = [];
     registry.forEach(function (entry) {
-      if (injected >= 60) return;
       if (entry.matched_name) return;
       if (entry._baNormTitle == null) entry._baNormTitle = norm(entry.title);
       if (entry._baNormAuthor == null) entry._baNormAuthor = norm(entry.author);
-      var t = entry._baNormTitle, a = entry._baNormAuthor;
-      if (!audioQueryMatch(t, a, query)) return;
+      if (!audioQueryMatch(entry._baNormTitle, entry._baNormAuthor, query)) return;
+      cands.push(entry);
+    });
+    var groups = [], byKey = {};
+    cands.forEach(function (entry) {
+      var key;
+      if (window.BoiGroup) {
+        // Author counts only when it is not just the channel name;
+        // channel variants of one book must merge.
+        var auth = entry.author && norm(entry.author) !== norm(entry.channel)
+          ? entry.author : "";
+        key = window.BoiGroup.titleKey(entry.title, auth) + "|" +
+          window.BoiGroup.normalizeText(auth);
+        // Same title, author unknown on one side: merge into it,
+        // whichever side arrived first.
+        var tk = window.BoiGroup.titleKey(entry.title, "");
+        for (var i = 0; i < groups.length; i++) {
+          if (window.BoiGroup.titleKey(groups[i].best.title, "") !== tk) continue;
+          var gAuth = groups[i].best.author &&
+            norm(groups[i].best.author) !== norm(groups[i].best.channel)
+            ? groups[i].best.author : "";
+          if (!auth || !gAuth ||
+              window.BoiGroup.sameAuthor(auth, gAuth) !== false) {
+            key = groups[i].key; break;
+          }
+        }
+      } else key = norm(entry.title) + "|" + norm(entry.author);
+      if (!byKey[key]) {
+        byKey[key] = { key: key, best: entry, rows: [] };
+        groups.push(byKey[key]);
+      }
+      byKey[key].rows.push(entry);
+    });
+    // Best = has cover, then earliest registry order (matched-first
+    // sort already applied to the registry).
+    groups.forEach(function (g) {
+      g.rows.sort(function (a, b) {
+        return (coverUrl(b) ? 1 : 0) - (coverUrl(a) ? 1 : 0);
+      });
+      g.best = g.rows[0];
+    });
+    var injected = 0;
+    groups.forEach(function (g) {
+      if (injected >= 60) return;
+      var entry = g.best;
       if (window.BoiGroup) {
         var dupCard = false;
         results.querySelectorAll(".book:not([data-ba-audio])").forEach(function (cardEl) {
@@ -1141,8 +1186,8 @@
           if (!nameEl) return;
           var titleEl = nameEl.querySelector(".card-mobile-name") ||
                         nameEl.querySelector(".card-desktop-name") || nameEl;
-          if (window.BoiGroup.titleKey(titleEl.textContent, entry.author) !==
-              window.BoiGroup.titleKey(entry.title, entry.author)) return;
+          if (window.BoiGroup.titleKey(titleEl.textContent, "") !==
+              window.BoiGroup.titleKey(entry.title, "")) return;
           var authorEl = cardEl.querySelector(".author-link");
           var cardAuthor = authorEl ? authorEl.textContent.trim() : "";
           if (!cardAuthor || !entry.author ||
@@ -1173,6 +1218,12 @@
       badge.textContent = L("অডিও","Audio");
       nm.appendChild(document.createTextNode(" "));
       nm.appendChild(badge);
+      if (g.rows.length > 1) {
+        var copies = document.createElement("span");
+        copies.className = "fmt copy-chip";
+        copies.textContent = bnFmt(g.rows.length) + L("টি অডিও", " audio");
+        nm.appendChild(copies);
+      }
       var pt = document.createElement("div");
       pt.className = "path";
       pt.textContent = entry.author + " · " + entry.channel;

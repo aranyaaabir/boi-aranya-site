@@ -655,18 +655,29 @@ function olGroupExternal(books, localBooks) {
     msg.textContent = isEn()
       ? fmt(totalCards) + (totalCards === 1 ? " book found" : " books found") + filesNote
       : fmt(totalCards) + " টি বই পাওয়া গেছে" + filesNote;
+    msg.dataset.olWritten = msg.textContent;
     if (reqBtn) reqBtn.hidden = true;
     if (retryBtn) retryBtn.hidden = true;
   }
   function restoreStatus(query) {
     var msg = document.getElementById("searchMessage");
     if (!msg || msg.dataset.olQuery !== query || msg.dataset.olOrigText == null) return;
+    // Main search may have written a newer status (with the files
+    // note) since we stashed the original; only restore our own text.
+    if (msg.dataset.olWritten && msg.textContent !== msg.dataset.olWritten) {
+      delete msg.dataset.olQuery;
+      delete msg.dataset.olOrigText;
+      delete msg.dataset.olOrigReqHidden;
+      delete msg.dataset.olWritten;
+      return;
+    }
     msg.textContent = msg.dataset.olOrigText;
     var reqBtn = document.getElementById("searchRequestBook");
     if (reqBtn) reqBtn.hidden = msg.dataset.olOrigReqHidden === "1";
     delete msg.dataset.olQuery;
     delete msg.dataset.olOrigText;
     delete msg.dataset.olOrigReqHidden;
+    delete msg.dataset.olWritten;
   }
   // Local catalogue cards already on screen: .book .name holds the
   // title plus a format badge, .author-line .author-link the author.

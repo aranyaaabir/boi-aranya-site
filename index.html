@@ -945,20 +945,20 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
   }
   #homeContinueOpen:focus-visible{outline:2px solid var(--accent); outline-offset:3px;}
 @media (max-width:640px){#cordWrap{right:-96px;}.hero p{padding-inline:6px;}} .book[data-ba-audio]{content-visibility:visible;contain-intrinsic-size:none;} .book[data-ba-audio] .name{display:block;white-space:normal;overflow:visible;overflow-wrap:break-word;word-break:normal;line-height:1.4;} .book[data-ba-audio] .ba-audio-badge{white-space:nowrap;} @media (max-width:560px){.book[data-ba-audio] .info{min-height:70px;padding-right:64px;box-sizing:border-box;}.book[data-ba-audio] .actions{margin-top:10px;clear:both;}.book[data-ba-audio] .cover{z-index:1;}} #results{padding-bottom:24px;} @media (max-width:560px){body{padding-bottom:40px;}main{padding-bottom:150px;}#results{padding-bottom:110px;}} 
-/* Duplicate grouping CSS: paste at the END of index.html's single
-   <style> block, immediately before </style>. Download format
-   chips sit on their own row inside .actions (search .book,
-   all/author/category .all-row, external .ol-card all share it). */
+/* Duplicate grouping CSS. Download format chips sit on their own
+   row inside .actions (search .book, all/author/category .all-row,
+   external .ol-card all share it). */
 .book .actions,.all-row .actions{flex-wrap:wrap;}
 .dl-formats{flex:1 1 100%;display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;}
 .dl-chip{
+  display:inline-block;
   border:1.5px solid var(--accent);color:var(--accent);
   background:var(--accent-soft);text-decoration:none;
   border-radius:999px;padding:5px 14px;font-size:.82rem;font-weight:700;
   letter-spacing:.4px;line-height:1.3;
 }
 .dl-chip:hover{background:var(--accent);color:#fff;}
-.fmt.copy-chip{opacity:.85;font-weight:600;}
+.fmt.copy-chip{opacity:.85;font-weight:600;margin-left:6px;}
 /* Old open-editions wrapper is no longer rendered; keep its rule
    harmless if left in place, or delete .search-editions rules. */
 </style>
@@ -2435,8 +2435,14 @@ function renderStats(){
   function bnToAscii(s) {
     return String(s || "").replace(/[০-৯]/g, function (c) { return BN_DIGITS.indexOf(c); });
   }
+  var BN_FOLD = {"\u09c2":"\u09c1","\u098a":"\u0989","\u09c0":"\u09bf","\u0988":"\u0987",
+                 "\u09df":"\u09af","\u09dc":"\u09a1","\u09dd":"\u09a2","\u0981":"\u0982"};
+  function bnFold(s) {
+    return String(s || "").replace(/\u09bc/g, "").replace(/[\u09c2\u098a\u09c0\u0988\u09df\u09dc\u09dd\u0981]/g,
+      function (c) { return BN_FOLD[c] || c; });
+  }
   function words(s) {
-    return bnToAscii(String(s || "").normalize("NFC").toLowerCase())
+    return bnFold(bnToAscii(String(s || "").normalize("NFC").toLowerCase()))
       .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
       .replace(/_/g, " ")
       .split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
@@ -2481,8 +2487,68 @@ function renderStats(){
      "by <author>"; keeps a real subtitle and the volume suffix.
      A trailing standalone number 1-99 (not a year) is a part:
      "দেয়াল ২" != "দেয়াল", "1984" alone stays a title. */
+  var AUTHOR_ALIAS = {
+    "\u09b9\u09c1\u09ae\u09be\u09af\u09c1\u09a8": ["humayun","humayan"],
+    "\u0986\u09b9\u09ae\u09c7\u09a6": ["ahmed","ahmad"],
+    "\u09b0\u09ac\u09bf\u09a8\u09cd\u09a6\u09cd\u09b0\u09a8\u09be\u09a5": ["rabindranath"],
+    "\u09a0\u09be\u0995\u09c1\u09b0": ["tagore","thakur"],
+    "\u09b6\u09b0\u09ce\u099a\u09a8\u09cd\u09a6\u09cd\u09b0": ["sarat","saratchandra","sharat"],
+    "\u099a\u099f\u09cd\u099f\u09cb\u09aa\u09be\u09a7\u09cd\u09af\u09be\u09af": ["chattopadhyay","chatterjee","chattopadhay"],
+    "\u09ac\u09bf\u09ad\u09c1\u09a4\u09bf\u09ad\u09c2\u09b7\u09a3": ["bibhutibhushan","bibhutibhusan"],
+    "\u09ac\u09a8\u09cd\u09a6\u09cd\u09af\u09cb\u09aa\u09be\u09a7\u09cd\u09af\u09be\u09af": ["bandopadhyay","banerjee","bandyopadhyay"],
+    "\u09ae\u09be\u09a8\u09bf\u0995": ["manik"],
+    "\u0995\u09be\u099c\u09bf": ["kazi","qazi"],
+    "\u09a8\u099c\u09b0\u09c1\u09b2": ["nazrul"],
+    "\u0987\u09b8\u09b2\u09be\u09ae": ["islam"],
+    "\u09b8\u09c1\u09a8\u09bf\u09b2": ["sunil"],
+    "\u0997\u0999\u09cd\u0997\u09cb\u09aa\u09be\u09a7\u09cd\u09af\u09be\u09af": ["gangopadhyay","ganguly"],
+    "\u09b6\u09bf\u09b0\u09cd\u09b7\u09c7\u09a8\u09cd\u09a6\u09c1": ["shirshendu","shirsendu"],
+    "\u09ae\u09c1\u0996\u09cb\u09aa\u09be\u09a7\u09cd\u09af\u09be\u09af": ["mukhopadhyay","mukherjee"],
+    "\u09b8\u09ae\u09b0\u09c7\u09b6": ["samaresh"],
+    "\u09ae\u099c\u09c1\u09ae\u09a6\u09be\u09b0": ["majumdar","mazumdar"],
+    "\u09ac\u09c1\u09a6\u09cd\u09a7\u09a6\u09c7\u09ac": ["buddhadeb","buddhadev"],
+    "\u0997\u09c1\u09b9": ["guha"],
+    "\u09b8\u09a4\u09cd\u09af\u099c\u09bf\u09ce": ["satyajit"],
+    "\u09b0\u09be\u09af": ["ray","roy"],
+    "\u09b8\u09c1\u0995\u09c1\u09ae\u09be\u09b0": ["sukumar"],
+    "\u0989\u09aa\u09c7\u09a8\u09cd\u09a6\u09cd\u09b0\u0995\u09bf\u09b6\u09cb\u09b0": ["upendrakishore"],
+    "\u099c\u09bf\u09ac\u09a8\u09be\u09a8\u09a8\u09cd\u09a6": ["jibanananda","jibananda"],
+    "\u09a6\u09be\u09b6": ["das"],
+    "\u09a4\u09be\u09b0\u09be\u09b6\u0999\u09cd\u0995\u09b0": ["tarashankar"],
+    "\u09ac\u0999\u09cd\u0995\u09bf\u09ae\u099a\u09a8\u09cd\u09a6\u09cd\u09b0": ["bankimchandra","bankim"],
+    "\u099c\u09b8\u09bf\u09ae\u0989\u09a6\u09cd\u09a6\u09bf\u09a8": ["jasimuddin","jasim"],
+    "\u0986\u0996\u09a4\u09be\u09b0\u09c1\u099c\u09cd\u099c\u09be\u09ae\u09be\u09a8": ["akhtaruzzaman"],
+    "\u0987\u09b2\u09bf\u09af\u09be\u09b8": ["elias","ilias"],
+    "\u09b9\u09be\u09b8\u09be\u09a8": ["hasan","hassan"],
+    "\u0986\u099c\u09bf\u099c\u09c1\u09b2": ["azizul"],
+    "\u09b9\u0995": ["haque","hoque","haq"],
+    "\u09b8\u09c7\u09b2\u09bf\u09a8\u09be": ["selina"],
+    "\u09b9\u09cb\u09b8\u09c7\u09a8": ["hossain","hosain","hussain"],
+    "\u0986\u09a8\u09bf\u09b8\u09c1\u09b2": ["anisul"],
+    "\u09ae\u09c1\u09b9\u09ae\u09cd\u09ae\u09a6": ["muhammad","mohammad","md"],
+    "\u099c\u09be\u09ab\u09b0": ["zafar","jafar"],
+    "\u0987\u0995\u09ac\u09be\u09b2": ["iqbal"]
+  };
+  var ALIAS_REV = {};
+  Object.keys(AUTHOR_ALIAS).forEach(function (k) {
+    AUTHOR_ALIAS[k].forEach(function (v) { ALIAS_REV[v] = k; });
+  });
+  function authorWordSet(author) {
+    var set = {};
+    authorTokens(author).forEach(function (w) {
+      set[w] = 1;
+      (AUTHOR_ALIAS[w] || []).forEach(function (v) { set[v] = 1; });
+      if (ALIAS_REV[w]) set[ALIAS_REV[w]] = 1;
+    });
+    return set;
+  }
   function titleKey(rawTitle, author) {
     var t = String(rawTitle || "").replace(/\.(pdf|epub|mobi)\s*$/i, "").replace(/_/g, " ");
+    // Source-site prefixes baked into file names: "@bangla boi X",
+    // "banglaboi X", "pdfboi X", "www.somesite.com X".
+    t = t.replace(/^\s*@?\s*(bangla\s*boi|banglaboi|pdf\s*boi|pdfboi|boimate|boi\s*pdf)\b[\s\-:]*/i, " ")
+         .replace(/^\s*@\s*\S+\s+/, " ")
+         .replace(/^\s*(www\.)?[a-z0-9-]+\.(com|net|org|info|xyz)\b[\s\-:]*/i, " ");
     var ex = extractVolume(t);
     t = ex.rest;
     var vol = ex.vol;
@@ -2501,7 +2567,7 @@ function renderStats(){
       var segWords = words(segs[i]);
       if (!segWords.length) continue;
       if (GENERIC_SUB.test(segWords.join(" ")) || GENERIC_SUB2.test(segWords.join(" "))) continue;
-      if (authWords.length && segWords.every(function (w) { return authWords.indexOf(w) !== -1; })) continue;
+      if (authWords.length && segWords.every(function (w) { return authorWordSet(author)[w]; })) continue;
       kept.push(segs[i]);
     }
     var ws = words(kept.join(" "));
@@ -2511,9 +2577,15 @@ function renderStats(){
       if (!authWords.length || tail.some(function (w) { return authWords.indexOf(w) !== -1; }))
         ws = ws.slice(0, byAt);
     }
-    if (authWords.length && ws.length > authWords.length &&
-        authWords.every(function (w, j) { return ws[ws.length - authWords.length + j] === w; }))
-      ws = ws.slice(0, ws.length - authWords.length);
+    if (authWords.length && ws.length > 1) {
+      var authSet = authorWordSet(author), strip = 0;
+      while (strip < 4 && ws.length - strip > 1 &&
+             authSet[ws[ws.length - 1 - strip]]) strip++;
+      // Only strip a plausible author tail: at least one word, and
+      // never leave a bare number-less single generic word behind
+      // when the tail was the whole distinguishing part.
+      if (strip && ws.length - strip >= 1) ws = ws.slice(0, ws.length - strip);
+    }
     ws = ws.filter(function (w, j) {
       if (j === 0 && (w === "the" || w === "a" || w === "an")) return false;
       if (/^[0-9]+(st|nd|rd|th)$/.test(w)) return false;
@@ -2539,8 +2611,11 @@ function renderStats(){
      "Tagore, Rabindranath" = "Rabindranath Tagore"). A clearly
      different author (no subset relation) is NOT the same.
      Missing author on either side returns null (caller decides). */
+  function canonAuthorTokens(author) {
+    return authorTokens(author).map(function (w) { return ALIAS_REV[w] || w; });
+  }
   function sameAuthor(a, b) {
-    var ta = authorTokens(a), tb = authorTokens(b);
+    var ta = canonAuthorTokens(a), tb = canonAuthorTokens(b);
     if (!ta.length || !tb.length) return null;
     var small = ta.length <= tb.length ? ta : tb;
     var big = ta.length <= tb.length ? tb : ta;
@@ -2566,6 +2641,32 @@ function renderStats(){
              extraCopies} where extraCopies = same-format duplicates
              hidden behind the card (copyCount - distinct formats,
              counting a multi-format doc once). */
+  var BN_CONS = {"\u0995":"k","\u0996":"kh","\u0997":"g","\u0998":"gh","\u0999":"ng",
+    "\u099a":"ch","\u099b":"chh","\u099c":"j","\u099d":"jh","\u099e":"n",
+    "\u099f":"t","\u09a0":"th","\u09a1":"d","\u09a2":"dh","\u09a3":"n",
+    "\u09a4":"t","\u09a5":"th","\u09a6":"d","\u09a7":"dh","\u09a8":"n",
+    "\u09aa":"p","\u09ab":"f","\u09ac":"b","\u09ad":"bh","\u09ae":"m",
+    "\u09af":"y","\u09b0":"r","\u09b2":"l","\u09b6":"sh","\u09b7":"sh",
+    "\u09b8":"s","\u09b9":"h","\u09dc":"r","\u09dd":"rh","\u09df":"y","\u0982":"ng","\u0983":"h"};
+  /* Consonant skeleton of a title key, for cross-script matching
+     only: "\u0985\u09a6\u09cd\u09ad\u09c1\u09a4 \u09b8\u09ac \u0997\u09b2\u09cd\u09aa" and "adbhut sob golpo" both -> "dbht sb glp".
+     Vowel signs / inherent vowels / virama are dropped on the
+     Bengali side, aeiou dropped on the Latin side. */
+  function titleSkeleton(key) {
+    var base = String(key || "").split("|")[0].replace(/়/g, "");
+    return base.split(" ").map(function (w) {
+      var out = "";
+      for (var i = 0; i < w.length; i++) {
+        var c = w[i];
+        if (BN_CONS[c]) out += BN_CONS[c];
+        else if (/[a-z]/.test(c) && "aeiou".indexOf(c) === -1) out += c;
+        else if (/[0-9]/.test(c)) out += c;
+      }
+      return out;
+    }).filter(Boolean).join(" ");
+  }
+  function hasBengali(s) { return /[\u0980-\u09FF]/.test(String(s || "")); }
+
   function groupRows(rows, opts) {
     opts = opts || {};
     var titleOf = opts.title || function (r) { return r.title || r.name || ""; };
@@ -2588,6 +2689,19 @@ function renderStats(){
         return;
       }
       var cands = byTitle.get(key) || [];
+      if (!cands.length && author) {
+        // Cross-script twin: Bengali title vs its Latin transliteration
+        // (or the reverse), same author, same consonant skeleton.
+        var skel = titleSkeleton(key), rawT = titleOf(row);
+        if (skel && skel.length >= 3) {
+          entries.forEach(function (c) {
+            if (cands.length || !c.key) return;
+            if (hasBengali(rawT) === hasBengali(c._rawTitle)) return;
+            if (titleSkeleton(c.key) !== skel) return;
+            if (sameAuthor(author, c.author) === true) cands = [c];
+          });
+        }
+      }
       var entry = null;
       for (var i = 0; i < cands.length; i++) {
         var c = cands[i];
@@ -2602,6 +2716,7 @@ function renderStats(){
       if (!entry) {
         entry = makeEntry(key, titleOf(row), author);
         entry._folder = folderOf(row);
+        entry._rawTitle = titleOf(row);
         cands.push(entry);
         byTitle.set(key, cands);
         entries.push(entry);
@@ -2678,6 +2793,8 @@ function renderStats(){
     sameAuthor: sameAuthor,
     authorTokens: authorTokens,
     normalizeText: normalizeText,
+    titleSkeleton: titleSkeleton,
+    authorWordSet: authorWordSet,
     formatRank: formatRank,
     FORMAT_ORDER: FORMAT_ORDER
   };
@@ -2897,7 +3014,8 @@ function baAppendDlChips(actions, entry){
       var shown = searchFmt === "all" ? rows : rows.filter(function(r){ return fmtOfBook(r.name) === searchFmt; });
       // Card count is the headline; file count stays visible and
       // unchanged, so grouping never inflates or hides the total.
-      var cards = entries ? entries.length : shown.length;
+      if (!entries) entries = searchEditionGroups(shown);
+      var cards = entries.length;
       var filesNote = cards !== shown.length
         ? " (" + fmtNum(shown.length) + t(" টি ফাইল", " files") + ")" : "";
       if (!rows.length) {
@@ -9728,7 +9846,7 @@ document.addEventListener("DOMContentLoaded",function(){
 });
 })();
 </script>
-<script src="audio.js?v=20261223grouping" defer></script>
+<script src="audio.js?v=20261223grouping2" defer></script>
 <link rel="stylesheet" href="/assets/book-requests.css">
 <script src="/assets/book-requests.js" defer></script>
 <style>
@@ -9767,6 +9885,6 @@ if(p){
 setTimeout(maybeShow,120000);
 })();
 </script>
-<script src="/openlibrary.js?v=20261223-7" defer></script>
+<script src="/openlibrary.js?v=20261223-8" defer></script>
 </body>
 </html>
