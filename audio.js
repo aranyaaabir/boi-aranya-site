@@ -1133,6 +1133,23 @@
       if (entry._baNormAuthor == null) entry._baNormAuthor = norm(entry.author);
       var t = entry._baNormTitle, a = entry._baNormAuthor;
       if (!audioQueryMatch(t, a, query)) return;
+      if (window.BoiGroup) {
+        var dupCard = false;
+        results.querySelectorAll(".book:not([data-ba-audio])").forEach(function (cardEl) {
+          if (dupCard) return;
+          var nameEl = cardEl.querySelector(".name");
+          if (!nameEl) return;
+          var titleEl = nameEl.querySelector(".card-mobile-name") ||
+                        nameEl.querySelector(".card-desktop-name") || nameEl;
+          if (window.BoiGroup.titleKey(titleEl.textContent, entry.author) !==
+              window.BoiGroup.titleKey(entry.title, entry.author)) return;
+          var authorEl = cardEl.querySelector(".author-link");
+          var cardAuthor = authorEl ? authorEl.textContent.trim() : "";
+          if (!cardAuthor || !entry.author ||
+              window.BoiGroup.sameAuthor(cardAuthor, entry.author) !== false) dupCard = true;
+        });
+        if (dupCard) return;
+      }
       if (results.querySelector('[data-ba-audio="' + entryKey(entry).replace(/"/g,'') + '"]')) return;
       var div = document.createElement("div");
       div.className = "book";
@@ -1202,7 +1219,7 @@
      Reuses the site's own showAllBooks() view and its format chips,
      so rendering, reader, download and counts stay the site's own.
      Audio list renders in 60-card chunks from the lazy registry. */
-  var audioShown = 0, audioPool = [], audioQuery = "", audioFmt = "all";
+  var audioShown = 0, audioPool = [], audioEntries = [], audioQuery = "", audioFmt = "all";
   var AUDIO_PAGE = 60;
   function curLangIsEn() {
     try { return localStorage.getItem("boiAranyaLang") === "en"; }
@@ -1349,7 +1366,10 @@
     var search = document.getElementById("baAudioSearch");
     if (search) search.placeholder = L("অডিও বই বা লেখক খুঁজুন…", "Search audio books or authors…");
     var count = document.getElementById("baAudioCount");
-    if (count && registry) count.textContent = "(" + bnFmt(audioPool.length) + ")";
+    if (count && registry) count.textContent = audioEntries.length === audioPool.length
+      ? "(" + bnFmt(audioPool.length) + ")"
+      : "(" + bnFmt(audioEntries.length) + L(" টি বই · ", " books · ") +
+        bnFmt(audioPool.length) + L(" টি অডিও", " audio") + ")";
     paintAudioChips();
     paintAudioMore();
     document.querySelectorAll("#baAudioList .ba-read-btn,#baAudioList .ba-dl-btn")
@@ -1363,11 +1383,44 @@
   function paintAudioMore() {
     var more = document.getElementById("baAudioMore");
     if (!more) return;
-    if (audioShown < audioPool.length) {
+    if (audioShown < audioEntries.length) {
       more.style.display = "block";
       more.textContent = L("আরও দেখুন", "Show more") +
-        " (" + bnFmt(audioPool.length - audioShown) + ")";
+        " (" + bnFmt(audioEntries.length - audioShown) + ")";
     } else { more.style.display = "none"; }
+  }
+function groupAudioEntries(pool) {
+    if (!window.BoiGroup) {
+      return pool.map(function (e) {
+        return { best: e, rows: [e], copyCount: 1, extraCopies: 0,
+                 formats: [], formatList: [], coverRow: e };
+      });
+    }
+    return window.BoiGroup.groupRows(pool, {
+      title: function (e) { return e.title; },
+      author: function (e) { return e.author; },
+      format: function (e) {
+        var f = entryFormat(e);
+        return (f === "PDF" || f === "EPUB" || f === "MOBI") ? f : "";
+      },
+      cover: function (e) { return coverUrl(e) || ""; },
+      missingAuthor: "title",
+      rank: function (e) {
+        return (e.matched_name ? 0 : 10) +
+               window.BoiGroup.formatRank(entryFormat(e));
+      }
+    });
+  }
+function audioReadEntry(entry) {
+    // Best matched copy for পড়ুন/ডাউনলোড: EPUB > PDF > MOBI.
+    var matched = entry.rows.filter(function (e) { return e.matched_name; });
+    if (!matched.length) return null;
+    return matched.slice().sort(function (a, b) {
+      return window.BoiGroup
+        ? window.BoiGroup.formatRank(entryFormat(a)) -
+          window.BoiGroup.formatRank(entryFormat(b))
+        : 0;
+    })[0];
   }
   function applyAudioFilter() {
     if (!registry) return;
@@ -1379,6 +1432,7 @@
           ? hasToken(norm(e.channel), audioQuery)
           : norm(e.channel).indexOf(audioQuery) >= 0);
     });
+    audioEntries = groupAudioEntries(audioPool);
     audioShown = 0;
     var list = document.getElementById("baAudioList");
     if (list) list.innerHTML = "";
@@ -1515,17 +1569,21 @@
   function renderAudioChunk() {
     var list = document.getElementById("baAudioList");
     if (!list) return;
-    var end = Math.min(audioShown + AUDIO_PAGE, audioPool.length);
+    var end = Math.min(audioShown + AUDIO_PAGE, audioEntries.length);
     for (var i = audioShown; i < end; i++) {
       (function (entry) {
+        var best = entry.best;              // শুনুন target
+        var readEntry = audioReadEntry(entry); // পড়ুন/ডাউনলোড target
         var row = document.createElement("div");
         row.className = "all-row";
         var cover = document.createElement("div");
         cover.className = "cover";
-        if (coverUrl(entry)) {
+        var coverEntry = entry.rows.filter(function (e) { return coverUrl(e); })[0] || best;
+        if (coverUrl(coverEntry)) {
           var img = document.createElement("img");
-          img.src = coverUrl(entry);
-          img.alt = ""; img.loading = "lazy";
+          img.src = coverUrl(coverEntry);
+          img.alt = "";
+          img.loading = "lazy";
           img.onerror = function () { cover.textContent = "🎧"; };
           cover.appendChild(img);
         } else { cover.textContent = "🎧"; }
@@ -1533,33 +1591,38 @@
         info.className = "info";
         var nm = document.createElement("div");
         nm.className = "name";
-        nm.textContent = entry.title;
+        nm.textContent = best.title;
         var badge = document.createElement("span");
         badge.className = "ba-audio-badge";
-        var ef = entryFormat(entry);
-        badge.textContent = entry.matched_name ?
-          L("বই + অডিও", "Book + audio") +
-            (ef !== "unknown" ? " · " + ef : "") :
-          L("অডিও", "Audio");
+        badge.textContent = readEntry
+          ? L("বই + অডিও", "Book + audio") +
+            (entry.formatList.length ? " · " + entry.formatList.join("/") : "")
+          : L("অডিও", "Audio");
         nm.appendChild(document.createTextNode(" "));
         nm.appendChild(badge);
+        if (entry.copyCount > 1) {
+          var copies = document.createElement("span");
+          copies.className = "fmt copy-chip";
+          copies.textContent = bnFmt(entry.copyCount) + L("টি অডিও", " audio");
+          nm.appendChild(copies);
+        }
         var pt = document.createElement("div");
         pt.className = "path";
-        pt.textContent = entry.author + " · " + entry.channel;
+        pt.textContent = best.author + " · " + best.channel;
         info.appendChild(nm); info.appendChild(pt);
-        paintListenCount(info, entry, null);
+        paintListenCount(info, best, null);
         var actions = document.createElement("div");
         actions.className = "actions";
-        if (entry.matched_name) {
-          actions.appendChild(readButton(entry));
-          actions.appendChild(downloadButton(entry));
+        if (readEntry) {
+          actions.appendChild(readButton(readEntry));
+          actions.appendChild(downloadButton(readEntry));
         }
-        actions.appendChild(listenButton(entry));
-        actions.appendChild(laterButton(entry));
+        actions.appendChild(listenButton(best));
+        actions.appendChild(laterButton(best));
         info.appendChild(actions);
         row.appendChild(cover); row.appendChild(info);
         list.appendChild(row);
-      })(audioPool[i]);
+      })(audioEntries[i]);
     }
     audioShown = end;
     paintAudioMore();

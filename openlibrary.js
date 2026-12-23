@@ -175,46 +175,92 @@ function olFormatRank(book) {
 // localBooks: [{title, author}] already shown by the site search.
 // Returns OL books with local duplicates removed and one card per
 // title+author, best format kept at the first-seen position.
-function olDedupe(books, localBooks) {
-  var local = (localBooks || []).map(function (b) {
-    return { key: olTitleKey(b.title, b.author), author: b.author };
-  }).filter(function (b) { return b.key; });
+function olGroupBooks(books) {
   var out = [], seen = [];
   (books || []).forEach(function (book) {
     olFixKnownAuthor(book);
     var key = olTitleKey(book.title, book.author);
     if (!key) return;
-    if (local.some(function (l) { return olSameBook(key, book.author, l.key, l.author); })) return;
     var at = -1;
     for (var i = 0; i < seen.length; i++) {
       if (olSameBook(key, book.author, seen[i].key, seen[i].author)) { at = i; break; }
     }
-    if (at === -1) { seen.push({ key: key, author: book.author }); out.push(book); }
-    else {
-      // Merge keeps the more trusted author (whitelist/title match)
-      // whichever format wins, so a duplicate edition with a
-      // missing/wrong creator cannot relabel the card.
+    if (at === -1) {
+      seen.push({ key: key, author: book.author });
+      book.copies = [book];
+      out.push(book);
+    } else {
       var bestAuthor = olBetterAuthor(out[at].author, book.author, book.title);
+      var copies = out[at].copies.concat([book]);
       if (olFormatRank(book) < olFormatRank(out[at])) out[at] = book;
+      out[at].copies = copies;
       out[at].author = bestAuthor;
       seen[at].author = bestAuthor;
     }
   });
-  // A complete (no-volume) edition supersedes its volume parts:
-  // Pride and Prejudice + Vol.1 + Vol.3 shows once. Parts alone
-  // (no complete edition anywhere) each stay. A local complete
-  // copy likewise suppresses OL parts; a local single volume does
-  // not suppress an OL complete edition.
-  return out.filter(function (book, i) {
-    var key = seen[i].key;
-    if (key.indexOf("|v=") === -1) return true;
-    var base = key.split("|v=")[0];
-    var superseded = local.some(function (l) {
-      return l.key.indexOf("|v=") === -1 && olSameBook(base, book.author, l.key, l.author);
-    }) || seen.some(function (e, j) {
-      return j !== i && e.key === base && olSameBook(base, book.author, e.key, e.author);
+  out.forEach(function (book) {
+    book.copyCount = book.copies.length;
+    var fmts = [];
+    book.copies.forEach(function (c) {
+      (c.formats || [String(c.format || "pdf").toUpperCase()]).forEach(function (f) {
+        if (fmts.indexOf(f) === -1) fmts.push(f);
+      });
     });
-    return !superseded;
+    book.formats = ["EPUB", "PDF", "MOBI"].filter(function (f) { return fmts.indexOf(f) !== -1; });
+    if (!book.cover) {
+      var withCover = book.copies.filter(function (c) { return c.cover; })[0];
+      if (withCover) book.cover = withCover.cover;
+    }
+  });
+  return out;
+}
+function olGroupExternal(books, localBooks) {
+  var local = (localBooks || []).map(function (b) {
+    return { key: olTitleKey(b.title, b.author), author: b.author };
+  }).filter(function (b) { return b.key; });
+  var flat = [];
+  (books || []).forEach(function (book) {
+    var copies = (book.copies && book.copies.length) ? book.copies : [book];
+    copies.forEach(function (c) {
+      flat.push(Object.assign({}, c, {
+        title: c.title || book.title,
+        author: c.author || book.author
+      }));
+    });
+  });
+  var grouped;
+  if (window.BoiGroup) {
+    grouped = window.BoiGroup.groupRows(flat, {
+      title: function (b) { return b.title; },
+      author: function (b) { return b.author; },
+      formats: function (b) {
+        return b.formats && b.formats.length
+          ? b.formats : [bookFormat(b)];
+      },
+      cover: function (b) { return b.cover || ""; },
+      missingAuthor: "title"
+    }).map(function (entry) {
+      var best = entry.best;
+      best.author = entry.rows.reduce(function (acc, c) {
+        return olBetterAuthor(acc, c.author, c.title);
+      }, best.author);
+      best._group = entry;
+      best.copies = entry.rows;
+      best.copyCount = entry.copyCount;
+      best.formats = entry.formatList;
+      if (!best.cover && entry.coverRow) best.cover = entry.coverRow.cover;
+      if (!best.pdf) { var pc = entry.rows.filter(function (c) { return c.pdf; })[0]; if (pc) best.pdf = pc.pdf; }
+      return best;
+    });
+  } else {
+    grouped = olGroupBooks(flat); // API-layer grouping, no core yet
+    grouped.forEach(function (b) { b._group = null; });
+  }
+  return grouped.filter(function (book) {
+    var key = olTitleKey(book.title, book.author);
+    return !local.some(function (l) {
+      return olSameBook(key, book.author, l.key, l.author);
+    });
   });
 }
 
@@ -278,7 +324,7 @@ function olDedupe(books, localBooks) {
     } catch (e) {}
   }
   function paintOlDlButtons() {
-    document.querySelectorAll("a.dl[data-ol-dl]").forEach(function (a) {
+    document.querySelectorAll("a.dl[data-ol-dl], a.dl-chip[data-ol-dl]").forEach(function (a) {
       var blocked = olDownloadBlocked(olBlockRules, a.getAttribute("data-author") || "");
       if (blocked) {
         a.removeAttribute("href");
@@ -295,7 +341,8 @@ function olDedupe(books, localBooks) {
         a.classList.remove("dl-blocked");
         a.style.opacity = "";
         a.style.cursor = "";
-        a.textContent = isEn() ? "Download" : "ডাউনলোড";
+        a.textContent = a.getAttribute("data-ol-label") ||
+                        (isEn() ? "Download" : "ডাউনলোড");
       }
     });
   }
@@ -465,7 +512,16 @@ function olDedupe(books, localBooks) {
     var info = el("div", "info");
     var nm = el("div", "name");
     nm.appendChild(document.createTextNode(book.title || ""));
-    nm.appendChild(el("span", "fmt", bookFormat(book)));
+    var fmts = (book.formats && book.formats.length) ? book.formats : [bookFormat(book)];
+    fmts.forEach(function (f) {
+      var n = book._group
+        ? (book._group.formats.filter(function (x) { return x.format === f; })[0] || {}).count
+        : 1;
+      nm.appendChild(el("span", "fmt", f + (n > 1 ? " ×" + fmt(n) : "")));
+    });
+    if (book._group && book._group.extraCopies > 0)
+      nm.appendChild(el("span", "fmt copy-chip",
+        "+" + fmt(book._group.extraCopies) + (isEn() ? " copies" : " কপি")));
     info.appendChild(nm);
 
     var author = /^(not available|unknown|n\/?a)$/i.test(String(book.author || "").trim())
@@ -536,6 +592,30 @@ function olDedupe(books, localBooks) {
         if (olDownloadBlocked(olBlockRules, author)) e.preventDefault();
       });
       actions.appendChild(dl);
+      if (book._group && book._group.formats.length > 1) {
+        var chipWrap = el("div", "dl-formats");
+        book._group.formats.forEach(function (f) {
+          var copy = f.best;
+          var href = downloadUrl(Object.assign({}, copy, {
+            title: book.title, author: author,
+            download: (copy.downloadByFormat && copy.downloadByFormat[f.format]) || copy.download
+          }));
+          if (!href) return;
+          var chip = el("a", "dl-chip", f.format);
+          chip.href = href;
+          chip.dataset.olHref = href;
+          chip.setAttribute("data-ol-dl", "1");
+          chip.setAttribute("data-ol-label", f.format);
+          chip.setAttribute("data-author", author || "");
+          chip.setAttribute("download", "");
+          chip.setAttribute("aria-label", (isEn() ? "Download " : "ডাউনলোড ") + f.format);
+          chip.addEventListener("click", function (e) {
+            if (olDownloadBlocked(olBlockRules, author)) e.preventDefault();
+          });
+          chipWrap.appendChild(chip);
+        });
+        if (chipWrap.children.length > 1) actions.appendChild(chipWrap);
+      }
       // Apply current block state to this fresh card.
       setTimeout(paintOlDlButtons, 0);
     }
@@ -558,7 +638,7 @@ function olDedupe(books, localBooks) {
   // button. Original status is stashed so it can be restored if a
   // later render for the same query has no extra results; a new
   // main search re-renders the status itself anyway.
-  function updateStatus(query, mainCount, extraCount) {
+    function updateStatus(query, mainCards, mainFiles, extraCards, extraFiles) {
     var msg = document.getElementById("searchMessage");
     var reqBtn = document.getElementById("searchRequestBook");
     var retryBtn = document.getElementById("searchRetry");
@@ -568,10 +648,13 @@ function olDedupe(books, localBooks) {
       msg.dataset.olOrigReqHidden = reqBtn && reqBtn.hidden ? "1" : "";
       msg.dataset.olQuery = query;
     }
-    var total = mainCount + extraCount;
+    var totalCards = mainCards + extraCards;
+    var totalFiles = mainFiles + extraFiles;
+    var filesNote = totalFiles !== totalCards
+      ? " (" + fmt(totalFiles) + (isEn() ? " files" : " টি ফাইল") + ")" : "";
     msg.textContent = isEn()
-      ? fmt(total) + (total === 1 ? " file found" : " files found")
-      : fmt(total) + " টি ফাইল পাওয়া গেছে";
+      ? fmt(totalCards) + (totalCards === 1 ? " book found" : " books found") + filesNote
+      : fmt(totalCards) + " টি বই পাওয়া গেছে" + filesNote;
     if (reqBtn) reqBtn.hidden = true;
     if (retryBtn) retryBtn.hidden = true;
   }
@@ -594,9 +677,14 @@ function olDedupe(books, localBooks) {
       var nameEl = n.querySelector(".name");
       var title = "";
       if (nameEl) {
-        var clone = nameEl.cloneNode(true);
-        clone.querySelectorAll(".fmt").forEach(function (b) { b.remove(); });
-        title = clone.textContent.trim();
+        var titleEl = nameEl.querySelector(".card-mobile-name") ||
+                      nameEl.querySelector(".card-desktop-name");
+        if (titleEl) title = titleEl.textContent.trim();
+        else {
+          var clone = nameEl.cloneNode(true);
+          clone.querySelectorAll(".fmt").forEach(function (b) { b.remove(); });
+          title = clone.textContent.trim();
+        }
       }
       if (!title) return;
       var authorEl = n.querySelector(".author-link");
@@ -618,7 +706,7 @@ function olDedupe(books, localBooks) {
       var legacy = document.getElementById("open-library");
       if (legacy) legacy.remove();
       if (!d || !d.ok || !d.books || !d.books.length) { restoreStatus(query); return; }
-      var books = olDedupe(d.books, existingBooks(results));
+      var books = olGroupExternal(d.books, existingBooks(results));
       if (!books.length) { restoreStatus(query); return; }
       var mainCount = results.querySelectorAll(".book").length;
       // Cards merge straight into the main results: no heading,
@@ -635,7 +723,10 @@ function olDedupe(books, localBooks) {
       // site's own results.
       if (mainCount === 0 && results.firstChild) results.insertBefore(box, results.firstChild);
       else results.appendChild(box);
-      updateStatus(query, mainCount, books.length);
+      var mainCards = parseInt(results.dataset.cardCount || mainCount, 10);
+      var mainFiles = parseInt(results.dataset.fileCount || mainCount, 10);
+      var extraFiles = books.reduce(function (s, b) { return s + (b.copyCount || 1); }, 0);
+      updateStatus(query, mainCards, mainFiles, books.length, extraFiles);
     };
     var subject = (pendingSubject && norm(pendingSubject.label) === norm(query))
       ? pendingSubject.subject : "";
@@ -851,7 +942,7 @@ function olDedupe(books, localBooks) {
       if (e.key === "Enter") setTimeout(scheduleSearchHook, 1500);
     });
   }
-  window.BoiAranyaOpenLibrary = { dedupe: olDedupe, titleKey: olTitleKey, card: card, downloadBlocked: olDownloadBlocked, paintDlButtons: paintOlDlButtons };
+  window.BoiAranyaOpenLibrary = { dedupe: olGroupExternal, titleKey: olTitleKey, card: card, downloadBlocked: olDownloadBlocked, paintDlButtons: paintOlDlButtons };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 })();

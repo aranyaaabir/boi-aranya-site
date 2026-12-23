@@ -944,7 +944,24 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
     cursor:pointer; background:var(--accent-strong,#2e5d33); color:#fff; font:inherit; font-weight:650;
   }
   #homeContinueOpen:focus-visible{outline:2px solid var(--accent); outline-offset:3px;}
-@media (max-width:640px){#cordWrap{right:-96px;}.hero p{padding-inline:6px;}} .book[data-ba-audio]{content-visibility:visible;contain-intrinsic-size:none;} .book[data-ba-audio] .name{display:block;white-space:normal;overflow:visible;overflow-wrap:break-word;word-break:normal;line-height:1.4;} .book[data-ba-audio] .ba-audio-badge{white-space:nowrap;} @media (max-width:560px){.book[data-ba-audio] .info{min-height:70px;padding-right:64px;box-sizing:border-box;}.book[data-ba-audio] .actions{margin-top:10px;clear:both;}.book[data-ba-audio] .cover{z-index:1;}} #results{padding-bottom:24px;} @media (max-width:560px){body{padding-bottom:40px;}main{padding-bottom:150px;}#results{padding-bottom:110px;}} </style>
+@media (max-width:640px){#cordWrap{right:-96px;}.hero p{padding-inline:6px;}} .book[data-ba-audio]{content-visibility:visible;contain-intrinsic-size:none;} .book[data-ba-audio] .name{display:block;white-space:normal;overflow:visible;overflow-wrap:break-word;word-break:normal;line-height:1.4;} .book[data-ba-audio] .ba-audio-badge{white-space:nowrap;} @media (max-width:560px){.book[data-ba-audio] .info{min-height:70px;padding-right:64px;box-sizing:border-box;}.book[data-ba-audio] .actions{margin-top:10px;clear:both;}.book[data-ba-audio] .cover{z-index:1;}} #results{padding-bottom:24px;} @media (max-width:560px){body{padding-bottom:40px;}main{padding-bottom:150px;}#results{padding-bottom:110px;}} 
+/* Duplicate grouping CSS: paste at the END of index.html's single
+   <style> block, immediately before </style>. Download format
+   chips sit on their own row inside .actions (search .book,
+   all/author/category .all-row, external .ol-card all share it). */
+.book .actions,.all-row .actions{flex-wrap:wrap;}
+.dl-formats{flex:1 1 100%;display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;}
+.dl-chip{
+  border:1.5px solid var(--accent);color:var(--accent);
+  background:var(--accent-soft);text-decoration:none;
+  border-radius:999px;padding:5px 14px;font-size:.82rem;font-weight:700;
+  letter-spacing:.4px;line-height:1.3;
+}
+.dl-chip:hover{background:var(--accent);color:#fff;}
+.fmt.copy-chip{opacity:.85;font-weight:600;}
+/* Old open-editions wrapper is no longer rendered; keep its rule
+   harmless if left in place, or delete .search-editions rules. */
+</style>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2e5d33">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -2387,32 +2404,348 @@ function renderStats(){
     var extra = (indexed || []).filter(function(row){ return !current.has(key(row)); });
     return searchRank(live.concat(extra), query);
   }
-  function searchEditionGroups(rows){
-    var entries = [], groups = new Map();
-    rows.forEach(function(row){
-      var title = searchTitle(row.name);
-      var tailVolumes = String(row.name || "").replace(/\.(pdf|epub|mobi)$/i, "")
-        .replace(/_/g, " ").split(/\s+[-–—]\s+/).slice(1).filter(isVolumeSeg);
-      if (tailVolumes.length) title += " — " + tailVolumes.join(" — ");
-      var author = authorKey(authorOf(row));
-      var normalized = searchNormalize(title);
-      var format = fmtOfBook(row.name);
-      if (!normalized || !author || !format){ entries.push({rows:[row]}); return; }
-      var key = JSON.stringify([normalized,author]);
-      var entry = groups.get(key);
-      if (!entry){
-        entry = {title:title, rows:[], formats:new Set()};
-        groups.set(key,entry); entries.push(entry);
+/* Boi Aranya duplicate grouping core (2026-12-23).
+   One normalized title+author = ONE card everywhere: main search,
+   author page, subject/category browser, all-books list, audio tab
+   and external merged results. Volume/part numbers stay separate,
+   a different author with the same title stays separate.
+
+   Deploy: paste this whole file into index.html's main <script>
+   (just before `function searchEditionGroups`), BEFORE audio.js and
+   openlibrary.js load (both are defer, so main-script paste is
+   enough). It exposes window.BoiGroup. audio.js / openlibrary.js
+   use it when present and fall back to their old behaviour when an
+   old cached index.html does not have it yet.
+   Node: module.exports for tests. No DOM, no dependencies. */
+(function (root) {
+  "use strict";
+
+  var BN_DIGITS = "০১২৩৪৫৬৭৮৯";
+  var NUM_WORDS = {
+    "এক": 1, "দুই": 2, "তিন": 3, "চার": 4, "পাঁচ": 5,
+    "ছয়": 6, "সাত": 7, "আট": 8, "নয়": 9, "দশ": 10,
+    "প্রথম": 1, "দ্বিতীয়": 2, "তৃতীয়": 3, "চতুর্থ": 4, "পঞ্চম": 5,
+    "ষষ্ঠ": 6, "সপ্তম": 7, "অষ্টম": 8, "নবম": 9, "দশম": 10,
+    one: 1, two: 2, three: 3, four: 4, five: 5,
+    six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+    first: 1, second: 2, third: 3, fourth: 4, fifth: 5
+  };
+  var ROMAN = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10, xi: 11, xii: 12 };
+
+  function bnToAscii(s) {
+    return String(s || "").replace(/[০-৯]/g, function (c) { return BN_DIGITS.indexOf(c); });
+  }
+  function words(s) {
+    return bnToAscii(String(s || "").normalize("NFC").toLowerCase())
+      .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/_/g, " ")
+      .split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+  }
+  function normalizeText(s) { return words(s).join(" "); }
+
+  function volNumber(tok) {
+    tok = bnToAscii(String(tok || "").toLowerCase()).trim();
+    if (/^[0-9]+$/.test(tok)) return parseInt(tok, 10);
+    if (NUM_WORDS[tok] != null) return NUM_WORDS[tok];
+    if (ROMAN[tok] != null) return ROMAN[tok];
+    return null;
+  }
+
+  /* Extract a volume/part marker wherever it sits:
+     "খণ্ড ১", "১ম খণ্ড", "প্রথম খণ্ড", "পর্ব ২", "Vol. 2", "Part II",
+     "Book 3", "ভাগ-১". Returns {vol, rest} with the marker removed
+     from rest so "Title - Author - খণ্ড ১" and "Title খণ্ড ১" agree. */
+  function extractVolume(title) {
+    var t = " " + String(title || "") + " ";
+    // No \b: it is ASCII-only and never fires after Bengali letters.
+    var END = "(?=$|[\\s\\-–—:,).])";
+    var m = new RegExp("(?:^|[\\s\\-–—:,(])(?:vol(?:ume)?|part|book|খণ্ড|খন্ড|পর্ব|ভাগ)\\s*[-:.]?\\s*([0-9০-৯]+|এক|দুই|তিন|চার|পাঁচ|ছয়|সাত|আট|নয়|দশ|প্রথম|দ্বিতীয়|তৃতীয়|চতুর্থ|পঞ্চম|ষষ্ঠ|সপ্তম|অষ্টম|নবম|দশম|one|two|three|four|five|six|seven|eight|nine|ten|first|second|third|fourth|fifth|[ivx]+)" + END, "i").exec(t);
+    if (!m) {
+      m = new RegExp("(?:^|[\\s\\-–—:,(])([0-9০-৯]+)\\s*(?:ম|য\\u09bc|\\u09df|র্থ|ষ্ঠ|তম)?\\s*(?:খণ্ড|খন্ড|পর্ব|ভাগ)" + END, "i").exec(t);
+    }
+    if (!m) {
+      m = new RegExp("(?:^|[\\s\\-–—:,(])(প্রথম|দ্বিতীয়|তৃতীয়|চতুর্থ|পঞ্চম|ষষ্ঠ|সপ্তম|অষ্টম|নবম|দশম)\\s+(?:খণ্ড|খন্ড|পর্ব|ভাগ)" + END, "i").exec(t);
+    }
+    if (!m) return { vol: null, rest: String(title || "") };
+    var n = volNumber(m[1]);
+    if (n == null) return { vol: null, rest: String(title || "") };
+    return { vol: n, rest: (t.slice(0, m.index) + " " + t.slice(m.index + m[0].length)).trim() };
+  }
+
+  var EDITION_RE = /\b(edition|ed\.?|edited|editor|illustrated|revised|reprint|norton|critical|unabridged|abridged|সংস্করণ|সম্পাদিত)\b/i;
+  var GENERIC_SUB = /^(a )?(novel|story|tale|উপন্যাস|গল্প)( in (one|two|three|four|five|six|\d+) volumes?)?$/;
+  var GENERIC_SUB2 = /^in (one|two|three|four|five|six|\d+) volumes?$/;
+
+  /* Normalized title key. Strips extension, edition segments,
+     generic subtitles, a repeated author segment and trailing
+     "by <author>"; keeps a real subtitle and the volume suffix.
+     A trailing standalone number 1-99 (not a year) is a part:
+     "দেয়াল ২" != "দেয়াল", "1984" alone stays a title. */
+  function titleKey(rawTitle, author) {
+    var t = String(rawTitle || "").replace(/\.(pdf|epub|mobi)\s*$/i, "").replace(/_/g, " ");
+    var ex = extractVolume(t);
+    t = ex.rest;
+    var vol = ex.vol;
+    // Bracketed notes are edition/editor matter, not a new book.
+    t = t.replace(/[\(\[][^)\]]*[\)\]]/g, " ");
+    // Alternate-script title after a slash: keep the first side.
+    var slash = t.split("/");
+    if (slash.length > 1 && slash[0].trim().length >= 3 &&
+        /[\u0980-\u09FF]/.test(slash[0]) !== /[\u0980-\u09FF]/.test(slash.slice(1).join("/")))
+      t = slash[0];
+    var authWords = authorTokens(author);
+    var segs = t.split(/\s*[,;:]\s*|\s+[-–—]\s+/);
+    var kept = [segs[0]];
+    for (var i = 1; i < segs.length; i++) {
+      if (EDITION_RE.test(segs[i])) break;
+      var segWords = words(segs[i]);
+      if (!segWords.length) continue;
+      if (GENERIC_SUB.test(segWords.join(" ")) || GENERIC_SUB2.test(segWords.join(" "))) continue;
+      if (authWords.length && segWords.every(function (w) { return authWords.indexOf(w) !== -1; })) continue;
+      kept.push(segs[i]);
+    }
+    var ws = words(kept.join(" "));
+    var byAt = ws.lastIndexOf("by");
+    if (byAt > 0 && ws.length - byAt <= 5) {
+      var tail = ws.slice(byAt + 1);
+      if (!authWords.length || tail.some(function (w) { return authWords.indexOf(w) !== -1; }))
+        ws = ws.slice(0, byAt);
+    }
+    if (authWords.length && ws.length > authWords.length &&
+        authWords.every(function (w, j) { return ws[ws.length - authWords.length + j] === w; }))
+      ws = ws.slice(0, ws.length - authWords.length);
+    ws = ws.filter(function (w, j) {
+      if (j === 0 && (w === "the" || w === "a" || w === "an")) return false;
+      if (/^[0-9]+(st|nd|rd|th)$/.test(w)) return false;
+      return ["edition", "ed", "edited", "illustrated", "revised", "reprint"].indexOf(w) === -1;
+    });
+    if (vol == null && ws.length > 1 && /^[0-9]+$/.test(ws[ws.length - 1])) {
+      var n = parseInt(ws[ws.length - 1], 10);
+      if (n >= 1 && n <= 99) { vol = n; ws = ws.slice(0, -1); }
+    }
+    if (!ws.length) return "";
+    return ws.join(" ") + (vol != null ? "|v=" + vol : "");
+  }
+
+  function authorTokens(author) {
+    if (/^(not available|unknown|n\/?a)$/i.test(String(author || "").trim())) return [];
+    return words(author).filter(function (w) {
+      return w.length > 1 &&
+        ["dr", "sir", "sri", "shri", "prof", "professor", "ড", "মো"].indexOf(w) === -1;
+    });
+  }
+  /* Same author: equal token sets, word order ignored, or one side
+     a subset of the other ("Austen" = "Jane Austen",
+     "Tagore, Rabindranath" = "Rabindranath Tagore"). A clearly
+     different author (no subset relation) is NOT the same.
+     Missing author on either side returns null (caller decides). */
+  function sameAuthor(a, b) {
+    var ta = authorTokens(a), tb = authorTokens(b);
+    if (!ta.length || !tb.length) return null;
+    var small = ta.length <= tb.length ? ta : tb;
+    var big = ta.length <= tb.length ? tb : ta;
+    return small.every(function (w) { return big.indexOf(w) !== -1; });
+  }
+
+  function formatRank(format) {
+    var f = String(format || "").toUpperCase();
+    return f === "EPUB" ? 0 : f === "PDF" ? 1 : f === "MOBI" ? 2 : 3;
+  }
+  var FORMAT_ORDER = ["EPUB", "PDF", "MOBI"];
+
+  /* groupRows(rows, opts) -> entries in first-seen order.
+     opts: title(row), author(row), format(row) -> "EPUB"|"PDF"|"MOBI"|"",
+           formats(row) -> [..] (a doc carrying several formats),
+           folder(row), cover(row), hasRead(row), size(row),
+           rank(row) -> number (lower = better, overrides sort),
+           missingAuthor: "folder" (default: authorless copies merge
+             only with authorless copies in the same folder) or
+             "title" (external results: authorless matches title).
+     Entry: {key, title, author, rows (best first), best, coverRow,
+             formats:[{format,count,best}], formatList, copyCount,
+             extraCopies} where extraCopies = same-format duplicates
+             hidden behind the card (copyCount - distinct formats,
+             counting a multi-format doc once). */
+  function groupRows(rows, opts) {
+    opts = opts || {};
+    var titleOf = opts.title || function (r) { return r.title || r.name || ""; };
+    var authorOf = opts.author || function (r) { return r.author || ""; };
+    var folderOf = opts.folder || function (r) { return r.folder || ""; };
+    var coverOf = opts.cover || function (r) { return r.cover || ""; };
+    var formatsOf = opts.formats || function (r) {
+      var f = opts.format ? opts.format(r) : (r.format || "");
+      return f ? [String(f).toUpperCase()] : [];
+    };
+    var byTitle = new Map();
+    var entries = [];
+    (rows || []).forEach(function (row, idx) {
+      var author = String(authorOf(row) || "").trim();
+      var key = titleKey(titleOf(row), author);
+      if (!key) { // unkeyable row: its own card, never merged away
+        var solo = makeEntry("", titleOf(row), author);
+        addRow(solo, row, idx);
+        entries.push(solo);
+        return;
       }
-      entry.rows.push(row); entry.formats.add(format);
+      var cands = byTitle.get(key) || [];
+      var entry = null;
+      for (var i = 0; i < cands.length; i++) {
+        var c = cands[i];
+        var same = sameAuthor(author, c.author);
+        if (same === true) { entry = c; break; }
+        if (same === null) {
+          if (opts.missingAuthor === "title") { entry = c; break; }
+          if (!author && !c.author &&
+              normalizeText(folderOf(row)) === normalizeText(c._folder)) { entry = c; break; }
+        }
+      }
+      if (!entry) {
+        entry = makeEntry(key, titleOf(row), author);
+        entry._folder = folderOf(row);
+        cands.push(entry);
+        byTitle.set(key, cands);
+        entries.push(entry);
+      }
+      if (!entry.author && author) entry.author = author;
+      addRow(entry, row, idx);
     });
-    return entries.flatMap(function(entry){
-      if (!(entry.formats && entry.formats.size > 1))
-        return entry.rows.map(function(row){ return {rows:[row]}; });
-      entry.rows = sortCopiesFastFirst(entry.rows);
-      entry.fastFirst = entry.rows.length > 1;
-      return [entry];
+
+    function makeEntry(key, title, author) {
+      return { key: key, title: String(title || ""), author: author || "",
+               rows: [], _idx: [], _folder: "" };
+    }
+    function addRow(entry, row, idx) {
+      entry.rows.push(row);
+      entry._idx.push(idx);
+    }
+
+    entries.forEach(function (entry) {
+      var decorated = entry.rows.map(function (row, i) {
+        return { row: row, i: entry._idx[i] };
+      });
+      decorated.sort(function (a, b) {
+        if (opts.rank) {
+          var dr = opts.rank(a.row) - opts.rank(b.row);
+          if (dr) return dr;
+        } else {
+          var fa = Math.min.apply(null, formatsOf(a.row).map(formatRank).concat([3]));
+          var fb = Math.min.apply(null, formatsOf(b.row).map(formatRank).concat([3]));
+          if (fa !== fb) return fa - fb;
+          var ra = opts.hasRead && opts.hasRead(a.row) ? 0 : 1;
+          var rb = opts.hasRead && opts.hasRead(b.row) ? 0 : 1;
+          if (ra !== rb) return ra - rb;
+          var ca = coverOf(a.row) ? 0 : 1, cb = coverOf(b.row) ? 0 : 1;
+          if (ca !== cb) return ca - cb;
+          var sa = opts.size ? Number(opts.size(a.row)) : NaN;
+          var sb = opts.size ? Number(opts.size(b.row)) : NaN;
+          if (isFinite(sa) && isFinite(sb) && sa > 0 && sb > 0 && sa !== sb) return sa - sb;
+        }
+        return a.i - b.i;
+      });
+      entry.rows = decorated.map(function (d) { return d.row; });
+      entry.best = entry.rows[0];
+      entry.coverRow = entry.rows.filter(function (r) { return !!coverOf(r); })[0] || entry.best;
+      entry.copyCount = entry.rows.length;
+      var fmtMap = {};
+      entry.rows.forEach(function (row) {
+        formatsOf(row).forEach(function (f) {
+          f = String(f).toUpperCase();
+          if (!fmtMap[f]) fmtMap[f] = { format: f, count: 0, best: row };
+          fmtMap[f].count++;
+        });
+      });
+      entry.formats = Object.keys(fmtMap).map(function (f) { return fmtMap[f]; })
+        .sort(function (a, b) {
+          var ra = FORMAT_ORDER.indexOf(a.format), rb = FORMAT_ORDER.indexOf(b.format);
+          return (ra === -1 ? 9 : ra) - (rb === -1 ? 9 : rb) ||
+                 a.format.localeCompare(b.format);
+        });
+      entry.formatList = entry.formats.map(function (f) { return f.format; });
+      // Same-format duplicates hidden behind the card: per format,
+      // every copy past the first. A multi-format doc adds none.
+      entry.extraCopies = entry.formats.reduce(function (s, f) {
+        return s + Math.max(0, f.count - 1);
+      }, 0);
+      delete entry._idx;
+      delete entry._folder;
     });
+    return entries;
+  }
+
+  var api = {
+    groupRows: groupRows,
+    titleKey: titleKey,
+    sameAuthor: sameAuthor,
+    authorTokens: authorTokens,
+    normalizeText: normalizeText,
+    formatRank: formatRank,
+    FORMAT_ORDER: FORMAT_ORDER
+  };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.BoiGroup = api;
+})(typeof window !== "undefined" ? window : this);
+
+function baGroupLocal(rows){
+    return window.BoiGroup.groupRows(rows || [], {
+      title: function(r){ return searchEditionTitle(r.name); },
+      author: function(r){ return authorDisplayName(authorOf(r)); },
+      format: function(r){ return fmtOfBook(r.name); },
+      folder: function(r){ return r.folder || ""; },
+      cover: function(r){ return r.cover || ""; },
+      hasRead: function(r){ return !!(r.read || r.dl); },
+      size: function(r){ return copySize(r); },
+      missingAuthor: "folder"
+    });
+  }
+function baAppendFormatBadges(nm, entry){
+    Array.from(nm.querySelectorAll(".fmt")).forEach(function(b){ b.remove(); });
+    entry.formats.forEach(function(f){
+      var s = document.createElement("span");
+      s.className = "fmt";
+      s.textContent = f.format + (f.count > 1 ? " ×" + fmtNum(f.count) : "");
+      nm.appendChild(s);
+    });
+    if (entry.extraCopies > 0){
+      var c = document.createElement("span");
+      c.className = "fmt copy-chip";
+      c.textContent = "+" + fmtNum(entry.extraCopies) + t(" কপি", " copies");
+      nm.appendChild(c);
+    }
+    if (entry.copyCount > 1 && entry.formatList.indexOf("EPUB") !== -1){
+      var fast = document.createElement("span");
+      fast.className = "fmt";
+      fast.textContent = t("দ্রুত খুলবে", "Opens fast");
+      nm.appendChild(fast);
+    }
+  }
+function baDlRows(entry){
+    return entry.formats.map(function(f){ return f.best; })
+      .filter(function(r){ return r.dl && !dlBlockedForBook(r); });
+  }
+function baMainDlRow(entry, fallback){
+    var rows = entry ? baDlRows(entry) : [];
+    return rows[0] || fallback;
+  }
+function baAppendDlChips(actions, entry){
+    if (!entry) return;
+    var rows = baDlRows(entry);
+    if (rows.length < 2) return;
+    var wrap = document.createElement("div");
+    wrap.className = "dl-formats";
+    rows.forEach(function(r){
+      var a = document.createElement("a");
+      a.className = "dl-chip";
+      a.href = r.dl; a.target = "_blank"; a.rel = "noopener";
+      a.setAttribute("data-token", bookToken(r));
+      a.textContent = fmtOfBook(r.name);
+      a.setAttribute("aria-label", t("ডাউনলোড ", "Download ") + fmtOfBook(r.name));
+      a.addEventListener("click", (function(nm){ return function(){ track("download_book", { book_name: nm }); }; })(r.name));
+      wrap.appendChild(a);
+    });
+    actions.appendChild(wrap);
+  }
+  function searchEditionGroups(rows){
+    return baGroupLocal(rows);
   }
   function updateSearchMessage(){
     var message = document.getElementById("searchMessage");
@@ -2559,23 +2892,29 @@ function renderStats(){
         if (searchRequest === controller) searchRequest = null;
       });
     var renderedState;
-    function renderResultStatus(rows, state){
+    function renderResultStatus(rows, state, entries){
       renderedState = state;
       var shown = searchFmt === "all" ? rows : rows.filter(function(r){ return fmtOfBook(r.name) === searchFmt; });
+      // Card count is the headline; file count stays visible and
+      // unchanged, so grouping never inflates or hides the total.
+      var cards = entries ? entries.length : shown.length;
+      var filesNote = cards !== shown.length
+        ? " (" + fmtNum(shown.length) + t(" টি ফাইল", " files") + ")" : "";
       if (!rows.length) {
         if (comics) setSearchMessage("কোনো কমিকস পাওয়া যায়নি।","No comics found.");
         else setSearchMessage("কোনো বই পাওয়া যায়নি। অন্য বানানে খুঁজুন বা বইটির অনুরোধ করুন।",
           "No books found. Try a different spelling or request this book.",null,false,query);
       } else if (state === "checking") {
-        setSearchMessage(shown.length ? " টি ফাইল পাওয়া গেছে। আরও ফল খুঁজছি…" : "এই ফরম্যাটে আরও ফল খুঁজছি…",
-          shown.length ? " found so far. Checking for more…" : "Checking for more files in this format…",shown.length || null);
+        setSearchMessage(shown.length ? " টি বই পাওয়া গেছে" + filesNote + "। আরও ফল খুঁজছি…" : "এই ফরম্যাটে আরও ফল খুঁজছি…",
+          shown.length ? (cards === 1 ? " book found so far" : " books found so far") + filesNote + ". Checking for more…" : "Checking for more files in this format…",shown.length ? cards : null);
       } else if (state === "unavailable") {
-        setSearchMessage(" টি ফাইল দেখাচ্ছি। পুরো অনুসন্ধান এখন করা যাচ্ছে না।",
-          " shown. Live search is temporarily unavailable.",shown.length,true);
+        setSearchMessage(" টি বই দেখাচ্ছি" + filesNote + "। পুরো অনুসন্ধান এখন করা যাচ্ছে না।",
+          (cards === 1 ? " book shown" : " books shown") + filesNote + ". Live search is temporarily unavailable.",cards,true);
       } else if (!shown.length){
         setSearchMessage("এই ফরম্যাটে কোনো বই পাওয়া যায়নি।", "No books found in this format.");
       } else {
-        setSearchMessage(" টি ফাইল পাওয়া গেছে", shown.length === 1 ? " file found" : " files found", shown.length);
+        setSearchMessage(" টি বই পাওয়া গেছে" + filesNote,
+          (cards === 1 ? " book found" : " books found") + filesNote, cards);
       }
       return shown;
     }
@@ -2599,21 +2938,18 @@ function renderStats(){
           Array.from(sfr.children).forEach(function(b,i){ b.setAttribute("aria-pressed",String(i === 0)); });
         }
       }
-      var shown = renderResultStatus(searchLastResults,state);
+      var shownRows = searchFmt === "all" ? searchLastResults
+        : searchLastResults.filter(function(r){ return fmtOfBook(r.name) === searchFmt; });
+      var entries = searchEditionGroups(shownRows);
+      renderResultStatus(searchLastResults,state,entries);
       var _frag = document.createDocumentFragment();
-      searchEditionGroups(shown).forEach(function(entry){
-        if (entry.rows.length === 1){ _frag.appendChild(buildSearchCard(entry.rows[0])); return; }
-        var detail = document.createElement("details");
-        detail.className = "search-editions";
-        detail.open = true;
-        var label = document.createElement("summary");
-        label.textContent = entry.title + " · " + Array.from(entry.formats).join(" / ");
-        detail.appendChild(label);
-        entry.rows.forEach(function(row, idx){
-          detail.appendChild(buildSearchCard(row, !!entry.fastFirst && idx === 0));
-        });
-        _frag.appendChild(detail);
+      entries.forEach(function(entry){
+        _frag.appendChild(buildSearchCard(entry.best, entry));
       });
+      // External merged results read these to keep the combined
+      // status in books (cards) + files, not cards-as-files.
+      results.dataset.cardCount = String(entries.length);
+      results.dataset.fileCount = String(shownRows.length);
       // Audio suggestions must follow the submitted query, even on an
       // empty render with no child mutation for the observer to see.
       results.appendChild(_frag);
@@ -2621,16 +2957,17 @@ function renderStats(){
       results.dispatchEvent(new Event("bookresults"));
       if (!skipScroll) searchxScroll();
     }
-    function buildSearchCard(r, fastFirst){
+    function buildSearchCard(r, entry){
         var div = document.createElement("div");
         div.className = "book";
         var coverBox = document.createElement("div");
         coverBox.className = "cover";
         var ph = document.createElement("span");
         ph.className = "ph"; ph.textContent = "🌳";
-        if (r.cover){
+        var coverSrc = (entry && entry.coverRow && entry.coverRow.cover) || r.cover;
+        if (coverSrc){
           var img = document.createElement("img");
-          img.src = r.cover;
+          img.src = coverSrc;
           img.alt = "";
           img.loading = "lazy";
           img.onerror = function(){ img.replaceWith(ph); };
@@ -2644,12 +2981,7 @@ function renderStats(){
         var nm = document.createElement("div");
         nm.className = "name";
         appendCardName(nm, r);
-        if (fastFirst){
-          var fast = document.createElement("span");
-          fast.className = "fmt";
-          fast.textContent = t("দ্রুত খুলবে", "Opens fast");
-          nm.appendChild(fast);
-        }
+        if (entry && entry.copyCount > 1) baAppendFormatBadges(nm, entry);
         var pt = document.createElement("div");
         pt.className = "path"; pt.textContent = r.folder || "";
         left.appendChild(nm); left.appendChild(pt);
@@ -2665,17 +2997,19 @@ function renderStats(){
           rb.onclick = (function(nm, ru, fo){ return function(){ openReader(nm, ru, { folder: fo }); }; })(r.name, readUrl, r.folder);
           actions.appendChild(rb);
           div.appendChild(actions);
-          if (!r.dl) return div;
-          var dlTk = bookToken(r);
-          var a = document.createElement("a");
-          a.className = "dl";
-          a.href = r.dl || "#";
-          a.target = "_blank"; a.rel = "noopener";
-          a.setAttribute("data-token", dlTk);
-          if (dlBlockedForBook(r)) a.style.display = "none";
-          a.textContent = t("ডাউনলোড", "Download");
-          a.addEventListener("click", (function(nm){ return function(){ track("download_book", { book_name: nm }); }; })(r.name));
-          actions.appendChild(a);
+          var dlRow = baMainDlRow(entry, r);
+          if (dlRow && dlRow.dl){
+            var a = document.createElement("a");
+            a.className = "dl";
+            a.href = dlRow.dl || "#";
+            a.target = "_blank"; a.rel = "noopener";
+            a.setAttribute("data-token", bookToken(dlRow));
+            if (dlBlockedForBook(dlRow)) a.style.display = "none";
+            a.textContent = t("ডাউনলোড", "Download");
+            a.addEventListener("click", (function(nm){ return function(){ track("download_book", { book_name: nm }); }; })(dlRow.name));
+            actions.appendChild(a);
+          }
+          baAppendDlChips(actions, entry);
         }
         return div;
     }
@@ -2985,7 +3319,7 @@ function renderStats(){
     fmtChipsBuild(document.getElementById("allFmtRow"), allFmt, function(f){
       allFmt = f; allShown = 0;
       var list = document.getElementById("allList"); if (list) list.innerHTML = "";
-      document.getElementById("allCount").textContent = "(" + fmtNum(allFiltered().length) + ")";
+      document.getElementById("allCount").textContent = baAllCountText();
       renderAllFmtChips(); renderAllChunk();
     });
   }
@@ -3002,63 +3336,43 @@ function renderStats(){
     fetch("/api/all").then(function(r){ return r.json(); }).then(function(data){
       allBooks = filterDisplayBooks(data && data.results);
       allBooks.sort(function(a, b){ return String(a.name || "").localeCompare(String(b.name || ""), "bn"); });
-      document.getElementById("allCount").textContent = "(" + fmtNum(allFiltered().length) + ")";
+      document.getElementById("allCount").textContent = baAllCountText();
       st.textContent = "";
       renderAllFmtChips();
       renderAllChunk();
     }).catch(function(){ st.textContent = t("তালিকা আনতে সমস্যা হয়েছে — একটু পরে আবার চেষ্টা করুন।", "Could not load the list — please try again shortly."); });
   }
+  var allGroupedCache = null;
+function allGrouped(){
+    var pool = allFiltered();
+    if (allGroupedCache && allGroupedCache.src === allBooks && allGroupedCache.fmt === allFmt)
+      return allGroupedCache;
+    allGroupedCache = { src: allBooks, fmt: allFmt, files: pool.length,
+                        entries: baGroupLocal(pool) };
+    return allGroupedCache;
+  }
+function baAllCountText(){
+    if (!allBooks) return "";
+    var g = allGrouped();
+    return g.entries.length === g.files
+      ? "(" + fmtNum(g.files) + ")"
+      : "(" + fmtNum(g.entries.length) + t(" টি বই · ", " books · ") +
+        fmtNum(g.files) + t(" টি ফাইল", " files") + ")";
+  }
   function renderAllChunk(){
     if (!allBooks) return;
     allRenderedLang = curLang;
     var list = document.getElementById("allList");
-    var pool = allFiltered();
-    var end = Math.min(allShown + ALL_PAGE, pool.length);
+    var entries = allGrouped().entries;
+    var end = Math.min(allShown + ALL_PAGE, entries.length);
     for (var i = allShown; i < end; i++){
-      var r = pool[i];
-      var row = document.createElement("div"); row.className = "all-row";
-      var coverBox = document.createElement("div");
-      coverBox.className = "cover";
-      var ph2 = document.createElement("span");
-      ph2.className = "ph"; ph2.textContent = "🌳";
-      if (r.cover){
-        var cimg = document.createElement("img");
-        cimg.src = r.cover; cimg.alt = ""; cimg.loading = "lazy";
-        cimg.onerror = function(){ cimg.replaceWith(ph2); };
-        coverBox.appendChild(cimg);
-      } else {
-        coverBox.appendChild(ph2);
-      }
-      row.appendChild(coverBox);
-      var info = document.createElement("div"); info.className = "info";
-      var nm = document.createElement("div"); nm.className = "name";
-      appendCardName(nm, r);
-      var pt = document.createElement("div"); pt.className = "path"; pt.textContent = r.folder || "";
-      info.appendChild(nm); info.appendChild(pt);
-      appendAuthorLine(info, r);
-      row.appendChild(info);
-      if (r.dl){
-        var actions = document.createElement("div"); actions.className = "actions";
-        var rb = document.createElement("button"); rb.className = "read"; rb.textContent = t("পড়ুন", "Read");
-        rb.onclick = (function(n, u, fo){ return function(){ openReader(n, u, { folder: fo }); }; })(r.name, r.read || r.dl || "", r.folder);
-        actions.appendChild(rb);
-        var dlTk = bookToken(r);
-        var a = document.createElement("a"); a.className = "dl"; a.href = r.dl; a.target = "_blank"; a.rel = "noopener";
-        a.setAttribute("data-token", dlTk);
-        if (dlBlockedForBook(r)) a.style.display = "none";
-        a.textContent = t("ডাউনলোড", "Download");
-        a.addEventListener("click", (function(n){ return function(){ track("download_book", { book_name: n }); }; })(r.name));
-        actions.appendChild(a);
-        info.appendChild(actions);
-      }
-      appendCardTools(info, r);
-      list.appendChild(row);
+      list.appendChild(buildShelfRow(entries[i].best, { entry: entries[i] }));
     }
     allShown = end;
     var more = document.getElementById("allMore");
-    if (allShown < pool.length){
+    if (allShown < entries.length){
       more.style.display = "block";
-      more.textContent = t("আরও দেখুন", "Show more") + " (" + fmtNum(pool.length - allShown) + ")";
+      more.textContent = t("আরও দেখুন", "Show more") + " (" + fmtNum(entries.length - allShown) + ")";
     } else { more.style.display = "none"; }
   }
   function rebuildAllList(){
@@ -3066,7 +3380,7 @@ function renderStats(){
     var list = document.getElementById("allList");
     if (list) list.innerHTML = "";
     allShown = 0;
-    document.getElementById("allCount").textContent = "(" + fmtNum(allFiltered().length) + ")";
+    document.getElementById("allCount").textContent = baAllCountText();
     renderAllFmtChips();
     renderAllChunk();
   }
@@ -4085,14 +4399,16 @@ function adminToggle(token, block, btn){
     window.scrollTo(0, 0);
   }
   function buildShelfRow(r, opts){
+    var entry = opts && opts.entry;
     var row = document.createElement("div"); row.className = "all-row";
     var coverBox = document.createElement("div");
     coverBox.className = "cover";
     var ph = document.createElement("span");
     ph.className = "ph"; ph.textContent = "🌳";
-    if (r.cover){
+    var coverSrc = (entry && entry.coverRow && entry.coverRow.cover) || r.cover;
+    if (coverSrc){
       var cimg = document.createElement("img");
-      cimg.src = r.cover; cimg.alt = ""; cimg.loading = "lazy";
+      cimg.src = coverSrc; cimg.alt = ""; cimg.loading = "lazy";
       cimg.onerror = function(){ cimg.replaceWith(ph); };
       coverBox.appendChild(cimg);
     } else {
@@ -4102,21 +4418,25 @@ function adminToggle(token, block, btn){
     var info = document.createElement("div"); info.className = "info";
     var nm = document.createElement("div"); nm.className = "name";
     appendCardName(nm, r);
+    if (entry && entry.copyCount > 1) baAppendFormatBadges(nm, entry);
     var pt = document.createElement("div"); pt.className = "path"; pt.textContent = r.folder || "";
     info.appendChild(nm); info.appendChild(pt);
     appendAuthorLine(info, r, opts && opts.hideAuthor);
-    if (r.dl){
+    if (r.dl || (entry && baDlRows(entry).length)){
       var actions = document.createElement("div"); actions.className = "actions";
       var rb = document.createElement("button"); rb.className = "read"; rb.textContent = t("পড়ুন", "Read");
       rb.onclick = (function(n, u, fo){ return function(){ openReader(n, u, { folder: fo }); }; })(r.name, r.read || r.dl || "", r.folder);
       actions.appendChild(rb);
-      var dlTk = bookToken(r);
-      var a = document.createElement("a"); a.className = "dl"; a.href = r.dl; a.target = "_blank"; a.rel = "noopener";
-      a.setAttribute("data-token", dlTk);
-      if (dlBlockedForBook(r)) a.style.display = "none";
-      a.textContent = t("ডাউনলোড", "Download");
-      a.addEventListener("click", (function(n){ return function(){ track("download_book", { book_name: n }); }; })(r.name));
-      actions.appendChild(a);
+      var dlRow = baMainDlRow(entry, r);
+      if (dlRow && dlRow.dl){
+        var a = document.createElement("a"); a.className = "dl"; a.href = dlRow.dl; a.target = "_blank"; a.rel = "noopener";
+        a.setAttribute("data-token", bookToken(dlRow));
+        if (dlBlockedForBook(dlRow)) a.style.display = "none";
+        a.textContent = t("ডাউনলোড", "Download");
+        a.addEventListener("click", (function(n){ return function(){ track("download_book", { book_name: n }); }; })(dlRow.name));
+        actions.appendChild(a);
+      }
+      baAppendDlChips(actions, entry);
       info.appendChild(actions);
     }
     appendCardTools(info, r);
@@ -4597,8 +4917,9 @@ function adminToggle(token, block, btn){
   // were misattributed this way).
   function isVolumeSeg(s){
     s = String(s || "").trim();
-    if (!/^(খণ্ড|খন্ড|পর্ব|ভাগ|Part|Vol\.?|Volume)([\s,–\-]|$)/i.test(s)) return false;
-    return /[০-৯0-9IVX]/.test(s);
+    if (/^(খণ্ড|খন্ড|পর্ব|ভাগ|Part|Vol\.?|Volume)([\s,–\-]|$)/i.test(s))
+      return /[০-৯0-9IVX]|এক|দুই|তিন|চার|পাঁচ|ছয়|সাত|আট|নয়|দশ/.test(s);
+    return /^([০-৯0-9]+\s*(ম|য়|র্থ|ষ্ঠ|তম)?|প্রথম|দ্বিতীয়|তৃতীয়|চতুর্থ|পঞ্চম|ষষ্ঠ|সপ্তম|অষ্টম|নবম|দশম)\s*(খণ্ড|খন্ড|পর্ব|ভাগ)$/i.test(s);
   }
   function parseFileAuthor(name){
     var n = String(name || "").replace(/\.[a-zA-Z0-9]+$/, "").replace(/_/g, " ");
@@ -4648,7 +4969,7 @@ function adminToggle(token, block, btn){
     var c = (segs[2] || "").trim();
     return NON_WRITER.indexOf(c) !== -1 ? c : "";
   }
-  function authorIntro(books){
+  function authorIntro(books, cardCount){
     if (!books.length) return "";
     var cats = {};
     books.forEach(function(r){
@@ -4656,13 +4977,15 @@ function adminToggle(token, block, btn){
       if (c) cats[c] = (cats[c] || 0) + 1;
     });
     var top = Object.keys(cats).sort(function(a, b){ return cats[b] - cats[a]; }).slice(0, 3);
-    var n = fmtNum(books.length);
+    var n = fmtNum(cardCount || books.length);
+    var filesNote = cardCount && cardCount !== books.length
+      ? " (" + fmtNum(books.length) + (curLang === "bn" ? " টি ফাইল" : " files") + ")" : "";
     if (curLang === "bn"){
-      var s = "বই অরণ্যে " + currentAuthorName + "-এর " + n + "টি বই আছে";
+      var s = "বই অরণ্যে " + currentAuthorName + "-এর " + n + "টি বই আছে" + filesNote;
       if (top.length) s += "। প্রধান বিষয়: " + top.join(", ");
       return s + "।";
     }
-    var s2 = currentAuthorName + " has " + n + " books in Boi Aranya";
+    var s2 = currentAuthorName + " has " + n + " books in Boi Aranya" + filesNote;
     if (top.length) s2 += " — mostly " + top.join(", ");
     return s2 + ".";
   }
@@ -4715,15 +5038,20 @@ function adminToggle(token, block, btn){
       }) : [];
       books.sort(function(a, b){ return String(a.name || "").localeCompare(String(b.name || ""), "bn"); });
       if (authorFmt !== "all") books = books.filter(function(r){ return fmtOfBook(r.name) === authorFmt; });
-      cntEl.textContent = books.length ? "(" + fmtNum(books.length) + ")" : "";
-      introEl.textContent = authorIntro(books);
+      var entries = baGroupLocal(books);
+      cntEl.textContent = books.length
+        ? "(" + fmtNum(entries.length) + t(" টি বই · ", " books · ") +
+          fmtNum(books.length) + t(" টি ফাইল", " files") + ")" : "";
+      introEl.textContent = authorIntro(books, entries.length);
       listEl.innerHTML = "";
       if (!books.length){
         stEl.textContent = t("এই লেখকের কোনো বই পাওয়া যায়নি।", "No books by this author were found.");
         return;
       }
       stEl.textContent = "";
-      books.forEach(function(r){ listEl.appendChild(buildShelfRow(r, { hideAuthor: true })); });
+      entries.forEach(function(en){
+        listEl.appendChild(buildShelfRow(en.best, { hideAuthor: true, entry: en }));
+      });
     }
     if (authorCache){ draw(authorCache); return; }
     if (typeof allBooks !== "undefined" && allBooks && allBooks.length){
@@ -8511,10 +8839,32 @@ function cbCard(name,count,i,onclick){
 function cbHead(title,sub){
   return '<div class="catbrowse-title">'+cbEsc(title)+'</div>'+(sub?'<div class="catbrowse-sub">'+cbEsc(sub)+"</div>":"");
 }
+function cbGroupItems(items){
+  if (!window.BoiGroup) return items.map(function(p){
+    return { best: p, rows: [p], copyCount: 1, extraCopies: 0,
+             formats: [], formatList: [], coverRow: p };
+  });
+  return window.BoiGroup.groupRows(items, {
+    title: function(p){ return searchEditionTitle(p.book.name); },
+    author: function(p){ return p.writer || authorDisplayName(authorOf(p.book)); },
+    format: function(p){ return cbFmt(p.book.name); },
+    folder: function(p){ return p.book.folder || ""; },
+    cover: function(p){ return p.book.cover || ""; },
+    hasRead: function(p){ return !!p.book.dl; },
+    missingAuthor: "folder"
+  });
+}
+function cbGroupedAll(){
+  if (!CB.groupedEntries) CB.groupedEntries = cbGroupItems(CB.books);
+  return CB.groupedEntries;
+}
+function cbEntryFiles(entries){
+  return entries.reduce(function(s, e){ return s + e.copyCount; }, 0);
+}
 function cbShowLangs(){
   CB.view="langs"; cbCrumbs(); cbFlip();
   var counts={Bangla:0,English:0};
-  CB.books.forEach(function(p){ counts[p.lang]++; });
+  cbGroupedAll().forEach(function(e){ counts[e.best.lang]++; });
   bodyEl.innerHTML=cbHead(t("ক্যাটাগরি অনুযায়ী বই","Browse books by category"),
     t("আগে ভাষা বেছে নিন","Pick a language first"));
   var g=document.createElement("div"); g.className="catbrowse-grid";
@@ -8525,7 +8875,7 @@ function cbShowLangs(){
 function cbShowCats(){
   CB.view="cats"; cbCrumbs(); cbFlip();
   var counts={};
-  CB.books.forEach(function(p){ if(CB.lang==="all"||p.lang===CB.lang) counts[p.cat]=(counts[p.cat]||0)+1; });
+  cbGroupedAll().forEach(function(e){ var p=e.best; if(CB.lang==="all"||p.lang===CB.lang) counts[p.cat]=(counts[p.cat]||0)+1; });
   bodyEl.innerHTML=cbHead(CB.lang==="all"?t("সব ভাষা","All languages"):CB.lang==="Bangla"?"বাংলা":"English",
     t("একটি ক্যাটাগরি বেছে নিন","Choose a category"));
   var g=document.createElement("div"); g.className="catbrowse-grid"; var i=0;
@@ -8537,7 +8887,7 @@ function cbShowCats(){
 }
 function cbSubCounts(){
   var counts={};
-  CB.books.forEach(function(p){ if((CB.lang==="all"||p.lang===CB.lang)&&p.cat===CB.cat) counts[p.sub]=(counts[p.sub]||0)+1; });
+  cbGroupedAll().forEach(function(e){ var p=e.best; if((CB.lang==="all"||p.lang===CB.lang)&&p.cat===CB.cat) counts[p.sub]=(counts[p.sub]||0)+1; });
   return counts;
 }
 function cbShowSubs(){
@@ -8564,12 +8914,14 @@ function cbFmt(name){
   var m=String(name||"").toLowerCase().match(/\.(pdf|epub|mobi)$/);
   return m?m[1].toUpperCase():"";
 }
-function cbRow(b){
+function cbRow(entry){
+  var b = entry.best.book;
   var row=document.createElement("div"); row.className="all-row";
   var coverBox=document.createElement("div"); coverBox.className="cover";
   var ph=document.createElement("span"); ph.className="ph"; ph.textContent="🌳";
-  if(b.cover){
-    var cimg=document.createElement("img"); cimg.src=b.cover; cimg.alt=""; cimg.loading="lazy";
+  var coverSrc=(entry.coverRow && entry.coverRow.book && entry.coverRow.book.cover) || b.cover;
+  if(coverSrc){
+    var cimg=document.createElement("img"); cimg.src=coverSrc; cimg.alt=""; cimg.loading="lazy";
     cimg.onerror=function(){ cimg.replaceWith(ph); };
     coverBox.appendChild(cimg);
   } else coverBox.appendChild(ph);
@@ -8577,21 +8929,34 @@ function cbRow(b){
   var info=document.createElement("div"); info.className="info";
   var nm=document.createElement("div"); nm.className="name";
   appendCardName(nm, b);
+  if(entry.copyCount>1) baAppendFormatBadges(nm, entry);
   var pt=document.createElement("div"); pt.className="path"; pt.textContent=b.folder||"";
   info.appendChild(nm); info.appendChild(pt);
   appendAuthorLine(info, b);
-  if(b.dl){
+  /* baDlRows/baMainDlRow expect entry.formats[].best to be a book
+     record; category entries wrap records in p.book, so adapt. */
+  var bookEntry = {
+    copyCount: entry.copyCount, extraCopies: entry.extraCopies,
+    formatList: entry.formatList,
+    formats: entry.formats.map(function(f){
+      return { format: f.format, count: f.count, best: f.best.book };
+    })
+  };
+  if(b.dl || baDlRows(bookEntry).length){
     var actions=document.createElement("div"); actions.className="actions";
     var rb=document.createElement("button"); rb.className="read"; rb.textContent=t("পড়ুন","Read");
     rb.onclick=(function(n,u,fo){ return function(){ openReader(n,u,{ folder: fo }); }; })(b.name,b.read||b.dl||"",b.folder);
     actions.appendChild(rb);
-    var dlTk=bookToken(b);
-    var a=document.createElement("a"); a.className="dl"; a.href=b.dl; a.target="_blank"; a.rel="noopener";
-    a.setAttribute("data-token",dlTk);
-    if(dlBlockedForBook(b)) a.style.display="none";
-    a.textContent=t("ডাউনলোড","Download");
-    a.addEventListener("click",(function(n){ return function(){ track("download_book",{book_name:n}); }; })(b.name));
-    actions.appendChild(a);
+    var dlRow=baMainDlRow(bookEntry, b);
+    if(dlRow && dlRow.dl){
+      var a=document.createElement("a"); a.className="dl"; a.href=dlRow.dl; a.target="_blank"; a.rel="noopener";
+      a.setAttribute("data-token",bookToken(dlRow));
+      if(dlBlockedForBook(dlRow)) a.style.display="none";
+      a.textContent=t("ডাউনলোড","Download");
+      a.addEventListener("click",(function(n){ return function(){ track("download_book",{book_name:n}); }; })(dlRow.name));
+      actions.appendChild(a);
+    }
+    baAppendDlChips(actions, bookEntry);
     info.appendChild(actions);
   }
   appendCardTools(info, b);
@@ -8601,9 +8966,13 @@ function cbRow(b){
 function cbShowBooks(){
   CB.view="books"; cbCrumbs(); cbFlip();
   var pool=cbPool();
-  var wc={}; pool.forEach(function(p){ if(p.writer) wc[p.writer]=(wc[p.writer]||0)+1; });
+  var poolEntries=cbGroupItems(pool);
+  var wc={}; poolEntries.forEach(function(e){ var w=e.best.writer; if(w) wc[w]=(wc[w]||0)+1; });
   var writers=Object.keys(wc).sort(function(a,b){ return wc[b]-wc[a]||a.localeCompare(b); });
-  var h=cbHead(cbLabel(CB.cat)+(CB.sub?" › "+cbLabel(CB.sub):""),pool.length+" "+t("টি বই","books"));
+  var files=cbEntryFiles(poolEntries);
+  var h=cbHead(cbLabel(CB.cat)+(CB.sub?" › "+cbLabel(CB.sub):""),
+    poolEntries.length+" "+t("টি বই","books")+
+    (files!==poolEntries.length ? " ("+files+" "+t("টি ফাইল","files")+")" : ""));
   h+='<div class="catbrowse-filters"><select id="cbWriterSel"><option value="">'+t("সব লেখক","All writers")+"</option>";
   writers.forEach(function(w){ h+='<option value="'+cbEsc(w)+'"'+(CB.writer===w?" selected":"")+">"+cbEsc(w)+" ("+wc[w]+")</option>"; });
   h+="</select>";
@@ -8618,10 +8987,11 @@ function cbShowBooks(){
       return (!CB.writer||p.writer===CB.writer)&&
              (CB.fmt==="all"||cbFmt(p.book.name)===CB.fmt);
     });
+    var entries=cbGroupItems(items);
     list.innerHTML="";
-    if(!items.length){ list.innerHTML='<div class="catbrowse-empty">'+t("এই ফিল্টারে কোনো বই নেই।","No books match this filter.")+"</div>"; return; }
-    items.slice(0,300).forEach(function(p){ list.appendChild(cbRow(p.book)); });
-    if(items.length>300){
+    if(!entries.length){ list.innerHTML='<div class="catbrowse-empty">'+t("এই ফিল্টারে কোনো বই নেই।","No books match this filter.")+"</div>"; return; }
+    entries.slice(0,300).forEach(function(e){ list.appendChild(cbRow(e)); });
+    if(entries.length>300){
       var more=document.createElement("div"); more.className="catbrowse-empty";
       more.textContent=t("প্রথম ৩০০টি বই দেখানো হচ্ছে — লেখক বা ফরম্যাট ফিল্টার দিয়ে তালিকা ছোট করুন।","Showing the first 300 books — narrow the list with the writer or format filter.");
       list.appendChild(more);
@@ -9358,7 +9728,7 @@ document.addEventListener("DOMContentLoaded",function(){
 });
 })();
 </script>
-<script src="audio.js?v=20261223shorttitle" defer></script>
+<script src="audio.js?v=20261223grouping" defer></script>
 <link rel="stylesheet" href="/assets/book-requests.css">
 <script src="/assets/book-requests.js" defer></script>
 <style>
@@ -9397,6 +9767,6 @@ if(p){
 setTimeout(maybeShow,120000);
 })();
 </script>
-<script src="/openlibrary.js?v=20261223-6" defer></script>
+<script src="/openlibrary.js?v=20261223-7" defer></script>
 </body>
 </html>
