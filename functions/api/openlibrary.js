@@ -16,7 +16,16 @@
 //         India scans; the 1929 date cap is the guard for those), OR
 //     (b) published 1930+ AND explicit public-domain licence AND in
 //         the curated government-documents collection, excluding
-//         publicsafetycode (23 Dec 2026 expansion, user-approved).
+//         publicsafetycode (23 Dec 2026 expansion, user-approved), OR
+//     (c) creator is on the trusted public-domain author whitelist
+//         below (major Bangla/Indian authors who died in or before
+//         1965, so life+60 copyright has expired; e.g. Rabindranath
+//         Tagore d.1941, whose Sanchayita editions of 1931/1933/1946
+//         the 1929 date cap wrongly excluded) AND the item is in a
+//         South Asian / Arabic / Persian language, whatever its
+//         publication date. The language limit keeps modern English
+//         translations/editions by living translators out. Kazi
+//         Nazrul Islam (d.1976) is deliberately NOT whitelisted.
 //         Raw post-1929 licence metadata is NOT trusted alone:
 //         spot-checks 23 Dec 2026 found modern copyrighted books
 //         (Diary of a Wimpy Kid, The Handmaid's Tale, Percy Jackson,
@@ -35,7 +44,12 @@
 // homepage tiles reconcile exactly: total = pdf + epubOnly, where
 // epubOnly = EPUB items without a Text PDF (primary-format counting,
 // no double count). Live 23 Dec 2026 after gov-documents expansion: pdf 2,340,234 +
-// epubOnly 905 = total 2,341,139 (Bangla 14,194, post-1930 Bangla 0) (index drift of a few between queries). The ~98k
+// epubOnly 905 = total 2,341,139 (Bangla 14,194, post-1930 Bangla 0) (index drift of a few between queries).
+// After the PD-author whitelist branch (c) same day: pdf 2,341,525 +
+// epubOnly 909 = total 2,342,434 (epub total 38,500), +1,295 items.
+// OL_AUTHORS snapshot below predates branch (c) and is unchanged;
+// the whitelist adds mostly already-counted authors, refresh the
+// scrape before quoting a new author total. The ~98k
 // items dropped by the format rule are mostly sheet music / image
 // sets with no PDF/EPUB; only 11 Bengali items are affected.
 // Authors: archive.org advancedsearch has no distinct-creator facet,
@@ -49,6 +63,44 @@ const FIELDS = ["identifier", "title", "creator", "date", "language", "downloads
 const OL_AUTHORS = 305298; // distinct creator strings, full scrape 23 Dec 2026: 2,341,159 unique items, 2,161,925 with creator
 const OL_AUTHORS_COUNTED = "2026-12-23";
 const SA_LANGS = "ben OR hin OR urd OR ara OR san OR tam OR tel OR mar OR guj OR pan OR kan OR mal OR ori OR asm OR nep OR sin OR pus OR per";
+// Trusted public-domain authors (branch c): distinctive creator
+// name word-groups only, death year in the comment, all <= 1965.
+// archive.org rejects q over ~2048 chars, so this stays compact
+// AND-groups instead of quoted phrase variants; BASE + the longest
+// search/stats clause must stay under that limit.
+const PD_AUTHORS =
+  "(Rabindranath AND (Tagore OR Thakur))" + // d.1941
+  " OR (Sarat AND (Chattopadhyay OR Chatterjee)) OR Saratchandra" + // d.1938
+  " OR ((Bibhutibhushan OR Bibhutibhusan) AND (Bandyopadhyay OR Bandopadhyay))" + // d.1950, not Mukhopadhyay d.1987
+  " OR (Manik AND (Bandyopadhyay OR Bandopadhyay))" + // d.1956
+  " OR (Jibanananda AND Das)" + // d.1954
+  " OR (Sukumar AND Ray)" + // d.1923; namesake musicologist guarded below
+  " OR ((Upendrakishore OR Upendrakishor) AND Ray)" + // d.1915
+  " OR (Bankim AND (Chattopadhyay OR Chatterjee))" + // d.1894
+  " OR (Rokeya AND (Begum OR Sakhawat))" + // d.1932
+  " OR (Madhusudan AND Dutt)" + // d.1873
+  " OR (Vidyasagar AND Chandra)" + // d.1891
+  " OR (Mosharraf AND Hossain)" + // d.1911
+  " OR (Dwijendralal AND Ray)" + // d.1913
+  " OR (Pramatha AND Chowdhury)" + // d.1946
+  " OR (Abanindranath AND Tagore)" + // d.1951
+  " OR (Satinath AND Bhaduri)" + // d.1965
+  " OR Premchand" + // d.1936; wife Shivrani guarded below
+  " OR (Jaishankar AND Prasad)" + // d.1937
+  " OR (Tripathi AND Nirala)" + // d.1961
+  " OR (Maithili AND Sharan)" + // d.1964
+  " OR (Ramchandra AND Shukla)" + // d.1941
+  " OR (Iqbal AND (Muhammad OR Mohammad OR Allama))" + // d.1938
+  " OR (Manto AND Hasan)" + // d.1955
+  " OR (Ghalib AND Mirza)" + // d.1869
+  " OR (Altaf AND Hali)" + // d.1914
+  " OR (Shibli AND Nomani)" + // d.1914
+  " OR (Kalam AND Azad)" + // Abul Kalam Azad d.1958
+  " OR ((Subramania AND Bharati) OR (Subramanya AND Bharathi))" + // d.1921
+  " OR (Kalki AND Krishnamurthy)" + // d.1954; bare R. Krishnamurthy collides, excluded
+  " OR (Vallathol AND Menon)" + // d.1958
+  " OR (Kumaran AND Asan)" + // d.1924
+  " OR (Fakir AND Senapati)"; // d.1918
 const BASE = "mediatype:texts" +
   // Misdated upload excluded: Byomkesh Somogro (Saradindu, d.1970)
   // carries false year 1800 on archive.org, not public domain.
@@ -58,7 +110,11 @@ const BASE = "mediatype:texts" +
   ' AND (format:("Text PDF" OR "Image Container PDF" OR "Additional Text PDF") OR format:(EPUB))' +
   " AND ((date:[1500 TO 1929] AND (licenseurl:(*publicdomain*) OR language:(" + SA_LANGS + ")))" +
   " OR (date:[1930 TO 9999] AND licenseurl:(*publicdomain*)" +
-  " AND collection:government-documents AND NOT collection:publicsafetycode))";
+  " AND collection:government-documents AND NOT collection:publicsafetycode)" +
+  " OR (creator:(" + PD_AUTHORS + ") AND language:(" + SA_LANGS + ")" +
+  // Collision guards: musicologist Sukumar Ray (d.1991) titles and
+  // Shivrani Premchand memoir are not the whitelisted authors.
+  " AND NOT title:(Sangeet OR Sangeeter OR Barnamala OR Gandhi) AND NOT creator:(Shivrani)))";
 
 
 // --- Duplicate suppression (user screenshot 23 Dec 2026: Pride and
@@ -296,6 +352,80 @@ async function olSubjects() {
   }));
 }
 
+// --- Bengali-script query aliases (23 Dec 2026) ---
+// archive.org metadata for Bangla books is mostly romanized, so a
+// Bengali-script search (সঞ্চয়িতা) found nothing even when the book
+// was in scope as "Sanchayita". Known Bengali titles/authors expand
+// to their romanized forms as extra OR clauses; the original query
+// still runs, so Bengali-script metadata keeps matching too.
+// [bengali, romanized, field] — longest Bengali key wins first.
+const BN_ALIASES = [
+  // Titles
+  ["সঞ্চয়িতা", "Sanchayita", "title"], ["গীতবিতান", "Gitabitan", "title"],
+  ["গল্পগুচ্ছ", "(Galpaguccha) OR (Galpoguccha)", "title"],
+  ["চোখের বালি", "Chokher Bali", "title"],
+  ["শেষের কবিতা", "Shesher Kabita", "title"],
+  ["ঘরে বাইরে", "Ghare Baire", "title"], ["নৌকাডুবি", "Noukadubi", "title"],
+  ["দেবদাস", "Devdas", "title"], ["পথের দাবী", "Pather Dabi", "title"],
+  ["চরিত্রহীন", "Charitrahin", "title"], ["পরিণীতা", "Parinita", "title"],
+  ["শ্রীকান্ত", "Srikanta", "title"], ["গৃহদাহ", "Grihadaha", "title"],
+  ["পথের পাঁচালী", "Pather Panchali", "title"],
+  ["অপরাজিত", "Aparajito", "title"], ["আরণ্যক", "Aranyak", "title"],
+  ["আদর্শ হিন্দু হোটেল", "Adarsha Hindu Hotel", "title"],
+  ["পদ্মা নদীর মাঝি", "(Padma Nadir Majhi) OR (Padmanadir Majhi)", "title"],
+  ["পুতুল নাচের ইতিকথা", "Putul Nacher Itikatha", "title"],
+  ["বনলতা সেন", "Banalata Sen", "title"],
+  ["রূপসী বাংলা", "Rupasi Bangla", "title"],
+  ["আবোল তাবোল", "(Abol Tabol) OR Aboltabol", "title"], ["হযবরল", "Hajabarala", "title"],
+  ["টুনটুনির বই", "Tuntunir Boi", "title"],
+  ["আনন্দমঠ", "Anandamath", "title"],
+  ["দেবী চৌধুরানী", "Devi Chaudhurani", "title"],
+  ["কপালকুণ্ডলা", "Kapalkundala", "title"],
+  ["বিষবৃক্ষ", "Bishabriksha", "title"],
+  ["সুলতানার স্বপ্ন", "Sultana Swapna", "title"],
+  ["চাঁদের পাহাড়", "Chander Pahar", "title"],
+  // Authors (full name first, then short forms)
+  ["রবীন্দ্রনাথ ঠাকুর", "Rabindranath Tagore", "creator"],
+  ["শরৎচন্দ্র চট্টোপাধ্যায়", "Sarat Chandra Chattopadhyay", "creator"],
+  ["বিভূতিভূষণ বন্দ্যোপাধ্যায়", "Bibhutibhushan Bandyopadhyay", "creator"],
+  ["মানিক বন্দ্যোপাধ্যায়", "Manik Bandyopadhyay", "creator"],
+  ["জীবনানন্দ দাশ", "Jibanananda Das", "creator"],
+  ["সুকুমার রায়", "Sukumar Ray", "creator"],
+  ["উপেন্দ্রকিশোর রায়চৌধুরী", "Upendrakishore Ray Chowdhury", "creator"],
+  ["বঙ্কিমচন্দ্র চট্টোপাধ্যায়", "Bankim Chandra Chattopadhyay", "creator"],
+  ["বেগম রোকেয়া", "Begum Rokeya", "creator"],
+  ["মাইকেল মধুসূদন দত্ত", "Michael Madhusudan Dutt", "creator"],
+  ["ঈশ্বরচন্দ্র বিদ্যাসাগর", "Ishwar Chandra Vidyasagar", "creator"],
+  ["মীর মশাররফ হোসেন", "Mir Mosharraf Hossain", "creator"],
+  ["দ্বিজেন্দ্রলাল রায়", "Dwijendralal Ray", "creator"],
+  ["অবনীন্দ্রনাথ ঠাকুর", "Abanindranath Tagore", "creator"],
+  ["সতীনাথ ভাদুড়ী", "Satinath Bhaduri", "creator"],
+  ["রবীন্দ্রনাথ", "Rabindranath Tagore", "creator"],
+  ["শরৎচন্দ্র", "Sarat Chandra Chattopadhyay", "creator"],
+  ["বিভূতিভূষণ", "Bibhutibhushan Bandyopadhyay", "creator"],
+  ["জীবনানন্দ", "Jibanananda Das", "creator"],
+  ["বঙ্কিমচন্দ্র", "Bankim Chandra Chattopadhyay", "creator"],
+].sort((a, b) => b[0].length - a[0].length);
+// Extra OR clauses for a user query, "" when no alias matches.
+function bnAliasClauses(q) {
+  const clauses = [];
+  let rest = String(q || "");
+  for (const [bn, roman, field] of BN_ALIASES) {
+    if (rest.includes(bn)) {
+      clauses.push(field + ":(" + roman + ")");
+      rest = rest.split(bn).join(" ");
+    }
+  }
+  return clauses.length ? " OR " + clauses.join(" OR ") : "";
+}
+// Romanized author name for a Bengali author query (লেখক tab),
+// or "" when the query is not a known Bengali author.
+function bnAuthorAlias(q) {
+  for (const [bn, roman, field] of BN_ALIASES)
+    if (field === "creator" && String(q || "").includes(bn)) return roman;
+  return "";
+}
+
 export async function onRequestGet(context) {
   const url = new URL(context.request.url);
   const headers = {
@@ -354,7 +484,7 @@ export async function onRequestGet(context) {
     if (authorsQ.length < 2)
       return new Response(JSON.stringify({ ok: true, authors: [] }), { status: 200, headers });
     try {
-      const authors = await olAuthors(authorsQ);
+      const authors = await olAuthors(bnAuthorAlias(authorsQ) || authorsQ);
       return new Response(JSON.stringify({ ok: true, authors }), { status: 200, headers });
     } catch (e) {
       return new Response(JSON.stringify({ ok: false, authors: [] }),
@@ -372,7 +502,7 @@ export async function onRequestGet(context) {
   const subjectKey = (url.searchParams.get("subject") || "").toLowerCase();
   const subject = OL_SUBJECTS.find(([k]) => k === subjectKey);
   if (subject) query += " AND subject:(" + subject[1] + ")";
-  else if (q) query += " AND (title:(" + q.replace(/[()"]/g, " ") + ") OR creator:(" + q.replace(/[()"]/g, " ") + "))";
+  else if (q) query += " AND (title:(" + q.replace(/[()"]/g, " ") + ") OR creator:(" + q.replace(/[()"]/g, " ") + ")" + bnAliasClauses(q) + ")";
   const api = new URL("https://archive.org/advancedsearch.php");
   api.searchParams.set("q", query);
   FIELDS.forEach((f) => api.searchParams.append("fl[]", f));
