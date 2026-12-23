@@ -13,10 +13,16 @@
 // through /api/openlibrary-download. Existing search is never
 // modified; if
 // archive.org is down, only these extra cards are absent.
-// Homepage total (#stTotal) shows site total + Open Library total
-// (user-approved 23 Dec 2026; some titles may exist in both).
-// Open Library scope is ALL public-domain languages since 23 Dec 2026
-// ("sob nao"): ~1,018,100 items, so merged homepage total is ~1.04M.
+// Homepage tiles show site + Open Library, trusted counts only
+// (user order 23 Dec 2026: no estimates). /api/openlibrary?stats=1
+// returns archive.org numFound by primary format: total tile +=
+// pdf+epubOnly, PDF tile += pdf, EPUB tile += epubOnly (EPUB items
+// without a PDF, so no double count and tiles sum exactly:
+// total = PDF+EPUB+MOBI, MOBI stays site-only as OL primary format
+// is pdf/epub). Writers tile += distinct creator strings counted
+// by full scrape on the date in stats.authorsCounted (name variants
+// count separately; see endpoint header). Scope is ALL public-domain
+// languages with a readable PDF/EPUB: ~924,785 items 23 Dec 2026.
 // Main search query carries no lang param, so it searches all
 // languages under the endpoint's strict public-domain rule.
 (function () {
@@ -275,9 +281,12 @@
       updateStatus(query, mainCount, books.length);
     };
     if (searchCache[query]) { render(searchCache[query]); return; }
-    fetch("/api/openlibrary?rows=12&q=" + encodeURIComponent(query))
+    var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var kill = ctl ? setTimeout(function () { ctl.abort(); }, 8000) : null;
+    fetch("/api/openlibrary?rows=12&q=" + encodeURIComponent(query),
+      ctl ? { signal: ctl.signal } : undefined)
       .then(function (r) { return r.json(); })
-      .then(function (d) { searchCache[query] = d; render(d); })
+      .then(function (d) { if (kill) clearTimeout(kill); searchCache[query] = d; render(d); })
       .catch(function () { /* main search unaffected */ });
   }
   function scheduleSearchHook() {
@@ -290,57 +299,68 @@
     searchTimer = setTimeout(function () { appendSearchResults(query); }, 450);
   }
 
-  // --- Homepage total merge ---
-  // Site renders #stTotal itself (PDF+EPUB+MOBI, Bengali or Latin
-  // numerals by language) and re-renders on language toggle, so we
-  // observe it and add the Open Library total to whatever base the
-  // site last rendered. Guarded so our own write never re-adds.
-  var olTotal = 0, olBase = 0, olMergedText = "", olApplying = false;
+  // --- Homepage tile merge (trusted counts, see header) ---
+  // Site renders tiles itself (Bengali or Latin numerals) and
+  // re-renders on language toggle, so each tile is observed and the
+  // Open Library addition is applied to whatever base the site last
+  // rendered. Guarded per tile so our own write never re-adds.
+  var TILE_ADD = { stTotal: "total", stPdf: "pdf", stEpub: "epubOnly", stWriters: "authors" };
+  var olStats = null;
   function parseCount(text) {
     var digits = String(text || "").replace(/[০-৯]/g, function (c) {
       return String("০১২৩৪৫৬৭৮৯".indexOf(c));
     }).replace(/[^0-9]/g, "");
     return digits ? parseInt(digits, 10) : 0;
   }
-  function applyMergedTotal() {
-    var node = document.getElementById("stTotal");
-    if (!node || !olTotal || olApplying) return;
+  function applyTile(id) {
+    var node = document.getElementById(id);
+    if (!node || !olStats) return;
+    var add = Number(olStats[TILE_ADD[id]]) || 0;
+    if (!add) return;
     var text = node.textContent.trim();
-    if (text === olMergedText) return; // our own write
+    if (text === node.dataset.olMergedText) return; // our own write
     var base = parseCount(text);
-    if (!base || base < 1000 || base > 1000000) return; // "…" placeholder etc.
-    if (base === olBase + olTotal && olBase) return; // already merged value
-    olBase = base;
-    olMergedText = fmt(base + olTotal);
-    olApplying = true;
-    node.textContent = olMergedText;
+    if (!base || base < 100 || base > 1000000) return; // "…" placeholder etc.
+    if (node.dataset.olBase && base === Number(node.dataset.olBase) + add) return;
     node.dataset.olBase = String(base);
-    node.dataset.olAdded = String(olTotal);
-    olApplying = false;
+    node.dataset.olAdded = String(add);
+    node.dataset.olMergedText = fmt(base + add);
+    node.textContent = node.dataset.olMergedText;
+    node.title = isEn()
+      ? "Site " + fmt(base) + " + Open Library " + fmt(add) + " (verified count)"
+      : "সাইট " + fmt(base) + " + Open Library " + fmt(add) + " (যাচাই করা হিসাব)";
   }
-  function initMergedTotal() {
-    var node = document.getElementById("stTotal");
-    if (!node || node.dataset.olCountHook) return;
-    node.dataset.olCountHook = "1";
-    if (typeof MutationObserver !== "undefined") {
-      new MutationObserver(applyMergedTotal).observe(node, {
-        childList: true, characterData: true, subtree: true
-      });
-    }
-    fetch("/api/openlibrary?rows=1")
+  function applyTiles() { Object.keys(TILE_ADD).forEach(applyTile); }
+  function initMergedTiles() {
+    var any = false;
+    Object.keys(TILE_ADD).forEach(function (id) {
+      var node = document.getElementById(id);
+      if (!node || node.dataset.olCountHook) return;
+      any = true;
+      node.dataset.olCountHook = "1";
+      if (typeof MutationObserver !== "undefined") {
+        new MutationObserver(function () { applyTile(id); }).observe(node, {
+          childList: true, characterData: true, subtree: true
+        });
+      }
+    });
+    if (!any) return;
+    var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var kill = ctl ? setTimeout(function () { ctl.abort(); }, 8000) : null;
+    fetch("/api/openlibrary?stats=1", ctl ? { signal: ctl.signal } : undefined)
       .then(function (r) { return r.json(); })
       .then(function (d) {
-        var total = d && d.ok ? Number(d.total) : 0;
-        // All-language public-domain total is ~1.02M (23 Dec 2026);
-        // cap is a sanity guard against a broken upstream count.
-        if (total > 0 && total <= 5000000) { olTotal = total; applyMergedTotal(); }
+        if (kill) clearTimeout(kill);
+        // Sanity guard against a broken upstream count.
+        if (d && d.ok && d.total > 0 && d.total <= 5000000 &&
+            d.pdf + d.epubOnly === d.total) { olStats = d; applyTiles(); }
       })
-      .catch(function () { /* homepage total stays site-only */ });
+      .catch(function () { /* tiles stay site-only */ });
   }
   function boot() {
     var legacy = document.getElementById("open-library");
     if (legacy) legacy.remove();
-    initMergedTotal();
+    initMergedTiles();
     var results = document.getElementById("results");
     if (!results || results.dataset.olHook) return;
     results.dataset.olHook = "1";
