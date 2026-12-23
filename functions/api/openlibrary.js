@@ -248,11 +248,27 @@ function olFixKnownAuthor(book) {
   return book;
 }
 function olFormatRank(book) {
-  var f = String(book.format || book.download || book.pdf || "").toLowerCase();
-  if (f.indexOf("epub") !== -1) return 0;
-  if (f.indexOf("pdf") !== -1) return 1;
-  if (f.indexOf("mobi") !== -1) return 2;
+  // Best format a copy carries, EPUB > PDF > MOBI. A copy whose
+  // primary field says pdf but whose formats list includes EPUB
+  // (one Archive item, several files) still ranks as EPUB.
+  var fmts = (book.formats && book.formats.length)
+    ? book.formats.join(" ").toLowerCase()
+    : String(book.format || book.download || book.pdf || "").toLowerCase();
+  if (fmts.indexOf("epub") !== -1) return 0;
+  if (fmts.indexOf("pdf") !== -1) return 1;
+  if (fmts.indexOf("mobi") !== -1) return 2;
   return 3;
+}
+function olEnforceBestFormat(book) {
+  // Grouped best must open/download its best format: EPUB first.
+  var fmts = book.formats || [];
+  var byFmt = book.downloadByFormat || {};
+  if (fmts.indexOf("EPUB") !== -1 && byFmt.EPUB) {
+    book.format = "epub"; book.download = byFmt.EPUB;
+  } else if (fmts.indexOf("PDF") !== -1 && byFmt.PDF) {
+    book.format = "pdf"; book.download = byFmt.PDF;
+  }
+  return book;
 }
 // localBooks: [{title, author}] already shown by the site search.
 // Returns OL books with local duplicates removed and one card per
@@ -299,6 +315,17 @@ function olGroupBooks(books) {
       });
     });
     book.formats = ["EPUB", "PDF", "MOBI"].filter(function (f) { return fmts.indexOf(f) !== -1; });
+    // downloadByFormat may live only on a non-best copy; merge it so
+    // the EPUB chip/download exists whenever any copy carries EPUB.
+    var mergedByFmt = {};
+    book.copies.forEach(function (c) {
+      var m = c.downloadByFormat || {};
+      ["EPUB", "PDF", "MOBI"].forEach(function (f) {
+        if (m[f] && !mergedByFmt[f]) mergedByFmt[f] = m[f];
+      });
+    });
+    if (Object.keys(mergedByFmt).length) book.downloadByFormat = mergedByFmt;
+    olEnforceBestFormat(book);
     if (!book.cover) {
       var withCover = book.copies.filter(function (c) { return c.cover; })[0];
       if (withCover) book.cover = withCover.cover;
@@ -502,7 +529,7 @@ export async function onRequestGet(context) {
   const headers = {
     "Content-Type": "application/json; charset=utf-8",
     "Access-Control-Allow-Origin": "*",
-    "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
+    "Cache-Control": "public, max-age=300, s-maxage=600, stale-while-revalidate=3600",
   };
   const q = clean(url.searchParams.get("q") || "", 80);
   if (url.searchParams.get("stats") === "1") {
