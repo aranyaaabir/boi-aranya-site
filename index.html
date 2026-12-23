@@ -2488,7 +2488,7 @@ function renderStats(){
      A trailing standalone number 1-99 (not a year) is a part:
      "দেয়াল ২" != "দেয়াল", "1984" alone stays a title. */
   var AUTHOR_ALIAS = {
-    "\u09b9\u09c1\u09ae\u09be\u09af\u09c1\u09a8": ["humayun","humayan"],
+    "\u09b9\u09c1\u09ae\u09be\u09af\u09c1\u09a8": ["humayun","humayan","humayon","humayoon"],
     "\u0986\u09b9\u09ae\u09c7\u09a6": ["ahmed","ahmad"],
     "\u09b0\u09ac\u09bf\u09a8\u09cd\u09a6\u09cd\u09b0\u09a8\u09be\u09a5": ["rabindranath"],
     "\u09a0\u09be\u0995\u09c1\u09b0": ["tagore","thakur"],
@@ -2574,7 +2574,9 @@ function renderStats(){
     var byAt = ws.lastIndexOf("by");
     if (byAt > 0 && ws.length - byAt <= 5) {
       var tail = ws.slice(byAt + 1);
-      if (!authWords.length || tail.some(function (w) { return authWords.indexOf(w) !== -1; }))
+      var bySet = authorWordSet(author);
+      if (!authWords.length || tail.every(function (w) { return bySet[w]; }) ||
+          tail.some(function (w) { return authWords.indexOf(w) !== -1; }))
         ws = ws.slice(0, byAt);
     }
     if (authWords.length && ws.length > 1) {
@@ -9846,7 +9848,7 @@ document.addEventListener("DOMContentLoaded",function(){
 });
 })();
 </script>
-<script src="audio.js?v=20261223grouping2" defer></script>
+<script src="audio.js?v=20261223grouping3" defer></script>
 <link rel="stylesheet" href="/assets/book-requests.css">
 <script src="/assets/book-requests.js" defer></script>
 <style>
@@ -9885,6 +9887,6 @@ if(p){
 setTimeout(maybeShow,120000);
 })();
 </script>
-<script src="/openlibrary.js?v=20261223-8" defer></script>
+<script src="/openlibrary.js?v=20261223-9" defer></script>
 </body>
 </html>

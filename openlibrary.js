@@ -175,6 +175,16 @@ function olFormatRank(book) {
 // localBooks: [{title, author}] already shown by the site search.
 // Returns OL books with local duplicates removed and one card per
 // title+author, best format kept at the first-seen position.
+function olLightCopy(book) {
+  // Plain copy without self-reference: book.copies=[book] made
+  // JSON.stringify throw (circular), so every search returned
+  // "openlibrary unavailable" and সঞ্চয়িতা vanished.
+  var c = {};
+  ["id","title","author","year","language","format","formats",
+   "downloadByFormat","downloads","cover","pdf","download","source"]
+    .forEach(function (k) { if (book[k] !== undefined) c[k] = book[k]; });
+  return c;
+}
 function olGroupBooks(books) {
   var out = [], seen = [];
   (books || []).forEach(function (book) {
@@ -187,11 +197,11 @@ function olGroupBooks(books) {
     }
     if (at === -1) {
       seen.push({ key: key, author: book.author });
-      book.copies = [book];
+      book.copies = [olLightCopy(book)];
       out.push(book);
     } else {
       var bestAuthor = olBetterAuthor(out[at].author, book.author, book.title);
-      var copies = out[at].copies.concat([book]);
+      var copies = out[at].copies.concat([olLightCopy(book)]);
       if (olFormatRank(book) < olFormatRank(out[at])) out[at] = book;
       out[at].copies = copies;
       out[at].author = bestAuthor;
@@ -245,7 +255,7 @@ function olGroupExternal(books, localBooks) {
         return olBetterAuthor(acc, c.author, c.title);
       }, best.author);
       best._group = entry;
-      best.copies = entry.rows;
+      best.copies = entry.rows.map(olLightCopy);
       best.copyCount = entry.copyCount;
       best.formats = entry.formatList;
       if (!best.cover && entry.coverRow) best.cover = entry.coverRow.cover;

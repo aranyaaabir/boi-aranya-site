@@ -1116,6 +1116,23 @@
     });
     injectAudioOnly(results);
   }
+  /* Audio registry author is often channel junk ("Free Listening",
+     "Immersive Reading", "Narrated by Karen Savage"), not the book
+     author. Treat it as unknown so exact-title audio from several
+     channels groups into one card (Pride and Prejudice x5). */
+  function audioCleanAuthor(entry) {
+    var a = String(entry.author || "").trim();
+    if (!a || norm(a) === norm(entry.channel)) return "";
+    if (/free listening|immersive|narrated|audio ?books?|listening|reading hub|learn (&|and) listen|libri ?vox|greatest audio|the ?audio|hub$|library$|channel$/i.test(a)) return "";
+    return a;
+  }
+  function audioCleanTitle(title) {
+    return String(title || "")
+      .replace(/^\s*(no ads!?\s*)?(audio ?book\s*[-:\u2013]\s*)/i, "")
+      .replace(/[,\-\u2013]\s*narrated by\s+.*$/i, "")
+      .replace(/\s*&\s*/g, " and ")
+      .trim();
+  }
   function injectAudioOnly(results) {
     var query = norm(results.dataset.bookQuery);
     if (!query || query.length < 2) return;
@@ -1142,18 +1159,15 @@
       if (window.BoiGroup) {
         // Author counts only when it is not just the channel name;
         // channel variants of one book must merge.
-        var auth = entry.author && norm(entry.author) !== norm(entry.channel)
-          ? entry.author : "";
-        key = window.BoiGroup.titleKey(entry.title, auth) + "|" +
+        var auth = audioCleanAuthor(entry);
+        key = window.BoiGroup.titleKey(audioCleanTitle(entry.title), auth) + "|" +
           window.BoiGroup.normalizeText(auth);
         // Same title, author unknown on one side: merge into it,
         // whichever side arrived first.
-        var tk = window.BoiGroup.titleKey(entry.title, "");
+        var tk = window.BoiGroup.titleKey(audioCleanTitle(entry.title), "");
         for (var i = 0; i < groups.length; i++) {
-          if (window.BoiGroup.titleKey(groups[i].best.title, "") !== tk) continue;
-          var gAuth = groups[i].best.author &&
-            norm(groups[i].best.author) !== norm(groups[i].best.channel)
-            ? groups[i].best.author : "";
+          if (window.BoiGroup.titleKey(audioCleanTitle(groups[i].best.title), "") !== tk) continue;
+          var gAuth = audioCleanAuthor(groups[i].best);
           if (!auth || !gAuth ||
               window.BoiGroup.sameAuthor(auth, gAuth) !== false) {
             key = groups[i].key; break;
@@ -1170,7 +1184,8 @@
     // sort already applied to the registry).
     groups.forEach(function (g) {
       g.rows.sort(function (a, b) {
-        return (coverUrl(b) ? 1 : 0) - (coverUrl(a) ? 1 : 0);
+        return ((audioCleanAuthor(a) ? 0 : 1) - (audioCleanAuthor(b) ? 0 : 1)) ||
+          ((coverUrl(b) ? 1 : 0) - (coverUrl(a) ? 1 : 0));
       });
       g.best = g.rows[0];
     });
@@ -1187,11 +1202,11 @@
           var titleEl = nameEl.querySelector(".card-mobile-name") ||
                         nameEl.querySelector(".card-desktop-name") || nameEl;
           if (window.BoiGroup.titleKey(titleEl.textContent, "") !==
-              window.BoiGroup.titleKey(entry.title, "")) return;
+              window.BoiGroup.titleKey(audioCleanTitle(entry.title), "")) return;
           var authorEl = cardEl.querySelector(".author-link");
           var cardAuthor = authorEl ? authorEl.textContent.trim() : "";
-          if (!cardAuthor || !entry.author ||
-              window.BoiGroup.sameAuthor(cardAuthor, entry.author) !== false) dupCard = true;
+          if (!cardAuthor || !audioCleanAuthor(entry) ||
+              window.BoiGroup.sameAuthor(cardAuthor, audioCleanAuthor(entry)) !== false) dupCard = true;
         });
         if (dupCard) return;
       }
@@ -1448,8 +1463,8 @@ function groupAudioEntries(pool) {
       });
     }
     return window.BoiGroup.groupRows(pool, {
-      title: function (e) { return e.title; },
-      author: function (e) { return e.author; },
+      title: function (e) { return audioCleanTitle(e.title); },
+      author: function (e) { return audioCleanAuthor(e); },
       format: function (e) {
         var f = entryFormat(e);
         return (f === "PDF" || f === "EPUB" || f === "MOBI") ? f : "";
@@ -1457,7 +1472,7 @@ function groupAudioEntries(pool) {
       cover: function (e) { return coverUrl(e) || ""; },
       missingAuthor: "title",
       rank: function (e) {
-        return (e.matched_name ? 0 : 10) +
+        return (e.matched_name ? 0 : 10) + (audioCleanAuthor(e) ? 0 : 5) +
                window.BoiGroup.formatRank(entryFormat(e));
       }
     });
