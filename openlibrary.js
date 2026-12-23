@@ -124,7 +124,7 @@ function olSameBook(aTitle, aAuthor, bTitle, bAuthor) {
   var a = olAuthorWords(aAuthor), b = olAuthorWords(bAuthor);
   if (!a.length || !b.length) return true;
   var small = a.length <= b.length ? a : b, big = a.length <= b.length ? b : a;
-  return small.every(function (w) { return big.indexOf(w) !== -1; }) || small.some(function(w){return w.length>4&&big.indexOf(w)>-1;});
+  return small.every(function (w) { return big.indexOf(w) !== -1; });
 }
 function olFormatRank(book) {
   var f = String(book.format || book.download || book.pdf || "").toLowerCase();
@@ -194,7 +194,77 @@ function olDedupe(books, localBooks) {
       "&name=" + encodeURIComponent(book.title || id) +
       (inline ? "&inline=1" : "");
   }
-  function downloadUrl(book) { return proxyUrl(book, false); }
+  function downloadUrl(book) {
+    var u = proxyUrl(book, false);
+    // Author travels with the download (not the inline reader) so
+    // the proxy can apply an author download-block rule server-side.
+    return u && book.author ? u + "&author=" + encodeURIComponent(book.author) : u;
+  }
+
+  // --- Site download-off setting (same source as local books) ---
+  // Local download block lives in the accounts backend: public
+  // POST {action:"getBlocked"} -> {blocked:[tokens], rules:[{type:
+  // "all"|"author"|"category", value}]}. Admin "সব বইয়ের ডাউনলোড
+  // বন্ধ" is a type:"all" rule; author rules match by name. The
+  // site seeds rules from localStorage "boiAranyaBlockRules" and
+  // refreshes in the background; we do the same, so one switch
+  // governs local and Open Library downloads. Reader (inline) is
+  // never blocked. The proxy re-checks server-side on download.
+  var OL_ACCOUNTS_ENDPOINT = "https://script.google.com/macros/s/AKfycbwf7pVMZtH28fJVnLMTJXgKTp1t0uYx9Hdq0h7Ye0EUL8WxrR-20L_ulW9UzFf7xST6MQ/exec";
+  var OL_RULES_KEY = "boiAranyaBlockRules";
+  var olBlockRules = [];
+  function olAuthorKey(a) { return olWords(a).sort().join(" "); }
+  function olDownloadBlocked(rules, author) {
+    var ak = olAuthorKey(author);
+    return (rules || []).some(function (ru) {
+      if (!ru) return false;
+      if (ru.type === "all") return true;
+      if (ru.type === "author" && ak && olAuthorKey(ru.value) === ak) return true;
+      return false;
+    });
+  }
+  function olRulesLoadLocal() {
+    try {
+      var arr = JSON.parse(localStorage.getItem(OL_RULES_KEY) || "[]");
+      if (Array.isArray(arr)) olBlockRules = arr;
+    } catch (e) {}
+  }
+  function paintOlDlButtons() {
+    document.querySelectorAll("a.dl[data-ol-dl]").forEach(function (a) {
+      var blocked = olDownloadBlocked(olBlockRules, a.getAttribute("data-author") || "");
+      if (blocked) {
+        a.removeAttribute("href");
+        a.removeAttribute("download");
+        a.setAttribute("aria-disabled", "true");
+        a.classList.add("dl-blocked");
+        a.style.opacity = ".55";
+        a.style.cursor = "not-allowed";
+        a.textContent = isEn() ? "Downloads are off" : "ডাউনলোড বন্ধ আছে";
+      } else {
+        if (a.dataset.olHref) a.href = a.dataset.olHref;
+        a.setAttribute("download", "");
+        a.removeAttribute("aria-disabled");
+        a.classList.remove("dl-blocked");
+        a.style.opacity = "";
+        a.style.cursor = "";
+        a.textContent = isEn() ? "Download" : "ডাউনলোড";
+      }
+    });
+  }
+  function olRulesFetch() {
+    fetch(OL_ACCOUNTS_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "getBlocked" })
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.ok && Array.isArray(j.rules)) {
+        olBlockRules = j.rules;
+        try { localStorage.setItem(OL_RULES_KEY, JSON.stringify(j.rules)); } catch (e) {}
+        paintOlDlButtons();
+      }
+    }).catch(function () { /* keep localStorage seed */ });
+  }
+  olRulesLoadLocal();
   function readExt(book) {
     var src = book.pdf || book.download || "";
     var m = /\.(pdf|epub|mobi)($|\?)/i.exec(src);
@@ -410,8 +480,16 @@ function olDedupe(books, localBooks) {
     if (dlHref) {
       var dl = el("a", "dl", isEn() ? "Download" : "ডাউনলোড");
       dl.href = dlHref;
+      dl.dataset.olHref = dlHref;
+      dl.setAttribute("data-ol-dl", "1");
+      dl.setAttribute("data-author", author || "");
       dl.setAttribute("download", "");
+      dl.addEventListener("click", function (e) {
+        if (olDownloadBlocked(olBlockRules, author)) e.preventDefault();
+      });
       actions.appendChild(dl);
+      // Apply current block state to this fresh card.
+      setTimeout(paintOlDlButtons, 0);
     }
     var audioUrl = book.audio || book.audioUrl || book.listenUrl || "";
     if (audioUrl) {
@@ -578,7 +656,7 @@ function olDedupe(books, localBooks) {
     if (!any) return;
     var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
     var kill = ctl ? setTimeout(function () { ctl.abort(); }, 20000) : null;
-    fetch("/api/openlibrary?stats=1&v=20261223-2", ctl ? { signal: ctl.signal } : undefined)
+    fetch("/api/openlibrary?stats=1&v=20261223-3", ctl ? { signal: ctl.signal } : undefined)
       .then(function (r) { return r.json(); })
       .then(function (d) {
         if (kill) clearTimeout(kill);
@@ -586,9 +664,17 @@ function olDedupe(books, localBooks) {
         if (d && d.ok && d.total > 0 && d.total <= 5000000 &&
             d.pdf + d.epubOnly === d.total) { olStats = d; applyTiles(); }
       })
-      .catch(function () { /* tiles stay site-only */ });
+      .catch(function () { setTimeout(function(){ if(!olStats) fetch("/api/openlibrary?stats=1&v=20261223-3").then(function(r){return r.json();}).then(function(d){ if(d&&d.ok&&d.total>0&&d.pdf+d.epubOnly===d.total){olStats=d;applyTiles();} }).catch(function(){}); },3000); });
   }
   function boot() {
+    olRulesFetch();
+    window.addEventListener("focus", olRulesFetch);
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) olRulesFetch();
+    });
+    window.addEventListener("storage", function (ev) {
+      if (ev && ev.key === OL_RULES_KEY) { olRulesLoadLocal(); paintOlDlButtons(); }
+    });
     var legacy = document.getElementById("open-library");
     if (legacy) legacy.remove();
     initMergedTiles();
@@ -601,7 +687,7 @@ function olDedupe(books, localBooks) {
       if (e.key === "Enter") setTimeout(scheduleSearchHook, 1500);
     });
   }
-  window.BoiAranyaOpenLibrary = { dedupe: olDedupe, titleKey: olTitleKey, card: card };
+  window.BoiAranyaOpenLibrary = { dedupe: olDedupe, titleKey: olTitleKey, card: card, downloadBlocked: olDownloadBlocked, paintDlButtons: paintOlDlButtons };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 })();
