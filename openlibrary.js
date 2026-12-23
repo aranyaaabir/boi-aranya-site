@@ -9,6 +9,10 @@
 // archive.org is down, only these extra cards are absent.
 // Homepage total (#stTotal) shows site total + Open Library total
 // (user-approved 23 Dec 2026; some titles may exist in both).
+// Open Library scope is ALL public-domain languages since 23 Dec 2026
+// ("sob nao"): ~1,018,100 items, so merged homepage total is ~1.04M.
+// Main search query carries no lang param, so it searches all
+// languages under the endpoint's strict public-domain rule.
 (function () {
   "use strict";
   function el(tag, cls, text) {
@@ -232,7 +236,9 @@
       .then(function (r) { return r.json(); })
       .then(function (d) {
         var total = d && d.ok ? Number(d.total) : 0;
-        if (total > 0 && total <= 1000000) { olTotal = total; applyMergedTotal(); }
+        // All-language public-domain total is ~1.02M (23 Dec 2026);
+        // cap is a sanity guard against a broken upstream count.
+        if (total > 0 && total <= 5000000) { olTotal = total; applyMergedTotal(); }
       })
       .catch(function () { /* homepage total stays site-only */ });
   }
