@@ -578,7 +578,7 @@ function olDedupe(books, localBooks) {
     if (!any) return;
     var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
     var kill = ctl ? setTimeout(function () { ctl.abort(); }, 20000) : null;
-    fetch("/api/openlibrary?stats=1", ctl ? { signal: ctl.signal } : undefined)
+    fetch("/api/openlibrary?stats=1&v=20261223-2", ctl ? { signal: ctl.signal } : undefined)
       .then(function (r) { return r.json(); })
       .then(function (d) {
         if (kill) clearTimeout(kill);
