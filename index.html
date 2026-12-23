@@ -2588,6 +2588,76 @@ function renderStats(){
     });
     return set;
   }
+
+  /* Strip a leading author prefix from a title, ONLY when the
+     prefix matches this book's own author: "Jane Austen's Pride
+     and Prejudice", "Austen's Pride...", "Jane Austen: Pride...",
+     "Austen, Jane: Pride...", "Jane Austen - Pride...",
+     "রবীন্দ্রনাথের গীতবিতান", "হুমায়ূন আহমেদের দেয়াল" all key as
+     the plain title. A possessive that is not the author stays:
+     "Charlotte's Web" (E. B. White), "Dickens's Pride..." filed
+     under Jane Austen, and a bare first name ("Jane's Diary")
+     never strip, so a different author's same-titled book cannot
+     merge through this. Bengali possessive এর/র is attached to
+     the last name token; a single Bengali name token may match
+     any author token (রবীন্দ্রনাথের = রবীন্দ্রনাথ ঠাকুর). */
+  function authorPrefixOk(prefixWords, author, bengali) {
+    var authWords = authorTokens(author);
+    if (!authWords.length || !prefixWords.length || prefixWords.length > 5) return false;
+    var set = authorWordSet(author);
+    var matched = prefixWords.filter(function (w) { return set[w]; });
+    if (!matched.length) return false;
+    if (!prefixWords.every(function (w) { return set[w] || w.length === 1; })) {
+      // Author filed in subset form ("Austen") but title carries
+      // the full name ("Jane Austen's ..."): allow a longer prefix
+      // ending in the surname. With a full author known, an extra
+      // different first name ("Charles Austen's" / Jane Austen)
+      // still rejects.
+      var surname = authWords[authWords.length - 1];
+      if (!(prefixWords.length > authWords.length &&
+            prefixWords[prefixWords.length - 1] === surname &&
+            matched.indexOf(surname) !== -1)) return false;
+    }
+    if (bengali) return true;
+    // Latin: require the surname (last author token) or the full
+    // name, so "Jane's Diary" by Jane Austen keeps its title.
+    return matched.indexOf(authWords[authWords.length - 1]) !== -1 ||
+           authWords.every(function (w) { return matched.indexOf(w) !== -1; });
+  }
+  function stripAuthorPrefix(t, author) {
+    if (!authorTokens(author).length) return t;
+    var s = String(t || "").replace(/[’‘`]/g, "'");
+    // Try every apostrophe position: "Dickens' Oliver Twist"
+    // first parses as prefix "Dicken" + s', then "Dickens" + '.
+    var trimmed = s.trim(), re = /('s|s'|')\s+/g, mm;
+    while ((mm = re.exec(trimmed)) !== null) {
+      var prefix = trimmed.slice(0, mm.index);
+      if (prefix.length >= 2 && prefix.length <= 60 &&
+          authorPrefixOk(words(prefix.replace(/^by\s+/i, "")), author,
+                         /[\u0980-\u09FF]/.test(prefix)))
+        return trimmed.slice(mm.index + mm[0].length);
+      re.lastIndex = mm.index + 1;
+    }
+    var m;
+    // Bengali possessive: last prefix token carries এর/র.
+    var toks = s.trim().split(/\s+/);
+    for (var n = Math.min(4, toks.length - 1); n >= 1; n--) {
+      var cand = toks.slice(0, n);
+      if (cand[0] === "লেখক" && n > 1) cand = cand.slice(1);
+      var last = words(cand[cand.length - 1])[0] || "";
+      var bare = last.replace(/(\u09c7র|এর|র)$/, "");
+      if (bare === last || !bare) continue;
+      var candWords = words(cand.slice(0, -1).join(" ")).concat([bare]);
+      if (authorPrefixOk(candWords, author, true))
+        return toks.slice(n).join(" ");
+    }
+    m = /^(.{2,60}?)\s*[:：]\s+(.+)$/.exec(s.trim()) ||
+        /^(.{2,60}?)\s+[-–—]\s+(.+)$/.exec(s.trim());
+    if (m && authorPrefixOk(words(m[1].replace(/^by\s+/i, "")), author,
+                            /[\u0980-\u09FF]/.test(m[1])))
+      return m[2];
+    return t;
+  }
   function titleKey(rawTitle, author) {
     var t = String(rawTitle || "").replace(/\.(pdf|epub|mobi)\s*$/i, "").replace(/_/g, " ");
     // Source-site prefixes baked into file names: "@bangla boi X",
@@ -2595,6 +2665,7 @@ function renderStats(){
     t = t.replace(/^\s*@?\s*(bangla\s*boi|banglaboi|pdf\s*boi|pdfboi|boimate|boi\s*pdf)\b[\s\-:]*/i, " ")
          .replace(/^\s*@\s*\S+\s+/, " ")
          .replace(/^\s*(www\.)?[a-z0-9-]+\.(com|net|org|info|xyz)\b[\s\-:]*/i, " ");
+    t = stripAuthorPrefix(t, author);
     var ex = extractVolume(t);
     t = ex.rest;
     var vol = ex.vol;
@@ -9944,6 +10015,6 @@ if(p){
 setTimeout(maybeShow,120000);
 })();
 </script>
-<script src="/openlibrary.js?v=20261223-11" defer></script>
+<script src="/openlibrary.js?v=20261223-12" defer></script>
 </body>
 </html>
