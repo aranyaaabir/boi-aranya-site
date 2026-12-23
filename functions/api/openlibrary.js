@@ -257,47 +257,44 @@ function olFormatRank(book) {
 // localBooks: [{title, author}] already shown by the site search.
 // Returns OL books with local duplicates removed and one card per
 // title+author, best format kept at the first-seen position.
-function olDedupe(books, localBooks) {
-  var local = (localBooks || []).map(function (b) {
-    return { key: olTitleKey(b.title, b.author), author: b.author };
-  }).filter(function (b) { return b.key; });
+function olGroupBooks(books) {
   var out = [], seen = [];
   (books || []).forEach(function (book) {
     olFixKnownAuthor(book);
     var key = olTitleKey(book.title, book.author);
     if (!key) return;
-    if (local.some(function (l) { return olSameBook(key, book.author, l.key, l.author); })) return;
     var at = -1;
     for (var i = 0; i < seen.length; i++) {
       if (olSameBook(key, book.author, seen[i].key, seen[i].author)) { at = i; break; }
     }
-    if (at === -1) { seen.push({ key: key, author: book.author }); out.push(book); }
-    else {
-      // Merge keeps the more trusted author (whitelist/title match)
-      // whichever format wins, so a duplicate edition with a
-      // missing/wrong creator cannot relabel the card.
+    if (at === -1) {
+      seen.push({ key: key, author: book.author });
+      book.copies = [book];
+      out.push(book);
+    } else {
       var bestAuthor = olBetterAuthor(out[at].author, book.author, book.title);
+      var copies = out[at].copies.concat([book]);
       if (olFormatRank(book) < olFormatRank(out[at])) out[at] = book;
+      out[at].copies = copies;
       out[at].author = bestAuthor;
       seen[at].author = bestAuthor;
     }
   });
-  // A complete (no-volume) edition supersedes its volume parts:
-  // Pride and Prejudice + Vol.1 + Vol.3 shows once. Parts alone
-  // (no complete edition anywhere) each stay. A local complete
-  // copy likewise suppresses OL parts; a local single volume does
-  // not suppress an OL complete edition.
-  return out.filter(function (book, i) {
-    var key = seen[i].key;
-    if (key.indexOf("|v=") === -1) return true;
-    var base = key.split("|v=")[0];
-    var superseded = local.some(function (l) {
-      return l.key.indexOf("|v=") === -1 && olSameBook(base, book.author, l.key, l.author);
-    }) || seen.some(function (e, j) {
-      return j !== i && e.key === base && olSameBook(base, book.author, e.key, e.author);
+  out.forEach(function (book) {
+    book.copyCount = book.copies.length;
+    var fmts = [];
+    book.copies.forEach(function (c) {
+      (c.formats || [String(c.format || "pdf").toUpperCase()]).forEach(function (f) {
+        if (fmts.indexOf(f) === -1) fmts.push(f);
+      });
     });
-    return !superseded;
+    book.formats = ["EPUB", "PDF", "MOBI"].filter(function (f) { return fmts.indexOf(f) !== -1; });
+    if (!book.cover) {
+      var withCover = book.copies.filter(function (c) { return c.cover; })[0];
+      if (withCover) book.cover = withCover.cover;
+    }
   });
+  return out;
 }
 
 
@@ -592,25 +589,30 @@ export async function onRequestGet(context) {
       // Best format first (EPUB opens fast, then PDF); the download
       // proxy resolves the exact filename from item metadata on
       // click, so search needs no per-book metadata fan-out (fast).
-      const ext = formats.some((f) => /^EPUB$/i.test(f)) ? ".epub" : ".pdf";
+      const avail = [];
+      if (formats.some((f) => /^EPUB$/i.test(f))) avail.push("EPUB");
+      if (formats.some((f) => /^(Text PDF|Image Container PDF|Additional Text PDF)$/i.test(f))) avail.push("PDF");
+      if (!avail.length) avail.push("PDF");
+      const dlFor = (ext) => "https://archive.org/download/" +
+        encodeURIComponent(id) + "/" + encodeURIComponent(id) + ext;
+      const downloadByFormat = {};
+      avail.forEach((f) => { downloadByFormat[f] = dlFor("." + f.toLowerCase()); });
+      const bestExt = avail.indexOf("EPUB") !== -1 ? ".epub" : ".pdf";
       books.push({
-        id,
-        title,
-        author: olPickCreator(d),
+        id, title, author: olPickCreator(d),
         year: clean(d.date, 4),
         language: clean(Array.isArray(d.language) ? d.language[0] : d.language, 10),
-        format: ext.slice(1),
+        format: bestExt.slice(1), formats: avail, downloadByFormat,
         downloads: Number(d.downloads) || 0,
         cover: "https://archive.org/services/img/" + encodeURIComponent(id),
-        pdf: "",
-        download: "https://archive.org/download/" + encodeURIComponent(id) + "/" +
-          encodeURIComponent(id) + ext,
+        pdf: downloadByFormat.PDF || "",
+        download: dlFor(bestExt),
         source: "Internet Archive",
       });
     }
     // One card per title+author (see olDedupe); total stays the
     // trusted upstream numFound, only display cards are deduped.
-    const deduped = olDedupe(books, []).slice(0, rows);
+    const deduped = olGroupBooks(books).slice(0, rows);
     deduped.forEach((b) => { if (/\.pdf$/.test(b.download)) b.pdf = b.download; });
     return new Response(
       JSON.stringify({ ok: true, total: resp.numFound || 0, page, rows, books: deduped, source: "Internet Archive" }),
