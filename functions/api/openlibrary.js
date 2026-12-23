@@ -3,16 +3,29 @@
 // endpoint returns ok:false and the rest of the site is untouched.
 // Public domain only, ALL languages (user order 23 Dec 2026: "sob nao").
 // Strict rule, every item must satisfy all of:
-//   - mediatype:texts, published 1500-1929 (pre-1930 = public domain)
+//   - mediatype:texts
 //   - NOT access-restricted, NOT in lending/inlibrary collections
 //     (no borrow/DRM items ever)
 //   - NOT newspapers/periodicals/magazine_rack (books, not issues)
-//   - AND (explicit public-domain licence
-//          OR a South Asian / Arabic / Persian language, where licence
-//          metadata is almost never recorded on archive.org — e.g.
-//          Bengali licence-tagged items are only ~148 of 14,201, the
-//          rest are Digital Library of India scans; the 1929 date cap
-//          is the public-domain guard for those)
+//   - AND either:
+//     (a) published 1500-1929 (pre-1930 = public domain) AND
+//         (explicit public-domain licence OR a South Asian / Arabic /
+//         Persian language, where licence metadata is almost never
+//         recorded on archive.org — e.g. Bengali licence-tagged items
+//         are only ~148 of 14,201, the rest are Digital Library of
+//         India scans; the 1929 date cap is the guard for those), OR
+//     (b) published 1930+ AND explicit public-domain licence AND in
+//         the curated government-documents collection, excluding
+//         publicsafetycode (23 Dec 2026 expansion, user-approved).
+//         Raw post-1929 licence metadata is NOT trusted alone:
+//         spot-checks 23 Dec 2026 found modern copyrighted books
+//         (Diary of a Wimpy Kid, The Handmaid's Tale, Percy Jackson,
+//         The Summer I Turned Pretty) mislabelled CC0 by uploaders,
+//         almost all outside government-documents; and
+//         publicsafetycode holds copyrighted standards codes (ICC,
+//         Indian Standards) also mislabelled. Government works are
+//         public domain, so (b) adds ~1.42M verified items instead
+//         of the ~1.79M a raw licence filter would pull.
 // Date-only for all languages would pull ~9.65M items (newspapers,
 // government/microfilm sets, misdated uploads); the licence clause
 // keeps other languages to curated public-domain books.
@@ -21,8 +34,8 @@
 // so every counted item is actually readable/downloadable and the
 // homepage tiles reconcile exactly: total = pdf + epubOnly, where
 // epubOnly = EPUB items without a Text PDF (primary-format counting,
-// no double count). Live 23 Dec 2026: total 924,785 = pdf 923,894 +
-// epubOnly 905 (index drift of a few between queries). The ~98k
+// no double count). Live 23 Dec 2026 after gov-documents expansion: pdf 2,340,234 +
+// epubOnly 905 = total 2,341,139 (Bangla 14,194, post-1930 Bangla 0) (index drift of a few between queries). The ~98k
 // items dropped by the format rule are mostly sheet music / image
 // sets with no PDF/EPUB; only 11 Bengali items are affected.
 // Authors: archive.org advancedsearch has no distinct-creator facet,
@@ -33,14 +46,19 @@
 // creator contribute none, overlap with site writers is possible);
 // refresh by re-running the scrape. No estimate is used anywhere.
 const FIELDS = ["identifier", "title", "creator", "date", "language", "downloads", "format"];
-const OL_AUTHORS = 302683; // distinct creator strings, full scrape 23 Dec 2026: 924,853 items, 752,567 with creator
+const OL_AUTHORS = 307149; // distinct creator strings, full scrape 23 Dec 2026: 2,341,211 items, 2,162,252 with creator
 const OL_AUTHORS_COUNTED = "2026-12-23";
 const SA_LANGS = "ben OR hin OR urd OR ara OR san OR tam OR tel OR mar OR guj OR pan OR kan OR mal OR ori OR asm OR nep OR sin OR pus OR per";
-const BASE = "mediatype:texts AND date:[1500 TO 1929]" +
+const BASE = "mediatype:texts" +
+  // Misdated upload excluded: Byomkesh Somogro (Saradindu, d.1970)
+  // carries false year 1800 on archive.org, not public domain.
+  " AND NOT identifier:ByomkeshSomogroSaradinduBandopadhyay1007Pages77MBAmarboi.com" +
   " AND NOT access-restricted-item:true" +
   " AND NOT collection:(inlibrary OR lendinglibrary OR newspapers OR periodicals OR magazine_rack)" +
-  " AND (licenseurl:(*publicdomain*) OR language:(" + SA_LANGS + "))" +
-  ' AND (format:("Text PDF" OR "Image Container PDF" OR "Additional Text PDF") OR format:(EPUB))';
+  ' AND (format:("Text PDF" OR "Image Container PDF" OR "Additional Text PDF") OR format:(EPUB))' +
+  " AND ((date:[1500 TO 1929] AND (licenseurl:(*publicdomain*) OR language:(" + SA_LANGS + ")))" +
+  " OR (date:[1930 TO 9999] AND licenseurl:(*publicdomain*)" +
+  " AND collection:government-documents AND NOT collection:publicsafetycode))";
 
 function clean(s, n) {
   return String(s == null ? "" : s).replace(/[\x00-\x1f\x7f]+/g, " ").trim().slice(0, n || 200);
@@ -66,7 +84,7 @@ export async function onRequestGet(context) {
       u.searchParams.set("output", "json");
       const r = await fetch(u.toString(), {
         headers: { "User-Agent": "BoiAranya/1.0 (+https://boi-aranya.pages.dev/)" },
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(20000),
       });
       if (!r.ok) throw new Error("archive " + r.status);
       const d = await r.json();
