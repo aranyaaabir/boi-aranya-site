@@ -194,7 +194,16 @@ function olStripAuthorPrefix(t, author) {
   return t;
 }
 function olTitleKey(title, author) {
-  var t = String(title || "").replace(/\.(pdf|epub|mobi)\s*$/i, "");
+  var t = String(title || "").replace(/\.(pdf|epub|mobi)\s*$/i, "")
+    .replace(/\b(z-?lib(\.org)?|oceanofpdf(\.com)?|pdfdrive(\.com)?|dokumen\.pub|annas?-?archive)\b/gi, " ");
+  // Hyphenated slugs key like spaced titles (mirrors index.html):
+  // "The-Laws-of-Human-Nature-by-Robert-Greene" = spaced form.
+  // Only unspaced hyphens expand; "Title - Author" stays a segment.
+  for (var hy = 0; hy < 8; hy++) {
+    var expanded = t.replace(/([^\s\-–—])[-–—]([^\s\-–—])/g, "$1 $2");
+    if (expanded === t) break;
+    t = expanded;
+  }
   t = olStripAuthorPrefix(t, author);
   var vol = "";
   var vm = /(?:vol(?:ume)?|part|book|খণ্ড|খন্ড|পর্ব|ভাগ)\s*[-:.]?\s*([0-9০-৯]+|[ivxlcdm]+)/i.exec(t);
@@ -227,33 +236,57 @@ function olTitleKey(title, author) {
   }
   t = kept.join(" ");
   var words = olWords(t);
-  // Strip trailing "by <author>" (author known or short tail).
-  var byAt = words.lastIndexOf("by");
-  if (byAt > 0 && words.length - byAt <= 5) {
-    var tail = words.slice(byAt + 1), aw = olWords(author);
-    if (!aw.length || tail.some(function (w) { return aw.indexOf(w) !== -1; }))
-      words = words.slice(0, byAt);
-  }
-  // Strip trailing author name without "by" ("Title - Jane Austen"
-  // already split above; "Title Jane Austen" file-style names).
-  var aw2 = olWords(author);
-  if (aw2.length && words.length > aw2.length &&
-      aw2.every(function (w, j) { return words[words.length - aw2.length + j] === w; }))
-    words = words.slice(0, words.length - aw2.length);
   words = words.filter(function (w, j) {
     if (j === 0 && (w === "the" || w === "a" || w === "an")) return false;
     if (/^[0-9]+(st|nd|rd|th)$/.test(w)) return false;
     return ["edition","ed","edited","illustrated","revised","reprint"].indexOf(w) === -1;
   });
-  while (words.length > 2 && /^(1[5-9]\d\d|20\d\d)$/.test(words[words.length - 1]))
-    words = words.slice(0, -1);
-  while (words.length > 3 && ["penguin","viking","harpercollins","macmillan",
-      "hachette","scholastic","press","publishing","publisher","publishers",
-      "publication","publications"].indexOf(words[words.length - 1]) !== -1)
-    words = words.slice(0, -1);
-  if (words.length > 4 && words[words.length - 1] === "books" &&
-      ["penguin","profile","random"].indexOf(words[words.length - 2]) !== -1)
-    words = words.slice(0, -2);
+  // Trailing author / by-author / year / source / publisher, any
+  // order, repeated (mirrors BoiGroup.titleKey): "... Robert
+  // Greene (2018)", "... by Robert Greene z-lib.org", "...
+  // Robert Greene 2018" are one book. Author tail strips only
+  // words matching this book's author field, never the whole title.
+  var aw = olAuthorWords(author);
+  var SOURCE_TAILS = [["z","lib","org"],["z","lib"],["oceanofpdf","com"],
+    ["oceanofpdf"],["pdfdrive","com"],["pdfdrive"],["annas","archive"],
+    ["anna","archive"],["dokumen","pub"]];
+  var PUBLISHER_TAIL = ["penguin","viking","harpercollins","macmillan",
+    "hachette","scholastic","press","publishing","publisher","publishers",
+    "publication","publications"];
+  for (var round = 0; round < 8 && words.length > 1; round++) {
+    var before = words.length;
+    for (var si = 0; si < SOURCE_TAILS.length; si++) {
+      var st = SOURCE_TAILS[si];
+      if (words.length > st.length &&
+          st.every(function (w, j) { return words[words.length - st.length + j] === w; })) {
+        words = words.slice(0, words.length - st.length); break;
+      }
+    }
+    while (words.length > 2 && /^(1[5-9]\d\d|20\d\d)$/.test(words[words.length - 1]))
+      words = words.slice(0, -1);
+    while (words.length > 3 && PUBLISHER_TAIL.indexOf(words[words.length - 1]) !== -1)
+      words = words.slice(0, -1);
+    if (words.length > 4 && words[words.length - 1] === "books" &&
+        ["penguin","profile","random"].indexOf(words[words.length - 2]) !== -1)
+      words = words.slice(0, -2);
+    var byAt = words.lastIndexOf("by");
+    if (byAt > 0 && words.length - byAt <= 7) {
+      var tail = words.slice(byAt + 1);
+      if ((!aw.length && tail.length >= 2) ||
+          tail.every(function (w) { return aw.indexOf(w) !== -1 ||
+            /^(1[5-9]\d\d|20\d\d)$/.test(w); }) ||
+          tail.some(function (w) { return aw.indexOf(w) !== -1; }))
+        words = words.slice(0, byAt);
+    }
+    if (aw.length && words.length > 1) {
+      var strip = 0;
+      while (strip < 4 && words.length - strip > 1 &&
+             aw.indexOf(words[words.length - 1 - strip]) !== -1) strip++;
+      if (strip && words.length - strip >= 1)
+        words = words.slice(0, words.length - strip);
+    }
+    if (words.length === before) break;
+  }
   // Volume words/number live in the vol suffix, not the title body.
   if (vol) {
     var vi = words.findIndex(function (w) {
