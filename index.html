@@ -9325,5 +9325,41 @@ document.addEventListener("DOMContentLoaded",function(){
 <script src="audio.js?v=20261219results" defer></script>
 <link rel="stylesheet" href="/assets/book-requests.css">
 <script src="/assets/book-requests.js" defer></script>
+<style>
+#donationPopup{position:fixed;left:16px;right:16px;bottom:58px;z-index:57;max-width:420px;margin:0 auto;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:16px;box-shadow:0 12px 36px rgba(0,0,0,.22);padding:18px;display:none;}
+#donationPopup.show{display:block;}
+#donationPopup h3{margin:0 28px 6px 0;color:var(--accent);font-size:1.05rem;}
+#donationPopup p{margin:0;color:var(--muted);font-size:.94rem;}
+#donationPopup .dp-actions{display:flex;gap:10px;margin-top:14px;}
+#donationPopup .dp-support{flex:1;text-align:center;padding:10px;border-radius:999px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;}
+#donationPopup .dp-later{padding:10px 16px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer;}
+#donationPopup .dp-close{position:absolute;top:8px;right:10px;border:0;background:transparent;color:var(--muted);font-size:20px;cursor:pointer;}
+</style>
+<div id="donationPopup" role="dialog" aria-label="Donation">
+<button class="dp-close" type="button" aria-label="Close">×</button>
+<h3 data-bn="বই অরণ্য ভালো লাগছে?" data-en="Enjoying Boi Aranya?">বই অরণ্য ভালো লাগছে?</h3>
+<p data-bn="সার্ভার ও ওয়েবসাইট খরচ চালাতে ছোট্ট সহযোগিতা করুন।" data-en="Please help a little with server and website costs.">সার্ভার ও ওয়েবসাইট খরচ চালাতে ছোট্ট সহযোগিতা করুন।</p>
+<div class="dp-actions"><a class="dp-support" href="#donation" data-bn="সহযোগিতা করুন" data-en="Support">সহযোগিতা করুন</a><button class="dp-later" type="button" data-bn="পরে" data-en="Later">পরে</button></div>
+</div>
+<script>
+(function(){
+var KEY="boiDonationPopupHideUntil";
+function hide(days){try{localStorage.setItem(KEY,String(Date.now()+days*24*3600*1000));}catch(e){} var p=document.getElementById("donationPopup"); if(p)p.classList.remove("show");}
+function readerOpen(){var r=document.getElementById("readerOverlay"); return r && getComputedStyle(r).display!=="none" && r.offsetParent!==null;}
+function maybeShow(){
+ try{if(Date.now() < (+localStorage.getItem(KEY)||0)) return;}catch(e){}
+ if(location.hash==="#donation") return;
+ if(readerOpen()){setTimeout(maybeShow,15000);return;}
+ var p=document.getElementById("donationPopup"); if(p)p.classList.add("show");
+}
+var p=document.getElementById("donationPopup");
+if(p){
+ p.querySelector(".dp-close").addEventListener("click",function(){hide(7);});
+ p.querySelector(".dp-later").addEventListener("click",function(){hide(7);});
+ p.querySelector(".dp-support").addEventListener("click",function(){hide(30);});
+}
+setTimeout(maybeShow,120000);
+})();
+</script>
 </body>
 </html>
