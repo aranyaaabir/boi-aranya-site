@@ -958,6 +958,8 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
   letter-spacing:.4px;line-height:1.3;
 }
 .dl-chip:hover{background:var(--accent);color:#fff;}
+.dl-chip.dl-blocked{opacity:.55;cursor:not-allowed;background:transparent;color:var(--muted);border-color:var(--border);}
+.book .actions>.read,.all-row .actions>.read{flex:1 1 100% !important;}
 .fmt.copy-chip{opacity:.85;font-weight:600;margin-left:6px;}
 /* Old open-editions wrapper is no longer rendered; keep its rule
    harmless if left in place, or delete .search-editions rules. */
@@ -1734,29 +1736,97 @@ header,main,footer{width:100%;max-width:980px;margin-inline:auto;box-sizing:bord
     msg.id = "readerMsg";
     msg.innerHTML = '<span class="dlspin"></span>' + t("অপেক্ষা করুন, ডাউনলোড হচ্ছে…", "Please wait, downloading…");
     box.appendChild(msg);
+    /* Copy fallback (23 Dec 2026, 48 Laws screenshot): a grouped
+       card carries every copy; if the best EPUB/PDF fails, is
+       empty, times out or has no extension, try the next copy
+       automatically (EPUB -> next EPUB -> PDF) with খুলছে… shown.
+       Only when every copy fails: বইটা খোলা যায়নি + retry.
+       Never "ডাউনলোড করে পড়ুন" as the failure message. */
+    var copies = [];
+    var seenUrl = {};
+    [{ name: name, url: readUrl }].concat((opts && opts.copies) || [])
+      .forEach(function(c){
+        if (!c || !c.url || seenUrl[c.url]) return;
+        seenUrl[c.url] = 1;
+        copies.push({ name: c.name || name, url: String(c.url), sniffed: !!c.sniffed });
+      });
+    var copyIdx = 0;
+    function readerFinalFail(){
+      if (mySeq !== readerOpenSeq) return;
+      box.innerHTML = "";
+      var p = document.createElement("p");
+      p.textContent = t("বইটা খোলা যায়নি। আবার চেষ্টা করুন।",
+                        "This book could not be opened. Please try again.");
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "tool-btn";
+      b.textContent = t("আবার চেষ্টা করুন", "Try again");
+      b.onclick = function(){ copyIdx = 0; attemptCopy(); };
+      box.appendChild(p); box.appendChild(b);
+    }
+    function failCopy(){
+      if (mySeq !== readerOpenSeq) return;
+      if (copyIdx + 1 < copies.length){ copyIdx++; attemptCopy(); }
+      else readerFinalFail();
+    }
+    function attemptCopy(){
+    mySeq = ++readerOpenSeq;
+    name = copies[copyIdx].name;
+    readUrl = String(copies[copyIdx].url)
+      .replace(/([?&])dl=1(&|$)/, function(m, p1, p2){ return p2 ? p1 : ""; });
+    document.getElementById("readerTitle").textContent = name;
+    box.innerHTML = "";
+    msg = document.createElement("p");
+    msg.id = "readerMsg";
+    msg.innerHTML = '<span class="dlspin"></span>' +
+      (copyIdx ? t("খুলছে… অন্য কপি চেষ্টা হচ্ছে…", "Opening… trying another copy…")
+               : t("খুলছে… অপেক্ষা করুন…", "Opening… please wait…"));
+    box.appendChild(msg);
     var lowerName = (name || "").toLowerCase();
+    if (!/\.(pdf|epub|mobi)$/.test(lowerName)) {
+      var nameParam = "";
+      try { nameParam = new URL(readUrl, location.href).searchParams.get("name") || ""; } catch(e) {}
+      if (/\.(pdf|epub|mobi)$/i.test(nameParam)) lowerName = nameParam.toLowerCase();
+    }
     // Download-blocked books never auto-download and never get the
     // download fallback (admin dashboard, 2026-12-07).
     var readBlocked = readBlockedNow(readUrl);
     if (!/[?&]name=/.test(readUrl)) readUrl += "&name=" + encodeURIComponent(name);
     if (lowerName.endsWith(".epub")){
+      var epubName = /\.epub$/i.test(name) ? name : name + ".epub";
       readerLibrary("JSZip","jszip/3.10.1/jszip.min.js").catch(function(){}).then(function(){
-        if (mySeq === readerOpenSeq) loadEpub(name, readUrl, box, msg, readBlocked, mySeq);
+        if (mySeq === readerOpenSeq) loadEpub(epubName, readUrl, box, msg, readBlocked, mySeq, failCopy);
       });
       return;
     }
-    if (lowerName.endsWith(".mobi")){ loadMobi(name, readUrl, box, msg, readBlocked, mySeq); return; }
+    if (lowerName.endsWith(".mobi")){ loadMobi(name, readUrl, box, msg, readBlocked, mySeq, failCopy); return; }
     if (!lowerName.endsWith(".pdf")){
-      if (readBlocked){
-        msg.textContent = t("এই বইটি site-এ পড়া যায় না, আর এর ডাউনলোড বন্ধ রাখা হয়েছে।", "This book can't be read on the site, and its download is blocked.");
-      } else if (opts && opts.autoDownload){
+      if (!copies[copyIdx].sniffed){
+        // Extension-less file (48 Laws 31 MB PDF has none): sniff
+        // the magic bytes instead of telling the reader to download.
+        copies[copyIdx].sniffed = true;
+        var sniffSeq = mySeq;
+        fetch(readUrl, { headers: { Range: "bytes=0-3", "X-Boi-Reader": "1" } })
+          .then(function(r){ return r.arrayBuffer(); })
+          .then(function(buf){
+            if (sniffSeq !== readerOpenSeq) return;
+            var b = new Uint8Array(buf);
+            var magic = String.fromCharCode(b[0]||0, b[1]||0, b[2]||0, b[3]||0);
+            if (magic.indexOf("%PDF") === 0) copies[copyIdx].name = name + ".pdf";
+            else if (b[0] === 0x50 && b[1] === 0x4b) copies[copyIdx].name = name + ".epub";
+            else { failCopy(); return; }
+            attemptCopy();
+          }).catch(function(){ if (sniffSeq === readerOpenSeq) failCopy(); });
+        return;
+      }
+      if (copyIdx + 1 < copies.length){ failCopy(); return; }
+      if (opts && opts.autoDownload && !readBlocked){
         // From the chat bot's read link: hand the visitor the file itself.
         var da = document.createElement("a");
         da.href = readUrl; da.setAttribute("download", "");
         document.body.appendChild(da); da.click(); da.remove();
         msg.textContent = t("ডাউনলোড শুরু হয়েছে — শেষ হলে ফাইলটা খুলে পড়ুন। এই format site-এর reader-এ খোলে না।", "Your download has started — open the file when it finishes. This format doesn't open in the site reader.");
       } else {
-        msg.textContent = t("এই format-এর বই site-এ পড়া যায় না — ডাউনলোড করে পড়ুন।", "This format can't be read on the site — please download it.");
+        readerFinalFail();
       }
       return;
     }
@@ -1808,6 +1878,7 @@ header,main,footer{width:100%;max-width:980px;margin-inline:auto;box-sizing:bord
     })
       .then(function(doc){
         if (mySeq !== readerOpenSeq){ try { doc.destroy(); } catch(e){} return; }
+        if (!doc || !doc.numPages) throw new Error("PDF empty");
         pdfDoc = doc;
         box.innerHTML = "";
         var width = Math.min(box.clientWidth - 20, 860);
@@ -1832,10 +1903,16 @@ header,main,footer{width:100%;max-width:980px;margin-inline:auto;box-sizing:bord
       })
       .catch(function(e){
         if (mySeq !== readerOpenSeq) return;
-        msg.textContent = readBlockedNow(readUrl)
-          ? t("বইটা এখানে খোলা যাচ্ছে না — একটু পরে আবার চেষ্টা করুন।", "This book can't be opened here — please try again shortly.")
-          : t("বইটা এখানে খোলা যাচ্ছে না — ডাউনলোড করে পড়ুন।", "This book can't open here — please use Download."); 
+        failCopy();
       });
+    // Watchdog: first page still not up after 75s -> next copy.
+    var pdfSeq = mySeq;
+    setTimeout(function(){
+      if (pdfSeq === readerOpenSeq && msg && msg.parentNode &&
+          !box.querySelector("canvas")) failCopy();
+    }, 75000);
+    }
+    attemptCopy();
   }
 
   // EPUBs are rendered by hand, section by section, straight from the ZIP:
@@ -1894,17 +1971,27 @@ header,main,footer{width:100%;max-width:980px;margin-inline:auto;box-sizing:bord
       box.appendChild(sec);
     });
   }
-  function loadEpub(name, readUrl, box, msg, blocked, mySeq){
+  function loadEpub(name, readUrl, box, msg, blocked, mySeq, onFail){
     if (typeof JSZip === "undefined"){
-      msg.textContent = blocked
-        ? t("রিডার লোড হয়নি — একটু পরে আবার চেষ্টা করুন।", "The reader failed to load — please try again shortly.")
-        : t("রিডার লোড হয়নি — ডাউনলোড করে পড়ুন।", "The reader failed to load — please use Download.");
+      if (onFail) onFail();
+      else msg.textContent = t("রিডার লোড হয়নি — একটু পরে আবার চেষ্টা করুন।", "The reader failed to load — please try again shortly.");
       return;
     }
     epubActive = true;
     epubZoomPct = 100;
-    fetch(readUrl, { headers: { "X-Boi-Reader": "1" } }) .then(function (res) { return res.arrayBuffer(); })
-      .then(function (buf) { return JSZip.loadAsync(buf); })
+    var epubCtl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var epubKill = epubCtl ? setTimeout(function(){ epubCtl.abort(); }, 60000) : null;
+    fetch(readUrl, { headers: { "X-Boi-Reader": "1" },
+                     signal: epubCtl ? epubCtl.signal : undefined })
+      .then(function (res) {
+        if (epubKill) clearTimeout(epubKill);
+        if (!res.ok) throw new Error("epub http " + res.status);
+        return res.arrayBuffer();
+      })
+      .then(function (buf) {
+        if (!buf || buf.byteLength < 100) throw new Error("epub empty");
+        return JSZip.loadAsync(buf);
+      })
       .then(function (zip) {
         return zip.file("META-INF/container.xml").async("text").then(function (cx) {
           var m = cx.match(/full-path="([^"]+)"/);
@@ -1940,13 +2027,16 @@ header,main,footer{width:100%;max-width:980px;margin-inline:auto;box-sizing:bord
             return f.async("text").then(function (html) { return renderEpubSection(ctx.zip, path, html, box); });
           });
         });
-        return chain.then(function(){ if (mySeq === readerOpenSeq) baAcctBookLoaded("epub", spinePaths.length); });
+        return chain.then(function(){
+          if (mySeq !== readerOpenSeq) return;
+          if ((box.textContent || "").trim().length < 40) throw new Error("epub no text");
+          baAcctBookLoaded("epub", spinePaths.length);
+        });
       })
       .catch(function () {
         if (mySeq !== readerOpenSeq) return;
-        box.textContent = readBlockedNow(readUrl)
-          ? t("বইটা এখানে খোলা যাচ্ছে না — একটু পরে আবার চেষ্টা করুন।", "This book can't be opened here — please try again shortly.")
-          : t("বইটা এখানে খোলা যাচ্ছে না — ডাউনলোড করে পড়ুন।", "This book can't open here — please use Download.");
+        if (onFail) onFail();
+        else box.textContent = t("বইটা খোলা যায়নি। আবার চেষ্টা করুন।", "This book could not be opened. Please try again.");
       });
   }
 
@@ -2091,10 +2181,18 @@ header,main,footer{width:100%;max-width:980px;margin-inline:auto;box-sizing:bord
     while (doc.body.firstChild) sec.appendChild(doc.body.firstChild);
     box.appendChild(sec);
   }
-  function loadMobi(name, readUrl, box, msg, blocked, mySeq){
+  function loadMobi(name, readUrl, box, msg, blocked, mySeq, onFail){
     epubActive = true;
     epubZoomPct = 100;
-    fetch(readUrl, { headers: { "X-Boi-Reader": "1" } }) .then(function(res){ return res.arrayBuffer(); })
+    var mobiCtl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var mobiKill = mobiCtl ? setTimeout(function(){ mobiCtl.abort(); }, 60000) : null;
+    fetch(readUrl, { headers: { "X-Boi-Reader": "1" },
+                     signal: mobiCtl ? mobiCtl.signal : undefined })
+      .then(function(res){
+        if (mobiKill) clearTimeout(mobiKill);
+        if (!res.ok) throw new Error("mobi http " + res.status);
+        return res.arrayBuffer();
+      })
       .then(function(buf){
         if (mySeq !== readerOpenSeq) return;
         var parsed = mobiParse(new Uint8Array(buf));
@@ -2112,9 +2210,8 @@ header,main,footer{width:100%;max-width:980px;margin-inline:auto;box-sizing:bord
       })
       .catch(function(e){
         if (mySeq !== readerOpenSeq) return;
-        box.textContent = readBlockedNow(readUrl)
-          ? t("বইটা এখানে খোলা যাচ্ছে না — একটু পরে আবার চেষ্টা করুন।", "This book can't be opened here — please try again shortly.")
-          : t("বইটা এখানে খোলা যাচ্ছে না — ডাউনলোড করে পড়ুন।", "This book can't open here — please use Download.");  
+        if (onFail) onFail();
+        else box.textContent = t("বইটা খোলা যায়নি। আবার চেষ্টা করুন।", "This book could not be opened. Please try again.");
       });
   }
 
@@ -2709,6 +2806,7 @@ function renderStats(){
     var t = String(rawTitle || "").replace(/\.(pdf|epub|mobi)\s*$/i, "").replace(/_/g, " ");
     // Source-site prefixes baked into file names: "@bangla boi X",
     // "banglaboi X", "pdfboi X", "www.somesite.com X".
+    t = t.replace(/\b(z-?lib(\.org)?|oceanofpdf(\.com)?|pdfdrive(\.com)?|dokumen\.pub|annas?-?archive)\b/gi, " ");
     t = t.replace(/^\s*@?\s*(bangla\s*boi|banglaboi|pdf\s*boi|pdfboi|boimate|boi\s*pdf)\b[\s\-:]*/i, " ")
          .replace(/^\s*@\s*\S+\s+/, " ")
          .replace(/^\s*(www\.)?[a-z0-9-]+\.(com|net|org|info|xyz)\b[\s\-:]*/i, " ");
@@ -2736,7 +2834,7 @@ function renderStats(){
     }
     var ws = words(kept.join(" "));
     var byAt = ws.lastIndexOf("by");
-    if (byAt > 0 && ws.length - byAt <= 5) {
+    if (byAt > 0 && ws.length - byAt <= 7) {
       var tail = ws.slice(byAt + 1);
       var bySet = authorWordSet(author);
       if (!authWords.length || tail.every(function (w) { return bySet[w]; }) ||
@@ -2833,6 +2931,43 @@ function renderStats(){
   }
   function hasBengali(s) { return /[\u0980-\u09FF]/.test(String(s || "")); }
 
+  /* Language/edition are part of identity: an English original and
+     its Bangla translation are different cards (48 Laws of Power
+     English EPUB/PDF vs Bangla PDF x3 merged into PDF x5 before
+     this), and a summary (সারাংশ) is not the full book. Folder
+     language is authoritative (Bangla/… folder = Bangla edition
+     even with an English title); an explicit title marker
+     (Bangla)/(অনুবাদ) overrides it. Unknown stays "" so a
+     transliterated twin can still cross-script merge. */
+  var LANG_MAP = { bangla:"bn", bengali:"bn", ben:"bn", bn:"bn",
+    english:"en", eng:"en", en:"en", hindi:"hi", hin:"hi", hi:"hi",
+    urdu:"ur", urd:"ur", ur:"ur", arabic:"ar", ara:"ar", ar:"ar",
+    persian:"fa", farsi:"fa", per:"fa", fas:"fa", fa:"fa",
+    sanskrit:"sa", san:"sa", tamil:"ta", tam:"ta", telugu:"te",
+    marathi:"mr", gujarati:"gu", punjabi:"pa", malayalam:"ml",
+    kannada:"kn", odia:"or", oriya:"or", assamese:"as" };
+  function languageKey(title, folder, explicit) {
+    var ex = String(Array.isArray(explicit) ? explicit[0] : explicit || "")
+      .toLowerCase().trim();
+    if (LANG_MAP[ex]) return LANG_MAP[ex];
+    if (/^[a-z]{2,3}$/.test(ex)) return ex;
+    var t = String(title || "");
+    if (/\b(bangla|bengali)\b|বাংলা|অনুবাদ/i.test(t)) return "bn";
+    if (/\benglish\b|ইংরেজি/i.test(t)) return "en";
+    if (/\bhindi\b|হিন্দি/i.test(t)) return "hi";
+    if (/\burdu\b|উর্দু/i.test(t)) return "ur";
+    if (/\barabic\b|আরবি/i.test(t)) return "ar";
+    var first = String(folder || "").split("/")[0].trim().toLowerCase();
+    if (LANG_MAP[first]) return LANG_MAP[first];
+    if (/[\u0980-\u09FF]/.test(t)) return "bn";
+    return "";
+  }
+  function editionKey(title) {
+    var t = String(title || "");
+    if (/\b(summary|summarised|summarized|abridged|condensed)\b|সারাংশ|সংক্ষিপ্ত|সংক্ষেপ/i.test(t))
+      return "summary";
+    return "";
+  }
   function groupRows(rows, opts) {
     opts = opts || {};
     var titleOf = opts.title || function (r) { return r.title || r.name || ""; };
@@ -2847,9 +2982,16 @@ function renderStats(){
     var entries = [];
     (rows || []).forEach(function (row, idx) {
       var author = String(authorOf(row) || "").trim();
+      var lang = opts.language ? String(opts.language(row) || "")
+        : languageKey(titleOf(row), folderOf(row), row.language || row.lang);
+      var edition = opts.edition ? String(opts.edition(row) || "")
+        : editionKey(titleOf(row));
       var key = titleKey(titleOf(row), author);
+      if (key && lang) key += "|lang=" + lang;
+      if (key && edition) key += "|ed=" + edition;
       if (!key) { // unkeyable row: its own card, never merged away
         var solo = makeEntry("", titleOf(row), author);
+        solo.lang = lang; solo.edition = edition;
         addRow(solo, row, idx);
         entries.push(solo);
         return;
@@ -2864,6 +3006,8 @@ function renderStats(){
             if (cands.length || !c.key) return;
             if (hasBengali(rawT) === hasBengali(c._rawTitle)) return;
             if (titleSkeleton(c.key) !== skel) return;
+            if ((c.lang && lang && c.lang !== lang) ||
+                (c.edition || "") !== edition) return;
             if (sameAuthor(author, c.author) === true) cands = [c];
           });
         }
@@ -2881,6 +3025,7 @@ function renderStats(){
       }
       if (!entry) {
         entry = makeEntry(key, titleOf(row), author);
+        entry.lang = lang; entry.edition = edition;
         entry._folder = folderOf(row);
         entry._rawTitle = titleOf(row);
         cands.push(entry);
@@ -2971,6 +3116,8 @@ function renderStats(){
     authorTokens: authorTokens,
     normalizeText: normalizeText,
     titleSkeleton: titleSkeleton,
+    languageKey: languageKey,
+    editionKey: editionKey,
     authorWordSet: authorWordSet,
     formatRank: formatRank,
     FORMAT_ORDER: FORMAT_ORDER
@@ -2988,7 +3135,10 @@ function baGroupLocal(rows){
       cover: function(r){ return r.cover || ""; },
       hasRead: function(r){ return !!(r.read || r.dl); },
       size: function(r){ return copySize(r); },
-      missingAuthor: "folder"
+      missingAuthor: "folder",
+      language: function(r){
+        return window.BoiGroup.languageKey(r.name, r.folder, r.lang || r.language);
+      }
     });
   }
 function baAppendFormatBadges(nm, entry){
@@ -3016,27 +3166,52 @@ function baDlRows(entry){
     return entry.formats.map(function(f){ return f.best; })
       .filter(function(r){ return r.dl && !dlBlockedForBook(r); });
   }
-function baMainDlRow(entry, fallback){
-    var rows = entry ? baDlRows(entry) : [];
-    return rows[0] || fallback;
+function baDlChipRows(entry, fallback){
+    // One chip per format (best copy), blocked ones included so the
+    // card can show ডাউনলোড বন্ধ আছে with NO href instead of a live
+    // link. This is the ONLY download control on a grouped card:
+    // the old separate ডাউনলোড box beside পড়ুন plus EPUB/PDF chips
+    // below it was redundant, and paintDlButtons never repainted
+    // chips, so a block applied after render left chip hrefs live.
+    var rows = entry ? entry.formats.map(function(f){ return f.best; })
+      .filter(function(r){ return r && r.dl; }) : [];
+    if (!rows.length && fallback && fallback.dl) rows = [fallback];
+    var seen = {};
+    return rows.filter(function(r){
+      var f = fmtOfBook(r.name) || "FILE";
+      if (seen[f]) return false;
+      seen[f] = 1; return true;
+    });
   }
-function baAppendDlChips(actions, entry){
-    if (!entry) return;
-    var rows = baDlRows(entry);
-    if (rows.length < 2) return;
+function baAppendDlChips(actions, entry, fallback){
+    var rows = baDlChipRows(entry, fallback);
+    if (!rows.length) return;
     var wrap = document.createElement("div");
     wrap.className = "dl-formats";
     rows.forEach(function(r){
+      var fmt = fmtOfBook(r.name);
+      var label = t("ডাউনলোড", "Download") + (fmt ? " " + fmt : "");
       var a = document.createElement("a");
       a.className = "dl-chip";
-      a.href = r.dl; a.target = "_blank"; a.rel = "noopener";
+      a.target = "_blank"; a.rel = "noopener";
       a.setAttribute("data-token", bookToken(r));
-      a.textContent = fmtOfBook(r.name);
-      a.setAttribute("aria-label", t("ডাউনলোড ", "Download ") + fmtOfBook(r.name));
-      a.addEventListener("click", (function(nm){ return function(){ track("download_book", { book_name: nm }); }; })(r.name));
+      a.dataset.dlHref = r.dl;
+      a.dataset.dlLabel = label;
+      a.textContent = label;
+      a.setAttribute("aria-label", label);
+      a.addEventListener("click", (function(nm, row){ return function(e){
+        if (dlBlockedForBook(row)){ e.preventDefault(); paintDlButtons(); return; }
+        track("download_book", { book_name: nm });
+      }; })(r.name, r));
       wrap.appendChild(a);
     });
     actions.appendChild(wrap);
+    paintDlButtons();
+  }
+function baReaderCopies(entry, fallback){
+    var rows = entry && entry.rows && entry.rows.length ? entry.rows : [fallback];
+    return rows.filter(function(r){ return r && (r.read || r.dl); })
+      .map(function(r){ return { name: r.name, url: r.read || r.dl, folder: r.folder || "" }; });
   }
   function searchEditionGroups(rows){
     return baGroupLocal(rows);
@@ -3255,6 +3430,7 @@ function baAppendDlChips(actions, entry){
     function buildSearchCard(r, entry){
         var div = document.createElement("div");
         div.className = "book";
+        if (entry && entry.lang) div.dataset.lang = entry.lang;
         var coverBox = document.createElement("div");
         coverBox.className = "cover";
         var ph = document.createElement("span");
@@ -3275,7 +3451,7 @@ function baAppendDlChips(actions, entry){
         left.className = "info";
         var nm = document.createElement("div");
         nm.className = "name";
-        appendCardName(nm, r);
+        appendCardName(nm, r, entry);
         if (entry && entry.copyCount > 1) baAppendFormatBadges(nm, entry);
         var pt = document.createElement("div");
         pt.className = "path"; pt.textContent = r.folder || "";
@@ -3289,22 +3465,10 @@ function baAppendDlChips(actions, entry){
           var rb = document.createElement("button");
           rb.className = "read"; rb.textContent = t("পড়ুন", "Read");
           var readUrl = r.read || r.dl || "";
-          rb.onclick = (function(nm, ru, fo){ return function(){ openReader(nm, ru, { folder: fo }); }; })(r.name, readUrl, r.folder);
+          rb.onclick = (function(nm, ru, fo, en, fb){ return function(){ openReader(nm, ru, { folder: fo, copies: baReaderCopies(en, fb) }); }; })(r.name, readUrl, r.folder, entry, r);
           actions.appendChild(rb);
           div.appendChild(actions);
-          var dlRow = baMainDlRow(entry, r);
-          if (dlRow && dlRow.dl){
-            var a = document.createElement("a");
-            a.className = "dl";
-            a.href = dlRow.dl || "#";
-            a.target = "_blank"; a.rel = "noopener";
-            a.setAttribute("data-token", bookToken(dlRow));
-            if (dlBlockedForBook(dlRow)) a.style.display = "none";
-            a.textContent = t("ডাউনলোড", "Download");
-            a.addEventListener("click", (function(nm){ return function(){ track("download_book", { book_name: nm }); }; })(dlRow.name));
-            actions.appendChild(a);
-          }
-          baAppendDlChips(actions, entry);
+          baAppendDlChips(actions, entry, r);
         }
         return div;
     }
@@ -3455,7 +3619,7 @@ function baAppendDlChips(actions, entry){
   });
   searchxSync();
 
-  function appendCardName(label, book){
+  function appendCardName(label, book, entry){
     var name = String(book.name || "").replace(/_/g, " ").replace(/[✪★]/g, "").replace(/\s+/g, " ").trim();
     var stem = name.replace(/\.(pdf|epub|mobi)$/i, "");
     var parts = stem.split(/\s+[-–—]\s+/);
@@ -3466,10 +3630,24 @@ function baAppendDlChips(actions, entry){
       var last = parts[parts.length - 1].replace(/\([০-৯0-9]{4}\)\s*$/, "").replace(/\s+boimate\s+com\s*$/i, "").trim();
       if (authorKey(last) === authorKey(author)) parts.pop();
     }
+    // Language/edition suffix so a Bangla translation card never
+    // looks like the English original: "48 Laws of Power (Bangla)".
+    var lang = entry && entry.lang;
+    if (!lang && window.BoiGroup)
+      lang = window.BoiGroup.languageKey(book.name, book.folder, book.lang || book.language);
+    var suffix = "";
+    if (lang === "bn" && !/bangla|bengali|বাংলা/i.test(name) && !/[\u0980-\u09FF]/.test(name))
+      suffix += " (Bangla)";
+    if (entry && entry.edition === "summary" && !/summary|সারাংশ/i.test(name))
+      suffix += t(" (সারাংশ)", " (Summary)");
+    if (label.closest) {
+      var cardEl = label.closest(".book,.all-row");
+      if (cardEl && lang) cardEl.dataset.lang = lang;
+    }
     var full = document.createElement("span");
-    full.className = "card-desktop-name"; full.textContent = name;
+    full.className = "card-desktop-name"; full.textContent = name + suffix;
     var mobile = document.createElement("span");
-    mobile.className = "card-mobile-name"; mobile.textContent = parts.join(" — ") || stem;
+    mobile.className = "card-mobile-name"; mobile.textContent = (parts.join(" — ") || stem) + suffix;
     label.appendChild(full); label.appendChild(mobile);
     if (volumes.length){
       var volume = document.createElement("span");
@@ -3783,8 +3961,29 @@ function dlBlockedFetch(){
   // Every download anchor carries its book token; a toggle repaints
   // the visible rows without a page reload.
   function paintDlButtons(){
-    document.querySelectorAll("a.dl[data-token]").forEach(function(a){
-      a.style.display = (dlBlocked(a.getAttribute("data-token")) || dlRuleBlocksToken(a.getAttribute("data-token"))) ? "none" : "";
+    // Main buttons AND format chips: a block that arrives after
+    // render (rules fetch, admin toggle, other tab) must strip
+    // every download href, chips included. Blocked = no href,
+    // aria-disabled, ডাউনলোড বন্ধ আছে; never a live link.
+    document.querySelectorAll("a.dl[data-token], a.dl-chip[data-token]").forEach(function(a){
+      var tk = a.getAttribute("data-token");
+      var blocked = dlBlocked(tk) || dlRuleBlocksToken(tk);
+      if (!a.dataset.dlHref && a.getAttribute("href")) a.dataset.dlHref = a.getAttribute("href");
+      if (!a.dataset.dlLabel) a.dataset.dlLabel = a.textContent;
+      if (blocked){
+        a.removeAttribute("href");
+        a.removeAttribute("download");
+        a.setAttribute("aria-disabled", "true");
+        a.classList.add("dl-blocked");
+        a.style.display = "";
+        a.textContent = t("ডাউনলোড বন্ধ আছে", "Downloads are off");
+      } else {
+        if (a.dataset.dlHref) a.href = a.dataset.dlHref;
+        a.removeAttribute("aria-disabled");
+        a.classList.remove("dl-blocked");
+        a.style.display = "";
+        a.textContent = a.dataset.dlLabel;
+      }
     });
   }
   dlBlockedLoadLocal();
@@ -4278,7 +4477,7 @@ function adminBlockAllConfirm(){
 function adminRuleSet(type, value, blocked){
   if (!adminIsAdmin()) return;
   var st = baAcctState();
-  if (st.idToken && st.tokenExp && (st.tokenExp * 1000 - Date.now() > 60000)){
+  if (baAcctAuthUsable()){
     adminRuleAttempt(type, value, blocked, false);
     return;
   }
@@ -4295,7 +4494,7 @@ function adminRuleSet(type, value, blocked){
 function adminRuleAttempt(type, value, blocked, isRetry){
   baAcctRefreshToken().then(function(){
     var st = baAcctState();
-    var usable = !!(st.idToken && st.tokenExp && (st.tokenExp * 1000 - Date.now() > 60000));
+    var usable = !!(baAcctAuthUsable());
     if (!usable){
       if (isRetry){ adminRenderResults(); adminRenderBlocked(); }
       adminRuleAuthOffer(type, value, blocked);
@@ -4340,7 +4539,7 @@ function adminRuleAuthOffer(type, value, blocked){
 function adminToggle(token, block, btn){
     if (!token || !adminIsAdmin()) return;
     var st = baAcctState();
-    if (st.idToken && st.tokenExp && (st.tokenExp * 1000 - Date.now() > 60000)){
+    if (baAcctAuthUsable()){
       if (btn) btn.disabled = true;
       adminAttemptToggle(token, block, btn, false);
       return;
@@ -4373,7 +4572,7 @@ function adminToggle(token, block, btn){
     var status = document.getElementById("adminStatus");
     baAcctRefreshToken().then(function(){
       var st = baAcctState();
-      var usable = !!(st.idToken && st.tokenExp && (st.tokenExp * 1000 - Date.now() > 60000));
+      var usable = !!(baAcctAuthUsable());
       if (!usable){
         // No credential at all (or only an expired one the silent
         // refresh could not renew): a setBlocked request could only
@@ -4696,6 +4895,7 @@ function adminToggle(token, block, btn){
   function buildShelfRow(r, opts){
     var entry = opts && opts.entry;
     var row = document.createElement("div"); row.className = "all-row";
+    if (entry && entry.lang) row.dataset.lang = entry.lang;
     var coverBox = document.createElement("div");
     coverBox.className = "cover";
     var ph = document.createElement("span");
@@ -4712,7 +4912,7 @@ function adminToggle(token, block, btn){
     row.appendChild(coverBox);
     var info = document.createElement("div"); info.className = "info";
     var nm = document.createElement("div"); nm.className = "name";
-    appendCardName(nm, r);
+    appendCardName(nm, r, entry);
     if (entry && entry.copyCount > 1) baAppendFormatBadges(nm, entry);
     var pt = document.createElement("div"); pt.className = "path"; pt.textContent = r.folder || "";
     info.appendChild(nm); info.appendChild(pt);
@@ -4720,18 +4920,9 @@ function adminToggle(token, block, btn){
     if (r.dl || (entry && baDlRows(entry).length)){
       var actions = document.createElement("div"); actions.className = "actions";
       var rb = document.createElement("button"); rb.className = "read"; rb.textContent = t("পড়ুন", "Read");
-      rb.onclick = (function(n, u, fo){ return function(){ openReader(n, u, { folder: fo }); }; })(r.name, r.read || r.dl || "", r.folder);
+      rb.onclick = (function(n, u, fo, en, fb){ return function(){ openReader(n, u, { folder: fo, copies: baReaderCopies(en, fb) }); }; })(r.name, r.read || r.dl || "", r.folder, entry, r);
       actions.appendChild(rb);
-      var dlRow = baMainDlRow(entry, r);
-      if (dlRow && dlRow.dl){
-        var a = document.createElement("a"); a.className = "dl"; a.href = dlRow.dl; a.target = "_blank"; a.rel = "noopener";
-        a.setAttribute("data-token", bookToken(dlRow));
-        if (dlBlockedForBook(dlRow)) a.style.display = "none";
-        a.textContent = t("ডাউনলোড", "Download");
-        a.addEventListener("click", (function(n){ return function(){ track("download_book", { book_name: n }); }; })(dlRow.name));
-        actions.appendChild(a);
-      }
-      baAppendDlChips(actions, entry);
+      baAppendDlChips(actions, entry, r);
       info.appendChild(actions);
     }
     appendCardTools(info, r);
@@ -5984,7 +6175,7 @@ function adminToggle(token, block, btn){
   function baAcctState(){
     if (!baAcct){
       baAcct = {
-        user: null, idToken: "", tokenExp: 0, positions: baAcctPositionsLoad(), dob: "",
+        user: null, idToken: "", tokenExp: 0, sessionToken: "", sessionExp: 0, sessionIssuedAt: 0, sessionRotateTriedAt: 0, restored: false, positions: baAcctPositionsLoad(), dob: "",
         dobDirty: false, dobPendingRetry: null, dobSaveSeq: 0, synced: false,
         session: null, page: 0, observer: null,
         posArmed: false, posLoadTop: 0,
@@ -6009,13 +6200,30 @@ function adminToggle(token, block, btn){
     if (baAcctState().user) return;
     try { localStorage.setItem(readerKey(BA_POS_KEY), JSON.stringify(baAcctState().positions)); } catch(e){}
   }
-  // --- Durable session (owner order, 2026-12-06): a signed-in reader stays
-  // signed in across refreshes and browser restarts. Only the profile
-  // claims (name/email/photo, shown in the menu anyway) are stored, for
-  // 30 days; the ID token itself is short-lived and is silently renewed
-  // in the background via GSI auto-select. Sign-out clears this record.
+  // --- Durable session (owner order, 2026-12-06; long-lived session
+  // 2026-12-23): a signed-in reader stays signed in across refreshes
+  // and browser restarts until they explicitly sign out. The Google
+  // ID token lives ~1 hour and GSI silent renewal (One Tap auto-select)
+  // is often suppressed on mobile browsers, which used to leave the
+  // avatar painted but every account/admin call failing auth ("আবার
+  // সাইন ইন করুন"). So after a real Google sign-in the backend issues
+  // its own 180-day session token (only its SHA-256 hash is stored
+  // server-side); it is kept here in localStorage, rotated in the
+  // background when older than 7 days, and revoked server-side on
+  // sign-out. The profile claims ride along for instant paint.
   var BA_SESS_KEY = "boiAranyaAcct";
-  var BA_SESS_TTL = 30 * 24 * 3600 * 1000;
+  var BA_SESS_TTL = 180 * 24 * 3600 * 1000;
+  function baAcctSessionUsable(){
+    var st = baAcctState();
+    return !!(st.sessionToken && st.sessionExp && (st.sessionExp - Date.now() > 60000));
+  }
+  // Either credential can authenticate an accounts call: the long-lived
+  // session token, or a still-fresh Google ID token.
+  function baAcctAuthUsable(){
+    var st = baAcctState();
+    return baAcctSessionUsable() ||
+      !!(baAcctAuthUsable());
+  }
 
   // Signed-in positions come from account sync and edits in this session.
   // Keep guest progress local, separate from every signed-in session.
@@ -6051,10 +6259,24 @@ function adminToggle(token, block, btn){
     renderHomeContinue();
   }
   window.addEventListener("storage", function(ev){
-    if (!homeReading || !ev || (ev.key !== BA_SESS_KEY && ev.key !== null)) return;
+    if (!ev || (ev.key !== BA_SESS_KEY && ev.key !== null)) return;
     var saved = null;
     try { saved = JSON.parse(ev.newValue || "null"); } catch(e){}
-    if (homeReadingEmail(saved && saved.user) !== homeReading.email) baAcctSignOut(true);
+    var st = baAcctState();
+    // Same account, newer record: another tab rotated the session
+    // token (or signed in) — adopt it instead of using the revoked
+    // old one. A removed record or a different account signs out.
+    if (saved && saved.user && st.user &&
+        homeReadingEmail(saved.user) === homeReadingEmail(st.user)){
+      if (saved.sessionToken && saved.sessionToken !== st.sessionToken){
+        st.sessionToken = saved.sessionToken;
+        st.sessionExp = +saved.sessionExp || 0;
+        st.sessionIssuedAt = +saved.sessionIssuedAt || 0;
+      }
+      return;
+    }
+    if (homeReading && homeReadingEmail(saved && saved.user) !== homeReading.email)
+      baAcctSignOut(true);
   });
   function homeReadingActive(scope){
     return !!scope && scope === homeReading && scope.email === homeReadingEmail(baAcctState().user);
@@ -6175,17 +6397,95 @@ function adminToggle(token, block, btn){
     try {
       if (!st.user){ localStorage.removeItem(BA_SESS_KEY); return; }
       localStorage.setItem(BA_SESS_KEY, JSON.stringify({
-        user: st.user, dob: st.dob || "", savedAt: Date.now()
+        user: st.user, dob: st.dob || "", savedAt: Date.now(),
+        sessionToken: st.sessionToken || "",
+        sessionExp: st.sessionExp || 0,
+        sessionIssuedAt: st.sessionIssuedAt || 0
       }));
     } catch(e){}
   }
   function baAcctSessionLoad(){
     try {
       var s = JSON.parse(localStorage.getItem(BA_SESS_KEY) || "null");
-      if (s && s.user && s.user.email && (Date.now() - (+s.savedAt || 0) < BA_SESS_TTL)) return s;
+      if (s && s.user && s.user.email && (Date.now() - (+s.savedAt || 0) < BA_SESS_TTL)){
+        // An expired session token is dropped, the profile stays: the
+        // reader still looks signed in while GSI tries to renew, and
+        // one manual sign-in re-issues a fresh 180-day token.
+        if (!(+s.sessionExp > Date.now())){ s.sessionToken = ""; s.sessionExp = 0; }
+        return s;
+      }
       if (s) localStorage.removeItem(BA_SESS_KEY); // genuinely expired
     } catch(e){}
     return null;
+  }
+  function baAcctAdoptSession(j){
+    if (!j || !j.sessionToken) return false;
+    var st = baAcctState();
+    st.sessionToken = String(j.sessionToken);
+    st.sessionExp = +j.sessionExpiresAt || (Date.now() + BA_SESS_TTL);
+    st.sessionIssuedAt = Date.now();
+    baAcctSessionSave();
+    return true;
+  }
+  // Exchange a fresh Google credential for the backend's 180-day
+  // session token. Harmless against an older backend (bad_action is
+  // ignored), so client and backend can deploy in either order.
+  function baAcctSessionStart(){
+    var st = baAcctState();
+    if (baAcctSessionUsable() || !st.idToken) return Promise.resolve(baAcctSessionUsable());
+    return baAcctApi({ action: "sessionStart" })
+      .then(function(j){ return baAcctAdoptSession(j); })
+      .catch(function(){ return false; });
+  }
+  // Rotate: server revokes the old token and issues a fresh 180-day
+  // one. A definitive auth answer clears the local token (revoked /
+  // expired server-side); a network failure keeps it for next time.
+  function baAcctSessionRotate(){
+    var st = baAcctState();
+    if (!st.sessionToken) return Promise.resolve(false);
+    st.sessionRotateTriedAt = Date.now();
+    return baAcctApi({ action: "sessionRefresh" }).then(function(j){
+      if (baAcctAdoptSession(j)) return true;
+      if (j && j.error === "auth"){
+        st.sessionToken = ""; st.sessionExp = 0; st.sessionIssuedAt = 0;
+        baAcctSessionSave();
+      }
+      return false;
+    }).catch(function(){ return false; });
+  }
+  // Restore the stored session and paint it immediately, without
+  // waiting for the GSI script (which mobile browsers may block or
+  // delay). With a usable session token the account sync runs at
+  // once; without one, GSI silent renewal is tried when it loads and
+  // a landed credential upgrades the record via baAcctSessionStart.
+  function baAcctRestoreSession(gsiReady){
+    var st = baAcctState();
+    if (!st.restored){
+      var saved = baAcctSessionLoad();
+      if (!saved) return;
+      st.restored = true;
+      st.user = saved.user;
+      if (typeof saved.dob === "string") st.dob = saved.dob;
+      st.sessionToken = saved.sessionToken || "";
+      st.sessionExp = +saved.sessionExp || 0;
+      st.sessionIssuedAt = +saved.sessionIssuedAt || 0;
+      baAcctPaintUser();
+      baAcctPaintDob();
+      var box = document.getElementById("acctBox");
+      if (box) box.hidden = false;
+      baAcctSessionSave(); // slide the 180-day local record forward
+      if (baAcctSessionUsable()){
+        baAcctSyncFromServer();
+        if (Date.now() - (st.sessionIssuedAt || 0) > 7 * 24 * 3600 * 1000)
+          baAcctSessionRotate();
+        return;
+      }
+    }
+    if (gsiReady && st.user && !baAcctSessionUsable()){
+      baAcctRefreshToken().then(function(ok){
+        if (ok){ baAcctSessionStart(); baAcctSyncFromServer(); }
+      });
+    }
   }
   // Ask GSI for a fresh credential without a sign-in click (auto-select).
   // Resolves true when baAcctOnCredential delivers a usable token.
@@ -6198,6 +6498,27 @@ function adminToggle(token, block, btn){
   // false instead, so the caller can surface the re-sign-in offer.
   function baAcctRefreshToken(force, rejectedToken){
     var st = baAcctState();
+    // A usable long-lived session token needs no GSI round-trip at
+    // all. When the backend has just rejected a call (force), rotate
+    // the session once; if rotation also fails auth, the token is
+    // cleared inside baAcctSessionRotate and we fall through to GSI.
+    if (baAcctSessionUsable()){
+      if (!force){
+        if (Date.now() - (st.sessionIssuedAt || 0) > 7 * 24 * 3600 * 1000 &&
+            Date.now() - (st.sessionRotateTriedAt || 0) > 60000)
+          baAcctSessionRotate();
+        return Promise.resolve(true);
+      }
+      if (Date.now() - (st.sessionRotateTriedAt || 0) > 60000){
+        return baAcctSessionRotate().then(function(ok){
+          return ok ? true : baAcctRefreshToken(true, rejectedToken);
+        });
+      }
+      // Rotation was just tried and the call still failed: drop the
+      // session token and let GSI produce a fresh credential.
+      st.sessionToken = ""; st.sessionExp = 0; st.sessionIssuedAt = 0;
+      baAcctSessionSave();
+    }
     return new Promise(function(resolve){
       var done = false;
       function finish(ok){
@@ -6206,7 +6527,7 @@ function adminToggle(token, block, btn){
         resolve(!!ok);
       }
       function tokenUsable(){
-        return !!(st.idToken && st.tokenExp && (st.tokenExp * 1000 - Date.now() > 60000));
+        return !!(baAcctAuthUsable());
       }
       setTimeout(function(){ finish(tokenUsable()); }, 6000);
       // A token the backend has JUST rejected must never be resent:
@@ -6254,7 +6575,7 @@ function adminToggle(token, block, btn){
         if (!st.refreshing) return;
         st.refreshing = false;
         var w = st.tokenWaiters || []; st.tokenWaiters = [];
-        var ok = !!(st.idToken && st.tokenExp && (st.tokenExp * 1000 - Date.now() > 60000));
+        var ok = !!(baAcctAuthUsable());
         w.forEach(function(fn){ fn(ok); });
       }, 6000);
     });
@@ -6272,7 +6593,7 @@ function adminToggle(token, block, btn){
   // token and fail auth. Challenge join/load waits on these instead.
   window.boiAcctAuthReady = function(){
     var st = baAcctState();
-    return !!(st.user && st.idToken && st.tokenExp && (st.tokenExp * 1000 - Date.now() > 60000));
+    return !!(st.user && baAcctAuthUsable());
   };
   window.boiAcctWaitAuth = function(ms){
     var limit = (typeof ms === "number" && ms > 0) ? ms : 30000;
@@ -6293,14 +6614,17 @@ function adminToggle(token, block, btn){
   function baAcctApi(payload, retried, scope){
     if (!retried) scope = homeReading;
     if (scope !== homeReading) return Promise.resolve({ok:false,error:"account_changed"});
-    if (GUEST_MODE) return Promise.resolve({ ok: false, error: "guest" }); /* guest mode: never call the accounts endpoint */ payload.idToken = baAcctState().idToken; if (baAcctState().user && baAcctState().user.name) payload.name = baAcctState().user.name;
+    if (GUEST_MODE) return Promise.resolve({ ok: false, error: "guest" }); /* guest mode: never call the accounts endpoint */ var _st = baAcctState(); payload.idToken = (_st.idToken && _st.tokenExp * 1000 - Date.now() > 60000) ? _st.idToken : ""; payload.sessionToken = _st.sessionToken || ""; if (_st.user && _st.user.name) payload.name = _st.user.name;
     return fetch(BOI_ACCOUNTS_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify(payload)
     }).then(function(r){ return r.json(); }).then(function(j){
       if (scope !== homeReading) return {ok:false,error:"account_changed"};
-      if (j && !j.ok && j.error === "auth" && !retried && baAcctSessionLoad()){
+      if (j && j.sessionToken) baAcctAdoptSession(j);
+      var isSessionAction = payload.action === "sessionStart" ||
+        payload.action === "sessionRefresh" || payload.action === "sessionRevoke";
+      if (j && !j.ok && j.error === "auth" && !retried && !isSessionAction && baAcctSessionLoad()){
         return baAcctRefreshToken(true, payload.idToken).then(function(ok){
           return ok ? baAcctApi(payload, true, scope) : j;
         });
@@ -6377,6 +6701,7 @@ function adminToggle(token, block, btn){
     });
     document.getElementById("readerPosGo").addEventListener("click", baAcctJumpToSaved);
     document.getElementById("readerPosClose").addEventListener("click", baAcctHideNotice);
+    baAcctRestoreSession(false);
     var tries = 0;
     (function waitGsi(){
       if (window.google && google.accounts && google.accounts.id){
@@ -6386,19 +6711,10 @@ function adminToggle(token, block, btn){
             { type: "standard", theme: "outline", size: "medium", text: "signin" });
           baAcctState().gsiReady = true;
           box.hidden = false; // reveal only once sign-in can actually work
-          // Restore a stored session immediately (avatar, not the sign-in
-          // button), then silently renew the token and re-sync in the
-          // background. A refresh must never look like a log-out.
-          var saved = baAcctSessionLoad();
-          if (saved){
-            baAcctState().user = saved.user;
-            // Last known DOB (display cache only; the server copy stays
-            // the source of truth and overwrites this when sync lands).
-            if (typeof saved.dob === "string") baAcctState().dob = saved.dob;
-            baAcctPaintUser();
-            baAcctPaintDob();
-            baAcctRefreshToken().then(function(ok){ if (ok) baAcctSyncFromServer(); });
-          }
+          // Session was already restored/painted before GSI loaded;
+          // this only kicks silent renewal for records that have no
+          // usable long-lived session token yet.
+          baAcctRestoreSession(true);
         } catch(e){}
         return;
       }
@@ -6427,13 +6743,21 @@ function adminToggle(token, block, btn){
     st.idToken = resp.credential;
     var p = baAcctDecodeJwt(resp.credential);
     st.tokenExp = (+p.exp || 0);
+    // A credential for a DIFFERENT account must never ride along
+    // with the previous account's session token.
+    if (st.user && st.user.email && p.email &&
+        String(st.user.email).toLowerCase() !== String(p.email).toLowerCase()){
+      st.sessionToken = ""; st.sessionExp = 0; st.sessionIssuedAt = 0;
+    }
     st.user = {
       email: p.email || "",
       name: p.name || "",
       given: p.given_name || "",
       picture: p.picture || ""
     };
+    st.restored = true;
     baAcctSessionSave();
+    baAcctSessionStart(); // upgrade to the 180-day session token
     st.refreshing = false;
     var w = st.tokenWaiters || []; st.tokenWaiters = [];
     w.forEach(function(fn){ fn(true); });
@@ -6683,9 +7007,25 @@ function adminToggle(token, block, btn){
   }
   function baAcctSignOut(fromStorage){
     var st = baAcctState();
+    // Explicit sign-out revokes the long-lived token server-side, so
+    // a copied token dies with it. Fire-and-forget with keepalive:
+    // local sign-out must not wait on the network.
+    if (!fromStorage && st.sessionToken){
+      try {
+        fetch(BOI_ACCOUNTS_ENDPOINT, {
+          method: "POST", keepalive: true,
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "sessionRevoke", sessionToken: st.sessionToken })
+        }).catch(function(){});
+      } catch(e){}
+    }
     st.user = null;
     st.idToken = "";
     st.tokenExp = 0;
+    st.sessionToken = "";
+    st.sessionExp = 0;
+    st.sessionIssuedAt = 0;
+    st.restored = false;
     st.dob = "";
     st.dobDirty = false;
     st.dobPendingRetry = null;
@@ -6833,7 +7173,7 @@ function adminToggle(token, block, btn){
     // the token expired), and the old code burned its only attempt on
     // that stale/empty token.
     baAcctRefreshToken().then(function(){
-      if (!baAcctState().idToken){
+      if (!baAcctAuthUsable()){
         // No credential at all (a restored session whose silent
         // refresh was suppressed): a saveDob request could only come
         // back auth. The old code fired it anyway — and baAcctApi
@@ -9146,7 +9486,11 @@ function cbGroupItems(items){
     folder: function(p){ return p.book.folder || ""; },
     cover: function(p){ return p.book.cover || ""; },
     hasRead: function(p){ return !!p.book.dl; },
-    missingAuthor: "folder"
+    missingAuthor: "folder",
+    language: function(p){
+      return p.lang === "Bangla" ? "bn" : p.lang === "English" ? "en"
+        : window.BoiGroup.languageKey(p.book.name, p.book.folder, p.lang);
+    }
   });
 }
 function cbGroupedAll(){
@@ -9212,6 +9556,7 @@ function cbFmt(name){
 function cbRow(entry){
   var b = entry.best.book;
   var row=document.createElement("div"); row.className="all-row";
+  if(entry.lang) row.dataset.lang=entry.lang;
   var coverBox=document.createElement("div"); coverBox.className="cover";
   var ph=document.createElement("span"); ph.className="ph"; ph.textContent="🌳";
   var coverSrc=(entry.coverRow && entry.coverRow.book && entry.coverRow.book.cover) || b.cover;
@@ -9223,7 +9568,7 @@ function cbRow(entry){
   row.appendChild(coverBox);
   var info=document.createElement("div"); info.className="info";
   var nm=document.createElement("div"); nm.className="name";
-  appendCardName(nm, b);
+  appendCardName(nm, b, entry);
   if(entry.copyCount>1) baAppendFormatBadges(nm, entry);
   var pt=document.createElement("div"); pt.className="path"; pt.textContent=b.folder||"";
   info.appendChild(nm); info.appendChild(pt);
@@ -9232,7 +9577,8 @@ function cbRow(entry){
      record; category entries wrap records in p.book, so adapt. */
   var bookEntry = {
     copyCount: entry.copyCount, extraCopies: entry.extraCopies,
-    formatList: entry.formatList,
+    formatList: entry.formatList, lang: entry.lang, edition: entry.edition,
+    rows: entry.rows.map(function(p){ return p.book; }),
     formats: entry.formats.map(function(f){
       return { format: f.format, count: f.count, best: f.best.book };
     })
@@ -9240,18 +9586,9 @@ function cbRow(entry){
   if(b.dl || baDlRows(bookEntry).length){
     var actions=document.createElement("div"); actions.className="actions";
     var rb=document.createElement("button"); rb.className="read"; rb.textContent=t("পড়ুন","Read");
-    rb.onclick=(function(n,u,fo){ return function(){ openReader(n,u,{ folder: fo }); }; })(b.name,b.read||b.dl||"",b.folder);
+    rb.onclick=(function(n,u,fo,en,fb){ return function(){ openReader(n,u,{ folder: fo, copies: baReaderCopies(en, fb) }); }; })(b.name,b.read||b.dl||"",b.folder,bookEntry,b);
     actions.appendChild(rb);
-    var dlRow=baMainDlRow(bookEntry, b);
-    if(dlRow && dlRow.dl){
-      var a=document.createElement("a"); a.className="dl"; a.href=dlRow.dl; a.target="_blank"; a.rel="noopener";
-      a.setAttribute("data-token",bookToken(dlRow));
-      if(dlBlockedForBook(dlRow)) a.style.display="none";
-      a.textContent=t("ডাউনলোড","Download");
-      a.addEventListener("click",(function(n){ return function(){ track("download_book",{book_name:n}); }; })(dlRow.name));
-      actions.appendChild(a);
-    }
-    baAppendDlChips(actions, bookEntry);
+    baAppendDlChips(actions, bookEntry, b);
     info.appendChild(actions);
   }
   appendCardTools(info, b);
@@ -10023,7 +10360,7 @@ document.addEventListener("DOMContentLoaded",function(){
 });
 })();
 </script>
-<script src="audio.js?v=20261223compact2" defer></script>
+<script src="audio.js?v=20261223lang1" defer></script>
 <link rel="stylesheet" href="/assets/book-requests.css">
 <script src="/assets/book-requests.js" defer></script>
 <style>
@@ -10062,6 +10399,6 @@ if(p){
 setTimeout(maybeShow,120000);
 })();
 </script>
-<script src="/openlibrary.js?v=20261223-12" defer></script>
+<script src="/openlibrary.js?v=20261223-13" defer></script>
 </body>
 </html>

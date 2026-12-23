@@ -112,7 +112,8 @@ function olStripAuthorPrefix(t, author) {
   return t;
 }
 function olTitleKey(title, author) {
-  var t = String(title || "").replace(/\.(pdf|epub|mobi)\s*$/i, "");
+  var t = String(title || "").replace(/\.(pdf|epub|mobi)\s*$/i, "")
+    .replace(/\b(z-?lib(\.org)?|oceanofpdf(\.com)?|pdfdrive(\.com)?)\b/gi, " ");
   t = olStripAuthorPrefix(t, author);
   var vol = "";
   var vm = /(?:vol(?:ume)?|part|book|খণ্ড|খন্ড|পর্ব|ভাগ)\s*[-:.]?\s*([0-9০-৯]+|[ivxlcdm]+)/i.exec(t);
@@ -263,6 +264,8 @@ function olGroupBooks(books) {
     olFixKnownAuthor(book);
     var key = olTitleKey(book.title, book.author);
     if (!key) return;
+    var lang = olLangKey(book);
+    if (lang) key += "|lang=" + lang;
     var at = -1;
     for (var i = 0; i < seen.length; i++) {
       if (olSameBook(key, book.author, seen[i].key, seen[i].author)) { at = i; break; }
@@ -307,9 +310,19 @@ function olGroupBooks(books) {
   });
   return out;
 }
+function olLangKey(book) {
+  if (window.BoiGroup && window.BoiGroup.languageKey)
+    return window.BoiGroup.languageKey(book && book.title, "", book && book.language);
+  var ex = String((book && book.language) || "").toLowerCase();
+  if (/^(ben|bangla|bengali|bn)$/.test(ex)) return "bn";
+  if (/^(eng|english|en)$/.test(ex)) return "en";
+  if (/\b(bangla|bengali)\b|বাংলা|অনুবাদ/i.test(String(book && book.title || ""))) return "bn";
+  return /^[a-z]{2,3}$/.test(ex) ? ex : "";
+}
 function olGroupExternal(books, localBooks) {
   var local = (localBooks || []).map(function (b) {
-    return { key: olTitleKey(b.title, b.author), author: b.author };
+    return { key: olTitleKey(b.title, b.author), author: b.author,
+             lang: b.lang || olLangKey(b) };
   }).filter(function (b) { return b.key; });
   var flat = [];
   (books || []).forEach(function (book) {
@@ -331,7 +344,8 @@ function olGroupExternal(books, localBooks) {
           ? b.formats : [bookFormat(b)];
       },
       cover: function (b) { return b.cover || ""; },
-      missingAuthor: "title"
+      missingAuthor: "title",
+      language: function (b) { return olLangKey(b); }
     }).map(function (entry) {
       var best = entry.best;
       best.author = entry.rows.reduce(function (acc, c) {
@@ -360,7 +374,11 @@ function olGroupExternal(books, localBooks) {
   }
   return grouped.filter(function (book) {
     var key = olTitleKey(book.title, book.author);
+    var lang = olLangKey(book);
     return !local.some(function (l) {
+      // A Bangla local card must not suppress the English external
+      // edition (or the reverse): language is part of identity.
+      if (lang && l.lang && lang !== l.lang) return false;
       return olSameBook(key, book.author, l.key, l.author);
     });
   });
@@ -556,7 +574,33 @@ function olGroupExternal(books, localBooks) {
         document.getElementById("readerOverlay")) {
       var name = /\.(pdf|epub|mobi)$/i.test(book.title || "")
         ? book.title : (book.title || book.id) + readExt(book);
-      window.openReader(name, inline + "&t=" + encodeURIComponent("ol-" + book.id));
+      var copies = [];
+      var seenCopy = {};
+      (book.copies && book.copies.length ? book.copies : [book]).forEach(function (cp) {
+        ["EPUB", "PDF", "MOBI"].forEach(function (f) {
+          var src = cp.downloadByFormat && cp.downloadByFormat[f];
+          if (!src) return;
+          var u = proxyUrl(Object.assign({}, cp, { download: src, title: book.title }), true);
+          if (!u || seenCopy[u]) return;
+          seenCopy[u] = 1;
+          copies.push({ name: (book.title || book.id) + "." + f.toLowerCase(),
+                        url: u + "&t=" + encodeURIComponent("ol-" + (cp.id || book.id)) });
+        });
+        if (!cp.downloadByFormat) {
+          var u2 = proxyUrl(Object.assign({}, cp, { title: book.title }), true);
+          if (u2 && !seenCopy[u2]) {
+            seenCopy[u2] = 1;
+            copies.push({ name: (book.title || book.id) + readExt(cp),
+                          url: u2 + "&t=" + encodeURIComponent("ol-" + (cp.id || book.id)) });
+          }
+        }
+      });
+      copies.sort(function (a, b) {
+        var rank = function (n) { return /\.epub$/i.test(n) ? 0 : /\.pdf$/i.test(n) ? 1 : 2; };
+        return rank(a.name) - rank(b.name);
+      });
+      window.openReader(name, inline + "&t=" + encodeURIComponent("ol-" + book.id),
+                        { copies: copies });
       addReaderExtras(book);
       return;
     }
@@ -615,7 +659,11 @@ function olGroupExternal(books, localBooks) {
 
     var info = el("div", "info");
     var nm = el("div", "name");
-    nm.appendChild(document.createTextNode(book.title || ""));
+    var dispTitle = String(book.title || "");
+    if (olLangKey(book) === "bn" && !/bangla|bengali|বাংলা/i.test(dispTitle) &&
+        !/[\u0980-\u09FF]/.test(dispTitle)) dispTitle += " (Bangla)";
+    nm.appendChild(document.createTextNode(dispTitle));
+    c.dataset.lang = olLangKey(book);
     var fmts = (book.formats && book.formats.length) ? book.formats : [bookFormat(book)];
     fmts.forEach(function (f) {
       var n = book._group
@@ -684,43 +732,37 @@ function olGroupExternal(books, localBooks) {
     btn.type = "button";
     btn.onclick = function () { reader(book); };
     actions.appendChild(btn);
-    var dlHref = downloadUrl(book);
-    if (dlHref) {
-      var dl = el("a", "dl", isEn() ? "Download" : "ডাউনলোড");
-      dl.href = dlHref;
-      dl.dataset.olHref = dlHref;
-      dl.setAttribute("data-ol-dl", "1");
-      dl.setAttribute("data-author", author || "");
-      dl.setAttribute("download", "");
-      dl.addEventListener("click", function (e) {
+    // Download chips are the ONLY download control (no separate
+    // ডাউনলোড box beside পড়ুন). paintOlDlButtons strips href and
+    // shows ডাউনলোড বন্ধ আছে on every chip when blocked; the proxy
+    // re-checks server-side. One chip per format, best copy.
+    var chipFormats = (book._group && book._group.formats.length)
+      ? book._group.formats
+      : [{ format: bookFormat(book), best: book }];
+    var chipWrap = el("div", "dl-formats");
+    chipFormats.forEach(function (f) {
+      var copy = f.best || book;
+      var href = downloadUrl(Object.assign({}, copy, {
+        title: book.title, author: author,
+        download: (copy.downloadByFormat && copy.downloadByFormat[f.format]) || copy.download
+      }));
+      if (!href) return;
+      var label = (isEn() ? "Download " : "ডাউনলোড ") + f.format;
+      var chip = el("a", "dl-chip", label);
+      chip.href = href;
+      chip.dataset.olHref = href;
+      chip.setAttribute("data-ol-dl", "1");
+      chip.setAttribute("data-ol-label", label);
+      chip.setAttribute("data-author", author || "");
+      chip.setAttribute("download", "");
+      chip.setAttribute("aria-label", label);
+      chip.addEventListener("click", function (e) {
         if (olDownloadBlocked(olBlockRules, author)) e.preventDefault();
       });
-      actions.appendChild(dl);
-      if (book._group && book._group.formats.length > 1) {
-        var chipWrap = el("div", "dl-formats");
-        book._group.formats.forEach(function (f) {
-          var copy = f.best;
-          var href = downloadUrl(Object.assign({}, copy, {
-            title: book.title, author: author,
-            download: (copy.downloadByFormat && copy.downloadByFormat[f.format]) || copy.download
-          }));
-          if (!href) return;
-          var chip = el("a", "dl-chip", f.format);
-          chip.href = href;
-          chip.dataset.olHref = href;
-          chip.setAttribute("data-ol-dl", "1");
-          chip.setAttribute("data-ol-label", f.format);
-          chip.setAttribute("data-author", author || "");
-          chip.setAttribute("download", "");
-          chip.setAttribute("aria-label", (isEn() ? "Download " : "ডাউনলোড ") + f.format);
-          chip.addEventListener("click", function (e) {
-            if (olDownloadBlocked(olBlockRules, author)) e.preventDefault();
-          });
-          chipWrap.appendChild(chip);
-        });
-        if (chipWrap.children.length > 1) actions.appendChild(chipWrap);
-      }
-      // Apply current block state to this fresh card.
+      chipWrap.appendChild(chip);
+    });
+    if (chipWrap.children.length) {
+      actions.appendChild(chipWrap);
       setTimeout(paintOlDlButtons, 0);
     }
     var audioUrl = book.audio || book.audioUrl || book.listenUrl || "";
@@ -803,7 +845,7 @@ function olGroupExternal(books, localBooks) {
       }
       if (!title) return;
       var authorEl = n.querySelector(".author-link");
-      books.push({ title: title, author: authorEl ? authorEl.textContent.trim() : "" });
+      books.push({ title: title, author: authorEl ? authorEl.textContent.trim() : "", lang: n.dataset.lang || "" });
     });
     return books;
   }

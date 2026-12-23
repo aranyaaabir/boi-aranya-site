@@ -1111,7 +1111,7 @@
       var info = card.querySelector("[data-boi-counts-for]");
       var token = info ? info.getAttribute("data-boi-counts-for") : null;
       if (!token) {
-        var dl = card.querySelector("a.dl[data-token]");
+        var dl = card.querySelector("a.dl[data-token], a.dl-chip[data-token]");
         if (dl) token = dl.getAttribute("data-token");
       }
       actions.appendChild(listenButton(entry, token));
@@ -1163,12 +1163,19 @@
         // channel variants of one book must merge.
         var auth = audioCleanAuthor(entry);
         key = window.BoiGroup.titleKey(audioCleanTitle(entry.title), auth) + "|" +
-          window.BoiGroup.normalizeText(auth);
+          window.BoiGroup.normalizeText(auth) + "|lang=" +
+          window.BoiGroup.languageKey(entry.title, "", entry.language || entry.lang) +
+          "|ed=" + window.BoiGroup.editionKey(entry.title);
         // Same title, author unknown on one side: merge into it,
         // whichever side arrived first.
         var tk = window.BoiGroup.titleKey(audioCleanTitle(entry.title), "");
         for (var i = 0; i < groups.length; i++) {
           if (window.BoiGroup.titleKey(audioCleanTitle(groups[i].best.title), "") !== tk) continue;
+          var gLang = window.BoiGroup.languageKey(groups[i].best.title, "", groups[i].best.language || groups[i].best.lang);
+          var eLang = window.BoiGroup.languageKey(entry.title, "", entry.language || entry.lang);
+          if (gLang && eLang && gLang !== eLang) continue;
+          if (window.BoiGroup.editionKey(groups[i].best.title) !==
+              window.BoiGroup.editionKey(entry.title)) continue;
           var gAuth = audioCleanAuthor(groups[i].best);
           if (!auth || !gAuth ||
               window.BoiGroup.sameAuthor(auth, gAuth) !== false) {
@@ -1474,6 +1481,13 @@ function groupAudioEntries(pool) {
       },
       cover: function (e) { return coverUrl(e) || ""; },
       missingAuthor: "title",
+      language: function (e) {
+        return window.BoiGroup.languageKey(
+          e.matched_name || e.title, "", e.language || e.lang);
+      },
+      edition: function (e) {
+        return window.BoiGroup.editionKey(e.matched_name || e.title);
+      },
       rank: function (e) {
         return (e.matched_name ? 0 : 10) + (audioCleanAuthor(e) ? 0 : 5) +
                window.BoiGroup.formatRank(entryFormat(e));
@@ -1554,6 +1568,30 @@ function audioReadEntry(entry) {
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) {
           var rec = pickRecord(entry, d && d.results);
+          if (rec && d && d.results) {
+            // Reader fallback copies: same title stem, same
+            // language folder/marker, best format first.
+            var stem = norm(stripExt(rec.name));
+            var langOf = function (r) {
+              return window.BoiGroup
+                ? window.BoiGroup.languageKey(r.name, r.folder, r.lang || r.language)
+                : "";
+            };
+            var recLang = langOf(rec);
+            rec._baCopies = d.results.filter(function (r) {
+              return (r.read || r.dl) &&
+                norm(stripExt(r.name)).indexOf(stem.split(" - ")[0]) !== -1 &&
+                (!recLang || !langOf(r) || langOf(r) === recLang);
+            }).sort(function (a, b) {
+              var rank = function (r) {
+                var f = entryFormat({ matched_name: r.name });
+                return f === "EPUB" ? 0 : f === "PDF" ? 1 : f === "MOBI" ? 2 : 3;
+              };
+              return rank(a) - rank(b);
+            }).map(function (r) {
+              return { name: r.name, url: r.read || r.dl, folder: r.folder || "" };
+            });
+          }
           return rec || attempt(idx + 1);
         })
         .catch(function () { return attempt(idx + 1); });
@@ -1601,7 +1639,7 @@ function audioReadEntry(entry) {
           if (!rec || !(rec.read || rec.dl) ||
               typeof window.openReader !== "function") return false;
           window.openReader(rec.name, rec.read || rec.dl,
-            { folder: rec.folder });
+            { folder: rec.folder, copies: rec._baCopies || [] });
           return true;
         });
       });
@@ -1612,18 +1650,24 @@ function audioReadEntry(entry) {
     var a = document.createElement("a");
     a.className = "dl ba-dl-btn";
     a.href = "#";
-    a.setAttribute("data-bn", "ডাউনলোড");
-    a.setAttribute("data-en", "Download");
-    a.textContent = L("ডাউনলোড", "Download");
+    var dlFmt = entryFormat(entry);
+    if (["PDF","EPUB","MOBI"].indexOf(dlFmt) === -1) dlFmt = "";
+    var dlLabelBn = "ডাউনলোড" + (dlFmt ? " " + dlFmt : "");
+    var dlLabelEn = "Download" + (dlFmt ? " " + dlFmt : "");
+    a.setAttribute("data-bn", dlLabelBn);
+    a.setAttribute("data-en", dlLabelEn);
+    a.textContent = L(dlLabelBn, dlLabelEn);
     a.addEventListener("click", function (ev) {
       ev.preventDefault();
-      busyBtn(a, "ডাউনলোড", "Download", function () {
+      busyBtn(a, dlLabelBn, dlLabelEn, function () {
         return resolveMatched(entry).then(function (rec) {
           if (!rec || !rec.dl) return false;
           try {
             if (typeof window.dlBlockedForBook === "function" &&
                 window.dlBlockedForBook(rec)) {
-              a.textContent = L("ডাউনলোড বন্ধ", "Download off");
+              a.textContent = L("ডাউনলোড বন্ধ আছে", "Downloads are off");
+              a.removeAttribute("href");
+              a.setAttribute("aria-disabled", "true");
               return "keep";
             }
           } catch (e) {}
@@ -1660,7 +1704,9 @@ function audioReadEntry(entry) {
         info.className = "info";
         var nm = document.createElement("div");
         nm.className = "name";
-        nm.textContent = best.title;
+        nm.textContent = best.title +
+          (entry.lang === "bn" && !/bangla|bengali|বাংলা/i.test(best.title) &&
+           !/[\u0980-\u09FF]/.test(best.title) ? " (Bangla)" : "");
         var badge = document.createElement("span");
         badge.className = "ba-audio-badge";
         badge.textContent = readEntry
