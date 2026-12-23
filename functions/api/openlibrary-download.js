@@ -4,6 +4,52 @@
 // archive.org/download/<identifier>/<file> constructed here from a
 // validated identifier + filename; no arbitrary URL proxying.
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/;
+
+// Site download-off setting, same source as local books: accounts
+// backend public POST {action:"getBlocked"} -> {blocked, rules}.
+// Admin "সব বইয়ের ডাউনলোড বন্ধ" is a {type:"all"} rule; author
+// rules match the author name the card sends. Attachment downloads
+// are refused server-side when blocked; inline reader (?inline=1)
+// is never blocked, exactly like local books.
+const ACCOUNTS_ENDPOINT = "https://script.google.com/macros/s/AKfycbwf7pVMZtH28fJVnLMTJXgKTp1t0uYx9Hdq0h7Ye0EUL8WxrR-20L_ulW9UzFf7xST6MQ/exec";
+let rulesCache = null; // {rules, at} per isolate, 60s
+function authorKey(a) {
+  return String(a || "").toLowerCase().normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean).sort().join(" ");
+}
+export function downloadBlocked(rules, author) {
+  const ak = authorKey(author);
+  return (rules || []).some((ru) => {
+    if (!ru) return false;
+    if (ru.type === "all") return true;
+    if (ru.type === "author" && ak && authorKey(ru.value) === ak) return true;
+    return false;
+  });
+}
+async function fetchBlockRules() {
+  if (rulesCache && Date.now() - rulesCache.at < 60000) return rulesCache.rules;
+  try {
+    const ctl = new AbortController();
+    const kill = setTimeout(() => ctl.abort(), 4000);
+    const r = await fetch(ACCOUNTS_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "getBlocked" }),
+      signal: ctl.signal,
+    });
+    clearTimeout(kill);
+    const j = await r.json();
+    if (j && j.ok && Array.isArray(j.rules)) {
+      rulesCache = { rules: j.rules, at: Date.now() };
+      return j.rules;
+    }
+  } catch (e) { /* fall through to stale cache */ }
+  // State unreadable: use last known rules if any, else allow
+  // (reader/downloads must not break site-wide on backend hiccup;
+  // a known block is never dropped by a failed refresh).
+  return rulesCache ? rulesCache.rules : [];
+}
 const EXT_RE = /\.(pdf|epub|mobi)$/i;
 
 function bad(msg, status) {
@@ -34,6 +80,15 @@ export async function onRequest(context) {
     return bad("Invalid file");
   }
   if (!EXT_RE.test(segments[segments.length - 1])) return bad("Unsupported file type");
+
+  // Download-off check before any upstream fetch. Inline reader
+  // requests skip it so reading keeps working while downloads off.
+  if (url.searchParams.get("inline") !== "1") {
+    const rules = await fetchBlockRules();
+    if (downloadBlocked(rules, url.searchParams.get("author") || "")) {
+      return bad("ডাউনলোড বন্ধ আছে", 403);
+    }
+  }
 
   const headers = { "User-Agent": "BoiAranya/1.0 (+https://boi-aranya.pages.dev/)" };
   const range = req.headers.get("Range");
