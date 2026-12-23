@@ -81,15 +81,22 @@ export async function onRequest(context) {
   if (!up || (!up.ok && up.status !== 206)) return bad("Download temporarily unavailable", 502);
 
   const filename = safeFilename(url.searchParams.get("name"), segments[segments.length - 1]);
+  // ?inline=1 serves the file for the site's own reader (PDF.js range
+  // fetches) instead of as a download; same allowlist either way.
+  const inline = url.searchParams.get("inline") === "1";
+  const ext = filename.split(".").pop().toLowerCase();
+  const mime = { pdf: "application/pdf", epub: "application/epub+zip", mobi: "application/x-mobipocket-ebook" }[ext];
   const out = new Headers();
-  out.set("Content-Type", up.headers.get("Content-Type") || "application/octet-stream");
+  out.set("Content-Type", mime || up.headers.get("Content-Type") || "application/octet-stream");
   out.set("Content-Disposition",
-    "attachment; filename=\"" + filename.replace(/[^\x20-\x7e]+/g, "_").replace(/"/g, "") +
+    (inline ? "inline" : "attachment") + "; filename=\"" +
+    filename.replace(/[^\x20-\x7e]+/g, "_").replace(/"/g, "") +
     "\"; filename*=UTF-8''" + encodeURIComponent(filename));
   for (const h of ["Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Last-Modified"]) {
     const v = up.headers.get(h);
     if (v) out.set(h, v);
   }
+  if (!out.has("Accept-Ranges")) out.set("Accept-Ranges", "bytes");
   out.set("Cache-Control", "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400");
   return new Response(req.method === "HEAD" ? null : up.body, { status: up.status, headers: out });
 }
