@@ -46,7 +46,7 @@
 // creator contribute none, overlap with site writers is possible);
 // refresh by re-running the scrape. No estimate is used anywhere.
 const FIELDS = ["identifier", "title", "creator", "date", "language", "downloads", "format"];
-const OL_AUTHORS = 307149; // distinct creator strings, full scrape 23 Dec 2026: 2,341,211 items, 2,162,252 with creator
+const OL_AUTHORS = 305298; // distinct creator strings, full scrape 23 Dec 2026: 2,341,159 unique items, 2,161,925 with creator
 const OL_AUTHORS_COUNTED = "2026-12-23";
 const SA_LANGS = "ben OR hin OR urd OR ara OR san OR tam OR tel OR mar OR guj OR pan OR kan OR mal OR ori OR asm OR nep OR sin OR pus OR per";
 const BASE = "mediatype:texts" +
@@ -200,6 +200,102 @@ function clean(s, n) {
   return String(s == null ? "" : s).replace(/[\x00-\x1f\x7f]+/g, " ").trim().slice(0, n || 200);
 }
 
+
+// --- Authors / subjects browse (23 Dec 2026) ---
+// Same BASE public scope only. Author suggest: creator search,
+// variants deduped by sorted name words (years dropped), then an
+// exact rows=0 numFound per shown author (creator word AND query),
+// so chip counts are exact for that name in scope, never estimated.
+// Subjects: fixed major-subject list, exact rows=0 numFound each,
+// edge-cached a day by the response header. Subject book search
+// reuses the normal book response below via ?subject=<key>.
+const OL_SUBJECTS = [
+  ["fiction","Fiction"],["history","History"],["science","Science"],
+  ["religion","Religion"],["poetry","Poetry"],["biography","Biography"],
+  ["philosophy","Philosophy"],["islam","Islam"],["mathematics","Mathematics"],
+  ["medicine","Medicine"],["law","Law"],["education","Education"],
+  ["travel","Travel"],["art","Art"],["music","Music"],
+  ["engineering","Engineering"],["politics","Politics"],["economics","Economics"],
+  ["drama","Drama"],["folklore","Folklore"],["astronomy","Astronomy"],
+  ["agriculture","Agriculture"],["bengali","Bengali"],["children","Children"]
+];
+async function olUpstream(query, rows, fields) {
+  const api = new URL("https://archive.org/advancedsearch.php");
+  api.searchParams.set("q", query);
+  (fields || []).forEach((f) => api.searchParams.append("fl[]", f));
+  api.searchParams.set("rows", String(rows));
+  api.searchParams.append("sort[]", "downloads desc");
+  api.searchParams.set("output", "json");
+  const up = await fetch(api.toString(), {
+    headers: { "User-Agent": "BoiAranya/1.0 (+https://boi-aranya.pages.dev/)" },
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!up.ok) throw new Error("archive " + up.status);
+  const data = await up.json();
+  return (data && data.response) || {};
+}
+function olCreatorWords(name) {
+  return olWords(name).filter((w) => w.length > 1 && !/^\d+$/.test(w) &&
+    ["author","editor","classics","press","publishing","publisher"].indexOf(w) === -1);
+}
+function olCreatorDisplay(raw) {
+  var name = clean(raw, 120);
+  // Drop publisher tail: "JANE AUSTEN - GUNSTON CLASSICS".
+  name = name.replace(/\s+[-–—]\s+.*\b(classics|press|publishing|publisher)\b.*$/i, "");
+  // Drop life years and anything after them: "Austen, Jane,
+  // 1775-1817 Emma. 1877" -> "Austen, Jane".
+  name = name.replace(/[,\s]+\d{3,4}\s*[-–—]\s*\d{0,4}.*$/, "");
+  name = name.replace(/[,\s]+(author|editor)\.?$/i, "");
+  return name.replace(/[,\s]+$/, "").trim();
+}
+async function olAuthors(q) {
+  const safe = q.replace(/[()"]/g, " ").trim();
+  const resp = await olUpstream(BASE + " AND creator:(" + safe + ")", 48, ["creator", "downloads"]);
+  const qWords = olCreatorWords(safe);
+  const byKey = new Map();
+  for (const d of resp.docs || []) {
+    const creators = Array.isArray(d.creator) ? d.creator : [d.creator];
+    for (const raw of creators) {
+      const name = olCreatorDisplay(raw);
+      if (!name || /^(not available|unknown|n\/?a)$/i.test(name)) continue;
+      const words = olCreatorWords(name);
+      if (!words.length) continue;
+      // Keep only creators actually matching every query word, so
+      // title-side noise never becomes an author chip.
+      if (qWords.length && !qWords.every((w) => words.includes(w))) continue;
+      const key = words.slice().sort().join(" ");
+      const cur = byKey.get(key);
+      const score = Number(d.downloads) || 0;
+      if (!cur) byKey.set(key, { name, words, sample: 1, score });
+      else {
+        cur.sample++; cur.score = Math.max(cur.score, score);
+        // Prefer display form without comma/year: "Rabindranath
+        // Tagore" over "Tagore, Rabindranath, 1861-1941".
+        if (!/[,]|\d{4}/.test(name) && /[,]|\d{4}/.test(cur.name)) cur.name = name;
+      }
+    }
+  }
+  const top = [...byKey.values()]
+    .sort((a, b) => b.score - a.score || b.sample - a.sample).slice(0, 8);
+  await Promise.all(top.map(async (a) => {
+    try {
+      const r = await olUpstream(
+        BASE + " AND creator:(" + a.words.join(" AND ") + ")", 0, []);
+      a.count = Number(r.numFound) || 0;
+    } catch (e) { a.count = null; }
+  }));
+  return top.filter((a) => a.count === null || a.count > 0)
+    .map((a) => ({ name: a.name, count: a.count }));
+}
+async function olSubjects() {
+  return Promise.all(OL_SUBJECTS.map(async ([key, label]) => {
+    try {
+      const r = await olUpstream(BASE + " AND subject:(" + label + ")", 0, []);
+      return { key, label, count: Number(r.numFound) || 0 };
+    } catch (e) { return { key, label, count: null }; }
+  }));
+}
+
 export async function onRequestGet(context) {
   const url = new URL(context.request.url);
   const headers = {
@@ -243,6 +339,28 @@ export async function onRequestGet(context) {
         { status: 502, headers: { ...headers, "Cache-Control": "no-store" } });
     }
   }
+  if (url.searchParams.get("subjects") === "1") {
+    try {
+      const subjects = await olSubjects();
+      return new Response(JSON.stringify({ ok: true, subjects }),
+        { status: 200, headers: { ...headers, "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400" } });
+    } catch (e) {
+      return new Response(JSON.stringify({ ok: false, subjects: [] }),
+        { status: 502, headers: { ...headers, "Cache-Control": "no-store" } });
+    }
+  }
+  const authorsQ = clean(url.searchParams.get("authors") || "", 60);
+  if (authorsQ) {
+    if (authorsQ.length < 2)
+      return new Response(JSON.stringify({ ok: true, authors: [] }), { status: 200, headers });
+    try {
+      const authors = await olAuthors(authorsQ);
+      return new Response(JSON.stringify({ ok: true, authors }), { status: 200, headers });
+    } catch (e) {
+      return new Response(JSON.stringify({ ok: false, authors: [] }),
+        { status: 502, headers: { ...headers, "Cache-Control": "no-store" } });
+    }
+  }
   const page = Math.min(500, Math.max(1, parseInt(url.searchParams.get("page") || "1", 10) || 1));
   const rows = Math.min(48, Math.max(1, parseInt(url.searchParams.get("rows") || "24", 10) || 24));
   // Default: all languages. Optional lang=<2-3 letter code> narrows to
@@ -251,7 +369,10 @@ export async function onRequestGet(context) {
   const lang = /^[a-z]{2,3}$/.test(langRaw) ? langRaw : "";
   let query = BASE;
   if (lang) query += " AND language:" + lang;
-  if (q) query += " AND (title:(" + q.replace(/[()"]/g, " ") + ") OR creator:(" + q.replace(/[()"]/g, " ") + "))";
+  const subjectKey = (url.searchParams.get("subject") || "").toLowerCase();
+  const subject = OL_SUBJECTS.find(([k]) => k === subjectKey);
+  if (subject) query += " AND subject:(" + subject[1] + ")";
+  else if (q) query += " AND (title:(" + q.replace(/[()"]/g, " ") + ") OR creator:(" + q.replace(/[()"]/g, " ") + "))";
   const api = new URL("https://archive.org/advancedsearch.php");
   api.searchParams.set("q", query);
   FIELDS.forEach((f) => api.searchParams.append("fl[]", f));
