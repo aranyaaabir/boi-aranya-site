@@ -3,9 +3,15 @@
 // No separate section. After the site renders its own results
 // (#results fires "bookresults"), public-domain hits for the same
 // query are appended below them, even when the main search found
-// nothing (e.g. Vishnu Puran). Reader is our own overlay loading the
-// direct PDF file; no archive.org embed/branding. Small source line
-// at the reader bottom only. Existing search is never modified; if
+// nothing (e.g. Vishnu Puran). Reading opens the site's OWN reader
+// (global openReader, PDF.js + text layer) fed by our inline proxy,
+// so highlight/bookmark/zoom/night/resume work exactly like site
+// books; the t=ol-<id> token keys its saved marks/position. A small
+// note button (localStorage, per book) is added to the reader bar
+// because the site reader has no notes. No archive.org embed,
+// branding or navigation anywhere: read and download both go
+// through /api/openlibrary-download. Existing search is never
+// modified; if
 // archive.org is down, only these extra cards are absent.
 // Homepage total (#stTotal) shows site total + Open Library total
 // (user-approved 23 Dec 2026; some titles may exist in both).
@@ -22,41 +28,129 @@
     return e;
   }
   function norm(s) { return String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ""); }
-  function pdfUrl(book) {
-    if (book.pdf) return book.pdf;
-    if (book.download && /\.pdf($|\?)/i.test(book.download)) return book.download;
-    return "";
-  }
-  // Download through our own proxy endpoint so the browser never
-  // navigates to archive.org. Falls back to the direct file only if
-  // the identifier/filename cannot be parsed.
-  function downloadUrl(book) {
-    var src = book.download || book.pdf || "";
+  // Every read/download URL goes through our own proxy endpoint so
+  // the browser never navigates to archive.org (the old iframe
+  // reader showed the browser PDF viewer's archive.org address and
+  // its download button). Returns "" rather than a direct link if
+  // neither identifier nor filename can be determined.
+  function proxyUrl(book, inline) {
+    var src = (inline && book.pdf) || book.download || book.pdf || "";
+    var id = book.id || "", file = "";
     try {
       var u = new URL(src);
       var parts = u.pathname.split("/").filter(Boolean).map(decodeURIComponent);
       // /download/<identifier>/<file...>
-      if (u.hostname === "archive.org" && parts[0] === "download" && parts.length >= 3) {
-        return "/api/openlibrary-download?id=" + encodeURIComponent(parts[1]) +
-          "&file=" + encodeURIComponent(parts.slice(2).join("/")) +
-          "&name=" + encodeURIComponent(book.title || parts[parts.length - 1]);
+      if (u.hostname === "archive.org" && parts[0] === "download" && parts.length >= 2) {
+        id = id || parts[1];
+        if (parts.length >= 3) file = parts.slice(2).join("/");
       }
-    } catch (e) { /* fall through */ }
-    if (book.id) {
-      return "/api/openlibrary-download?id=" + encodeURIComponent(book.id) +
-        "&file=" + encodeURIComponent(book.id + ".pdf") +
-        "&name=" + encodeURIComponent(book.title || book.id);
-    }
-    return src;
+    } catch (e) { /* fall through to id guess */ }
+    if (!id) return "";
+    if (!file) file = id + (inline ? ".pdf" : ".pdf");
+    return "/api/openlibrary-download?id=" + encodeURIComponent(id) +
+      "&file=" + encodeURIComponent(file) +
+      "&name=" + encodeURIComponent(book.title || id) +
+      (inline ? "&inline=1" : "");
+  }
+  function downloadUrl(book) { return proxyUrl(book, false); }
+  function readExt(book) {
+    var src = book.pdf || book.download || "";
+    var m = /\.(pdf|epub|mobi)($|\?)/i.exec(src);
+    return m ? "." + m[1].toLowerCase() : ".pdf";
   }
   function isEn() {
     try { return (localStorage.getItem("boiAranyaLang") || "bn") === "en"; }
     catch (e) { return false; }
   }
   function fmt(n) { return Number(n || 0).toLocaleString(isEn() ? "en-US" : "bn-BD"); }
+  // --- Per-book note (site reader has highlight/bookmark/resume but
+  // no notes). Button + panel live in the site reader bar only while
+  // an Open Library book is open; removed when the reader closes so
+  // site books never show it. Stored locally per book id.
+  var NOTE_KEY = "boiAranyaOlNotes";
+  function notesLoad() {
+    try { var m = JSON.parse(localStorage.getItem(NOTE_KEY) || "{}"); return (m && typeof m === "object") ? m : {}; }
+    catch (e) { return {}; }
+  }
+  function addReaderExtras(book) {
+    var bar = document.getElementById("readerBar");
+    var overlay = document.getElementById("readerOverlay");
+    if (!bar || !overlay) return;
+    removeReaderExtras();
+    var src = el("span", "", "Source: Internet Archive");
+    src.id = "olReaderSource";
+    src.style.cssText = "font-size:10px;opacity:.65;white-space:nowrap";
+    var btn = el("button", "rbtn", isEn() ? "📝 Note" : "📝 নোট");
+    btn.id = "olReaderNoteBtn";
+    btn.type = "button";
+    var panel = el("div");
+    panel.id = "olReaderNotePanel";
+    panel.hidden = true;
+    panel.style.cssText = "position:absolute;top:52px;right:12px;z-index:5;width:min(340px,calc(100vw - 24px));background:#fff;color:#222;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:12px";
+    panel.appendChild(el("strong", "", (isEn() ? "My note · " : "আমার নোট · ") + book.title));
+    var ta = document.createElement("textarea");
+    ta.rows = 6;
+    ta.placeholder = isEn() ? "Write a note about this book…" : "এই বই নিয়ে নোট লিখুন…";
+    ta.style.cssText = "width:100%;box-sizing:border-box;margin-top:8px;font:inherit;padding:8px;border:1px solid #ccc;border-radius:8px";
+    var saved = notesLoad()[book.id];
+    ta.value = saved && saved.note ? saved.note : "";
+    var status = el("small", "", "");
+    status.style.cssText = "color:#2e7d32";
+    var saveTimer = null;
+    ta.addEventListener("input", function () {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(function () {
+        var map = notesLoad();
+        if (ta.value.trim()) map[book.id] = { title: book.title, note: ta.value, ts: Date.now() };
+        else delete map[book.id];
+        try { localStorage.setItem(NOTE_KEY, JSON.stringify(map)); } catch (e) {}
+        status.textContent = isEn() ? "Saved" : "সেভ হয়েছে";
+      }, 400);
+    });
+    panel.appendChild(ta);
+    panel.appendChild(status);
+    btn.onclick = function () {
+      panel.hidden = !panel.hidden;
+      if (!panel.hidden) ta.focus();
+    };
+    var closeBtn = document.getElementById("readerClose");
+    if (closeBtn && closeBtn.parentNode === bar) {
+      bar.insertBefore(src, closeBtn);
+      bar.insertBefore(btn, closeBtn);
+    } else { bar.appendChild(src); bar.appendChild(btn); }
+    overlay.appendChild(panel);
+    if (typeof MutationObserver !== "undefined") {
+      var mo = new MutationObserver(function () {
+        if (!overlay.classList.contains("open")) { mo.disconnect(); removeReaderExtras(); }
+      });
+      mo.observe(overlay, { attributes: true, attributeFilter: ["class"] });
+      panel._olObserver = mo;
+    }
+  }
+  function removeReaderExtras() {
+    ["olReaderSource", "olReaderNoteBtn", "olReaderNotePanel"].forEach(function (id) {
+      var n = document.getElementById(id);
+      if (n) { if (n._olObserver) n._olObserver.disconnect(); n.remove(); }
+    });
+  }
   function reader(book) {
-    var url = pdfUrl(book);
-    if (!url) { if (book.download) window.location.href = downloadUrl(book); return; }
+    var inline = proxyUrl(book, true);
+    if (!inline) return;
+    // Site reader: PDF.js canvas + text layer, so selection
+    // highlight/bookmark, zoom, night mode, page card, progress and
+    // page resume all work. Name must end in the real extension for
+    // it to pick the PDF/EPUB path; t=ol-<id> keys saved marks and
+    // reading position for this book.
+    if (typeof window.openReader === "function" &&
+        document.getElementById("readerOverlay")) {
+      var name = /\.(pdf|epub|mobi)$/i.test(book.title || "")
+        ? book.title : (book.title || book.id) + readExt(book);
+      window.openReader(name, inline + "&t=" + encodeURIComponent("ol-" + book.id));
+      addReaderExtras(book);
+      return;
+    }
+    // Fallback only if the site reader is absent: our proxy inline
+    // in a plain overlay (still no archive.org address/branding).
     var ov = el("div", "ba-reader");
     ov.style.cssText = "position:fixed;inset:0;z-index:9998;background:#111;display:flex;flex-direction:column";
     var bar = el("div");
@@ -67,7 +161,7 @@
     close.onclick = function () { ov.remove(); };
     bar.appendChild(close);
     var frame = document.createElement("iframe");
-    frame.src = url;
+    frame.src = inline;
     frame.title = book.title;
     frame.style.cssText = "flex:1;border:0;width:100%;background:#fff";
     var foot = el("div", "", "Source: Internet Archive");
@@ -90,9 +184,10 @@
     var btn = el("button", "", "পড়ুন");
     btn.onclick = function () { reader(book); };
     row.appendChild(btn);
-    if (book.download || book.pdf) {
+    var dlHref = downloadUrl(book);
+    if (dlHref) {
       var dl = el("a", "", "ডাউনলোড");
-      dl.href = downloadUrl(book);
+      dl.href = dlHref;
       dl.setAttribute("download", "");
       dl.style.cssText = "text-decoration:none";
       row.appendChild(dl);
