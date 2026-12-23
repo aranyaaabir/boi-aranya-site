@@ -9,7 +9,7 @@ var BATCH = []; // paste verified rows from dry-run-ledger.json: {group_title,fo
 function duplicateCleanupDryRun(){ duplicateCleanup_(true); }
 function duplicateCleanupRun(){ if(DRY_RUN) throw new Error("Set DRY_RUN=false only after fresh snapshot + open checks"); duplicateCleanup_(false); }
 function duplicateCleanup_(dry){
-  var ss=SpreadsheetApp.getActiveSpreadsheet();
+  var ss=SpreadsheetApp.openById("1wAnt7lsyoQPQyUmTaOkJAzugJnGPh1nxr_VYKLBrHts");
   var sh=ss.getSheetByName("DuplicateCleanupLedger")||ss.insertSheet("DuplicateCleanupLedger");
   if(sh.getLastRow()===0) sh.appendRow(["time","dry","group","format","role","file_id","name","size_mb","path","pages","reason","result"]);
   var keepIds={}, trash=[];
@@ -37,7 +37,7 @@ function freshSnapshotBooks(){
   // Card-free fresh snapshot: run in same Apps Script project, writes DriveSnapshot tab.
   // No Drive connector / approval card. Then export tab as CSV/JSON and rebuild ledger.
   var BOOKS_ID="1ESLTxznDkDevdIgXH9JCEJX0qmPeStxZ";
-  var ss=SpreadsheetApp.getActiveSpreadsheet();
+  var ss=SpreadsheetApp.openById("1wAnt7lsyoQPQyUmTaOkJAzugJnGPh1nxr_VYKLBrHts");
   var sh=ss.getSheetByName("DriveSnapshot")||ss.insertSheet("DriveSnapshot");
   sh.clear(); sh.appendRow(["id","name","mimeType","size","md5Checksum","parents","path","trashed"]);
   // Advanced Drive service must be enabled in project (already enabled 23 Dec for mover).
