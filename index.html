@@ -1387,6 +1387,8 @@ header,main,footer{width:100%;max-width:980px;margin-inline:auto;box-sizing:bord
       </div>
       <label data-bn="আপনার নাম *" data-en="Your name *">আপনার নাম *</label>
       <input id="rvName" type="text">
+    <label data-bn="Email (ঐচ্ছিক, reply পাঠানোর জন্য, public-এ দেখাবে না)" data-en="Email (optional, for a reply, not shown publicly)">Email (ঐচ্ছিক, reply পাঠানোর জন্য, public-এ দেখাবে না)</label>
+    <input id="rvEmail" type="email" autocomplete="email" inputmode="email" placeholder="name@example.com">
       <label data-bn="Website সম্পর্কে আপনার মতামত *" data-en="Your thoughts on the website *">Website সম্পর্কে আপনার মতামত *</label>
       <textarea id="rvText" data-bn-ph="এখানে লিখুন" data-en-ph="Write here" placeholder="এখানে লিখুন"></textarea>
       <button class="comm-btn" id="rvSubmit" type="button" data-bn="Review পাঠান" data-en="Send review">Review পাঠান</button>
@@ -6032,6 +6034,7 @@ function adminToggle(token, block, btn){
   });
   document.getElementById("rvSubmit").addEventListener("click", function(){
     var name = document.getElementById("rvName").value.trim();
+      var email = document.getElementById("rvEmail").value.trim();
     var text = document.getElementById("rvText").value.trim();
     var st = document.getElementById("rvStatus");
     var btn = document.getElementById("rvSubmit");
@@ -6039,7 +6042,11 @@ function adminToggle(token, block, btn){
       st.textContent = t("আগে star দিয়ে rating দিন।", "Please tap the stars to give a rating first.");
       return;
     }
-    if (!name || !text){
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+        st.textContent = t("সঠিক email লিখুন, অথবা email-এর ঘর খালি রাখুন।", "Please enter a valid email, or leave the email field empty.");
+        return;
+      }
+      if (!name || !text){
       st.textContent = t("নাম আর মতামত — দুটোই লিখুন।", "Please write both your name and your review.");
       return;
     }
@@ -6048,13 +6055,14 @@ function adminToggle(token, block, btn){
     fetch("/api/reviews", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "review", name: name, rating: revRating, text: text })
+      body: JSON.stringify({ action: "review", name: name, rating: revRating, text: text, email: email })
     }).then(function(r){ return r.json(); }).then(function(j){
       btn.disabled = false;
       if (j && j.ok){
         track("site_review", { rating: revRating });
         st.textContent = t("ধন্যবাদ! আপনার review যোগ হয়ে গেছে।", "Thank you! Your review has been added.");
         document.getElementById("rvName").value = "";
+        document.getElementById("rvEmail").value = "";
         document.getElementById("rvText").value = "";
         revRating = 0;
         document.querySelectorAll(".rev-star").forEach(function(x){ x.classList.remove("on"); x.textContent = "☆"; });

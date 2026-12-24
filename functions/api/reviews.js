@@ -19,7 +19,9 @@ export async function onRequestGet(context) {
     const exec = execUrl(context.env);
     if (!exec) throw new Error("backend not configured");
     const up = await fetch(exec + "?reviews=1", { redirect: "follow" });
-    const text = await up.text();
+    const data = await up.json();
+    const reviews = Array.isArray(data.reviews) ? data.reviews.map((r) => ({ name: r.name, rating: r.rating, text: r.text, date: r.date })) : [];
+    const text = JSON.stringify({ ok: data.ok !== false, reviews, count: typeof data.count === "number" ? data.count : reviews.length, average: data.average });
     const res = new Response(text, { status: 200, headers });
     try { context.waitUntil(cache.put(cacheKey, res.clone())); } catch (e) {}
     return res;
@@ -33,9 +35,11 @@ export async function onRequestPost(context) {
     const name = oneLine(b.name, 80);
     const rating = parseInt(b.rating, 10) || 0;
     const text = multiLine(b.text, 1000);
+    const email = oneLine(b.email, 120);
     if (!name) return { error: "name required" };
     if (!text) return { error: "review required" };
     if (rating < 1 || rating > 5) return { error: "invalid rating" };
-    return { payload: { action: "review", name, rating, text } };
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "invalid email" };
+    return { payload: { action: "review", name, rating, text, email } };
   });
 }
