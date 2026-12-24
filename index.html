@@ -447,6 +447,10 @@
     border-top:1px solid var(--border);
   }
   footer a{color:var(--accent); text-decoration:none;}
+  .copyright-note{width:min(720px,calc(100% - 32px));box-sizing:border-box;margin:36px auto 0;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px 22px;scroll-margin-top:20px;}
+  .copyright-note h2{color:var(--accent);font-size:1.12rem;margin:0 0 8px;text-align:center;}
+  .copyright-note p{color:var(--muted);font-size:.95rem;line-height:1.65;margin:7px 0;overflow-wrap:anywhere;}
+  .copyright-note a{color:var(--accent);font-weight:600;text-decoration:none;}
   .donation{display:none;}
   body.donation-on .donation{display:block;max-width:720px;margin:36px auto 0;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px 24px;text-align:center;}
   .donation h2{color:var(--accent);font-size:1.2rem;margin-bottom:8px;}
@@ -1607,11 +1611,20 @@ header,main,footer{width:100%;max-width:980px;margin-inline:auto;box-sizing:bord
   <p><a class="donation-download" href="assets/donation-qr-card.png" download="boi-aranya-donation-qr.png" data-bn="QR ডাউনলোড করুন" data-en="Download QR">QR ডাউনলোড করুন</a></p>
 </section>
 
+<section class="copyright-note" id="copyright" aria-labelledby="copyrightTitle">
+  <h2 id="copyrightTitle" data-bn="কপিরাইট ও বই সরানোর অনুরোধ" data-en="Copyright and book removal requests">কপিরাইট ও বই সরানোর অনুরোধ</h2>
+  <p data-bn="বই অরণ্যে দেখানো বেশিরভাগ বই বিভিন্ন বাইরের পাবলিক লাইব্রেরি ও আর্কাইভ থেকে API-র মাধ্যমে খুঁজে এনে পড়ার জন্য দেখানো হয়। ওই বইগুলোর file বই অরণ্যের server-এ রাখা হয় না। বই অরণ্য মূলত বই খোঁজা ও পড়ার একটি মাধ্যম।" data-en="Most books shown on Boi Aranya are found through APIs from external public libraries and archives and shown here for reading. Those book files are not stored on the Boi Aranya server. Boi Aranya is mainly a search and reading interface.">বই অরণ্যে দেখানো বেশিরভাগ বই বিভিন্ন বাইরের পাবলিক লাইব্রেরি ও আর্কাইভ থেকে API-র মাধ্যমে খুঁজে এনে পড়ার জন্য দেখানো হয়। ওই বইগুলোর file বই অরণ্যের server-এ রাখা হয় না। বই অরণ্য মূলত বই খোঁজা ও পড়ার একটি মাধ্যম।</p>
+  <p data-bn="বাকি অল্প কিছু বই বই অরণ্যের নিজের সংগ্রহ ও পাঠকের পাঠানো বই থেকে আসে। সব বইয়ের স্বত্ব নিজ নিজ লেখক, প্রকাশক বা স্বত্বাধিকারীর কাছেই থাকে।" data-en="A smaller number of books come from Boi Aranya's own collection and from books sent by readers. Rights in every book remain with its author, publisher or rights holder.">বাকি অল্প কিছু বই বই অরণ্যের নিজের সংগ্রহ ও পাঠকের পাঠানো বই থেকে আসে। সব বইয়ের স্বত্ব নিজ নিজ লেখক, প্রকাশক বা স্বত্বাধিকারীর কাছেই থাকে।</p>
+  <p><span data-bn="কোনো বই নিয়ে আপত্তি থাকলে লেখক, প্রকাশক বা স্বত্বাধিকারী বইয়ের নাম, লেখকের নাম ও স্বত্বের প্রমাণসহ mail করুন: " data-en="If you are an author, publisher or rights holder and object to a book, please email the book title, author name and proof of rights to: ">কোনো বই নিয়ে আপত্তি থাকলে লেখক, প্রকাশক বা স্বত্বাধিকারী বইয়ের নাম, লেখকের নাম ও স্বত্বের প্রমাণসহ mail করুন: </span><a href="mailto:aranyaaabir@gmail.com?subject=Copyright%20removal%20request%20-%20Boi%20Aranya">aranyaaabir@gmail.com</a><span data-bn="। যাচাই করে বইটি লুকিয়ে বা সরিয়ে দেওয়া হবে।" data-en=". After checking, the book will be hidden or removed.">। যাচাই করে বইটি লুকিয়ে বা সরিয়ে দেওয়া হবে।</span></p>
+  <p data-bn="বই অরণ্যের database, বইয়ের file বা পুরো সংগ্রহ bulk download, API access বা mirror করার জন্য দেওয়া হয় না।" data-en="Boi Aranya does not provide its database, book files or full collection for bulk download, API access or mirroring.">বই অরণ্যের database, বইয়ের file বা পুরো সংগ্রহ bulk download, API access বা mirror করার জন্য দেওয়া হয় না।</p>
+</section>
+
 <footer>
   <span data-bn="বই অরণ্য © ২০২৬" data-en="Boi Aranya © 2026">বই অরণ্য © ২০২৬</span>
   <span class="foot-mail"><span data-bn="যোগাযোগ: " data-en="Contact: ">যোগাযোগ: </span><a href="mailto:aranyaaabir@gmail.com">aranyaaabir@gmail.com</a></span>
   <span class="foot-mail"><span data-bn="Facebook Page: " data-en="Facebook Page: ">Facebook Page: </span><a href="https://www.facebook.com/profile.php?id=61597190281410" target="_blank" rel="noopener"><span data-bn="বই অরণ্য - Boi Aranya" data-en="বই অরণ্য - Boi Aranya">বই অরণ্য - Boi Aranya</span></a></span>
 <span class="foot-mail"><span data-bn="Telegram Channel: " data-en="Telegram Channel: ">Telegram Channel: </span><a href="https://t.me/BoiAranyaChannel" target="_blank" rel="noopener"><span data-bn="@BoiAranyaChannel" data-en="@BoiAranyaChannel">@BoiAranyaChannel</span></a></span>  
+  <span class="foot-mail"><a href="#copyright" data-bn="কপিরাইট ও বই সরানোর অনুরোধ" data-en="Copyright and book removal">কপিরাইট ও বই সরানোর অনুরোধ</a></span>
 </footer>
 
 <button id="chatBtn" type="button" aria-label="Chat">
