@@ -21,7 +21,7 @@ export async function onRequestGet(context) {
     const up = await fetch(exec + "?reviews=1", { redirect: "follow" });
     const data = await up.json();
     const reviews = Array.isArray(data.reviews) ? data.reviews.map((r) => ({ name: r.name, rating: r.rating, text: r.text, date: r.date })) : [];
-    const text = JSON.stringify({ ok: data.ok !== false, reviews, count: typeof data.count === "number" ? data.count : reviews.length, average: data.average });
+    const text = JSON.stringify({ ok: data.ok !== false, reviews, count: typeof data.count === "number" ? data.count : reviews.length, avg: data.avg });
     const res = new Response(text, { status: 200, headers });
     try { context.waitUntil(cache.put(cacheKey, res.clone())); } catch (e) {}
     return res;
