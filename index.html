@@ -2503,8 +2503,8 @@ function renderStats(){
   function validLocalStats(j){
     if (!j) return false;
     var pdf=+j.pdf||0, epub=+j.epub||0, mobi=+j.mobi||0, w=+j.writers||0;
-    return pdf>0 && epub>=0 && mobi>=0 && w>0 &&
-      pdf+epub+mobi>=1000 && pdf+epub+mobi<=200000 && w<=100000;
+    return pdf>=10000 && pdf<=60000 && epub>=1000 && epub<=20000 && mobi>=100 && mobi<=5000 && w>=1000 && w<=20000 &&
+      pdf+epub+mobi<=80000 && w>=1000;
   }
   try { var _sc = JSON.parse(localStorage.getItem("boiStatsCacheV1") || "null");
     if (validLocalStats(_sc)){ statsData = _sc; renderStats(); } } catch(e){}
