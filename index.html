@@ -2308,6 +2308,9 @@ header,main,footer{width:100%;max-width:980px;margin-inline:auto;box-sizing:bord
   var recentSearchKey = "";
   var recentSearchBusy = false;
   var lastLocalRecent = null;
+  var RECENT_CACHE_KEY = "boiRecentCacheV2";
+  var RECENT_CACHE_TTL = 1800000;
+  var lastRecentFetchAt = 0;
   function cleanRecentTerm(term){
     return String(term || "").replace(/[\x00-\x1f\x7f]+/g, " ").trim().slice(0, 60);
   }
@@ -2338,38 +2341,67 @@ header,main,footer{width:100%;max-width:980px;margin-inline:auto;box-sizing:bord
     }
     return out;
   }
+  function cleanRecentList(list){
+    var seen = new Set(), clean = [];
+    if (!Array.isArray(list)) return clean;
+    for (var i = 0; i < list.length && clean.length < 8; i++){
+      var s = cleanRecentTerm(list[i]);
+      var k = s.toLowerCase();
+      if (s.length < 2 || seen.has(k)) continue;
+      seen.add(k);
+      clean.push(s);
+    }
+    return clean;
+  }
+  function readRecentCache(){
+    try {
+      var o = JSON.parse(localStorage.getItem(RECENT_CACHE_KEY) || "null");
+      if (o && Array.isArray(o.items)) return { ts: +o.ts || 0, items: cleanRecentList(o.items) };
+    } catch(e){}
+    return null;
+  }
+  function saveRecentCache(list, ts){
+    try {
+      localStorage.setItem(RECENT_CACHE_KEY, JSON.stringify({
+        ts: ts || Date.now(), items: cleanRecentList(list)
+      }));
+    } catch(e){}
+  }
   function pushRecentSearchLocal(term){
     var s = cleanRecentTerm(term);
     if (s.length < 3) return;
     lastLocalRecent = { term: s, at: Date.now() };
     recentSearchItems = mergeRecentWithLocal(recentSearchItems);
     renderRecentSearches(recentSearchItems);
+    lastRecentFetchAt = Date.now();
+    saveRecentCache(recentSearchItems, lastRecentFetchAt);
   }
   function loadRecentSearches(){
+    var cached = readRecentCache();
+    if (cached && cached.items.length){
+      lastRecentFetchAt = cached.ts;
+      recentSearchItems = mergeRecentWithLocal(cached.items);
+      renderRecentSearches(recentSearchItems);
+      if (Date.now() - cached.ts < RECENT_CACHE_TTL) return;
+    }
     if (recentSearchBusy) return;
     recentSearchBusy = true;
-    fetch("/api/search?recent=1", { cache: "no-store" })
+    lastRecentFetchAt = Date.now();
+    fetch("/api/search?recent=1")
       .then(function(r){ return r.ok ? r.json() : null; })
       .then(function(d){
         if (!d || !Array.isArray(d.recent) || !d.recent.length) return;
-        var seen = new Set();
-        var clean = [];
-        for (var i = 0; i < d.recent.length && clean.length < 8; i++){
-          var s = cleanRecentTerm(d.recent[i]);
-          var k = s.toLowerCase();
-          if (s.length < 2 || seen.has(k)) continue;
-          seen.add(k);
-          clean.push(s);
-        }
+        var clean = cleanRecentList(d.recent);
         if (clean.length){
           recentSearchItems = mergeRecentWithLocal(clean);
           renderRecentSearches(recentSearchItems);
+          saveRecentCache(recentSearchItems, lastRecentFetchAt);
         }
       })
       .catch(function(){})
       .finally(function(){ recentSearchBusy = false; });
   }
-  var lastRecentFetchAt=Date.now(); loadRecentSearches(); (function(){ var si=document.getElementById("q"); if(si) si.addEventListener("focus",function(){ if(Date.now()-lastRecentFetchAt>=300000){ lastRecentFetchAt=Date.now(); loadRecentSearches(); } }); })();
+  loadRecentSearches(); (function(){ var si=document.getElementById("q"); if(si) si.addEventListener("focus",function(){ if(Date.now()-lastRecentFetchAt>=RECENT_CACHE_TTL){ loadRecentSearches(); } }); })();
 
   // --- Live counts: totals / categories / writers ---
   var statsData = null;
@@ -2506,12 +2538,31 @@ function renderStats(){
     return pdf>=10000 && pdf<=60000 && epub>=1000 && epub<=20000 && mobi>=100 && mobi<=5000 && w>=1000 && w<=20000 &&
       pdf+epub+mobi<=80000 && w>=1000;
   }
-  try { var _sc = JSON.parse(localStorage.getItem("boiStatsCacheV1") || "null");
-    if (validLocalStats(_sc)){ statsData = _sc; renderStats(); } } catch(e){}
-  (window.__baStatsResp||(window.__baStatsResp=fetch("/api/stats?h="+Math.floor(Date.now()/1800000)))).then(function(r){return r.clone();}).then(function(r){ return r.json(); }).then(function(j){
-    if (validLocalStats(j)){ statsData = j; renderStats(); applyFilteredCounts();
-      try { localStorage.setItem("boiStatsCacheV1", JSON.stringify(j)); } catch(e){} }
-  }).catch(function(){});
+  var _statsCacheTs = 0, _statsCacheData = null;
+  try {
+    var _sc = JSON.parse(localStorage.getItem("boiStatsCacheV1") || "null");
+    if (_sc && _sc.data && validLocalStats(_sc.data)){
+      _statsCacheData = _sc.data; _statsCacheTs = +_sc.ts || 0;
+    } else if (validLocalStats(_sc)){
+      _statsCacheData = _sc; _statsCacheTs = 0;
+    }
+    if (_statsCacheData){ statsData = _statsCacheData; renderStats(); }
+  } catch(e){}
+  if (_statsCacheData && Date.now() - _statsCacheTs < 1800000 &&
+      typeof Response !== "undefined"){
+    if (!window.__baStatsResp){
+      window.__baStatsResp = Promise.resolve(new Response(
+        JSON.stringify(_statsCacheData),
+        { headers: { "Content-Type": "application/json" } }
+      ));
+    }
+    applyFilteredCounts();
+  } else {
+    (window.__baStatsResp||(window.__baStatsResp=fetch("/api/stats?h="+Math.floor(Date.now()/1800000)))).then(function(r){return r.clone();}).then(function(r){ return r.json(); }).then(function(j){
+      if (validLocalStats(j)){ statsData = j; renderStats(); applyFilteredCounts();
+        try { localStorage.setItem("boiStatsCacheV1", JSON.stringify({ ts: Date.now(), data: j })); } catch(e){} }
+    }).catch(function(){});
+  }
   document.getElementById("langToggle").addEventListener("click", function(){
     setTimeout(function(){ renderStats(); applyFilteredCounts(); }, 80);
   });
@@ -3443,7 +3494,7 @@ function baReaderCopies(entry, fallback){
     }
     var cacheKey = query.normalize("NFC").toLowerCase().replace(/\s+/g," ");
     var cached = !comics && searchCache.get(cacheKey);
-    if (cached && Date.now() - cached.at < 60000){ renderResults({results:cached.rows}); return; }
+    if (cached && Date.now() - cached.at < 300000){ renderResults({results:cached.rows}); return; }
     var controller = new AbortController();
     var fastController = comics ? null : new AbortController();
     var provisional = null, finalRows = null, liveDone = false, liveVisible = false;
@@ -3618,7 +3669,7 @@ function baReaderCopies(entry, fallback){
           var img = document.createElement("img");
           img.src = coverSrc;
           img.alt = "";
-          img.loading = "lazy";
+          img.loading = "lazy"; img.decoding = "async";
           img.onerror = function(){ img.replaceWith(ph); };
           coverBox.appendChild(img);
         } else {
@@ -3674,11 +3725,69 @@ function baReaderCopies(entry, fallback){
     searchxQ.setAttribute("aria-expanded","false");
     searchxQ.removeAttribute("aria-activedescendant");
   }
+  var SUGGEST_CACHE_KEY = "boiSuggestCacheV1";
+  var SUGGEST_CACHE_TTL = 600000;
+  function suggestCacheKey(q){
+    return String(q || "").normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+  }
+  function readSuggestCache(q){
+    try {
+      var all = JSON.parse(sessionStorage.getItem(SUGGEST_CACHE_KEY) || "{}");
+      var hit = all[suggestCacheKey(q)];
+      if (hit && Array.isArray(hit.items) && Date.now() - (+hit.ts || 0) < SUGGEST_CACHE_TTL){
+        return hit.items;
+      }
+    } catch(e){}
+    return null;
+  }
+  function saveSuggestCache(q, items){
+    try {
+      var all = JSON.parse(sessionStorage.getItem(SUGGEST_CACHE_KEY) || "{}");
+      var now = Date.now();
+      Object.keys(all).forEach(function(k){
+        if (!all[k] || now - (+all[k].ts || 0) >= SUGGEST_CACHE_TTL) delete all[k];
+      });
+      all[suggestCacheKey(q)] = { ts: now, items: items };
+      var keys = Object.keys(all).sort(function(a,b){ return (+all[a].ts||0) - (+all[b].ts||0); });
+      while (keys.length > 50) delete all[keys.shift()];
+      sessionStorage.setItem(SUGGEST_CACHE_KEY, JSON.stringify(all));
+    } catch(e){}
+  }
+  function renderBookSuggestions(items, serial, q){
+    if (serial !== suggestionSerial || document.activeElement !== searchxQ ||
+        q !== searchxQ.value.trim() || !Array.isArray(items)) return;
+    suggestionItems = items.filter(function(item){
+      return item && typeof item.text === "string" && item.text.trim() &&
+        (item.kind === "title" || item.kind === "author");
+    }).slice(0,6);
+    suggestionList.replaceChildren();
+    suggestionList.setAttribute("aria-label",t("খোঁজার পরামর্শ","Search suggestions"));
+    suggestionItems.forEach(function(item,i){
+      var li = document.createElement("li");
+      li.id = "bookSuggestion-" + i;
+      li.setAttribute("role","option");
+      li.setAttribute("aria-selected","false");
+      var name = document.createElement("span");
+      name.textContent = item.text;
+      li.appendChild(name);
+      var detail = document.createElement("small");
+      detail.textContent = item.kind === "author" ? t("লেখক","Author") :
+        (item.detail || t("বই","Book"));
+      li.appendChild(detail);
+      li.addEventListener("mousedown",function(e){ e.preventDefault(); }); // focus stays on combobox
+      li.addEventListener("click",function(){ chooseBookSuggestion(i); });
+      suggestionList.appendChild(li);
+    });
+    suggestionList.hidden = !suggestionItems.length;
+    searchxQ.setAttribute("aria-expanded",suggestionItems.length ? "true" : "false");
+  }
   function suggestBookInput(){
     closeBookSuggestions();
     var q = searchxQ.value.trim();
     if (!suggestionList || suggestionComposing || q.length < 2 || q.length > 120) return;
     var serial = suggestionSerial;
+    var cached = readSuggestCache(q);
+    if (cached){ renderBookSuggestions(cached, serial, q); return; }
     suggestionTimer = setTimeout(function(){
       suggestionTimer = null;
       var c = new AbortController();
@@ -3687,36 +3796,18 @@ function baReaderCopies(entry, fallback){
       fetch("/api/search?suggest=1&q=" + encodeURIComponent(q),{signal:c.signal})
         .then(function(res){ if(!res.ok) throw new Error("Suggestions unavailable"); return res.json(); })
         .then(function(data){
-          if (serial !== suggestionSerial || document.activeElement !== searchxQ || q !== searchxQ.value.trim() ||
-              !data || !Array.isArray(data.suggestions)) return;
-          suggestionItems = data.suggestions.filter(function(item){
+          if (!data || !Array.isArray(data.suggestions)) return;
+          var items = data.suggestions.filter(function(item){
             return item && typeof item.text === "string" && item.text.trim() &&
               (item.kind === "title" || item.kind === "author");
           }).slice(0,6);
-          suggestionList.setAttribute("aria-label",t("খোঁজার পরামর্শ","Search suggestions"));
-          suggestionItems.forEach(function(item,i){
-            var li = document.createElement("li");
-            li.id = "bookSuggestion-" + i;
-            li.setAttribute("role","option");
-            li.setAttribute("aria-selected","false");
-            var name = document.createElement("span");
-            name.textContent = item.text;
-            li.appendChild(name);
-            var detail = document.createElement("small");
-            detail.textContent = item.kind === "author" ? t("লেখক","Author") :
-              (item.detail || t("বই","Book"));
-            li.appendChild(detail);
-            li.addEventListener("mousedown",function(e){ e.preventDefault(); }); // focus stays on combobox
-            li.addEventListener("click",function(){ chooseBookSuggestion(i); });
-            suggestionList.appendChild(li);
-          });
-          suggestionList.hidden = !suggestionItems.length;
-          searchxQ.setAttribute("aria-expanded",suggestionItems.length ? "true" : "false");
+          saveSuggestCache(q, items);
+          renderBookSuggestions(items, serial, q);
         }).catch(function(){}).finally(function(){
           clearTimeout(deadline);
           if (suggestionController === c) suggestionController = null;
         });
-    },200);
+    },450);
   }
   function chooseBookSuggestion(i){
     if (!suggestionItems[i]) return;
@@ -3883,14 +3974,17 @@ function baReaderCopies(entry, fallback){
   function boiCountsLoad(){
     if (boiCounts || boiCountsLoading) return;
     boiCountsLoading = true;
-    fetch("/api/counts").then(function(r){ return r.json(); }).then(function(j){
+    if (!window.__baCountsResp){
+      window.__baCountsResp = fetch("/api/counts").then(function(r){ return r.json(); });
+    }
+    window.__baCountsResp.then(function(j){
       boiCounts = (j && j.ok && j.counts && typeof j.counts === "object") ? j.counts : {};
       document.querySelectorAll(".boi-counts").forEach(function(el){ el.remove(); });
       document.querySelectorAll("[data-boi-counts-for]").forEach(function(info){
         var tk = info.getAttribute("data-boi-counts-for");
         if (tk) boiCountsPaintInto(info, tk);
       });
-    }).catch(function(){ boiCounts = {}; }).then(function(){ boiCountsLoading = false; });
+    }).catch(function(){ boiCounts = {}; window.__baCountsResp = null; }).then(function(){ boiCountsLoading = false; });
   }
   function boiCountsFor(token){
     if (!boiCounts || !token) return null;
@@ -5082,7 +5176,7 @@ function adminToggle(token, block, btn){
     var coverSrc = (entry && entry.coverRow && entry.coverRow.cover) || r.cover;
     if (coverSrc){
       var cimg = document.createElement("img");
-      cimg.src = coverSrc; cimg.alt = ""; cimg.loading = "lazy";
+      cimg.src = coverSrc; cimg.alt = ""; cimg.loading = "lazy"; cimg.decoding = "async";
       cimg.onerror = function(){ cimg.replaceWith(ph); };
       coverBox.appendChild(cimg);
     } else {
@@ -9756,7 +9850,7 @@ function cbRow(entry){
   var ph=document.createElement("span"); ph.className="ph"; ph.textContent="🌳";
   var coverSrc=(entry.coverRow && entry.coverRow.book && entry.coverRow.book.cover) || b.cover;
   if(coverSrc){
-    var cimg=document.createElement("img"); cimg.src=coverSrc; cimg.alt=""; cimg.loading="lazy";
+    var cimg=document.createElement("img"); cimg.src=coverSrc; cimg.alt=""; cimg.loading="lazy"; cimg.decoding="async";
     cimg.onerror=function(){ cimg.replaceWith(ph); };
     coverBox.appendChild(cimg);
   } else coverBox.appendChild(ph);
@@ -10591,7 +10685,7 @@ document.addEventListener("DOMContentLoaded",function(){
 });
 })();
 </script>
-<script src="audio.js?v=20261223lang2" defer></script>
+<script src="audio.js?v=20261224quota2" defer></script>
 <link rel="stylesheet" href="/assets/book-requests.css">
 <script src="/assets/book-requests.js" defer></script>
 <style>
@@ -10631,6 +10725,6 @@ if(p){
 setTimeout(maybeShow,120000);
 })();
 </script>
-<script src="/openlibrary.js?v=20261223-14" defer></script>
+<script src="/openlibrary.js?v=20261224quota2" defer></script>
 </body>
 </html>

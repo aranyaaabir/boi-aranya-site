@@ -705,7 +705,7 @@ function olGroupExternal(books, localBooks) {
     var ph = el("span", "ph", "🌳");
     if (book.cover) {
       var img = document.createElement("img");
-      img.src = book.cover; img.alt = ""; img.loading = "lazy";
+      img.src = book.cover; img.alt = ""; img.loading = "lazy"; img.decoding = "async";
       img.onerror = function () { img.replaceWith(ph); };
       coverBox.appendChild(img);
     } else coverBox.appendChild(ph);
@@ -943,7 +943,8 @@ function olGroupExternal(books, localBooks) {
     };
     var subject = (pendingSubject && norm(pendingSubject.label) === norm(query))
       ? pendingSubject.subject : "";
-    var cacheKey = subject ? "subject:" + subject : query;
+    var cacheKey = subject ? "subject:" + subject :
+      "q:" + String(query || "").normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
     if (searchCache[cacheKey]) { render(searchCache[cacheKey]); return; }
     var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
     var kill = ctl ? setTimeout(function () { ctl.abort(); }, 8000) : null;
@@ -1043,19 +1044,38 @@ function olGroupExternal(books, localBooks) {
     if (langBtn) langBtn.addEventListener("click", function () {
       setTimeout(applyTiles, 120);
     });
-    function load(attempt) {
-      Promise.all([
-        fetchJson("/api/openlibrary?stats=1&v=20261223-11").catch(function () { return null; }),
-        (window.__baStatsResp ? window.__baStatsResp.then(function(r){ return r.clone().json(); }) : fetchJson("/api/stats?h=" + Math.floor(Date.now() / 1800000))).catch(function () { return null; })
-      ]).then(function (res) {
-        if (validOlStats(res[0])) olStats = res[0];
-        if (validLocalStats(res[1])) localStats = res[1];
-        mergedTiles = computeMergedTiles();
-        if (mergedTiles) { saveLastGoodTiles(mergedTiles); applyTiles(); }
-        else if (attempt < 2) setTimeout(function () { load(attempt + 1); }, 3000); else paintFallbackTiles();
-      });
-    }
-    load(0);
+    var lastGood = loadLastGoodTiles();
+    if (lastGood) { mergedTiles = lastGood; applyTiles(); }
+    var OL_STATS_CACHE_KEY = "boiOlStatsCacheV1";
+    var cachedOl = null, cachedOlTs = 0;
+    try {
+      var _oc = JSON.parse(localStorage.getItem(OL_STATS_CACHE_KEY) || "null");
+      if (_oc && validOlStats(_oc.data)) { cachedOl = _oc.data; cachedOlTs = +_oc.ts || 0; }
+    } catch (e) {}
+    var olPromise = (cachedOl && Date.now() - cachedOlTs < 1800000)
+      ? Promise.resolve(cachedOl)
+      : fetchJson("/api/openlibrary?stats=1&v=20261223-11")
+          .then(function (d) {
+            if (validOlStats(d)) {
+              try {
+                localStorage.setItem(OL_STATS_CACHE_KEY,
+                  JSON.stringify({ ts: Date.now(), data: d }));
+              } catch (e) {}
+              return d;
+            }
+            return cachedOl;
+          })
+          .catch(function () { return cachedOl; });
+    Promise.all([
+      olPromise,
+      (window.__baStatsResp ? window.__baStatsResp.then(function(r){ return r.clone().json(); }) : fetchJson("/api/stats?h=" + Math.floor(Date.now() / 1800000))).catch(function () { return null; })
+    ]).then(function (res) {
+      if (validOlStats(res[0])) olStats = res[0];
+      if (validLocalStats(res[1])) localStats = res[1];
+      var computed = computeMergedTiles();
+      if (computed) { mergedTiles = computed; saveLastGoodTiles(mergedTiles); applyTiles(); }
+      else paintFallbackTiles();
+    });
   }
 
   // --- লেখক / বিষয় browse additions (23 Dec 2026) ---

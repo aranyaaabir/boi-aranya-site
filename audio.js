@@ -177,13 +177,18 @@
   function loadCounts() {
     if (countsCache) return Promise.resolve(countsCache);
     if (!countsLoading) {
-      countsLoading = fetch("/api/counts")
-        .then(function (r) { return r.json(); })
+      if (!window.__baCountsResp) {
+        window.__baCountsResp = fetch("/api/counts")
+          .then(function (r) { return r.json(); });
+      }
+      countsLoading = window.__baCountsResp
         .then(function (j) {
           if (j && j.ok && j.counts) { countsCache = j.counts; return countsCache; }
           countsLoading = null; return {};
         })
-        .catch(function () { countsLoading = null; return {}; });
+        .catch(function () {
+          countsLoading = null; window.__baCountsResp = null; return {};
+        });
     }
     return countsLoading;
   }
@@ -1240,7 +1245,7 @@
       if (coverUrl(entry)) {
         var img = document.createElement("img");
         img.src = coverUrl(entry);
-        img.alt = ""; img.loading = "lazy";
+        img.alt = ""; img.loading = "lazy"; img.decoding = "async";
         img.onerror = function () { cover.textContent = "🎧"; };
         cover.appendChild(img);
       } else { cover.textContent = "🎧"; }
@@ -1709,6 +1714,7 @@ function audioReadEntry(entry) {
           img.src = coverUrl(coverEntry);
           img.alt = "";
           img.loading = "lazy";
+          img.decoding = "async";
           img.onerror = function () { cover.textContent = "🎧"; };
           cover.appendChild(img);
         } else { cover.textContent = "🎧"; }
