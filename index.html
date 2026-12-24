@@ -447,7 +447,8 @@
     border-top:1px solid var(--border);
   }
   footer a{color:var(--accent); text-decoration:none;}
-  .donation{max-width:720px;margin:36px auto 0;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px 24px;text-align:center;}
+  .donation{display:none;}
+  body.donation-on .donation{display:block;max-width:720px;margin:36px auto 0;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px 24px;text-align:center;}
   .donation h2{color:var(--accent);font-size:1.2rem;margin-bottom:8px;}
   .donation p{color:var(--muted);font-size:.98rem;margin:6px 0;}
   .donation img{width:160px;max-width:70vw;height:auto;border-radius:12px;border:1px solid var(--border);margin:12px auto 4px;display:block;background:#fff;}
@@ -1586,6 +1587,10 @@ header,main,footer{width:100%;max-width:980px;margin-inline:auto;box-sizing:bord
 <p class="admin-status" id="adminRuleStatus"></p>
 <h4 class="admin-sec" data-bn="ডাউনলোড নিয়মের ইতিহাস" data-en="Download rule history">ডাউনলোড নিয়মের ইতিহাস</h4>
 <div id="bookReqAudit"></div>
+<h4 class="admin-sec" data-bn="Donation QR" data-en="Donation QR">Donation QR</h4>
+<p class="admin-note" data-bn="বন্ধ থাকলে ওয়েবসাইটে donation অংশ, QR আর popup কিছুই দেখাবে না। চালু করলে সবার জন্য দেখাবে।" data-en="When off, the donation section, QR and popup are hidden for everyone. When on, they show for everyone.">বন্ধ থাকলে ওয়েবসাইটে donation অংশ, QR আর popup কিছুই দেখাবে না। চালু করলে সবার জন্য দেখাবে।</p>
+<label style="display:flex;align-items:center;gap:10px;font-weight:700;cursor:pointer;"><input type="checkbox" id="adminDonationToggle" onchange="adminSaveDonationToggle()"> <span data-bn="Donation QR দেখান" data-en="Show donation QR">Donation QR দেখান</span></label>
+<p class="admin-status" id="adminDonationStatus"></p>
 <h4 class="admin-sec">নোটিশ লাইন</h4>
 <p class="admin-note">প্রতি লাইনে একটা করে নোটিশ লিখুন। সেভ করলে সাইটের নিচের চলন্ত লাইনে সবার আগে এগুলো দেখাবে। খালি রাখলে শুধু সাধারণ নোটিশগুলো চলবে।</p>
 <textarea id="adminNotices" rows="4" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:10px;font-family:inherit;" placeholder="এক লাইনে একটা নোটিশ"></textarea>
@@ -1595,7 +1600,7 @@ header,main,footer{width:100%;max-width:980px;margin-inline:auto;box-sizing:bord
   </div>
 </div>
 
-<!-- Donation QR: replace assets/donation-qr.png and assets/donation-qr-card.png to update. --><section class="donation" id="donation">
+<!-- Donation QR: replace assets/donation-qr.png and assets/donation-qr-card.png to update. --><section class="donation" id="donation" hidden>
   <h2 data-bn="বই অরণ্যের পাশে থাকুন" data-en="Stand with Boi Aranya">বই অরণ্যের পাশে থাকুন</h2>
   <p data-bn="হাজার হাজার বই সংরক্ষণে অনেক স্টোরেজ লাগে। ওয়েবসাইট, সার্ভার ও বইয়ের স্টোরেজ খরচ চালাতে আপনার ছোট্ট সহযোগিতা বই অরণ্যকে সবার জন্য উন্মুক্ত রাখতে সাহায্য করবে।" data-en="Storing thousands of books takes a lot of space. Your small support helps cover website, server and book storage costs, and keeps Boi Aranya open for everyone.">হাজার হাজার বই সংরক্ষণে অনেক স্টোরেজ লাগে। ওয়েবসাইট, সার্ভার ও বইয়ের স্টোরেজ খরচ চালাতে আপনার ছোট্ট সহযোগিতা বই অরণ্যকে সবার জন্য উন্মুক্ত রাখতে সাহায্য করবে।</p>
   <img src="assets/donation-qr.png" alt="Boi Aranya donation Bangla QR" loading="lazy">
@@ -9850,12 +9855,14 @@ if(typeof toggleLang==="function"){
 <script>
 (function(){
   var DEFAULT_NOTICES_BN = [
+    'লেখক, প্রকাশক বা স্বত্বাধিকারী চাইলে তার বই বই অরণ্য থেকে সরিয়ে বা লুকিয়ে দেওয়া হবে। অনুরোধ পাঠান: <a href="mailto:aranyaaabir@gmail.com">aranyaaabir@gmail.com</a>',
     'নতুন বইয়ের খবর পেতে Telegram চ্যানেলে যোগ দিন: <a href="https://t.me/BoiAranyaChannel" target="_blank" rel="noopener">@BoiAranyaChannel</a>',
     'Facebook পেজ ফলো করুন: <a href="https://www.facebook.com/profile.php?id=61597190281410" target="_blank" rel="noopener">বই অরণ্য - Boi Aranya</a>',
     'প্রতিদিন নতুন নতুন বই যোগ হচ্ছে লাইব্রেরিতে',
     'পছন্দের বই না পেলে অনুরোধ করুন, আমরা খুঁজে যোগ করে জানিয়ে দেব'
   ];
   var DEFAULT_NOTICES_EN = [
+    'Authors, publishers or rights holders can ask us to remove or hide their book from Boi Aranya. Send your request to: <a href="mailto:aranyaaabir@gmail.com">aranyaaabir@gmail.com</a>',
     'Join our Telegram channel for new book updates: <a href="https://t.me/BoiAranyaChannel" target="_blank" rel="noopener">@BoiAranyaChannel</a>',
     'Follow our Facebook page: <a href="https://www.facebook.com/profile.php?id=61597190281410" target="_blank" rel="noopener">Boi Aranya</a>',
     'New books are added to the library every day',
@@ -9878,6 +9885,36 @@ if(typeof toggleLang==="function"){
     baAcctApi({action:"getNotices"}).then(function(j){
       if(j&&j.ok&&Array.isArray(j.notices)) ta.value=j.notices.join("\n");
     }).catch(function(){});
+    baAcctApi({action:"getSiteSettings"}).then(function(j){
+      var cb=document.getElementById("adminDonationToggle");
+      if(cb&&j&&j.ok) cb.checked=!!j.donationVisible;
+    }).catch(function(){});
+  };
+  window.adminSaveDonationToggle=function(){
+    var cb=document.getElementById("adminDonationToggle"), st=document.getElementById("adminDonationStatus");
+    if(!cb||typeof baAcctApi!=="function") return;
+    var want=!!cb.checked;
+    if(st) st.textContent="সেভ হচ্ছে…";
+    baAcctApi({action:"adminSetDonationVisible",visible:want}).then(function(j){
+      if(j&&j.ok){
+        window.boiApplyDonationVisibility(!!j.donationVisible);
+        if(st) st.textContent=j.donationVisible?"Donation QR এখন সবার জন্য দেখাচ্ছে।":"Donation QR এখন সবার জন্য লুকানো আছে।";
+      } else {
+        cb.checked=!want;
+        if(st) st.textContent="সেভ হয়নি, আবার চেষ্টা করুন।";
+      }
+    }).catch(function(){ cb.checked=!want; if(st) st.textContent="সেভ হয়নি, আবার চেষ্টা করুন।"; });
+  };
+  // Donation QR is hidden by default. It only appears after the
+  // server setting says visible, so there is no flash of QR and a
+  // failed settings fetch keeps it hidden.
+  window.boiDonationVisible=false;
+  window.boiApplyDonationVisibility=function(on){
+    window.boiDonationVisible=!!on;
+    document.body.classList.toggle("donation-on",!!on);
+    var sec=document.getElementById("donation");
+    if(sec){ if(on) sec.removeAttribute("hidden"); else sec.setAttribute("hidden",""); }
+    if(!on){ var p=document.getElementById("donationPopup"); if(p) p.classList.remove("show"); }
   };
   window.adminSaveNotices=function(){
     var ta=document.getElementById("adminNotices"), st=document.getElementById("adminNoticeStatus");
@@ -9926,6 +9963,10 @@ if(typeof toggleLang==="function"){
         window.boiRenderNotices();
       }
     }).catch(function(){});
+    fetch(BOI_ACCOUNTS_ENDPOINT,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"getSiteSettings"})})
+    .then(function(r){return r.json();})
+    .then(function(j){ if(j&&j.ok) window.boiApplyDonationVisibility(!!j.donationVisible); })
+    .catch(function(){});
   }
 })();
 </script>
@@ -10564,6 +10605,7 @@ var KEY="boiDonationPopupHideUntil";
 function hide(days){try{localStorage.setItem(KEY,String(Date.now()+days*24*3600*1000));}catch(e){} var p=document.getElementById("donationPopup"); if(p)p.classList.remove("show");}
 function readerOpen(){var r=document.getElementById("readerOverlay"); return r && getComputedStyle(r).display!=="none" && r.offsetParent!==null;}
 function maybeShow(){
+ if(!window.boiDonationVisible) return;
  try{if(Date.now() < (+localStorage.getItem(KEY)||0)) return;}catch(e){}
  if(location.hash==="#donation") return;
  if(readerOpen()){setTimeout(maybeShow,15000);return;}
