@@ -985,18 +985,18 @@ function olGroupExternal(books, localBooks) {
   var TILE_IDS = ["stTotal", "stPdf", "stEpub", "stMobi", "stWriters"];
   var olStats = null, localStats = null, mergedTiles = null;
   function validOlStats(d) {
-    return !!(d && d.ok && d.total >= 500000 && d.total <= 5000000 &&
-      d.pdf > 0 && d.epubOnly >= 0 && d.epubOnly < 100000 &&
+    return !!(d && d.ok && d.total >= 2000000 && d.total <= 5000000 &&
+      d.pdf > 0 && d.epubOnly >= 0 && d.epubOnly <= 10000 &&
       d.pdf + d.epubOnly === d.total &&
-      d.authors >= 50000 && d.authors <= 1000000);
+      d.authors >= 200000 && d.authors <= 1000000);
   }
   function validLocalStats(j) {
     if (!j) return false;
     var pdf = +j.pdf || 0, epub = +j.epub || 0,
         mobi = +j.mobi || 0, w = +j.writers || 0;
-    return pdf > 0 && epub >= 0 && mobi >= 0 && w > 0 &&
-      pdf + epub + mobi >= 1000 && pdf + epub + mobi <= 200000 &&
-      w <= 100000;
+    return pdf >= 10000 && pdf <= 60000 && epub >= 1000 && epub <= 20000 && mobi >= 100 && mobi <= 5000 && w >= 1000 && w <= 20000 &&
+      pdf + epub + mobi <= 80000 &&
+      w >= 1000;
   }
   function computeMergedTiles() {
     if (!validOlStats(olStats) || !validLocalStats(localStats)) return null;
@@ -1011,7 +1011,7 @@ function olGroupExternal(books, localBooks) {
       stWriters: (+localStats.writers || 0) + olStats.authors
     };
   }
-  function applyTiles() {
+  var LAST_GOOD_KEY = "boiMergedTilesLastGoodV1"; /* Fallback snapshot: trusted recent merged tiles, used only when endpoint data is invalid/partial and no last-good cache exists. */ var FALLBACK_TILES = { stTotal: 2363409, stPdf: 2358179, stEpub: 4839, stMobi: 391, stWriters: 309359, stAudio: 11068 }; function validMergedTiles(t) { return !!(t && t.stTotal >= 2000000 && t.stTotal <= 5000000 && t.stPdf > 0 && t.stEpub >= 1000 && t.stEpub <= 30000 && t.stMobi >= 100 && t.stMobi <= 5000 && t.stWriters >= 200000 && t.stWriters <= 1000000 && t.stPdf + t.stEpub + t.stMobi === t.stTotal); } function saveLastGoodTiles(t) { try { if (validMergedTiles(t)) localStorage.setItem(LAST_GOOD_KEY, JSON.stringify({ ts: Date.now(), tiles: t })); } catch (e) {} } function loadLastGoodTiles() { try { var o = JSON.parse(localStorage.getItem(LAST_GOOD_KEY) || "null"); if (o && validMergedTiles(o.tiles)) return o.tiles; } catch (e) {} return null; } function paintFallbackTiles() { mergedTiles = loadLastGoodTiles() || FALLBACK_TILES; applyTiles(); var a = document.getElementById("stAudio"); if (a && !(parseInt(a.textContent.replace(/[^0-9]/g, ""), 10) >= 1000)) a.textContent = fmt(FALLBACK_TILES.stAudio); } function applyTiles() {
     if (!mergedTiles) mergedTiles = computeMergedTiles();
     if (!mergedTiles) return;
     TILE_IDS.forEach(function (id) {
@@ -1051,8 +1051,8 @@ function olGroupExternal(books, localBooks) {
         if (validOlStats(res[0])) olStats = res[0];
         if (validLocalStats(res[1])) localStats = res[1];
         mergedTiles = computeMergedTiles();
-        if (mergedTiles) applyTiles();
-        else if (attempt < 2) setTimeout(function () { load(attempt + 1); }, 3000);
+        if (mergedTiles) { saveLastGoodTiles(mergedTiles); applyTiles(); }
+        else if (attempt < 2) setTimeout(function () { load(attempt + 1); }, 3000); else paintFallbackTiles();
       });
     }
     load(0);
