@@ -2369,14 +2369,7 @@ header,main,footer{width:100%;max-width:980px;margin-inline:auto;box-sizing:bord
       .catch(function(){})
       .finally(function(){ recentSearchBusy = false; });
   }
-  loadRecentSearches();
-  setInterval(function(){
-    if (document.hidden || document.body.classList.contains("searchx-on")) return;
-    loadRecentSearches();
-  }, 15000);
-  document.addEventListener("visibilitychange", function(){
-    if (!document.hidden) loadRecentSearches();
-  });
+  var lastRecentFetchAt=Date.now(); loadRecentSearches(); (function(){ var si=document.getElementById("q"); if(si) si.addEventListener("focus",function(){ if(Date.now()-lastRecentFetchAt>=300000){ lastRecentFetchAt=Date.now(); loadRecentSearches(); } }); })();
 
   // --- Live counts: totals / categories / writers ---
   var statsData = null;
@@ -2515,7 +2508,7 @@ function renderStats(){
   }
   try { var _sc = JSON.parse(localStorage.getItem("boiStatsCacheV1") || "null");
     if (validLocalStats(_sc)){ statsData = _sc; renderStats(); } } catch(e){}
-  fetch("/api/stats?h=" + Math.floor(Date.now() / 1800000)).then(function(r){ return r.json(); }).then(function(j){
+  (window.__baStatsResp||(window.__baStatsResp=fetch("/api/stats?h="+Math.floor(Date.now()/1800000)))).then(function(r){return r.clone();}).then(function(r){ return r.json(); }).then(function(j){
     if (validLocalStats(j)){ statsData = j; renderStats(); applyFilteredCounts();
       try { localStorage.setItem("boiStatsCacheV1", JSON.stringify(j)); } catch(e){} }
   }).catch(function(){});
@@ -3499,7 +3492,7 @@ function baReaderCopies(entry, fallback){
           searchCache.delete(cacheKey);
           searchCache.set(cacheKey,{at:Date.now(),rows:rows});
           if (searchCache.size > 20) searchCache.delete(searchCache.keys().next().value);
-          setTimeout(loadRecentSearches, 800);
+          /* recent updated locally */
         }
         if (searchLastResults && rows.length === searchLastResults.length &&
             rows.every(function(r,i){ return r === searchLastResults[i]; })){
@@ -6078,7 +6071,7 @@ function adminToggle(token, block, btn){
   });
   var revModal = document.getElementById("revModal");
   function openRev(){
-    revModal.classList.add("open");
+    if(window.__loadReviewsOnce)window.__loadReviewsOnce(); revModal.classList.add("open");
     document.body.style.overflow = "hidden";
   }
   function closeRev(){
@@ -6090,9 +6083,7 @@ function adminToggle(token, block, btn){
   revModal.addEventListener("click", function(e){ if (e.target === revModal) closeRev(); });
   document.addEventListener("keydown", function(e){ if (e.key === "Escape" && revModal.classList.contains("open")) closeRev(); });
   document.getElementById("langToggle").addEventListener("click", function(){ setTimeout(renderReviews, 0); });
-  loadReviews();
-
-  // --- Chat assistant (book questions only) ---
+  var revLoaded=false; window.__loadReviewsOnce=function(){if(revLoaded)return;revLoaded=true;loadReviews();}; var revCardEl=document.getElementById("reviewCard"); if(location.hash==="#reviewCard"||!revCardEl||!("IntersectionObserver" in window)){window.__loadReviewsOnce();}else{var revIO=new IntersectionObserver(function(es){if(es.some(function(e){return e.isIntersecting;})){revIO.disconnect();window.__loadReviewsOnce();}},{rootMargin:"600px"});revIO.observe(revCardEl);} // --- Chat assistant (book questions only) ---
   var chatHistory = [];
   var chatOpened = false;
   function chatAdd(text, who){
