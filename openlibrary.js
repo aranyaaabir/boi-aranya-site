@@ -1046,7 +1046,7 @@ function olGroupExternal(books, localBooks) {
     function load(attempt) {
       Promise.all([
         fetchJson("/api/openlibrary?stats=1&v=20261223-11").catch(function () { return null; }),
-        fetchJson("/api/stats?h=" + Math.floor(Date.now() / 1800000)).catch(function () { return null; })
+        (window.__baStatsResp ? window.__baStatsResp.then(function(r){ return r.clone().json(); }) : fetchJson("/api/stats?h=" + Math.floor(Date.now() / 1800000))).catch(function () { return null; })
       ]).then(function (res) {
         if (validOlStats(res[0])) olStats = res[0];
         if (validLocalStats(res[1])) localStats = res[1];
