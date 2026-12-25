@@ -526,7 +526,7 @@
   .acct-continue-item .ci-page{display:block; font-size:.82rem; color:var(--muted);}
   .acct-menu-empty{font-size:.88rem; color:var(--muted); padding:2px 10px 8px;}
   .acct-dob-row{display:flex; gap:6px; align-items:center; padding:2px 10px 4px;}
-  .acct-dob-row input[type="date"]{
+  .acct-dob-row input[type="date"], .acct-dob-row select{
     flex:1; min-width:0; font-family:inherit; font-size:.9rem; color:var(--ink);
     background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:6px 8px;
   }
@@ -1102,7 +1102,18 @@ header,main,footer{width:100%;max-width:980px;margin-inline:auto;box-sizing:bord
           <input type="date" id="acctDobInput" aria-label="Date of birth">
           <button id="acctDobSave" class="acct-menu-item" type="button" data-bn="রাখুন" data-en="Save">রাখুন</button>
         </div>
-        <div id="acctDobNote" class="acct-dob-note" data-bn="জন্মদিনে শুভেচ্ছা পাঠাতে শুধু এই তারিখটা রাখা হয়।" data-en="Kept only so we can wish you on your birthday.">জন্মদিনে শুভেচ্ছা পাঠাতে শুধু এই তারিখটা রাখা হয়।</div>
+        <div id="acctDobNote" class="acct-dob-note" data-bn="জন্মদিনে শুভেচ্ছা আর বয়সের গ্রুপের হিসাব বুঝতে শুধু এই তারিখটা রাখা হয়। এটা private, কারো কাছে দেখানো হয় না।" data-en="Kept only for birthday wishes and age-group counts. It stays private and is never shown to anyone.">জন্মদিনে শুভেচ্ছা আর বয়সের গ্রুপের হিসাব বুঝতে শুধু এই তারিখটা রাখা হয়। এটা private, কারো কাছে দেখানো হয় না।</div>
+        <div class="acct-menu-sec" data-bn="লিঙ্গ (ঐচ্ছিক)" data-en="Gender (optional)">লিঙ্গ (ঐচ্ছিক)</div>
+        <div class="acct-dob-row">
+          <select id="acctGenderSelect" aria-label="Gender (optional)">
+            <option value="" data-bn="বলতে চাই না" data-en="Prefer not to say">বলতে চাই না</option>
+            <option value="female" data-bn="নারী" data-en="Female">নারী</option>
+            <option value="male" data-bn="পুরুষ" data-en="Male">পুরুষ</option>
+            <option value="other" data-bn="অন্য" data-en="Other">অন্য</option>
+          </select>
+          <button id="acctGenderSave" class="acct-menu-item" type="button" data-bn="রাখুন" data-en="Save">রাখুন</button>
+        </div>
+        <div id="acctGenderNote" class="acct-dob-note" data-bn="এটা private, public profile-এ দেখানো হবে না। পাঠকদের ধরন বুঝতে শুধু মোট হিসাবটা কাজে লাগবে।" data-en="This stays private and never shows on a public profile. Only the total count helps us understand our readers.">এটা private, public profile-এ দেখানো হবে না। পাঠকদের ধরন বুঝতে শুধু মোট হিসাবটা কাজে লাগবে।</div>
         <button id="acctSignOut" class="acct-menu-item" type="button" data-bn="সাইন আউট" data-en="Sign out">সাইন আউট</button>
       </div>
     </span>
@@ -1532,6 +1543,9 @@ header,main,footer{width:100%;max-width:980px;margin-inline:auto;box-sizing:bord
       <div class="admin-stat" data-kind="visitors" onclick="adminOpenUserList('visitors')"><b id="adminStatVisitors">–</b><span data-bn="মোট ভিজিটর" data-en="Total visitors">মোট ভিজিটর</span></div>
     </div>
     <p id="adminStatsNote" class="admin-stats-note"></p>
+    <h4 class="admin-sec" data-bn="পাঠকের ধরন (ঐচ্ছিক তথ্য থেকে)" data-en="Reader mix (from optional profile info)">পাঠকের ধরন (ঐচ্ছিক তথ্য থেকে)</h4>
+    <div id="adminGenderAge"></div>
+    <p id="adminGenderAgeNote" class="admin-stats-note"></p>
     <h4 class="admin-sec" data-bn="কোথা থেকে এসেছে" data-en="Where visitors came from">কোথা থেকে এসেছে</h4>
     <div class="admin-ga-ranges">
       <button class="catbrowse-fmt" type="button" data-range="today" onclick="adminLoadAnalytics('today')">আজ</button>
@@ -4310,6 +4324,7 @@ dlRulesLoadLocal();
     if (inp) inp.placeholder = t("বইয়ের নাম বা লেখক লিখুন…", "Type a book title or author…");
     adminRenderBlocked();
     adminLoadStats();
+    adminLoadGenderAge();
   adminLoadSources();
   adminBlockRulesRefresh();
     adminLoadUsers();
@@ -4394,6 +4409,38 @@ function adminMarkSelectedCard(){
 function adminMarkFilterChips(){
   var chips = document.querySelectorAll(".admin-user-filters .catbrowse-fmt");
   for (var i = 0; i < chips.length; i++){ var on = chips[i].getAttribute("data-filter") === adminUserFilter; chips[i].classList.toggle("on", on); chips[i].setAttribute("aria-pressed", on ? "true" : "false"); }
+}
+function adminLoadGenderAge(){
+  var box = document.getElementById("adminGenderAge");
+  var note = document.getElementById("adminGenderAgeNote");
+  if (!box) return;
+  if (note) note.textContent = t("লোড হচ্ছে…", "Loading…");
+  baAcctApi({ action: "adminGenderAgeStats" }).then(function(j){
+    if (!j || !j.ok || !j.gender || !j.ageGroups) throw new Error("genderage");
+    var g = j.gender, a = j.ageGroups;
+    var line = function(labelBn, labelEn, v){
+      return t(labelBn, labelEn) + ": " + adminBnNum(v || 0);
+    };
+    box.textContent = [
+      line("নারী", "Female", g.female),
+      line("পুরুষ", "Male", g.male),
+      line("অন্য", "Other", g.other),
+      line("বলা হয়নি", "Not specified", g.unspecified)
+    ].join("  |  ") + "\n" + [
+      line("১৮-এর নিচে", "Under 18", a.under18),
+      "18-24: " + adminBnNum(a.age18_24 || 0),
+      "25-34: " + adminBnNum(a.age25_34 || 0),
+      "35-44: " + adminBnNum(a.age35_44 || 0),
+      "45+: " + adminBnNum(a.age45plus || 0),
+      line("বয়স জানা নেই", "Age unknown", a.unknown)
+    ].join("  |  ");
+    box.style.whiteSpace = "pre-line";
+    if (note) note.textContent = t(
+      "মোট প্রোফাইল " + adminBnNum(j.total || 0) + ", জন্মতারিখ দিয়েছেন " + adminBnNum(j.dobPresent || 0) + " জন। লিঙ্গ আর জন্মতারিখ দুটোই ঐচ্ছিক, তাই না-বলা আর অজানাই বেশি থাকবে। কারো নাম বা ইমেইল এখানে আসে না।",
+      "Total profiles " + adminBnNum(j.total || 0) + ", date of birth given by " + adminBnNum(j.dobPresent || 0) + ". Gender and date of birth are both optional, so not-specified and unknown will stay high. No names or emails are shown here.");
+  }).catch(function(){
+    if (note) note.textContent = t("এই হিসাবটা এখন দেখা যাচ্ছে না।", "These counts are unavailable right now.");
+  });
 }
 function adminLoadStats(){
   var note = document.getElementById("adminStatsNote");
@@ -6466,6 +6513,7 @@ function adminToggle(token, block, btn){
       baAcct = {
         user: null, idToken: "", tokenExp: 0, sessionToken: "", sessionExp: 0, sessionIssuedAt: 0, sessionRotateTriedAt: 0, restored: false, positions: baAcctPositionsLoad(), dob: "",
         dobDirty: false, dobPendingRetry: null, dobSaveSeq: 0, synced: false,
+        gender: "", genderDirty: false, genderPendingRetry: null, genderSaveSeq: 0,
         session: null, page: 0, observer: null,
         posArmed: false, posLoadTop: 0,
         saveTimer: null, shelfTimer: null, marksTimer: null, noticeTarget: 0, gsiReady: false,
@@ -6686,7 +6734,7 @@ function adminToggle(token, block, btn){
     try {
       if (!st.user){ localStorage.removeItem(BA_SESS_KEY); return; }
       localStorage.setItem(BA_SESS_KEY, JSON.stringify({
-        user: st.user, dob: st.dob || "", savedAt: Date.now(),
+        user: st.user, dob: st.dob || "", gender: st.gender || "", savedAt: Date.now(),
         sessionToken: st.sessionToken || "",
         sessionExp: st.sessionExp || 0,
         sessionIssuedAt: st.sessionIssuedAt || 0
@@ -6755,11 +6803,13 @@ function adminToggle(token, block, btn){
       st.restored = true;
       st.user = saved.user;
       if (typeof saved.dob === "string") st.dob = saved.dob;
+      if (saved.gender === "female" || saved.gender === "male" || saved.gender === "other") st.gender = saved.gender;
       st.sessionToken = saved.sessionToken || "";
       st.sessionExp = +saved.sessionExp || 0;
       st.sessionIssuedAt = +saved.sessionIssuedAt || 0;
       baAcctPaintUser();
       baAcctPaintDob();
+      baAcctPaintGender();
       var box = document.getElementById("acctBox");
       if (box) box.hidden = false;
       baAcctSessionSave(); // slide the 180-day local record forward
@@ -6977,6 +7027,12 @@ function adminToggle(token, block, btn){
       dobInp.addEventListener("input", function(){ baAcctState().dobDirty = true; });
       dobInp.addEventListener("change", function(){ baAcctState().dobDirty = true; });
     }
+    var genderSaveBtn = document.getElementById("acctGenderSave");
+    if (genderSaveBtn) genderSaveBtn.addEventListener("click", baAcctSaveGender);
+    var genderSel = document.getElementById("acctGenderSelect");
+    if (genderSel){
+      genderSel.addEventListener("change", function(){ baAcctState().genderDirty = true; });
+    }
     // The menu closes on any click outside the header account box, and
     // on Escape. Clicks inside the box are left to the items themselves.
     document.addEventListener("click", function(ev){
@@ -7061,6 +7117,11 @@ function adminToggle(token, block, btn){
       st.dobPendingRetry = null;
       baAcctAttemptDobSave(pendingDob, true);
     }
+    if (st.genderPendingRetry != null){
+      var pendingGender = st.genderPendingRetry;
+      st.genderPendingRetry = null;
+      baAcctAttemptGenderSave(pendingGender, true);
+    }
     // A block/unblock toggle that died on an expired sign-in asked for
     // a fresh credential (adminAuthOffer, or the gesture sign-in in
     // adminToggle); now that one has landed, retry the pending toggle
@@ -7136,6 +7197,7 @@ function adminToggle(token, block, btn){
       // page load never reached the server, retry now: the reader is
       // looking at the menu, so the saved value must be the server's.
       baAcctPaintDob();
+      baAcctPaintGender();
       var st = baAcctState();
       if (st.user && !st.synced){
         baAcctRefreshToken().then(function(ok){ if (ok) baAcctSyncFromServer(); });
@@ -7318,8 +7380,12 @@ function adminToggle(token, block, btn){
     st.dob = "";
     st.dobDirty = false;
     st.dobPendingRetry = null;
+    st.gender = "";
+    st.genderDirty = false;
+    st.genderPendingRetry = null;
     st.synced = false;
     baAcctPaintDob();
+    baAcctPaintGender();
     if (!fromStorage) try { localStorage.removeItem(BA_SESS_KEY); } catch(e){}
     if (!fromStorage) try {
       if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
@@ -7334,6 +7400,7 @@ function adminToggle(token, block, btn){
     // after this getState went out, the snapshot below predates it
     // and must not rewind the DOB (see the guard in the handler).
     var seqAtDispatch = baAcctState().dobSaveSeq;
+    var genderSeqAtDispatch = baAcctState().genderSaveSeq;
     var readingScope = homeReading;
     var readingSync = readingScope ? ++readingScope.sync : 0;
     baAcctApi({ action: "getState" }).then(function(j){
@@ -7355,6 +7422,10 @@ function adminToggle(token, block, btn){
       if (baAcctState().dobSaveSeq === seqAtDispatch){
         st.dob = (typeof j.data.dob === "string") ? j.data.dob : "";
         baAcctPaintDob();
+      }
+      if (baAcctState().genderSaveSeq === genderSeqAtDispatch){
+        st.gender = (j.data.gender === "female" || j.data.gender === "male" || j.data.gender === "other") ? j.data.gender : "";
+        baAcctPaintGender();
       }
       baAcctSessionSave(); // refresh the local display cache with the server value
       // Birthday popup: driven by the SERVER-saved DOB (j.data.dob), so a
@@ -7494,6 +7565,88 @@ function adminToggle(token, block, btn){
     }).catch(function(err){
       try { console.warn("Boi Aranya: saveDob request failed:", err && err.message); } catch(e){}
       baAcctDobNote(baAcctDobFailText(), false);
+    });
+  }
+
+  // --- Gender (optional; private aggregate stats only) ---
+  // Chosen by the reader in the account menu, never inferred and
+  // never shown publicly. "" means Prefer not to say and clears
+  // the stored value on the server.
+  function baAcctPaintGender(){
+    if (baAcctState().genderDirty) return;
+    var sel = document.getElementById("acctGenderSelect");
+    if (sel) sel.value = baAcctState().gender || "";
+  }
+  function baAcctGenderNote(text, ok){
+    var note = document.getElementById("acctGenderNote");
+    if (!note) return;
+    note.textContent = text;
+    if (ok){
+      note.classList.add("ok");
+      setTimeout(function(){ note.classList.remove("ok"); }, 4000);
+    } else {
+      note.classList.remove("ok");
+    }
+  }
+  function baAcctGenderAuthOffer(val){
+    var note = document.getElementById("acctGenderNote");
+    if (!note) return;
+    var en = (document.documentElement.lang === "en");
+    note.classList.remove("ok");
+    note.textContent = en
+      ? "Your sign-in has expired, so this could not be saved."
+      : "সাইন ইনের মেয়াদ শেষ, তাই এটা রাখা যায়নি।";
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "acct-dob-resignin";
+    b.textContent = en ? "Sign in again" : "আবার সাইন ইন করুন";
+    b.addEventListener("click", function(){
+      baAcctState().genderPendingRetry = val;
+      baAcctSignInClick();
+    });
+    note.appendChild(document.createTextNode(" "));
+    note.appendChild(b);
+  }
+  function baAcctSaveGender(){
+    var st = baAcctState();
+    if (!st.user) return;
+    var sel = document.getElementById("acctGenderSelect");
+    var val = sel ? (sel.value || "") : "";
+    if (val !== "" && val !== "female" && val !== "male" && val !== "other") val = "";
+    baAcctAttemptGenderSave(val, false);
+  }
+  function baAcctAttemptGenderSave(val, isRetry){
+    var st = baAcctState();
+    if (!st.user) return;
+    st.genderSaveSeq++;
+    baAcctRefreshToken().then(function(){
+      if (!baAcctAuthUsable()){
+        if (!isRetry) baAcctGenderAuthOffer(val);
+        else baAcctGenderNote(baAcctDobFailText(), false);
+        return null;
+      }
+      return baAcctApi({ action: "saveGender", gender: val });
+    }).then(function(j){
+      if (!j) return;
+      if (j && j.ok){
+        st.gender = (j.gender === "female" || j.gender === "male" || j.gender === "other") ? j.gender : "";
+        st.genderDirty = false;
+        baAcctPaintGender();
+        baAcctSessionSave();
+        baAcctGenderNote((document.documentElement.lang === "en")
+          ? "Saved. This stays private."
+          : "রাখা হয়েছে। এটা private থাকবে।", true);
+        return;
+      }
+      try { console.warn("Boi Aranya: saveGender failed, backend error:", j && j.error); } catch(e){}
+      if (j && j.error === "auth" && !isRetry){
+        baAcctGenderAuthOffer(val);
+      } else {
+        baAcctGenderNote(baAcctDobFailText(), false);
+      }
+    }).catch(function(err){
+      try { console.warn("Boi Aranya: saveGender request failed:", err && err.message); } catch(e){}
+      baAcctGenderNote(baAcctDobFailText(), false);
     });
   }
 
