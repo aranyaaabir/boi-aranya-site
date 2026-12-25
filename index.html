@@ -6559,7 +6559,7 @@ function adminToggle(token, block, btn){
   function baAcctAuthUsable(){
     var st = baAcctState();
     return baAcctSessionUsable() ||
-      !!(baAcctAuthUsable());
+      !!(st.idToken && st.tokenExp * 1000 - Date.now() > 60000);
   }
 
   // Signed-in positions come from account sync and edits in this session.
