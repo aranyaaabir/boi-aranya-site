@@ -10,7 +10,7 @@
 <body>
 <header class="ba-admin-top"><strong>বই অরণ্য অ্যাডমিন</strong><span>প্রাইভেট · পাবলিক ওয়েবসাইট থেকে লিংক নেই</span></header>
 <main class="ba-admin-wrap">
-  <p class="ba-admin-note"><strong>প্রিভিউ শেল:</strong> Supabase Auth, admin role promotion আর backend test শেষ না হলে আসল ডেটা বদলাবে না। পেমেন্ট নম্বর এখানে লেখা নেই, মালিকরা private settings-এ বসাবেন।</p>
+  <p class="ba-admin-note"><strong>লক করা আছে:</strong> অনুমোদিত অ্যাডমিন লগইন ছাড়া কোনো ডেটা বা সেটিংস দেখা যাবে না।</p>
 
   <section class="ba-admin-card" id="baAdminLogin">
     <h1>অ্যাডমিন লগইন</h1>
@@ -20,7 +20,7 @@
       <button class="ba-admin-btn" type="submit">লগইন</button>
       <p id="baLoginMsg" role="status"></p>
     </form>
-    <p class="ba-admin-muted">দুজন মালিক signup করার পর admin role দিতে হবে। Salesman দাম, discount, payment verify, payout বা role বদলাতে পারবেন না।</p>
+    <p class="ba-admin-muted">শুধু অনুমোদিত মালিক বা অ্যাডমিনের জন্য।</p>
   </section>
 
   <div id="baAdminInternal" hidden><nav class="ba-admin-tabs" aria-label="অ্যাডমিন বিভাগ">
