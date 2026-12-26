@@ -22,6 +22,7 @@
   var tabs = document.querySelectorAll(".ba-admin-tabs button");
   var panels = document.querySelectorAll(".ba-admin-panel");
   var internal = document.getElementById("baAdminInternal");
+  var loginCard = document.getElementById("baAdminLogin");
   var logoutBtn = document.getElementById("baLogout");
   tabs.forEach(function (btn) {
     btn.addEventListener("click", function () {
@@ -31,11 +32,13 @@
   });
   function setMsg(id, text) { var el = document.getElementById(id); if (el) el.textContent = text; }
   function lock(message) {
+    if (loginCard) loginCard.hidden = false;
     if (internal) internal.hidden = true;
     panels.forEach(function (p) { p.hidden = true; });
     if (message) setMsg("baLoginMsg", message);
   }
   function unlock() {
+    if (loginCard) loginCard.hidden = true;
     if (internal) internal.hidden = false;
     panels.forEach(function (p, i) { p.hidden = i !== 0; });
     tabs.forEach(function (x, i) { x.classList.toggle("on", i === 0); });
@@ -167,5 +170,10 @@
   }
   gate("baUsedForm", "baUsedMsg", "এই অংশ এখনো চালু হয়নি।");
   gate("baSettingsForm", "baSettingsMsg", "এই অংশ এখনো চালু হয়নি।");
+  if (location.hash && /error|otp_expired/.test(location.hash)) {
+    setMsg("baResendMsg", "Confirm link er meyad sesh ba link thik nei. Signup email likhe Confirm mail abar pathan button e click korun.");
+    var rb = document.getElementById("baResend");
+    if (rb) rb.scrollIntoView({ block: "center" });
+  }
   restore();
 })();

@@ -13,6 +13,7 @@ test("signup and login forms exist, admin internal hidden", () => {
   assert.match(admin, /id="baAdminInternal" hidden/);
   assert.match(admin, /id="baLogout"/);
   assert.match(admin, /id="baResend"/);
+  assert.match(admin, /id="baAdminLogin"/);
 });
 
 test("auth endpoints and role gate are wired, no secret", () => {
@@ -22,6 +23,9 @@ test("auth endpoints and role gate are wired, no secret", () => {
   assert.match(js, /\/auth\/v1\/logout/);
   assert.match(js, /email_redirect_to: location\.origin/);
   assert.match(js, /\/auth\/v1\/resend/);
+  assert.match(js, /otp_expired/);
+  assert.match(js, /loginCard\.hidden = true/);
+  assert.match(js, /loginCard\.hidden = false/);
   assert.match(js, /\/rest\/v1\/profiles\?select=role/);
   assert.match(js, /role === "admin"/);
   assert.doesNotMatch(js, /service[_-]?role|sb_secret_|SUPABASE_SECRET/i);
