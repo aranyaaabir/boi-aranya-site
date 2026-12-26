@@ -236,3 +236,61 @@
   var internal = el("baAdminInternal");
   if (internal && window.MutationObserver) { new MutationObserver(function () { if (!internal.hidden) loadBooks(); }).observe(internal, { attributes: true, attributeFilter: ["hidden"] }); }
 })();
+
+/* Add new book (Books & Stock): insert into public.books, then reload list. */
+(function () {
+  "use strict";
+  var URL_ = "https://abupzbefkpcwziiponql.supabase.co";
+  var KEY = "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS";
+  var panel = document.querySelector('[data-panel="books"]');
+  if (!panel || document.getElementById("baNewBookForm")) return;
+  function el(id) { return document.getElementById(id); }
+  function token() { try { var s = JSON.parse(localStorage.getItem("ba_admin_session") || "null"); return s && s.access_token; } catch (e) { return null; } }
+  function sale(list, disc) { return Math.round(Number(list || 0) * (1 - Number(disc || 0) / 100)); }
+  function slugify(t) { var s = String(t || "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); return s || ("book-" + Date.now().toString(36)); }
+  var form = document.createElement("form");
+  form.id = "baNewBookForm";
+  form.innerHTML = '<h3>নতুন বই যোগ করুন</h3>' +
+    '<label>বইয়ের নাম<input id="baNewTitle" required></label>' +
+    '<label>লেখক<input id="baNewAuthor"></label>' +
+    '<label>আসল দাম (টাকা)<input id="baNewListPrice" type="number" min="0" step="1" required></label>' +
+    '<label>ছাড় / discount (%)<input id="baNewDiscount" type="number" min="0" max="100" step="1" value="0" required></label>' +
+    '<label>বিক্রির দাম (টাকা)<input id="baNewSalePrice" type="number" readonly></label>' +
+    '<label>স্টক<input id="baNewStock" type="number" min="0" step="1" value="1" required></label>' +
+    '<label>বইয়ের ধরন<select id="baNewCopyType"><option value="new">নতুন বই</option><option value="used">পুরাতন বই</option></select></label>' +
+    '<label>Cover image URL<input id="baNewCover" type="url" placeholder="https://…"></label>' +
+    '<label>Slug (auto)<input id="baNewSlug"></label>' +
+    '<label>Status<select id="baNewStatus"><option value="available">available (দোকানে দেখাবে)</option><option value="draft">draft (দোকানে দেখাবে না)</option></select></label>' +
+    '<button type="submit" id="baNewBookSave">নতুন বই সেভ করুন</button>' +
+    '<p id="baNewBookMsg" aria-live="polite"></p>';
+  var stockForm = el("baUsedForm");
+  if (stockForm && stockForm.parentNode) stockForm.parentNode.insertBefore(form, stockForm);
+  else panel.appendChild(form);
+  function sync() {
+    el("baNewSalePrice").value = sale(el("baNewListPrice").value, el("baNewDiscount").value);
+    if (!el("baNewSlug").dataset.touched) el("baNewSlug").value = el("baNewTitle").value ? slugify(el("baNewTitle").value) : "";
+  }
+  ["baNewTitle", "baNewListPrice", "baNewDiscount"].forEach(function (id) { el(id).addEventListener("input", sync); });
+  el("baNewSlug").addEventListener("input", function () { el("baNewSlug").dataset.touched = "1"; });
+  form.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var msg = el("baNewBookMsg");
+    var title = el("baNewTitle").value.trim();
+    var list = Number(el("baNewListPrice").value);
+    var disc = Number(el("baNewDiscount").value);
+    var stock = Number(el("baNewStock").value);
+    if (!title || !(list >= 0) || disc < 0 || disc > 100 || stock < 0) { msg.textContent = "নাম, আসল দাম, ছাড় (০–১০০) ও স্টক ঠিক করে দিন।"; return; }
+    if (!token()) { msg.textContent = "অ্যাডমিন লগইন নেই।"; return; }
+    var payload = { slug: slugify(el("baNewSlug").value || title), title: title, author: el("baNewAuthor").value.trim() || null, cover_url: el("baNewCover").value.trim() || null, price: list, list_price: list, discount_price: sale(list, disc), stock: stock, copy_type: el("baNewCopyType").value, status: el("baNewStatus").value };
+    msg.textContent = "সেভ হচ্ছে…";
+    fetch(URL_ + "/rest/v1/books", { method: "POST", headers: { apikey: KEY, Authorization: "Bearer " + token(), "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify(payload) })
+      .then(function (r) { return r.text().then(function (t) { var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {} if (!r.ok) throw new Error((j && (j.message || j.hint || j.details)) || ("HTTP " + r.status)); return j; }); })
+      .then(function (rows) {
+        if (!rows || !rows.length) throw new Error("সেভ হয়নি: অনুমতি (RLS) নেই। backend/supabase/20261226_admin_new_book_order_actions.sql চালানো আছে কিনা দেখুন।");
+        msg.textContent = "নতুন বই যোগ হয়েছে: " + rows[0].title + " (" + rows[0].status + ")";
+        form.reset(); delete el("baNewSlug").dataset.touched; el("baNewDiscount").value = 0; el("baNewStock").value = 1; sync();
+        setTimeout(function () { location.reload(); }, 800);
+      })
+      .catch(function (e) { msg.textContent = "নতুন বই যোগ হয়নি: " + e.message; });
+  });
+})();
