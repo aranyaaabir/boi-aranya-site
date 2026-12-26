@@ -89,7 +89,7 @@
     if (!internal) return;
     var visible = !internal.hidden && internal.offsetParent !== null;
     document.querySelectorAll("p,div").forEach(function (el) {
-      if (el.children.length === 0 && el.textContent.indexOf("লক করা আছে") === 0) {
+      if (el.classList.contains("ba-admin-note") && el.textContent.indexOf("লক করা আছে") === 0) {
         el.style.display = visible ? "none" : "";
       }
     });
