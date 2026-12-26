@@ -23,9 +23,10 @@ export async function onRequestPost({ request, env }) {
   const check = validateOrder(input, { manualConfigured });
   if (!check.ok) return json({ ok: false, error: "validation", fields: check.errors }, 422);
 
-  if (!env.SHOP_ORDER_RPC_URL || !env.SHOP_SUPABASE_PUBLISHABLE_KEY) {
-    return json({ ok: false, error: "order_backend_not_ready" }, 503);
-  }
+  const rpcUrl = env.SHOP_ORDER_RPC_URL ||
+    "https://abupzbefkpcwziiponql.supabase.co/rest/v1/rpc/create_shop_order";
+  const publishableKey = env.SHOP_SUPABASE_PUBLISHABLE_KEY ||
+    "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS";
 
   // Forward only allowlisted fields. Price, delivery, stock, seller payout
   // and margin must be recalculated inside the RPC from database rows.
@@ -42,15 +43,16 @@ export async function onRequestPost({ request, env }) {
     quantity: 1,
     payment_method: input.payment_method,
     payment_reference: input.payment_reference ? String(input.payment_reference).slice(0, 80) : null,
+    idempotency_key: input.idempotency_key ? String(input.idempotency_key).slice(0, 80) : null,
   };
 
   try {
-    const res = await fetch(env.SHOP_ORDER_RPC_URL, {
+    const res = await fetch(rpcUrl, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        apikey: env.SHOP_SUPABASE_PUBLISHABLE_KEY,
-        Authorization: `Bearer ${env.SHOP_SUPABASE_PUBLISHABLE_KEY}`,
+        apikey: publishableKey,
+        Authorization: `Bearer ${publishableKey}`,
       },
       body: JSON.stringify({ payload }),
     });
