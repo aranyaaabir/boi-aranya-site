@@ -1706,6 +1706,8 @@ function audioReadEntry(entry) {
         var readEntry = audioReadEntry(entry); // পড়ুন/ডাউনলোড target
         var row = document.createElement("div");
         row.className = "all-row";
+        row.dataset.baTitle = best.title || "";
+        row.dataset.baAuthor = audioCleanAuthor(best) || "";
         var cover = document.createElement("div");
         cover.className = "cover";
         var coverEntry = entry.rows.filter(function (e) { return coverUrl(e); })[0] || best;

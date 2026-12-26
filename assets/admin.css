@@ -1,0 +1,15 @@
+:root{--ba-green:#1d6b45;--ba-soft:#e7f3ec;--ba-ink:#22301f;--ba-muted:#65705f;--ba-border:#d8e0d2;--ba-bg:#fbfcf8}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--ba-bg);color:var(--ba-ink)}
+.ba-admin-top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:14px 18px;background:#fff;border-bottom:1px solid var(--ba-border)}
+.ba-admin-top strong{color:var(--ba-green);font-size:1.15rem}.ba-admin-top span{color:var(--ba-muted)}
+.ba-admin-wrap{max-width:1040px;margin:0 auto;padding:18px}.ba-admin-note{background:#fff7dd;border:1px solid #ead98a;border-radius:12px;padding:12px 14px}
+.ba-admin-card{background:#fff;border:1px solid var(--ba-border);border-radius:16px;padding:18px;margin:16px 0;box-shadow:0 2px 10px rgba(34,48,31,.05)}
+.ba-admin-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}.ba-admin-tabs button{border:1.5px solid var(--ba-green);background:#fff;color:var(--ba-green);border-radius:999px;padding:9px 14px;font:inherit;font-weight:750;cursor:pointer}
+.ba-admin-tabs button.on{background:var(--ba-green);color:#fff}
+.ba-admin-form{display:grid;gap:12px;max-width:680px}.ba-admin-form label{display:grid;gap:6px;font-weight:700}
+.ba-admin-form input,.ba-admin-form textarea,.ba-admin-form select{width:100%;padding:12px;border:1px solid var(--ba-border);border-radius:10px;font:inherit;background:#fff}
+.ba-admin-form label:has(input[type=checkbox]){display:flex;align-items:center}.ba-admin-form input[type=checkbox]{width:auto}
+.ba-admin-btn{display:inline-flex;justify-content:center;align-items:center;min-height:46px;padding:10px 16px;border:0;border-radius:11px;background:var(--ba-green);color:#fff;font:inherit;font-weight:800;cursor:pointer}
+.ba-admin-muted{color:var(--ba-muted);line-height:1.6}.ba-admin-tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:620px}
+th,td{padding:10px;border-bottom:1px solid var(--ba-border);text-align:left}th{background:var(--ba-soft)}
+@media(max-width:560px){.ba-admin-wrap{padding:12px}.ba-admin-btn{width:100%}.ba-admin-tabs button{flex:1 1 45%}}

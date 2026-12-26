@@ -8,3 +8,16 @@
 
 /audio.json
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/admin/*
+  Cache-Control: private, no-store
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/assets/admin.*
+  Cache-Control: private, no-store
+
+/shop/*
+  Cache-Control: private, no-cache
+
+/api/shop/*
+  Cache-Control: private, no-store

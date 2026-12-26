@@ -1,0 +1,39 @@
+diff --git a/index.html b/index.html
+index 817818e..7e27293 100644
+--- a/index.html
++++ b/index.html
+@@ -3659,6 +3659,8 @@ function baReaderCopies(entry, fallback){
+     function buildSearchCard(r, entry){
+         var div = document.createElement("div");
+         div.className = "book";
++        div.dataset.baTitle = r.name || "";
++        div.dataset.baAuthor = authorOf(r) || "";
+         if (entry && entry.lang) div.dataset.lang = entry.lang;
+         var coverBox = document.createElement("div");
+         coverBox.className = "cover";
+@@ -5168,6 +5170,8 @@ function adminToggle(token, block, btn){
+   function buildShelfRow(r, opts){
+     var entry = opts && opts.entry;
+     var row = document.createElement("div"); row.className = "all-row";
++    row.dataset.baTitle = r.name || "";
++    row.dataset.baAuthor = authorOf(r) || "";
+     if (entry && entry.lang) row.dataset.lang = entry.lang;
+     var coverBox = document.createElement("div");
+     coverBox.className = "cover";
+@@ -9845,6 +9849,8 @@ function cbFmt(name){
+ function cbRow(entry){
+   var b = entry.best.book;
+   var row=document.createElement("div"); row.className="all-row";
++  row.dataset.baTitle=b.name||"";
++  row.dataset.baAuthor=authorOf(b.name,b.folder)||"";
+   if(entry.lang) row.dataset.lang=entry.lang;
+   var coverBox=document.createElement("div"); coverBox.className="cover";
+   var ph=document.createElement("span"); ph.className="ph"; ph.textContent="🌳";
+@@ -10726,5 +10732,7 @@ setTimeout(maybeShow,120000);
+ })();
+ </script>
+ <script src="/openlibrary.js?v=20261224quota2" defer></script>
++<link rel="stylesheet" href="/assets/shop-buy.css?v=20261225-shop1">
++<script src="/assets/shop-buy.js?v=20261225-shop1" defer></script>
+ </body>
+ </html>

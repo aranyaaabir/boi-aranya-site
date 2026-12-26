@@ -1,0 +1,21 @@
+diff --git a/_headers b/_headers
+index ae10f17..14b71c2 100644
+--- a/_headers
++++ b/_headers
+@@ -8,3 +8,16 @@
+ 
+ /audio.json
+   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
++
++/admin/*
++  Cache-Control: private, no-store
++  X-Robots-Tag: noindex, nofollow, noarchive
++
++/assets/admin.*
++  Cache-Control: private, no-store
++
++/shop/*
++  Cache-Control: private, no-cache
++
++/api/shop/*
++  Cache-Control: private, no-store

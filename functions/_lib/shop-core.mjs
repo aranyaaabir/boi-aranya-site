@@ -1,0 +1,112 @@
+// Pure shop rules shared by Pages Functions and tests. No secrets, no network.
+export const DELIVERY = { inside_dhaka: 60, outside_dhaka: 120 };
+
+export function salePrice(listPrice, discountPercent) {
+  const list = Math.max(0, Number(listPrice) || 0);
+  const pct = Math.min(100, Math.max(0, Number(discountPercent) || 0));
+  return Math.round(list * (100 - pct) / 100);
+}
+
+export function deliveryCharge(area) {
+  return area === "outside_dhaka" ? DELIVERY.outside_dhaka : DELIVERY.inside_dhaka;
+}
+
+export function normalizeKey(value) {
+  return String(value || "")
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/\.(pdf|epub|mobi)$/i, "")
+    .replace(/[\u200b-\u200d\ufeff]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+export function availabilityKey(title, author) {
+  const t = normalizeKey(title);
+  const a = normalizeKey(author);
+  return t && a ? `${t}::${a}` : "";
+}
+
+// Public availability must never carry seller, asking price, payout, margin,
+// customer or payment-account data. Ambiguous title/author keys are dropped.
+export function sanitizeAvailability(input) {
+  const rows = Array.isArray(input) ? input : [];
+  const seen = new Map();
+  const ambiguous = new Set();
+  for (const row of rows) {
+    if (!row || typeof row.slug !== "string" || !/^[a-z0-9][a-z0-9-]{0,120}$/.test(row.slug)) continue;
+    const aliases = Array.isArray(row.aliases) ? row.aliases.slice(0, 20) : [];
+    const clean = {
+      slug: row.slug,
+      title: String(row.title || "").slice(0, 300),
+      author: String(row.author || "").slice(0, 200),
+      aliases: aliases.map((x) => ({
+        title: String(x?.title || "").slice(0, 300),
+        author: String(x?.author || "").slice(0, 200),
+      })).filter((x) => availabilityKey(x.title, x.author)),
+      has_new: row.has_new === true,
+      has_used: row.has_used === true,
+      has_affiliate: row.has_affiliate === true,
+    };
+    if (!clean.has_new && !clean.has_used && !clean.has_affiliate) continue;
+    const keys = [availabilityKey(clean.title, clean.author),
+      ...clean.aliases.map((x) => availabilityKey(x.title, x.author))].filter(Boolean);
+    if (!keys.length) continue;
+    for (const key of keys) {
+      if (seen.has(key) && seen.get(key).slug !== clean.slug) ambiguous.add(key);
+      else seen.set(key, clean);
+    }
+  }
+  const bySlug = new Map();
+  for (const [key, row] of seen) {
+    if (ambiguous.has(key)) continue;
+    if (!bySlug.has(row.slug)) bySlug.set(row.slug, row);
+  }
+  // If every key for a slug was ambiguous, it disappears: fail closed.
+  return [...bySlug.values()];
+}
+
+export function paymentOptions({ sourceType = "own_stock", manualConfigured = false } = {}) {
+  const broker = sourceType === "broker";
+  return [
+    { id: "cod", enabled: !broker },
+    { id: "bkash", enabled: manualConfigured === true },
+    { id: "nagad", enabled: manualConfigured === true },
+  ];
+}
+
+export function validateOrder(input, { manualConfigured = false } = {}) {
+  const errors = [];
+  const x = input || {};
+  if (!/^[a-z0-9][a-z0-9-]{0,120}$/.test(String(x.slug || ""))) errors.push("slug");
+  if (!["new", "used"].includes(x.option_type)) errors.push("option_type");
+  if (x.option_type === "used" && !String(x.used_copy_id || "").trim()) errors.push("used_copy_id");
+  if (String(x.name || "").trim().length < 2) errors.push("name");
+  if (!/^01[3-9]\d{8}$/.test(String(x.phone || "").replace(/[\s-]/g, ""))) errors.push("phone");
+  if (String(x.address || "").trim().length < 8) errors.push("address");
+  if (x.mode === "guest" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(x.email || ""))) errors.push("email");
+  if (!["inside_dhaka", "outside_dhaka"].includes(x.area)) errors.push("area");
+  const qty = Math.floor(Number(x.quantity) || 0);
+  if (qty < 1 || qty > 1) errors.push("quantity"); // pilot stock is one copy
+  const pay = paymentOptions({ sourceType: x.source_type, manualConfigured })
+    .find((p) => p.id === x.payment_method);
+  if (!pay || !pay.enabled) errors.push("payment_method");
+  if (x.website) errors.push("spam"); // honeypot
+  return { ok: errors.length === 0, errors };
+}
+
+export function orderTotal(unitPrice, area) {
+  const subtotal = Math.max(0, Math.round(Number(unitPrice) || 0));
+  const delivery = deliveryCharge(area);
+  return { subtotal, delivery, total: subtotal + delivery };
+}
+
+export function swRoute(pathname, mode = "") {
+  const path = String(pathname || "/");
+  if (path.startsWith("/api/shop/") || path.startsWith("/api/")) return "network-only";
+  if (path === "/admin" || path.startsWith("/admin/") || path.startsWith("/assets/admin.")) return "no-store";
+  if (path === "/shop" || path.startsWith("/shop/")) return "network-only";
+  if (mode === "navigate") return path === "/" ? "root-shell" : "navigation-network";
+  return "default";
+}

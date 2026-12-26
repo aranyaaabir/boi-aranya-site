@@ -1,0 +1,16 @@
+/* Scoped Buy button. Existing card layout and colours stay unchanged. */
+.book .actions>.ba-buy-btn,.all-row .actions>.ba-buy-btn{
+  flex:1 1 0!important;min-width:0!important;min-height:44px;height:44px;
+  display:flex;align-items:center;justify-content:center;text-align:center;
+  padding:6px 8px!important;box-sizing:border-box;line-height:1.2;
+  border:1.5px solid var(--accent,#1d6b45);border-radius:10px;
+  background:var(--accent,#1d6b45);color:#fff;text-decoration:none;
+  font:inherit;font-weight:700;cursor:pointer;
+}
+.book .actions>.ba-buy-btn:hover,.all-row .actions>.ba-buy-btn:hover{filter:brightness(.96)}
+.book .actions>.ba-buy-btn:focus-visible,.all-row .actions>.ba-buy-btn:focus-visible{
+  outline:3px solid var(--accent-soft,#dcefe3);outline-offset:2px;
+}
+@media (max-width:560px){
+  .book .actions>.ba-buy-btn,.all-row .actions>.ba-buy-btn{font-size:.92rem}
+}
