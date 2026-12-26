@@ -69,7 +69,7 @@
       '</select></label>' +
       '<div class="ba-shop-qr" id="baQrBox" hidden><img src="/assets/donation-qr.png" alt="Bangla QR পেমেন্ট" width="220">' +
       '<p class="ba-shop-muted">QR স্ক্যান করে মোট টাকা পাঠান, তারপর Transaction ID দিন।</p></div>' +
-      '<label>Transaction ID (QR পেমেন্ট হলে লাগবে)<input name="payment_reference"></label>' +
+      '<label id="baTrxField" hidden>Transaction ID (QR পেমেন্ট হলে লাগবে)<input name="payment_reference"></label>' +
       '<p class="ba-shop-total" id="baTotal"></p><p id="baOrderMsg" role="status"></p>' +
       '<button class="ba-shop-btn" type="submit" ' + (saleEnabled ? "" : "disabled") + '>' +
       (saleEnabled ? "অর্ডার নিশ্চিত করুন" : "বিক্রি এখনো চালু হয়নি") + '</button></form></section>';
@@ -129,7 +129,7 @@
     }
     area.addEventListener("change", paint); paint();
     var pay = form.elements.payment_method, qrBox = document.getElementById("baQrBox");
-    function paintQr() { if (qrBox) qrBox.hidden = !pay || pay.value === "cod"; }
+    function paintQr() { var hide = !pay || pay.value === "cod"; if (qrBox) qrBox.hidden = hide; var trx = document.getElementById("baTrxField"); if (trx) trx.hidden = hide; }
     if (pay) pay.addEventListener("change", paintQr);
     paintQr();
     form.addEventListener("submit", function (e) {
