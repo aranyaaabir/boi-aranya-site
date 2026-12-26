@@ -41,8 +41,8 @@
     app.innerHTML = '<h1>ছাপা বই</h1><p class="ba-shop-muted">নতুন বইয়ের পাশাপাশি পুরান বই থাকলে একই বইয়ের পেজে দুটো অপশন পাবেন। ডেলিভারি ঢাকায় ৬০৳, ঢাকার বাইরে ১২০৳।</p>' +
       '<div class="ba-shop-grid">' + BOOKS.map(function (b) {
         return '<article class="ba-shop-card"><img src="' + esc(b.cover) + '" alt="">' +
-          '<div><span class="ba-shop-badge">নতুন</span><span class="ba-shop-badge">স্টক ১ কপি</span>' +
-          '<span class="ba-shop-badge">২০% ছাড়</span></div><h2>' + esc(b.title) + '</h2>' +
+          '<div><span class="ba-shop-badge">' + (b.copy_type === "used" ? "পুরান" : "নতুন") + '</span><span class="ba-shop-badge">' + (b.stock > 0 ? "স্টক " + bn(b.stock).replace("৳","") + " কপি" : "স্টক শেষ") + '</span>' +
+          '<span class="ba-shop-badge">' + bn(Math.round(b.discount_percent)).replace("৳","") + '% ছাড়</span></div><h2>' + esc(b.title) + '</h2>' +
           '<p class="ba-shop-muted">' + esc(b.author) + '<br>' + esc(b.meta) + '</p>' +
           (b.note ? '<p class="ba-shop-muted">' + esc(b.note) + '</p>' : '') +
           '<p class="ba-shop-price"><s>' + bn(b.list_price) + '</s>' + bn(sale(b)) + '</p>' +
@@ -177,7 +177,7 @@
     titlePage(book);
   }
 
-  Promise.all([fetch("/api/shop/availability", { credentials: "same-origin" }).then(function(r){return r.ok?r.json():{enabled:false};}).catch(function(){return {enabled:false};}), fetch("https://abupzbefkpcwziiponql.supabase.co/rest/v1/books?select=slug,title,author,cover_url,price,discount_price,list_price,discount_percent,stock,status,copy_type&status=eq.available&order=title.asc", { headers: { apikey: "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS", Authorization: "Bearer sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS" }, cache: "no-store" }).then(function(r){return r.ok?r.json():[];}).catch(function(){return [];})])
+  Promise.all([fetch("/api/shop/availability", { credentials: "same-origin" }).then(function(r){return r.ok?r.json():{enabled:false};}).catch(function(){return {enabled:false};}), fetch("https://abupzbefkpcwziiponql.supabase.co/rest/v1/books?select=slug,title,author,cover_url,price,discount_price,list_price,discount_percent,stock,status,copy_type&status=eq.available&order=title.asc", { headers: { apikey: "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS", Authorization: "Bearer sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS" }, cache: "no-store" }).then(function(r){return r.ok?r.json():[];}).catch(function(){return [];})])])
     
     .then(function (d) {
       var rows = d[1]; d = d[0]; if (rows && rows.length) { var old = {}; BOOKS.forEach(function(b){old[b.slug]=b;}); BOOKS.length = 0; rows.forEach(function(r){ var o = old[r.slug] || {}; BOOKS.push({ slug: r.slug, title: r.title, author: r.author || o.author || "", meta: o.meta || "", note: o.note || "", list_price: Number(r.list_price || r.price), discount_percent: Number(r.discount_percent || 0), stock: Number(r.stock || 0), copy_type: r.copy_type || "new", cover: r.cover_url || o.cover || "" }); }); } saleEnabled = !!(d && d.enabled === true);
