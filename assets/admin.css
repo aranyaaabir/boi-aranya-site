@@ -15,4 +15,4 @@ th,td{padding:10px;border-bottom:1px solid var(--ba-border);text-align:left}th{b
 @media(max-width:560px){.ba-admin-wrap{padding:12px}.ba-admin-btn{width:100%}.ba-admin-tabs button{flex:1 1 45%}}
 
 [hidden]{display:none!important}
-@media(max-width:560px){.ba-admin-table{min-width:0}}
+@media(max-width:560px){table{min-width:0}}
