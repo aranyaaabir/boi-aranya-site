@@ -21,9 +21,21 @@
       <p id="baLoginMsg" role="status"></p>
     </form>
     <p class="ba-admin-muted">শুধু অনুমোদিত মালিক বা অ্যাডমিনের জন্য।</p>
+    <hr>
+    <h2>নতুন অ্যাকাউন্ট</h2>
+    <form class="ba-admin-form" id="baSignupForm">
+      <label>ইমেইল<input name="email" type="email" required autocomplete="username"></label>
+      <label>পাসওয়ার্ড<input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+      <button class="ba-admin-btn" type="submit">অ্যাকাউন্ট করুন</button>
+      <p id="baSignupMsg" role="status"></p>
+    </form>
+    <p class="ba-admin-muted">অ্যাকাউন্ট করার পর ইমেইল confirm করতে হবে। অ্যাডমিন অনুমোদন না পেলে অ্যাডমিন অংশ খুলবে না।</p>
+    <button class="ba-admin-btn" id="baResend" type="button">Confirm mail আবার পাঠান</button>
+    <p id="baResendMsg" role="status"></p>
   </section>
 
-  <div id="baAdminInternal" hidden><nav class="ba-admin-tabs" aria-label="অ্যাডমিন বিভাগ">
+  <div id="baAdminInternal" hidden>
+  <button class="ba-admin-btn" id="baLogout" type="button" hidden>লগআউট</button><nav class="ba-admin-tabs" aria-label="অ্যাডমিন বিভাগ">
     <button data-tab="books" class="on">বই ও স্টক</button>
     <button data-tab="used">পুরান বই যোগ</button>
     <button data-tab="orders">অর্ডার ও পেমেন্ট</button>
@@ -101,6 +113,6 @@
     <p class="ba-admin-muted">Daily sales: Asia/Dhaka তারিখে COD delivered আর prepaid verified আলাদা করে দেখাবে।</p>
   </section>
 </div></main>
-<script src="/assets/admin.js?v=20261226-admin2" defer></script>
+<script src="/assets/admin.js?v=20261226-auth1" defer></script>
 </body>
 </html>

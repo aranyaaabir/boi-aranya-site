@@ -89,9 +89,13 @@ export function validateOrder(input, { manualConfigured = false } = {}) {
   if (!["inside_dhaka", "outside_dhaka"].includes(x.area)) errors.push("area");
   const qty = Math.floor(Number(x.quantity) || 0);
   if (qty < 1 || qty > 1) errors.push("quantity"); // pilot stock is one copy
+  if (!["own_stock", "broker"].includes(x.source_type || "own_stock")) errors.push("source_type");
   const pay = paymentOptions({ sourceType: x.source_type, manualConfigured })
     .find((p) => p.id === x.payment_method);
   if (!pay || !pay.enabled) errors.push("payment_method");
+  if (["bkash", "nagad"].includes(x.payment_method) &&
+      String(x.payment_reference || "").trim().length < 4) errors.push("payment_reference");
+  if (x.idempotency_key && !/^[A-Za-z0-9_-]{8,80}$/.test(String(x.idempotency_key))) errors.push("idempotency_key");
   if (x.website) errors.push("spam"); // honeypot
   return { ok: errors.length === 0, errors };
 }
@@ -109,4 +113,18 @@ export function swRoute(pathname, mode = "") {
   if (path === "/shop" || path.startsWith("/shop/")) return "network-only";
   if (mode === "navigate") return path === "/" ? "root-shell" : "navigation-network";
   return "default";
+}
+
+export function canVerifyPayment(role) { return role === "admin"; }
+export function canChangePrice(role) { return role === "admin"; }
+export function canCancelOrder(status) {
+  return ["pending", "confirmed", "payment_pending"].includes(String(status || ""));
+}
+export function stockAfterReserve(stock, quantity = 1) {
+  const s = Math.floor(Number(stock) || 0);
+  const q = Math.floor(Number(quantity) || 0);
+  return q > 0 && s >= q ? s - q : null;
+}
+export function stockAfterCancel(stock, quantity = 1) {
+  return Math.max(0, Math.floor(Number(stock) || 0)) + Math.max(0, Math.floor(Number(quantity) || 0));
 }

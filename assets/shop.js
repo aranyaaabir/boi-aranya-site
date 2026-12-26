@@ -64,9 +64,12 @@
       '<option value="outside_dhaka">ঢাকার বাইরে · ১২০৳</option></select></label>' +
       '<label>পেমেন্ট<select name="payment_method">' +
       (selected.source_type === "broker"
-        ? '<option value="bkash" disabled>bKash ম্যানুয়াল (এখনো চালু হয়নি)</option><option value="nagad" disabled>Nagad ম্যানুয়াল (এখনো চালু হয়নি)</option>'
-        : '<option value="cod">ক্যাশ অন ডেলিভারি (COD)</option><option value="bkash" disabled>bKash ম্যানুয়াল (এখনো চালু হয়নি)</option><option value="nagad" disabled>Nagad ম্যানুয়াল (এখনো চালু হয়নি)</option>') +
+        ?  '<option value="bkash">Bangla QR স্ক্যান করে পেমেন্ট</option>'
+        :  '<option value="cod">ক্যাশ অন ডেলিভারি (COD)</option><option value="bkash">Bangla QR স্ক্যান করে পেমেন্ট</option>') +
       '</select></label>' +
+      '<div class="ba-shop-qr"><img src="/assets/donation-qr.png" alt="Bangla QR পেমেন্ট" width="220">' +
+      '<p class="ba-shop-muted">QR স্ক্যান করে মোট টাকা পাঠান, তারপর Transaction ID দিন।</p></div>' +
+      '<label>Transaction ID (QR পেমেন্ট হলে লাগবে)<input name="payment_reference"></label>' +
       '<p class="ba-shop-total" id="baTotal"></p><p id="baOrderMsg" role="status"></p>' +
       '<button class="ba-shop-btn" type="submit" ' + (saleEnabled ? "" : "disabled") + '>' +
       (saleEnabled ? "অর্ডার নিশ্চিত করুন" : "বিক্রি এখনো চালু হয়নি") + '</button></form></section>';
@@ -133,7 +136,8 @@
         slug: book.slug, option_type: selected.option_type, used_copy_id: selected.used_copy_id || null,
         source_type: selected.source_type, mode: "guest", name: fd.get("name"), phone: fd.get("phone"),
         email: fd.get("email"), address: fd.get("address"), area: fd.get("area"), quantity: 1,
-        payment_method: fd.get("payment_method"), website: ""
+        payment_method: fd.get("payment_method"), payment_reference: fd.get("payment_reference") || null,
+        idempotency_key: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()), website: ""
       };
       var msg = document.getElementById("baOrderMsg");
       msg.textContent = "অর্ডার পাঠানো হচ্ছে…";
