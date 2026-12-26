@@ -2,7 +2,7 @@
 // Secrets live ONLY in Cloudflare Pages environment variables — never
 // in this repo. The pattern matches _drive.js (BOI_SA_KEY) and chat.js
 // (GROQ_API_KEY): read them from context.env on every request.
-//   BOI_TOKEN_KEY : token-sealing key material (AES-GCM, SHA-256 derived)
+//   BOI_TOKEN_KEY - token-sealing key material (AES-GCM, SHA-256 derived)
 //   BOI_EXEC_URL  : Apps Script backend /exec URL
 // Book file IDs are handed to visitors as AES-GCM encrypted tokens,
 // so nobody can see or guess where the books are actually stored.
@@ -21,8 +21,8 @@ export function execUrl(env) {
 
 let keyPromise = null;
 let keyMaterial = null;
-function getKey(env) {
-  const material = env && env.BOI_TOKEN_KEY;
+function getKey(env, materialOverride) {
+  const material = materialOverride || (env && env.BOI_TOKEN_KEY);
   if (typeof material !== "string" || material.length < 16) {
     throw new Error("BOI_TOKEN_KEY not configured");
   }
@@ -54,8 +54,8 @@ function b64urlDecode(str) {
 }
 
 // env is context.env, threaded through from the request handler.
-export async function seal(id, env) {
-  const material = env && env.BOI_TOKEN_KEY;
+export async function seal(id, env, materialOverride) {
+  const material = materialOverride || (env && env.BOI_TOKEN_KEY);
   if (typeof material !== "string" || material.length < 16) {
     throw new Error("BOI_TOKEN_KEY not configured");
   }
@@ -81,11 +81,11 @@ export async function seal(id, env) {
 }
 
 export async function unseal(token, env) {
-  const key = await getKey(env);
+  const materials = [env && env.BOI_TOKEN_KEY, env && env.BOI_TOKEN_KEY_OLD].filter(Boolean); // dual-key verify during rotation; seal uses BOI_TOKEN_KEY only
   const all = b64urlDecode(token);
   const iv = all.slice(0, 12);
   const ct = all.slice(12);
-  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct);
+  let pt, lastError; for (const material of materials) { try { const key = await getKey(env, material); pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct); break; } catch (e) { lastError = e; } } if (!pt) throw lastError || new Error("backend not configured");
   return new TextDecoder().decode(pt);
 }
 
