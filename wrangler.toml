@@ -1,0 +1,10 @@
+name = "boi-aranya"
+pages_build_output_dir = "."
+compatibility_date = "2026-12-26"
+
+[vars]
+SHOP_ENABLED = "true"
+SHOP_MANUAL_PAYMENT_CONFIGURED = "true"
+SHOP_ORDER_RPC_URL = "https://abupzbefkpcwziiponql.supabase.co/rest/v1/rpc/create_shop_order"
+SHOP_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS"
+SHOP_AVAILABILITY_JSON = '[{"slug":"mith-puran-o-jyotish-bijnan","title":"মিথ-পুরাণ ও জ্যোতিষ বিজ্ঞান","author":"আর কে ভূঁইয়া","has_new":true},{"slug":"rich-dad-poor-dad","title":"Rich Dad Poor Dad","author":"Robert T. Kiyosaki","has_new":true},{"slug":"mein-kampf-bangla","title":"মাইন ক্যাম্ফ","author":"Adolf Hitler","has_new":true}]'
