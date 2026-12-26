@@ -239,3 +239,28 @@
     }).catch(function(){if(seq===auditSeq&&mineAccount()===identity)l.textContent=err();});
   };
 })();
+
+/* Homepage ছাপা বই section: live from Supabase books (available only). */
+(function () {
+  "use strict";
+  if (location.pathname !== "/" && location.pathname !== "/index.html") return;
+  var KEY = "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS";
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function bn(n) { return String(n).replace(/[0-9]/g, function (d) { return "০১২৩৪৫৬৭৮৯"[d]; }); }
+  fetch("https://abupzbefkpcwziiponql.supabase.co/rest/v1/books?select=slug,title,author,cover_url,price,discount_price,list_price,discount_percent,stock,status,copy_type&status=eq.available&order=title.asc", { headers: { apikey: KEY, Authorization: "Bearer " + KEY }, cache: "no-store" })
+    .then(function (r) { return r.ok ? r.json() : []; })
+    .then(function (rows) {
+      if (!rows || !rows.length || document.getElementById("baHomePrintBooks")) return;
+      var sec = document.createElement("section"); sec.id = "baHomePrintBooks";
+      sec.innerHTML = '<h2>ছাপা বই</h2><div style="display:flex;gap:16px;flex-wrap:wrap">' + rows.map(function (b) {
+        var sale = Number(b.discount_price || b.price), list = Number(b.list_price || b.price), stock = Number(b.stock || 0);
+        return '<article style="max-width:220px">' + (b.cover_url ? '<img src="' + esc(b.cover_url) + '" alt="" style="width:100%;height:280px;object-fit:cover">' : '') +
+          '<p>' + (b.copy_type === "used" ? "পুরান" : "নতুন") + ' · ' + (stock > 0 ? "স্টক " + bn(stock) + " কপি" : "স্টক শেষ") + ' · ' + bn(Math.round(b.discount_percent || 0)) + '% ছাড়</p>' +
+          '<h3>' + esc(b.title) + '</h3><p>' + esc(b.author || "") + '</p>' +
+          '<p><s>' + bn(list) + '৳</s> <strong>' + bn(sale) + '৳</strong></p>' +
+          (stock > 0 ? '<p><a href="/shop/' + esc(b.slug) + '/">কিনুন</a></p>' : '<p><button disabled>স্টক শেষ</button></p>') + '</article>';
+      }).join("") + '</div><p><a href="/shop/">সব ছাপা বই দেখুন</a></p>';
+      var main = document.querySelector("main") || document.body;
+      main.appendChild(sec);
+    }).catch(function () {});
+})();
