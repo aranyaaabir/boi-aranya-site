@@ -20,4 +20,4 @@
 
 .ba-shop-btn[disabled]{opacity:.55;cursor:not-allowed}
 .ba-shop-noorder{font-weight:700}
-@media(max-width:560px){.ba-shop-grid,.ba-shop-options{grid-template-columns:1fr}.ba-shop-btn{width:100%;box-sizing:border-box;text-align:center}}
+@media(max-width:560px){.ba-shop-grid,.ba-shop-options{grid-template-columns:1fr}.ba-shop-btn{width:100%;box-sizing:border-box;text-align:center}}[hidden]{display:none!important}
