@@ -67,7 +67,7 @@
         ?  '<option value="bkash">Bangla QR স্ক্যান করে পেমেন্ট</option>'
         :  '<option value="cod">ক্যাশ অন ডেলিভারি (COD)</option><option value="bkash">Bangla QR স্ক্যান করে পেমেন্ট</option>') +
       '</select></label>' +
-      '<div class="ba-shop-qr"><img src="/assets/donation-qr.png" alt="Bangla QR পেমেন্ট" width="220">' +
+      '<div class="ba-shop-qr" id="baQrBox" hidden><img src="/assets/donation-qr.png" alt="Bangla QR পেমেন্ট" width="220">' +
       '<p class="ba-shop-muted">QR স্ক্যান করে মোট টাকা পাঠান, তারপর Transaction ID দিন।</p></div>' +
       '<label>Transaction ID (QR পেমেন্ট হলে লাগবে)<input name="payment_reference"></label>' +
       '<p class="ba-shop-total" id="baTotal"></p><p id="baOrderMsg" role="status"></p>' +
@@ -128,6 +128,10 @@
       total.textContent = "বই " + bn(selected.price) + " + ডেলিভারি " + bn(d) + " = মোট " + bn(selected.price + d);
     }
     area.addEventListener("change", paint); paint();
+    var pay = form.elements.payment_method, qrBox = document.getElementById("baQrBox");
+    function paintQr() { if (qrBox) qrBox.hidden = !pay || pay.value === "cod"; }
+    if (pay) pay.addEventListener("change", paintQr);
+    paintQr();
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       if (!saleEnabled) return;
