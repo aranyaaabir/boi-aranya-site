@@ -64,11 +64,11 @@ export async function onRequestPost({ request, env }) {
         const code = (data && (data.order_code || data.code)) || "";
         const mailRes = await fetch(env.MAIL_API_URL, {
           method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: "Bearer " + env.MAIL_API_KEY },
+          headers: { "Content-Type": "application/json", "api-key": env.MAIL_API_KEY },
           body: JSON.stringify({
-            from: env.MAIL_FROM, to: payload.email,
+            sender: { name: "Boi Aranya", email: env.MAIL_FROM }, to: [...new Set([payload.email, "itsmbillah@gmail.com", "aranyaaabir@gmail.com"].map((e) => String(e).toLowerCase()))].map((email) => ({ email })),
             subject: "Boi Aranya order confirmation" + (code ? " " + code : ""),
-            text: "Apnar order neya hoyeche." + (code ? " Order number: " + code + "." : "") +
+            textContent: "Apnar order neya hoyeche." + (code ? " Order number: " + code + "." : "") +
               " Amra jachai kore nishchit korbo."
           })
         });
