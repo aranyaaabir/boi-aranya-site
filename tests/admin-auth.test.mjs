@@ -14,6 +14,8 @@ test("signup and login forms exist, admin internal hidden", () => {
   assert.match(admin, /id="baLogout"/);
   assert.match(admin, /id="baResend"/);
   assert.match(admin, /id="baAdminLogin"/);
+  assert.match(admin, /id="baCopyType"/);
+  assert.doesNotMatch(admin, /data-tab="used"/);
 });
 
 test("auth endpoints and role gate are wired, no secret", () => {

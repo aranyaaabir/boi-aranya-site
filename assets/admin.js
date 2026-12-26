@@ -168,6 +168,12 @@
       e.preventDefault(); setMsg(msgId, text);
     });
   }
+  var copyType = document.getElementById("baCopyType");
+  if (copyType) copyType.addEventListener("change", function () {
+    var used = copyType.value === "used";
+    document.getElementById("baUsedFields").hidden = !used;
+    document.getElementById("baNewFields").hidden = used;
+  });
   gate("baUsedForm", "baUsedMsg", "এই অংশ এখনো চালু হয়নি।");
   gate("baSettingsForm", "baSettingsMsg", "এই অংশ এখনো চালু হয়নি।");
   if (location.hash && /error|otp_expired/.test(location.hash)) {

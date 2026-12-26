@@ -37,7 +37,6 @@
   <div id="baAdminInternal" hidden>
   <button class="ba-admin-btn" id="baLogout" type="button" hidden>লগআউট</button><nav class="ba-admin-tabs" aria-label="অ্যাডমিন বিভাগ">
     <button data-tab="books" class="on">বই ও স্টক</button>
-    <button data-tab="used">পুরান বই যোগ</button>
     <button data-tab="orders">অর্ডার ও পেমেন্ট</button>
     <button data-tab="broker">ব্রোকার ডিল</button>
     <button data-tab="settings">সেটিংস ও বিক্রি</button>
@@ -54,11 +53,14 @@
       </tbody>
     </table></div>
     <p class="ba-admin-muted">Discount admin বসাবেন, ক্রেতা বেছে নিতে পারবেন না। Stock বদল ledger-এ থাকবে। Seed বই publish করার আগে cover, checkout আর stock reserve test লাগবে।</p>
-  </section>
-
-  <section class="ba-admin-card ba-admin-panel" data-panel="used" hidden>
-    <h2>পুরান বই যোগ করুন</h2>
+    <h3>স্টক যোগ করুন</h3>
     <form class="ba-admin-form" id="baUsedForm">
+      <label>বইয়ের ধরন<select name="copy_type" id="baCopyType"><option value="new">নতুন বই</option><option value="used">পুরাতন বই</option></select></label>
+      <div id="baNewFields">
+      <label>তালিকা দাম (টাকা)<input name="list_price" type="number" min="1"></label>
+      <label>ছাড় (%)<input name="discount_percent" type="number" min="0" max="90" value="20"></label>
+      </div>
+      <div id="baUsedFields" hidden>
       <label>মূল বই (ক্যাটালগ slug)
         <select name="book_slug" required>
           <option value="mith-puran-o-jyotish-bijnan">মিথ-পুরাণ ও জ্যোতিষ বিজ্ঞান</option>
@@ -72,11 +74,13 @@
       <label>বিক্রির দাম (টাকা)<input name="price" type="number" min="1" required></label>
       <label>স্টক<input name="stock" type="number" min="1" max="1" value="1" required></label>
       <label>অবস্থা<select name="status"><option value="draft">ড্রাফট</option><option value="available">প্রকাশিত</option><option value="hidden">লুকানো</option></select></label>
-      <button class="ba-admin-btn" type="submit">পুরান বই সেভ করুন</button>
+      </div>
+      <button class="ba-admin-btn" type="submit">স্টক সেভ করুন</button>
       <p id="baUsedMsg" role="status"></p>
     </form>
     <p class="ba-admin-muted">একই বইয়ের একাধিক পুরান কপি আলাদা card হবে। Sold/reserved কপি public shop-এ দেখাবে না। Broker seller-এর নাম, ফোন, asking price, payout ও margin ক্রেতা দেখবেন না।</p>
   </section>
+
 
   <section class="ba-admin-card ba-admin-panel" data-panel="orders" hidden>
     <h2>অর্ডার ও পেমেন্ট যাচাই</h2>

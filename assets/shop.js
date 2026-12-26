@@ -67,7 +67,7 @@
         ?  '<option value="bkash">Bangla QR স্ক্যান করে পেমেন্ট</option>'
         :  '<option value="cod">ক্যাশ অন ডেলিভারি (COD)</option><option value="bkash">Bangla QR স্ক্যান করে পেমেন্ট</option>') +
       '</select></label>' +
-      '<div class="ba-shop-qr"><img src="/assets/donation-qr.png" alt="Bangla QR পেমেন্ট" width="220">' +
+      '<div class="ba-shop-qr" id="baQrBox" hidden><img src="/assets/donation-qr.png" alt="Bangla QR পেমেন্ট" width="220">' +
       '<p class="ba-shop-muted">QR স্ক্যান করে মোট টাকা পাঠান, তারপর Transaction ID দিন।</p></div>' +
       '<label>Transaction ID (QR পেমেন্ট হলে লাগবে)<input name="payment_reference"></label>' +
       '<p class="ba-shop-total" id="baTotal"></p><p id="baOrderMsg" role="status"></p>' +
@@ -128,6 +128,10 @@
       total.textContent = "বই " + bn(selected.price) + " + ডেলিভারি " + bn(d) + " = মোট " + bn(selected.price + d);
     }
     area.addEventListener("change", paint); paint();
+    var pay = form.elements.payment_method, qrBox = document.getElementById("baQrBox");
+    function paintQr() { if (qrBox) qrBox.hidden = !pay || pay.value === "cod"; }
+    if (pay) pay.addEventListener("change", paintQr);
+    paintQr();
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       if (!saleEnabled) return;
@@ -140,16 +144,29 @@
         idempotency_key: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()), website: ""
       };
       var msg = document.getElementById("baOrderMsg");
+      var submitBtn = form.querySelector('button[type="submit"]');
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "অর্ডার পাঠানো হচ্ছে…"; }
       msg.textContent = "অর্ডার পাঠানো হচ্ছে…";
       fetch("/api/shop/order", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload) })
         .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
         .then(function (x) {
-          msg.className = x.ok ? "ba-shop-ok" : "ba-shop-error";
-          msg.textContent = x.ok ? "অর্ডার নেওয়া হয়েছে। নিশ্চিতকরণ ইমেইল যাবে।"
-            : "অর্ডার নেওয়া যায়নি। স্টক বা তথ্য আবার যাচাই করুন।";
+          if (x.ok) {
+            var o = (x.d && x.d.order) || {};
+            var code = o.order_code || o.code || "";
+            document.getElementById("baCheckoutWrap").innerHTML =
+              '<section class="ba-shop-card"><h2>অর্ডার নেওয়া হয়েছে</h2>' +
+              (code ? '<p>অর্ডার নম্বর: <strong>' + esc(code) + '</strong></p>' : '') +
+              '<p class="ba-shop-muted">আমরা যাচাই করে ইমেইল ও ফোনে নিশ্চিত করব। পেমেন্ট করে থাকলে Transaction ID সংরক্ষণ করুন।</p>' +
+              '<p><a href="/shop/">আরও বই দেখুন</a> · <a href="/">হোমপেজ</a></p></section>';
+            document.getElementById("baCheckoutWrap").scrollIntoView({ behavior: "smooth" });
+            return;
+          }
+          if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "অর্ডার নিশ্চিত করুন"; }
+          msg.className = "ba-shop-error";
+          msg.textContent = "অর্ডার নেওয়া যায়নি। স্টক বা তথ্য আবার যাচাই করুন।";
         })
-        .catch(function () { msg.className = "ba-shop-error"; msg.textContent = "নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।"; });
+        .catch(function () { if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "অর্ডার নিশ্চিত করুন"; } msg.className = "ba-shop-error"; msg.textContent = "নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।"; });
     });
   }
 

@@ -58,7 +58,24 @@ export async function onRequestPost({ request, env }) {
     });
     const data = await res.json().catch(() => null);
     if (!res.ok) return json({ ok: false, error: "order_rejected" }, 409);
-    return json({ ok: true, order: data }, 201);
+    let mailSent = false;
+    if (env.MAIL_API_URL && env.MAIL_API_KEY && env.MAIL_FROM && payload.email) {
+      try {
+        const code = (data && (data.order_code || data.code)) || "";
+        const mailRes = await fetch(env.MAIL_API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + env.MAIL_API_KEY },
+          body: JSON.stringify({
+            from: env.MAIL_FROM, to: payload.email,
+            subject: "Boi Aranya order confirmation" + (code ? " " + code : ""),
+            text: "Apnar order neya hoyeche." + (code ? " Order number: " + code + "." : "") +
+              " Amra jachai kore nishchit korbo."
+          })
+        });
+        mailSent = mailRes.ok;
+      } catch { mailSent = false; }
+    }
+    return json({ ok: true, order: data, mail_sent: mailSent }, 201);
   } catch {
     return json({ ok: false, error: "order_backend_unavailable" }, 503);
   }
