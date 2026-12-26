@@ -18,7 +18,7 @@ const SITE = "https://boi-aranya.pages.dev";
 const CHUNK = 1000;
 try {
   let data = null, lastErr = null;
-  for (let attempt = 1; attempt <= 3 && !data; attempt++) {
+  for (let attempt = 1; attempt <= 5 && !data; attempt++) {
     try {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 90000);
@@ -29,7 +29,7 @@ try {
     } catch (e) {
       lastErr = e;
       console.error(`catalogue fetch attempt ${attempt} failed: ${e.message}`);
-      if (attempt < 3) await new Promise(r => setTimeout(r, 5000 * attempt));
+      if (attempt < 5) await new Promise(r => setTimeout(r, 5000 * attempt));
     }
   }
   if (!data) throw lastErr || new Error("catalogue fetch failed");
@@ -400,6 +400,24 @@ try {
   writeFileSync("sitemap.xml", idx);
   console.log(`Generated dynamic book index: ${list.length} books in ${BOOK_BUCKETS} buckets (0 per-book HTML files), ${urls.length} sitemap urls, ${chunks.length} sitemap chunks, ${chunks.length + 2 + BOOK_BUCKETS + writtenShards} generated files total`);
 } catch (e) {
-  console.error("Book index generation FAILED, failing build so broken book pages do not deploy:", e.message);
-  process.exit(1);
+  console.error("Book index generation failed, trying live index fallback:", e.message);
+  try {
+    const metaRes = await fetch(`${SITE}/book-index.json`);
+    if (!metaRes.ok) throw new Error(`live book-index HTTP ${metaRes.status}`);
+    const meta = await metaRes.json();
+    const buckets = Number(meta.buckets) || BOOK_BUCKETS;
+    mkdirSync("book-index", { recursive: true });
+    for (let i = 0; i < buckets; i++) {
+      const r = await fetch(`${SITE}/book-index/${i}.json`);
+      if (!r.ok) throw new Error(`live bucket ${i} HTTP ${r.status}`);
+      writeFileSync("book-index/" + i + ".json", await r.text());
+    }
+    writeFileSync("book-index.json", JSON.stringify(meta));
+    const sm = await fetch(`${SITE}/sitemap.xml`);
+    if (sm.ok) writeFileSync("sitemap.xml", await sm.text());
+    console.log(`Fallback: reused live book index (${meta.count || "?"} books), deploy continues`);
+  } catch (e2) {
+    console.error("Book index generation FAILED and fallback failed:", e2.message);
+    process.exit(1);
+  }
 }

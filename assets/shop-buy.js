@@ -99,6 +99,14 @@
       .then(function (data) {
         if (!data || data.enabled !== true || !Array.isArray(data.items) || !data.items.length) return;
         indexItems(data.items);
+        if (!document.querySelector(".ba-shop-link")) {
+          var link = document.createElement("a");
+          link.className = "ba-shop-link";
+          link.href = "/shop/";
+          link.textContent = "ছাপা বই কিনুন";
+          link.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:9999;background:#7a3b12;color:#fff;padding:12px 18px;border-radius:999px;font-weight:700;text-decoration:none;box-shadow:0 4px 16px rgba(0,0,0,.25)";
+          document.body.appendChild(link);
+        }
         decorate(document);
         var timer = null;
         new MutationObserver(function () {
