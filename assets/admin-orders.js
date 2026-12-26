@@ -118,3 +118,62 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 })();
+
+/* Order actions: Confirm / Cancel (stock restore via RPC) / Payment verified / Delivered.
+   Two-click inline confirmation prevents accidental clicks. */
+(function () {
+  "use strict";
+  var URL_ = "https://abupzbefkpcwziiponql.supabase.co";
+  var KEY = "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS";
+  function token() { try { var s = JSON.parse(localStorage.getItem("ba_admin_session") || "null"); return s && s.access_token; } catch (e) { return null; } }
+  function panel() { return document.querySelector('[data-panel="orders"]'); }
+  function msg(t) { var p = panel(); if (!p) return; var m = p.querySelector("[data-orders-msg]"); if (!m) { m = document.createElement("p"); m.setAttribute("data-orders-msg", ""); p.appendChild(m); } m.textContent = t; }
+  function api(path, opts) {
+    opts = opts || {};
+    return fetch(URL_ + path, { method: opts.method || "GET", headers: { apikey: KEY, Authorization: "Bearer " + token(), "Content-Type": "application/json", Prefer: "return=representation" }, body: opts.body ? JSON.stringify(opts.body) : undefined, cache: "no-store" })
+      .then(function (r) { return r.text().then(function (t) { var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {} if (!r.ok) throw new Error((j && (j.message || j.hint || j.details)) || ("HTTP " + r.status)); return j; }); });
+  }
+  var ACTIONS = [
+    { key: "confirm", label: "Confirm (নিশ্চিত করুন)", run: function (o) { return api("/rest/v1/orders?id=eq." + o.id, { method: "PATCH", body: { order_status: "confirmed" } }); }, done: "অর্ডার confirmed হয়েছে।" },
+    { key: "pay", label: "Payment verified (পেমেন্ট যাচাই)", run: function (o) { return api("/rest/v1/orders?id=eq." + o.id, { method: "PATCH", body: { payment_status: "verified" } }); }, done: "পেমেন্ট verified হয়েছে।" },
+    { key: "deliver", label: "Delivered (ডেলিভারি হয়েছে)", run: function (o) { return api("/rest/v1/orders?id=eq." + o.id, { method: "PATCH", body: { order_status: "delivered" } }); }, done: "অর্ডার delivered হয়েছে।" },
+    { key: "cancel", label: "Cancel (বাতিল + স্টক ফেরত)", run: function (o) { return api("/rest/v1/rpc/admin_cancel_order", { method: "POST", body: { p_order_id: o.id } }); }, done: "অর্ডার cancelled হয়েছে, স্টক ফেরত গেছে।" }
+  ];
+  function refresh() { var b = panel() && panel().querySelector("[data-orders-refresh]"); if (b) b.click(); }
+  function decorate() {
+    var p = panel(); if (!p || !token()) return;
+    var table = p.querySelector("table"); if (!table) return;
+    var rows = table.querySelectorAll("tbody tr");
+    if (!rows.length || table.querySelector(".ba-order-actions")) return;
+    api("/rest/v1/orders?select=id,reference,order_status,payment_status&order=created_at.desc&limit=50").then(function (orders) {
+      var byRef = {}; (orders || []).forEach(function (o) { byRef[o.reference] = o; byRef[o.id] = o; });
+      var head = table.querySelector("thead tr");
+      if (head && !head.querySelector(".ba-action-th")) { var th = document.createElement("th"); th.className = "ba-action-th"; th.textContent = "কাজ (Admin action)"; head.appendChild(th); }
+      Array.prototype.forEach.call(rows, function (tr) {
+        if (tr.querySelector(".ba-order-actions")) return;
+        var strong = tr.querySelector("strong"); var ref = strong ? strong.textContent.trim() : "";
+        var o = byRef[ref]; var td = document.createElement("td"); td.className = "ba-order-actions";
+        if (!o) { td.textContent = "—"; tr.appendChild(td); return; }
+        ACTIONS.forEach(function (a) {
+          var btn = document.createElement("button"); btn.type = "button"; btn.textContent = a.label;
+          btn.className = "ba-order-action"; btn.dataset.action = a.key; btn.dataset.ref = ref;
+          if (o.order_status === "cancelled") btn.disabled = true;
+          btn.addEventListener("click", function () {
+            if (!btn.dataset.armed) { btn.dataset.armed = "1"; btn.dataset.label = a.label; btn.textContent = "নিশ্চিত? আবার ক্লিক করুন — " + a.label; setTimeout(function () { if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = a.label; } }, 6000); return; }
+            delete btn.dataset.armed; btn.disabled = true; btn.textContent = "কাজ হচ্ছে…";
+            a.run(o).then(function () { msg(ref + ": " + a.done); setTimeout(refresh, 400); })
+              .catch(function (e) { btn.disabled = false; btn.textContent = a.label; msg(ref + ": কাজ হয়নি — " + e.message); });
+          });
+          td.appendChild(btn); td.appendChild(document.createElement("br"));
+        });
+        tr.appendChild(td);
+      });
+    }).catch(function (e) { msg("অর্ডার action লোড হয়নি: " + e.message); });
+  }
+  function init() {
+    var p = panel(); if (!p) return;
+    new MutationObserver(function () { setTimeout(decorate, 300); }).observe(p, { childList: true, subtree: true });
+    setTimeout(decorate, 800);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();
