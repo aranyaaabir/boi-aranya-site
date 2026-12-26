@@ -14,7 +14,7 @@ export async function onRequestGet({ params }) {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ছাপা বই | বই অরণ্য</title>
 <meta name="description" content="বই অরণ্য থেকে নতুন ও পুরান ছাপা বই।">
-<link rel="stylesheet" href="/assets/shop.css?v=20261225-shop1">
+<link rel="stylesheet" href="/assets/shop.css?v=20261226-shop2">
 </head>
 <body>
 <header class="ba-shop-top"><a href="/">বই অরণ্য</a><span>ছাপা বই</span></header>

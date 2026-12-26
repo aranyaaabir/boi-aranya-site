@@ -46,7 +46,7 @@
           '<p class="ba-shop-muted">' + esc(b.author) + '<br>' + esc(b.meta) + '</p>' +
           (b.note ? '<p class="ba-shop-muted">' + esc(b.note) + '</p>' : '') +
           '<p class="ba-shop-price"><s>' + bn(b.list_price) + '</s>' + bn(sale(b)) + '</p>' +
-          '<a class="ba-shop-btn" href="/shop/' + esc(b.slug) + '/">কিনুন</a></article>';
+          (saleEnabled?'<a class="ba-shop-btn" href="/shop/' + esc(b.slug) + '/">কিনুন</a>':'<p class="ba-shop-noorder">প্রিভিউ উদাহরণ। অর্ডার এখন বন্ধ।</p><button class="ba-shop-btn" type="button" disabled aria-disabled="true">কিনুন, অর্ডার এখন বন্ধ</button>')+'</article>';
       }).join("") + "</div>";
   }
 
@@ -80,25 +80,25 @@
         '<span class="ba-shop-badge">স্টক ১ কপি</span><span class="ba-shop-badge">২০% ছাড়</span>' +
         '<p class="ba-shop-price"><s>' + bn(book.list_price) + '</s>' + bn(sale(book)) + '</p>' +
         '<p class="ba-shop-muted">COD বা চালু হলে ম্যানুয়াল পেমেন্ট। ডেলিভারি ঢাকায় ৬০৳, বাইরে ১২০৳।</p>' +
-        '<button class="ba-shop-btn" data-select="new">নতুন বইটি নিন</button></article>';
+        '<button class="ba-shop-btn" data-select="new"'+(saleEnabled?'':' disabled aria-disabled="true"')+'>নতুন বইটি নিন</button></article>';
     }
     used.forEach(function (copy, i) {
       options += '<article class="ba-shop-card"><span class="ba-shop-badge">পুরান বই</span>' +
         '<span class="ba-shop-badge">মাত্র ১ কপি</span>' +
-        (copy.preview_example ? '<span class="ba-shop-badge">প্রিভিউ উদাহরণ</span>' : '') +
+        (copy.preview_example ? '<span class="ba-shop-badge">প্রিভিউ উদাহরণ। আসল পুরান কপি নয়, অর্ডার করা যাবে না।</span>' : '') +
         '<p class="ba-shop-price">' + bn(copy.price) + '</p>' +
         '<p class="ba-shop-muted">অবস্থা: ' + esc(copy.condition) + '<br>' + esc(copy.defects) + '</p>' +
         '<p class="ba-shop-muted">' + (copy.source_type === "broker"
           ? "টাকা আগে বই অরণ্যের কাছে হোল্ড থাকবে। সেলারের তথ্য দেখানো হবে না।"
           : "বই অরণ্যের নিজের স্টক। COD চলতে পারে।") + '</p>' +
-        '<button class="ba-shop-btn" data-select="used" data-index="' + i + '">পুরান বইটি নিন</button></article>';
+        '<button class="ba-shop-btn" data-select="used"'+(saleEnabled?'':' disabled aria-disabled="true"')+' data-index="' + i + '">পুরান বইটি নিন</button></article>';
     });
     if (!options) options = '<p class="ba-shop-note">এই বইয়ের ছাপা কপি এখন নেই।</p>';
     app.innerHTML = '<p><a href="/shop/">← সব ছাপা বই</a></p><article class="ba-shop-card">' +
       '<img src="' + esc(book.cover) + '" alt=""><h1>' + esc(book.title) + '</h1>' +
       '<p class="ba-shop-muted">' + esc(book.author) + '<br>' + esc(book.meta) + '</p>' +
       (book.note ? '<p class="ba-shop-muted">' + esc(book.note) + '</p>' : '') + '</article>' +
-      '<h2>নতুন নাকি পুরান?</h2><div class="ba-shop-options">' + options + '</div><div id="baCheckoutWrap"></div>';
+      '<h2>নতুন নাকি পুরান?</h2>'+(saleEnabled?'':'<p class="ba-shop-noorder" role="status">প্রিভিউ মোড। অর্ডার এখন বন্ধ, কেনার বোতাম নিষ্ক্রিয়।</p>')+'<div class="ba-shop-options">' + options + '</div><div id="baCheckoutWrap"></div>';
 
     app.querySelectorAll("[data-select]").forEach(function (btn) {
       btn.addEventListener("click", function () {

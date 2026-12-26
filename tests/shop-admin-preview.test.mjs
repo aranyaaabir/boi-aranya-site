@@ -102,3 +102,13 @@ test("patch files and internal references exist, no secret-shaped values", () =>
   assert.match(all, /পুরান বই যোগ করুন/);
   assert.match(all, /noindex/);
 });
+
+test("preview visual fix seed disabled login shell no long dash", () => {
+ const shop=readFileSync(new URL("assets/shop.js",root),"utf8");
+ const admin=readFileSync(new URL("admin/index.html",root),"utf8");
+ for (const pair of [[250,200],[300,240],[350,280]]) { assert.match(shop,new RegExp("list_price: "+pair[0])); assert.equal(Math.round(pair[0]*0.8),pair[1]); }
+ assert.match(shop,/discount_percent: 20/); assert.match(shop,/stock: 1/);
+ assert.match(shop,/disabled aria-disabled/); assert.match(shop,/ba-shop-noorder/);
+ assert.match(admin,/id="baAdminInternal" hidden/);
+ assert.doesNotMatch(shop+admin,/[\u2013\u2014]/);
+});

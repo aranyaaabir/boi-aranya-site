@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <title>বই অরণ্য অ্যাডমিন</title>
-<link rel="stylesheet" href="/assets/admin.css?v=20261225-admin1">
+<link rel="stylesheet" href="/assets/admin.css?v=20261226-admin2">
 </head>
 <body>
 <header class="ba-admin-top"><strong>বই অরণ্য অ্যাডমিন</strong><span>প্রাইভেট · পাবলিক ওয়েবসাইট থেকে লিংক নেই</span></header>
@@ -23,7 +23,7 @@
     <p class="ba-admin-muted">দুজন মালিক signup করার পর admin role দিতে হবে। Salesman দাম, discount, payment verify, payout বা role বদলাতে পারবেন না।</p>
   </section>
 
-  <nav class="ba-admin-tabs" aria-label="অ্যাডমিন বিভাগ">
+  <div id="baAdminInternal" hidden><nav class="ba-admin-tabs" aria-label="অ্যাডমিন বিভাগ">
     <button data-tab="books" class="on">বই ও স্টক</button>
     <button data-tab="used">পুরান বই যোগ</button>
     <button data-tab="orders">অর্ডার ও পেমেন্ট</button>
@@ -36,9 +36,9 @@
     <div class="ba-admin-tablewrap"><table>
       <thead><tr><th>বই</th><th>তালিকা দাম</th><th>ছাড়</th><th>বিক্রির দাম</th><th>স্টক</th><th>অবস্থা</th></tr></thead>
       <tbody>
-        <tr><td>মিথ-পুরাণ ও জ্যোতিষ বিজ্ঞান</td><td>২৫০৳</td><td>২০%</td><td><strong>২০০৳</strong></td><td>১</td><td>ড্রাফট</td></tr>
-        <tr><td>Rich Dad Poor Dad</td><td>৩০০৳</td><td>২০%</td><td><strong>২৪০৳</strong></td><td>১</td><td>ড্রাফট</td></tr>
-        <tr><td>মাইন ক্যাম্ফ</td><td>৩৫০৳</td><td>২০%</td><td><strong>২৮০৳</strong></td><td>১</td><td>ড্রাফট · নিরপেক্ষ ঐতিহাসিক প্রসঙ্গ</td></tr>
+        <tr><td>মিথ-পুরাণ ও জ্যোতিষ বিজ্ঞান</td><td>২৫০৳ থেকে ২০০৳</td><td>২০%</td><td><strong>২০০৳</strong></td><td>১</td><td>ড্রাফট</td></tr>
+        <tr><td>Rich Dad Poor Dad</td><td>৩০০৳ থেকে ২৪০৳</td><td>২০%</td><td><strong>২৪০৳</strong></td><td>১</td><td>ড্রাফট</td></tr>
+        <tr><td>মাইন ক্যাম্ফ</td><td>৩৫০৳ থেকে ২৮০৳</td><td>২০%</td><td><strong>২৮০৳</strong></td><td>১</td><td>ড্রাফট · নিরপেক্ষ ঐতিহাসিক প্রসঙ্গ</td></tr>
       </tbody>
     </table></div>
     <p class="ba-admin-muted">Discount admin বসাবেন, ক্রেতা বেছে নিতে পারবেন না। Stock বদল ledger-এ থাকবে। Seed বই publish করার আগে cover, checkout আর stock reserve test লাগবে।</p>
@@ -100,7 +100,7 @@
     </form>
     <p class="ba-admin-muted">Daily sales: Asia/Dhaka তারিখে COD delivered আর prepaid verified আলাদা করে দেখাবে।</p>
   </section>
-</main>
-<script src="/assets/admin.js?v=20261225-admin1" defer></script>
+</div></main>
+<script src="/assets/admin.js?v=20261226-admin2" defer></script>
 </body>
 </html>

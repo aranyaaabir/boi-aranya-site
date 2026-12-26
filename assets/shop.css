@@ -17,3 +17,7 @@
 .ba-shop-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:18px 0}
 .ba-shop-total{font-size:1.15rem;font-weight:800}.ba-shop-error{color:#a11}.ba-shop-ok{color:var(--ba-green);font-weight:800}
 @media(max-width:560px){.ba-shop-wrap{padding:12px}.ba-shop-card img{height:260px}.ba-shop-btn{width:100%}}
+
+.ba-shop-btn[disabled]{opacity:.55;cursor:not-allowed}
+.ba-shop-noorder{font-weight:700}
+@media(max-width:560px){.ba-shop-grid,.ba-shop-options{grid-template-columns:1fr}.ba-shop-btn{width:100%;box-sizing:border-box;text-align:center}}
