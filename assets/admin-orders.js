@@ -36,7 +36,7 @@
     if (!m) {
       m = document.createElement("p");
       m.setAttribute("data-orders-msg", "");
-      p.insertBefore(m, p.querySelector("table"));
+      p.appendChild(m);
     }
     m.textContent = text;
   }
@@ -105,7 +105,7 @@
       b.textContent = "রিফ্রেশ";
       b.setAttribute("data-orders-refresh", "");
       b.addEventListener("click", function () { load(true); });
-      p.insertBefore(b, p.querySelector("table"));
+      p.appendChild(b);
     }
     var internal = document.getElementById("baAdminInternal");
     if (internal && window.MutationObserver) {
