@@ -130,14 +130,26 @@
     if (!configReady("baSignupMsg")) return;
     var fd = new FormData(signupForm);
     setMsg("baSignupMsg", "অ্যাকাউন্ট হচ্ছে...");
-    api("/auth/v1/signup?redirect_to=" + encodeURIComponent(location.origin + "/admin/"), {
-      method: "POST", body: { email: fd.get("email"), password: fd.get("password") }
+    api("/auth/v1/signup", {
+      method: "POST", body: { email: fd.get("email"), password: fd.get("password"),
+        options: { email_redirect_to: location.origin + "/admin/" } }
     }).then(function (s) {
       if (s && s.access_token) { saveSession(s); return checkRole(s); }
       setMsg("baSignupMsg", "অ্যাকাউন্ট হয়েছে। ইমেইল confirm করুন, তারপর অ্যাডমিন অনুমোদনের জন্য অপেক্ষা করুন।");
     }).catch(function () {
       setMsg("baSignupMsg", "অ্যাকাউন্ট হয়নি। এই ইমেইল দিয়ে আগেই অ্যাকাউন্ট থাকতে পারে, লগইন করে দেখুন।");
     });
+  });
+  var resendBtn = document.getElementById("baResend");
+  if (resendBtn) resendBtn.addEventListener("click", function () {
+    if (!configReady("baResendMsg")) return;
+    var email = signupForm && signupForm.elements.email.value;
+    if (!email) { setMsg("baResendMsg", "আগে উপরে ইমেইল লিখুন।"); return; }
+    setMsg("baResendMsg", "Confirm mail পাঠানো হচ্ছে...");
+    api("/auth/v1/resend", { method: "POST", body: { type: "signup", email: email,
+      options: { email_redirect_to: location.origin + "/admin/" } } })
+      .then(function () { setMsg("baResendMsg", "Confirm mail পাঠানো হয়েছে। Inbox দেখুন।"); })
+      .catch(function () { setMsg("baResendMsg", "Mail পাঠানো যায়নি। একটু পরে আবার চেষ্টা করুন।"); });
   });
   if (logoutBtn) logoutBtn.addEventListener("click", function () {
     var session = loadSession();
