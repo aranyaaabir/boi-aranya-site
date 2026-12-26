@@ -14,3 +14,8 @@ create policy books_admin_update on public.books
   for update to authenticated
   using (exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin'))
   with check (exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin'));
+
+-- New/old select in admin stock-add / book edit:
+alter table public.books add column if not exists copy_type text not null default 'new';
+
+
