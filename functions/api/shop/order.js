@@ -1,4 +1,4 @@
-import { validateOrder } from "../../_lib/shop-core.mjs";
+import { sendOrderMails } from "../../_lib/order-mail.mjs";import { validateOrder } from "../../_lib/shop-core.mjs";
 
 function json(body, status = 200) {
   return Response.json(body, { status, headers: {
@@ -58,23 +58,7 @@ export async function onRequestPost({ request, env }) {
     });
     const data = await res.json().catch(() => null);
     if (!res.ok) return json({ ok: false, error: "order_rejected" }, 409);
-    let mailSent = false;
-    if (env.MAIL_API_URL && env.MAIL_API_KEY && env.MAIL_FROM && payload.email) {
-      try {
-        const code = (data && (data.order_code || data.code)) || "";
-        const mailRes = await fetch(env.MAIL_API_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "api-key": env.MAIL_API_KEY },
-          body: JSON.stringify({
-            sender: { name: "Boi Aranya", email: env.MAIL_FROM }, to: [...new Set([payload.email, "itsmbillah@gmail.com", "aranyaaabir@gmail.com"].map((e) => String(e).toLowerCase()))].map((email) => ({ email })),
-            subject: "Boi Aranya order confirmation" + (code ? " " + code : ""),
-            textContent: "Apnar order neya hoyeche." + (code ? " Order number: " + code + "." : "") +
-              " Amra jachai kore nishchit korbo."
-          })
-        });
-        mailSent = mailRes.ok;
-      } catch { mailSent = false; }
-    }
+    let mailSent = false; try { await sendOrderMails(env, payload, data); mailSent = true; } catch { mailSent = false; }
     return json({ ok: true, order: data, mail_sent: mailSent }, 201);
   } catch {
     return json({ ok: false, error: "order_backend_unavailable" }, 503);
