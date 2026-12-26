@@ -129,7 +129,7 @@
     }
     area.addEventListener("change", paint); paint();
     var pay = form.elements.payment_method, qrBox = document.getElementById("baQrBox");
-    function paintQr() { var hide = !pay || pay.value === "cod"; if (qrBox) qrBox.hidden = hide; var trx = document.getElementById("baTrxField"); if (trx) trx.hidden = hide; }
+    function paintQr() { var hide = !pay || pay.value === "cod"; if (qrBox) { qrBox.hidden = hide; qrBox.style.display = hide ? "none" : ""; } var trx = document.getElementById("baTrxField"); if (trx) { trx.hidden = hide; trx.style.display = hide ? "none" : ""; } }
     if (pay) pay.addEventListener("change", paintQr);
     paintQr();
     form.addEventListener("submit", function (e) {
