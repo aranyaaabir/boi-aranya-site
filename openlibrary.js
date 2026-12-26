@@ -734,6 +734,8 @@ function olGroupExternal(books, localBooks) {
 
     var author = /^(not available|unknown|n\/?a)$/i.test(String(book.author || "").trim())
       ? "" : String(book.author || "").trim();
+    c.dataset.baTitle = book.title || "";
+    c.dataset.baAuthor = author;
     if (author || book.year) {
       var line = el("div", "author-line");
       if (author) {

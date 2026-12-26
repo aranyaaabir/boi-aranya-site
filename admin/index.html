@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>বই অরণ্য অ্যাডমিন</title>
+<link rel="stylesheet" href="/assets/admin.css?v=20261226-admin2">
+</head>
+<body>
+<header class="ba-admin-top"><strong>বই অরণ্য অ্যাডমিন</strong><span>প্রাইভেট · পাবলিক ওয়েবসাইট থেকে লিংক নেই</span></header>
+<main class="ba-admin-wrap">
+  <p class="ba-admin-note"><strong>লক করা আছে:</strong> অনুমোদিত অ্যাডমিন লগইন ছাড়া কোনো ডেটা বা সেটিংস দেখা যাবে না।</p>
+
+  <section class="ba-admin-card" id="baAdminLogin">
+    <h1>অ্যাডমিন লগইন</h1>
+    <form class="ba-admin-form" id="baLoginForm">
+      <label>ইমেইল<input name="email" type="email" required autocomplete="username"></label>
+      <label>পাসওয়ার্ড<input name="password" type="password" required autocomplete="current-password"></label>
+      <button class="ba-admin-btn" type="submit">লগইন</button>
+      <p id="baLoginMsg" role="status"></p>
+    </form>
+    <p class="ba-admin-muted">শুধু অনুমোদিত মালিক বা অ্যাডমিনের জন্য।</p>
+  </section>
+
+  <div id="baAdminInternal" hidden><nav class="ba-admin-tabs" aria-label="অ্যাডমিন বিভাগ">
+    <button data-tab="books" class="on">বই ও স্টক</button>
+    <button data-tab="used">পুরান বই যোগ</button>
+    <button data-tab="orders">অর্ডার ও পেমেন্ট</button>
+    <button data-tab="broker">ব্রোকার ডিল</button>
+    <button data-tab="settings">সেটিংস ও বিক্রি</button>
+  </nav>
+
+  <section class="ba-admin-card ba-admin-panel" data-panel="books">
+    <h2>বই, স্টক ও ডিসকাউন্ট</h2>
+    <div class="ba-admin-tablewrap"><table>
+      <thead><tr><th>বই</th><th>তালিকা দাম</th><th>ছাড়</th><th>বিক্রির দাম</th><th>স্টক</th><th>অবস্থা</th></tr></thead>
+      <tbody>
+        <tr><td>মিথ-পুরাণ ও জ্যোতিষ বিজ্ঞান</td><td>২৫০৳ থেকে ২০০৳</td><td>২০%</td><td><strong>২০০৳</strong></td><td>১</td><td>ড্রাফট</td></tr>
+        <tr><td>Rich Dad Poor Dad</td><td>৩০০৳ থেকে ২৪০৳</td><td>২০%</td><td><strong>২৪০৳</strong></td><td>১</td><td>ড্রাফট</td></tr>
+        <tr><td>মাইন ক্যাম্ফ</td><td>৩৫০৳ থেকে ২৮০৳</td><td>২০%</td><td><strong>২৮০৳</strong></td><td>১</td><td>ড্রাফট · নিরপেক্ষ ঐতিহাসিক প্রসঙ্গ</td></tr>
+      </tbody>
+    </table></div>
+    <p class="ba-admin-muted">Discount admin বসাবেন, ক্রেতা বেছে নিতে পারবেন না। Stock বদল ledger-এ থাকবে। Seed বই publish করার আগে cover, checkout আর stock reserve test লাগবে।</p>
+  </section>
+
+  <section class="ba-admin-card ba-admin-panel" data-panel="used" hidden>
+    <h2>পুরান বই যোগ করুন</h2>
+    <form class="ba-admin-form" id="baUsedForm">
+      <label>মূল বই (ক্যাটালগ slug)
+        <select name="book_slug" required>
+          <option value="mith-puran-o-jyotish-bijnan">মিথ-পুরাণ ও জ্যোতিষ বিজ্ঞান</option>
+          <option value="rich-dad-poor-dad">Rich Dad Poor Dad</option>
+          <option value="mein-kampf-bangla">মাইন ক্যাম্ফ</option>
+        </select></label>
+      <label>উৎস<select name="source_type"><option value="own_stock">নিজের স্টক</option><option value="broker">ব্রোকার সেলার (তথ্য প্রাইভেট)</option></select></label>
+      <label>আসল ছবি<input name="photos" type="file" accept="image/*" multiple></label>
+      <label>অবস্থা<select name="condition"><option>Like New</option><option>Very Good</option><option selected>Good</option><option>Acceptable</option></select></label>
+      <label>ত্রুটি / দাগ / পৃষ্ঠা<textarea name="defects" required rows="3" placeholder="সব পৃষ্ঠা ঠিক আছে কি না, দাগ বা লেখা থাকলে স্পষ্ট লিখুন"></textarea></label>
+      <label>বিক্রির দাম (টাকা)<input name="price" type="number" min="1" required></label>
+      <label>স্টক<input name="stock" type="number" min="1" max="1" value="1" required></label>
+      <label>অবস্থা<select name="status"><option value="draft">ড্রাফট</option><option value="available">প্রকাশিত</option><option value="hidden">লুকানো</option></select></label>
+      <button class="ba-admin-btn" type="submit">পুরান বই সেভ করুন</button>
+      <p id="baUsedMsg" role="status"></p>
+    </form>
+    <p class="ba-admin-muted">একই বইয়ের একাধিক পুরান কপি আলাদা card হবে। Sold/reserved কপি public shop-এ দেখাবে না। Broker seller-এর নাম, ফোন, asking price, payout ও margin ক্রেতা দেখবেন না।</p>
+  </section>
+
+  <section class="ba-admin-card ba-admin-panel" data-panel="orders" hidden>
+    <h2>অর্ডার ও পেমেন্ট যাচাই</h2>
+    <p class="ba-admin-muted">Guest order-এ email বাধ্যতামূলক। Anon order তৈরি করতে পারলেও অন্যের order পড়তে পারবে না। Payment verify শুধু admin, salesman নয়। COD বিক্রি delivery হলে, prepaid বিক্রি payment verify হলে ধরা হবে।</p>
+    <div class="ba-admin-tablewrap"><table>
+      <thead><tr><th>অর্ডার</th><th>বই</th><th>মোট</th><th>পেমেন্ট</th><th>অবস্থা</th><th>কাজ</th></tr></thead>
+      <tbody><tr><td colspan="6">Backend test শেষ হলে আসল অর্ডার এখানে আসবে। প্রিভিউতে ভুয়া অর্ডার দেখানো হচ্ছে না।</td></tr></tbody>
+    </table></div>
+  </section>
+
+  <section class="ba-admin-card ba-admin-panel" data-panel="broker" hidden>
+    <h2>পুরান বই ব্রোকার ডিল</h2>
+    <p class="ba-admin-muted">ধাপ: lead → negotiating → agreed → buyer_paid (hold) → shipped → received → payout_done। Returned/cancelled আলাদা। Dispute হলে payout freeze।</p>
+    <ul>
+      <li>Seller Page inbox/Telegram-এ private ছবি ও দাম পাঠাবেন, public seller listing নয়।</li>
+      <li>Buyer টাকা আগে বই অরণ্যের কাছে hold, verified payment number না বসালে broker prepaid চালু নয়।</li>
+      <li>Tracking ও packing photo ছাড়া shipped নয়। Buyer confirm ৪৮ ঘণ্টা, dispute window ৩ দিন।</li>
+      <li>নতুন seller payout delivery-র ৭২ ঘণ্টা আগে নয়। ৫ সফল deal-এর পর admin trusted approve করলে buyer confirm-এ early payout, admin manual approve লাগবে।</li>
+      <li>Buyer চুপ থাকলে সবার ৭২ ঘণ্টা। Seller tracking না দিলে ৪৮ ঘণ্টা পর cancel, ৩ কর্মদিবসে refund।</li>
+    </ul>
+  </section>
+
+  <section class="ba-admin-card ba-admin-panel" data-panel="settings" hidden>
+    <h2>সেটিংস ও দৈনিক বিক্রি</h2>
+    <form class="ba-admin-form" id="baSettingsForm">
+      <label>ঢাকার ভিতরে ডেলিভারি<input name="inside_dhaka" type="number" value="60" min="0"></label>
+      <label>ঢাকার বাইরে ডেলিভারি<input name="outside_dhaka" type="number" value="120" min="0"></label>
+      <label>bKash receiving number (private)<input name="bkash_number" inputmode="tel" placeholder="মালিক যাচাই করে বসাবেন" autocomplete="off"></label>
+      <label>Nagad receiving number (private)<input name="nagad_number" inputmode="tel" placeholder="মালিক যাচাই করে বসাবেন" autocomplete="off"></label>
+      <label><input name="manual_payment_enabled" type="checkbox"> Manual payment চালু (verified number বসানোর পরই)</label>
+      <button class="ba-admin-btn" type="submit">সেটিংস সেভ করুন</button>
+      <p id="baSettingsMsg" role="status"></p>
+    </form>
+    <p class="ba-admin-muted">Daily sales: Asia/Dhaka তারিখে COD delivered আর prepaid verified আলাদা করে দেখাবে।</p>
+  </section>
+</div></main>
+<script src="/assets/admin.js?v=20261226-admin2" defer></script>
+</body>
+</html>

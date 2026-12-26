@@ -11,7 +11,7 @@
 // - On activate, book/media entries cached by the old v1 worker are
 //   migrated into the static cache before old caches are deleted, so
 //   offline reading of already-cached books keeps working.
-const CACHE = "boi-aranya-v2";
+const CACHE = "boi-aranya-v3";
 const STATIC_CACHE = "boi-aranya-static-v1";
 const SHELL = [
   "/",
@@ -72,7 +72,7 @@ function networkFirst(e, cacheKey) {
     .catch(async () => {
       const hit = await caches.match(cacheKey || e.request);
       if (hit) return hit;
-      if (e.request.mode === "navigate") {
+      if (e.request.mode === "navigate" && new URL(e.request.url).pathname === "/") {
         const shell = await caches.match("/");
         if (shell) return shell;
       }
@@ -102,10 +102,19 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   const sameOrigin = url.origin === self.location.origin;
 
-  if (sameOrigin && url.pathname.startsWith("/api/")) return; // live data
+  if (sameOrigin && url.pathname.startsWith("/api/")) return; // live data, incl. /api/shop/*
+
+  // Private/admin and shop routes must never overwrite or reuse the
+  // homepage shell cache. Admin is network-only/no-store; shop is
+  // network-only so stock and sale flag changes apply immediately.
+  if (sameOrigin && (url.pathname === "/admin" || url.pathname.startsWith("/admin/") ||
+      url.pathname.startsWith("/assets/admin."))) return;
+  if (sameOrigin && (url.pathname === "/shop" || url.pathname.startsWith("/shop/"))) return;
 
   if (e.request.mode === "navigate") {
-    e.respondWith(networkFirst(e, "/"));
+    // Only the root navigation is the homepage shell. Other navigations
+    // cache under their own URL and never fall back to the homepage.
+    e.respondWith(url.pathname === "/" ? networkFirst(e, "/") : networkFirst(e));
     return;
   }
 
