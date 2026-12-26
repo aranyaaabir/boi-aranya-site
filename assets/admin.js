@@ -171,10 +171,10 @@
   var copyType = document.getElementById("baCopyType");
   if (copyType) copyType.addEventListener("change", function () {
     var used = copyType.value === "used";
-    document.getElementById("baUsedFields").hidden = !used;
-    document.getElementById("baNewFields").hidden = used;
+    var uf=document.getElementById("baUsedFields"); if(uf) uf.hidden = !used;
+    var nf=document.getElementById("baNewFields"); if(nf) nf.hidden = used;
   });
-  gate("baUsedForm", "baUsedMsg", "এই অংশ এখনো চালু হয়নি।");
+  /* baUsedForm wired below: existing-book stock update. */
   gate("baSettingsForm", "baSettingsMsg", "এই অংশ এখনো চালু হয়নি।");
   if (location.hash && /error|otp_expired/.test(location.hash)) {
     setMsg("baResendMsg", "Confirm link er meyad sesh ba link thik nei. Signup email likhe Confirm mail abar pathan button e click korun.");
@@ -182,4 +182,57 @@
     if (rb) rb.scrollIntoView({ block: "center" });
   }
   restore();
+})();
+/* existing-book edit below */
+(function () {
+  "use strict";
+  var URL_ = "https://abupzbefkpcwziiponql.supabase.co";
+  var KEY = "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS";
+  var panel = document.querySelector('[data-panel="books"]');
+  if (!panel) return;
+  var table = panel.querySelector("table");
+  var tbody = table ? table.querySelector("tbody") : null;
+  if (!table || !tbody) return;
+  function bnNum(s) { var d = "০১২৩৪৫৬৭৮৯"; var n = String(s || "").replace(/[০-৯]/g, function (c) { return d.indexOf(c); }).replace(/[^0-9.]/g, ""); return n ? Number(n) : 0; }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function salePrice(list, disc) { return Math.round(Number(list || 0) * (1 - Number(disc || 0) / 100)); }
+  function token() { try { var s = JSON.parse(localStorage.getItem("ba_admin_session") || "null"); return s && s.access_token ? s.access_token : null; } catch (e) { return null; } }
+  function api(path, opts) { opts = opts || {}; var h = { apikey: KEY, Authorization: "Bearer " + (token() || KEY), "Content-Type": "application/json" }; if (opts.prefer) h.Prefer = opts.prefer; return fetch(URL_ + path, { method: opts.method || "GET", headers: h, body: opts.body ? JSON.stringify(opts.body) : undefined }).then(function (r) { return r.text().then(function (t) { var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {} if (!r.ok) throw new Error((j && (j.message || j.hint)) || ("HTTP " + r.status)); return j; }); }); }
+  var books = Array.prototype.map.call(tbody.querySelectorAll("tr"), function (tr) { var c = tr.querySelectorAll("td"); return { slug: null, title: c[0] ? c[0].textContent.trim() : "", list_price: bnNum(c[1] && c[1].textContent), discount_percent: bnNum(c[2] && c[2].textContent), sale_price: bnNum(c[3] && c[3].textContent), stock_quantity: bnNum(c[4] && c[4].textContent), status: c[5] ? c[5].textContent.trim() : "", copy_type: "new" }; });
+  var fromDb = false;
+  var headRow = table.querySelector("thead tr");
+  if (headRow && !headRow.querySelector(".ba-action-th")) { var th = document.createElement("th"); th.className = "ba-action-th"; th.textContent = "কাজ"; headRow.appendChild(th); }
+  var source = document.createElement("p"); source.id = "baBooksSource"; source.setAttribute("aria-live", "polite"); table.parentNode.insertBefore(source, table);
+  var editForm = document.createElement("form"); editForm.id = "baEditBookForm"; editForm.hidden = true;
+  editForm.innerHTML = '<h3>বই এডিট করুন</h3>' + '<label>বইয়ের নাম<input id="baEditTitle" required></label>' + '<label>তালিকা দাম (টাকা)<input id="baEditListPrice" type="number" min="0" step="1" required></label>' + '<label>ছাড় (%)<input id="baEditDiscount" type="number" min="0" max="100" step="1" required></label>' + '<label>বিক্রির দাম (টাকা)<input id="baEditSalePrice" type="number" readonly></label>' + '<label>স্টক<input id="baEditStock" type="number" min="0" step="1" required></label>' + '<div><button type="button" id="baEditStockMinus">স্টক −</button> <button type="button" id="baEditStockPlus">স্টক +</button></div>' + '<label>বইয়ের ধরন<select id="baEditCopyType"><option value="new">নতুন বই</option><option value="used">পুরাতন বই</option></select></label>' + '<button type="submit" id="baEditSave">এডিট সেভ করুন</button> <button type="button" id="baEditCancel">বাতিল</button>' + '<p id="baEditMsg" aria-live="polite"></p>';
+  table.parentNode.insertBefore(editForm, table.nextSibling);
+  var editing = -1;
+  function el(id) { return document.getElementById(id); }
+  function syncSale() { el("baEditSalePrice").value = salePrice(el("baEditListPrice").value, el("baEditDiscount").value); }
+  el("baEditListPrice").addEventListener("input", syncSale);
+  el("baEditDiscount").addEventListener("input", syncSale);
+  el("baEditStockMinus").addEventListener("click", function () { el("baEditStock").value = Math.max(0, Number(el("baEditStock").value || 0) - 1); });
+  el("baEditStockPlus").addEventListener("click", function () { el("baEditStock").value = Number(el("baEditStock").value || 0) + 1; });
+  el("baEditCancel").addEventListener("click", function () { editForm.hidden = true; editing = -1; });
+  function openEdit(i) { var b = books[i]; if (!b) return; editing = i; el("baEditTitle").value = b.title || ""; el("baEditListPrice").value = b.list_price || 0; el("baEditDiscount").value = b.discount_percent || 0; el("baEditStock").value = b.stock_quantity || 0; el("baEditCopyType").value = b.copy_type === "used" ? "used" : "new"; syncSale(); el("baEditMsg").textContent = fromDb ? "" : "ডাটাবেসের বই লোড হয়নি; সেভ করতে অ্যাডমিন লগইন ও books টেবিলের সারি লাগবে।"; editForm.hidden = false; editForm.scrollIntoView({ block: "nearest" }); }
+  function patchBook(b, fields) { if (!b.slug) return Promise.reject(new Error("এই বইটি ডাটাবেসে পাওয়া যায়নি (slug নেই), তাই সেভ করা যাবে না।")); if (!token()) return Promise.reject(new Error("অ্যাডমিন লগইন নেই।")); return api("/rest/v1/books?slug=eq." + encodeURIComponent(b.slug), { method: "PATCH", body: fields, prefer: "return=representation" }).then(function (rows) { if (!rows || !rows.length) throw new Error("সেভ হয়নি: অনুমতি (RLS) বা সারি পাওয়া যায়নি। backend/supabase/20261226_books_admin_update.sql চালানো আছে কিনা দেখুন।"); return rows[0]; }); }
+  function render() {
+    tbody.innerHTML = books.map(function (b, i) { var sale = b.sale_price != null ? b.sale_price : salePrice(b.list_price, b.discount_percent); return "<tr><td>" + esc(b.title) + "</td><td>" + esc(b.list_price) + "৳</td><td>" + esc(b.discount_percent) + "%</td><td>" + esc(sale) + "৳</td><td>" + esc(b.stock_quantity) + "</td><td>" + esc(b.status || "") + (b.copy_type === "used" ? " · পুরাতন" : " · নতুন") + '</td><td><button type="button" class="ba-edit-book" data-i="' + i + '">এডিট</button> <button type="button" class="ba-stock-minus" data-i="' + i + '">স্টক −</button> <button type="button" class="ba-stock-plus" data-i="' + i + '">স্টক +</button></td></tr>'; }).join("");
+    Array.prototype.forEach.call(tbody.querySelectorAll(".ba-edit-book"), function (btn) { btn.addEventListener("click", function () { openEdit(Number(btn.dataset.i)); }); });
+    [[".ba-stock-minus", -1], [".ba-stock-plus", 1]].forEach(function (pair) { Array.prototype.forEach.call(tbody.querySelectorAll(pair[0]), function (btn) { btn.addEventListener("click", function () { var i = Number(btn.dataset.i), b = books[i]; var next = Number(b.stock_quantity || 0) + pair[1]; if (next < 0) { source.textContent = "স্টক শূন্যের নিচে যাবে না।"; return; } if (!window.confirm(b.title + " — স্টক " + b.stock_quantity + " থেকে " + next + " করবেন?")) return; patchBook(b, { stock_quantity: next }).then(function (row) { books[i] = Object.assign({}, b, row); render(); fillStockBooks(); source.textContent = "স্টক আপডেট হয়েছে: " + b.title + " = " + next; }).catch(function (e) { source.textContent = "স্টক আপডেট হয়নি: " + e.message; }); }); }); });
+    source.textContent = fromDb ? "ডাটাবেস থেকে " + books.length + "টি বই লোড হয়েছে।" : "সিড তালিকা দেখাচ্ছে; ডাটাবেসের বই লোড হলে এডিট/স্টক সেভ হবে।";
+  }
+  editForm.addEventListener("submit", function (ev) { ev.preventDefault(); var b = books[editing]; if (!b) return; var fields = { title: el("baEditTitle").value.trim(), list_price: Number(el("baEditListPrice").value), discount_percent: Number(el("baEditDiscount").value), stock_quantity: Number(el("baEditStock").value), copy_type: el("baEditCopyType").value }; fields.sale_price = salePrice(fields.list_price, fields.discount_percent); if (!fields.title || fields.list_price < 0 || fields.discount_percent < 0 || fields.discount_percent > 100 || fields.stock_quantity < 0) { el("baEditMsg").textContent = "নাম, দাম, ছাড় (০–১০০) ও স্টক ঠিক করে দিন।"; return; } el("baEditMsg").textContent = "সেভ হচ্ছে…"; patchBook(b, fields).then(function (row) { books[editing] = Object.assign({}, b, row); render(); fillStockBooks(); el("baEditMsg").textContent = "সেভ হয়েছে।"; }).catch(function (e) { el("baEditMsg").textContent = "সেভ হয়নি: " + e.message; }); });
+  var stockForm = el("baUsedForm"); var stockBook = null, stockQty = null;
+  function priceInputs() { return Array.prototype.filter.call(stockForm.querySelectorAll('input[type="number"]'), function (x) { return x.id !== "baStockQty"; }); }
+  function fillStockBooks() { if (!stockBook) return; var cur = stockBook.value; stockBook.innerHTML = books.map(function (b, i) { return '<option value="' + i + '">' + esc(b.title) + " (স্টক " + esc(b.stock_quantity) + ")</option>"; }).join(""); if (cur && books[Number(cur)]) stockBook.value = cur; syncStockForm(); }
+  function syncStockForm() { if (!stockBook || !books[Number(stockBook.value)]) return; var b = books[Number(stockBook.value)]; var nums = priceInputs(); var type = el("baCopyType"); if (nums[0]) nums[0].value = b.list_price || ""; if (nums[1]) nums[1].value = b.discount_percent || 0; if (type) type.value = b.copy_type === "used" ? "used" : "new"; }
+  if (stockForm && !el("baStockBook")) {
+    var wrap = document.createElement("div"); wrap.innerHTML = '<label>আগের বই বেছে নিন<select id="baStockBook"></select></label>' + '<label>কয় কপি যোগ করবেন (কমাতে ঋণাত্মক সংখ্যা)<input id="baStockQty" type="number" step="1" value="1" required></label>'; stockForm.insertBefore(wrap, stockForm.firstChild); stockBook = el("baStockBook"); stockQty = el("baStockQty"); stockBook.addEventListener("change", syncStockForm);
+    stockForm.addEventListener("submit", function (ev) { ev.preventDefault(); var b = books[Number(stockBook.value)]; var msg = el("baUsedMsg") || el("baStockMsg"); if (!b) { if (msg) msg.textContent = "আগে বই বেছে নিন।"; return; } var qty = Number(stockQty.value || 0); var next = Number(b.stock_quantity || 0) + qty; if (!qty || next < 0) { if (msg) msg.textContent = "পরিমাণ ঠিক করুন; স্টক শূন্যের নিচে যাবে না।"; return; } var nums = priceInputs(); var type = el("baCopyType"); var fields = { stock_quantity: next, copy_type: type ? type.value : (b.copy_type || "new") }; if (nums[0] && nums[0].value !== "") fields.list_price = Number(nums[0].value); if (nums[1] && nums[1].value !== "") fields.discount_percent = Number(nums[1].value); fields.sale_price = salePrice(fields.list_price != null ? fields.list_price : b.list_price, fields.discount_percent != null ? fields.discount_percent : b.discount_percent); if (msg) msg.textContent = "সেভ হচ্ছে…"; patchBook(b, fields).then(function (row) { books[Number(stockBook.value)] = Object.assign({}, b, row); render(); fillStockBooks(); if (msg) msg.textContent = "স্টক সেভ হয়েছে: " + b.title + " = " + next; }).catch(function (e) { if (msg) msg.textContent = "স্টক সেভ হয়নি: " + e.message; }); });
+  }
+  function loadBooks() { if (!token()) { render(); fillStockBooks(); return; } api("/rest/v1/books?select=slug,title,list_price,discount_percent,sale_price,stock_quantity,status,copy_type&order=title.asc").then(function (rows) { if (rows && rows.length) { books = rows; fromDb = true; } render(); fillStockBooks(); }).catch(function () { render(); fillStockBooks(); }); }
+  render(); fillStockBooks(); loadBooks();
+  var internal = el("baAdminInternal");
+  if (internal && window.MutationObserver) { new MutationObserver(function () { if (!internal.hidden) loadBooks(); }).observe(internal, { attributes: true, attributeFilter: ["hidden"] }); }
 })();
