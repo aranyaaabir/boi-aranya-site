@@ -573,3 +573,19 @@ body.ba-menu-open{overflow:hidden}
   .ba-shop-grid .ba-wish-btn,.ba-deals-track .ba-wish-btn{width:34px;height:34px;top:12px;right:12px}
   .ba-shop-discount{font-size:.78rem;padding:2px 7px}
 }
+
+/* sajano19: PC/laptop filters + category chips in one compact
+   line. The whole toolbar scrolls sideways when needed, never
+   wraps to a second row. Mobile keeps its two scroll rows. */
+@media(min-width:1024px){
+  .ba-shop-tools{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:8px 0}
+  .ba-shop-tools::-webkit-scrollbar{display:none}
+  .ba-shop-filterbar{flex:0 0 auto;flex-wrap:nowrap;overflow:visible;gap:6px;padding:0}
+  .ba-shop-filterbar .ba-shop-tabs{flex:0 0 auto;flex-wrap:nowrap;gap:6px}
+  .ba-shop-chips{flex:0 0 auto;flex-wrap:nowrap;gap:6px;border-left:1px solid var(--ba-border);padding-left:6px}
+  .ba-shop-chips:empty{display:none}
+  .ba-shop-filterbar .ba-shop-tabs button,.ba-shop-filterbar .ba-shop-chip,.ba-shop-chips .ba-shop-chip{flex:0 0 auto;height:36px;padding:6px 12px;font-size:.92rem;line-height:1.2;white-space:nowrap;box-sizing:border-box}
+  .ba-shop-filter-sep{height:20px}
+  .ba-shop-filterbar .ba-shop-sort{flex:0 0 auto;margin-left:0}
+  .ba-shop-filterbar .ba-shop-sort select{height:36px;padding:0 10px;font-size:.92rem;box-sizing:border-box}
+}
