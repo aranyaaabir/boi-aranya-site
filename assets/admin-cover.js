@@ -42,7 +42,7 @@
       if (!storage) return "";
       for (var i = 0; i < storage.length; i++) {
         var key = storage.key(i);
-        if (!/^sb-.*-auth-token$/.test(key || "")) continue;
+        if (!(/^(sb-.*-auth-token|ba_admin_session)$/.test(key || ""))) continue;
         var raw = JSON.parse(storage.getItem(key) || "null");
         var token = raw && (raw.access_token || (raw.currentSession && raw.currentSession.access_token));
         if (token) return token;
