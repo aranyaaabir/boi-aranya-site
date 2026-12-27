@@ -1,5 +1,6 @@
 import { sendOrderMails } from "../../_lib/order-mail.mjs";
 import { validateOrder, asciiDigits } from "../../_lib/shop-core.mjs";
+import { fetchShopSettings, shopSettingsGate } from "../../_lib/shop-settings.mjs";
 
 function json(body, status = 200) {
   return Response.json(body, { status, headers: {
@@ -20,6 +21,9 @@ export async function onRequestPost({ request, env }) {
   catch { return json({ ok: false, error: "invalid_json" }, 400); }
   const manualConfigured = env.SHOP_MANUAL_PAYMENT_CONFIGURED === "true";
   const check = validateOrder(input, { manualConfigured });
+  const shopSettings = await fetchShopSettings(env);
+  const gate = shopSettingsGate(input, env, shopSettings);
+  if (gate) return json({ ok: false, error: gate }, 409);
   if (!check.ok) return json({ ok: false, error: "validation", fields: check.errors }, 422);
 
   const rpcUrl = env.SHOP_ORDER_RPC_URL || "";
@@ -50,6 +54,7 @@ export async function onRequestPost({ request, env }) {
     payment_reference: input.payment_method !== "cod" && input.payment_reference ? String(input.payment_reference).trim().slice(0, 80) : null,
     idempotency_key: input.idempotency_key ? String(input.idempotency_key).slice(0, 80) : null,
     source_type: input.source_type === "broker" ? "broker" : "own_stock",
+    coupon_code: input.coupon_code ? String(input.coupon_code).trim().toUpperCase().slice(0, 32) : null,
   };
 
   try {
