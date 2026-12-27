@@ -100,6 +100,7 @@
       slug: slugify(input.slug || input.title),
       title: String(input.title || "").trim(),
       author: String(input.author || "").trim(),
+      author_id: input.author_id || null,
       cover_url: coverUrl || input.cover_url || null,
       price: price, list_price: price,
       discount_price: sale || null,
@@ -130,7 +131,15 @@
     if (!res.ok) {
       var cloneText = "";
       try { cloneText = await res.clone().text(); } catch (e) {}
-      if (/duplicate key|books_slug_key/i.test(cloneText)) { url = staff.base + "/rest/v1/books?slug=eq." + encodeURIComponent(bookPayload(input, coverUrl, true).slug); isEdit = true; res = await send(true); } else if (/subtitle|publisher|translator|isbn|PGRST204|column/i.test(cloneText)) {
+      if (/duplicate key|books_slug_key/i.test(cloneText)) { url = staff.base + "/rest/v1/books?slug=eq." + encodeURIComponent(bookPayload(input, coverUrl, true).slug); isEdit = true; res = await send(true); } else if (/author_id/.test(cloneText)) {
+        var noAuthor = Object.assign({}, input); delete noAuthor.author_id;
+        var retryA = await staff.fetch(url, { method: isEdit ? "PATCH" : "POST",
+          headers: headers(staff.token, { "Content-Type": "application/json", Prefer: "return=representation" }),
+          body: JSON.stringify(bookPayload(noAuthor, coverUrl, true)) });
+        var rowsA = await jsonOrThrow(retryA, "বই সেভ");
+        return { book: rowsA && rowsA[0], metaSaved: true,
+          warning: "বই সেভ হয়েছে, লেখক link হয়নি। authors SQL migration চালান।" };
+      } else if (/subtitle|publisher|translator|isbn|PGRST204|column/i.test(cloneText)) {
         var retry = await send(false);
         var rows = await jsonOrThrow(retry, "বই সেভ");
         return { book: rows && rows[0], metaSaved: false,

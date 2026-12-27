@@ -337,3 +337,4 @@ body.ba-drawer-open{overflow:hidden}
 .ba-back-pill{display:inline-flex;align-items:center;gap:6px;padding:9px 18px;border-radius:999px;border:1px solid var(--ba-border,#d8e2d0);background:var(--ba-surface,#fff);color:var(--ba-ink,#22301f);font-weight:800;text-decoration:none;box-shadow:0 4px 14px rgba(34,48,31,.10);transition:transform .15s,box-shadow .15s,background .15s}
 .ba-back-pill:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(34,48,31,.16);background:#eef6e9;color:#1e4023}
 @media(prefers-color-scheme:dark){.ba-back-pill{background:#1d2b1f;color:#eef6e9;border-color:#35503a}.ba-back-pill:hover{background:#28402d;color:#fff}}
+.ba-shop-author-photo{width:72px;height:72px;object-fit:cover;border-radius:50%;float:left;margin:10px 12px 4px 0}

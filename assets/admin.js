@@ -271,7 +271,13 @@
     '<label>কভারের লিংক (থাকলে)<input id="baNewCover" type="url" placeholder="https://…"></label></fieldset>' +
     '<fieldset class="ba-group"><legend>২ · বই</legend><div class="ba-grid2">' +
     '<label>বইয়ের নাম *<input id="baNewTitle" required placeholder="বইয়ের নাম লিখুন"></label>' +
-    '<label>লেখক<input id="baNewAuthor" placeholder="লেখকের নাম"></label></div></fieldset>' +
+    '<label>লেখক খুঁজুন<input id="baNewAuthor" placeholder="লেখকের নাম লিখুন" autocomplete="off"></label></div>' +
+    '<label>লেখক বেছে নিন<select id="baAuthorSelect"><option value="">লেখক লোড হচ্ছে…</option></select></label>' +
+    '<input type="hidden" id="baAuthorId">' +
+    '<p class="ba-admin-muted" id="baAuthorBioPreview" aria-live="polite"></p>' +
+    '<details id="baNewWriter"><summary>নতুন লেখক যোগ করুন</summary>' +
+    '<label>লেখক সম্পর্কে (bio)<textarea id="baNewWriterBio" rows="3" placeholder="২-৩ লাইনে লেখক সম্পর্কে লিখুন। একবার লিখলেই এই লেখকের সব বইয়ে নিজে আসবে।"></textarea></label>' +
+    '<label>লেখকের ছবির লিংক (ঐচ্ছিক)<input id="baNewWriterPhoto" type="url" placeholder="https://…"></label></details></fieldset>' +
     '<fieldset class="ba-group"><legend>৩ · দাম</legend><div class="ba-grid3">' +
     '<label>আসল দাম (টাকা) *<input id="baNewListPrice" type="number" min="0" step="1" inputmode="numeric" required placeholder="650"></label>' +
     '<label>ছাড় (%)<input id="baNewDiscount" type="number" min="0" max="100" step="any" inputmode="decimal" value="0" required></label>' +
@@ -304,10 +310,12 @@
     var stock = Number(el("baNewStock").value);
     if (!title || !(list >= 0) || disc < 0 || disc > 100 || stock < 0) { msg.textContent = "নাম, আসল দাম, ছাড় (০–১০০) ও স্টক ঠিক করে দিন।"; return; }
     if (!token()) { msg.textContent = "অ্যাডমিন লগইন নেই।"; return; }
-    var payload = { slug: slugify(el("baNewSlug").value || title), title: title, author: el("baNewAuthor").value.trim() || null, cover_url: el("baNewCover").value.trim() || null, price: list, list_price: list, discount_price: sale(list, disc), stock: stock, copy_type: el("baNewCopyType").value, status: el("baNewStatus").value, is_active: el("baNewStatus").value === "available" };
     msg.textContent = "সেভ হচ্ছে…";
+    var ensureAuthor = window.BaAuthors ? window.BaAuthors.ensure() : Promise.resolve(null);
+    ensureAuthor.then(function (authorId) {
+    var payload = { slug: slugify(el("baNewSlug").value || title), title: title, author: el("baNewAuthor").value.trim() || null, author_id: authorId || null, cover_url: el("baNewCover").value.trim() || null, price: list, list_price: list, discount_price: sale(list, disc), stock: stock, copy_type: el("baNewCopyType").value, status: el("baNewStatus").value, is_active: el("baNewStatus").value === "available" };
     fetch(URL_ + "/rest/v1/books", { method: "POST", headers: { apikey: KEY, Authorization: "Bearer " + token(), "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify(payload) })
-      .then(function (r) { return r.text().then(function (t) { var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {} if (!r.ok) throw new Error((j && (j.message || j.hint || j.details)) || ("HTTP " + r.status)); return j; }); })
+      .then(function (r) { return r.text().then(function (t) { var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {} if (!r.ok && /author_id/.test(t || "") && payload.author_id) { var p2 = Object.assign({}, payload); delete p2.author_id; return fetch(URL_ + "/rest/v1/books", { method: "POST", headers: { apikey: KEY, Authorization: "Bearer " + token(), "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify(p2) }).then(function (r2) { return r2.json(); }); } if (!r.ok) throw new Error((j && (j.message || j.hint || j.details)) || ("HTTP " + r.status)); return j; }); })
       .then(function (rows) {
         if (!rows || !rows.length) throw new Error("সেভ হয়নি: অনুমতি (RLS) নেই।");
         msg.textContent = "নতুন বই যোগ হয়েছে: " + rows[0].title + " (" + rows[0].status + ")";
@@ -315,6 +323,7 @@
         setTimeout(function () { location.reload(); }, 800);
       })
       .catch(function (e) { msg.textContent = "নতুন বই যোগ হয়নি: " + e.message; });
+    });
   });
 })();
 
@@ -348,7 +357,7 @@ if(window.BaAdminCover&&window.BaAdminCover.bindCoverInput)window.BaAdminCover.b
 function v(id){var e=document.getElementById(id);return e?String(e.value||"").trim():"";}
 function num(id){return v(id)===""?null:Number(v(id));}
 function slug(s){return s.toLowerCase().trim().replace(/[^a-z0-9\u0980-\u09FF]+/g,"-").replace(/^-+|-+$/g,"");}
-window.baEditBook=function(b){b=b||{};var map={baBookId:b.id,baNewTitle:b.title,baNewSubtitle:b.subtitle,baNewAuthor:b.author,baNewTranslator:b.translator,baNewPublisher:b.publisher,baNewIsbn:b.isbn,baNewSlug:b.slug,baNewListPrice:(b.list_price!=null?b.list_price:b.price),baNewStock:b.stock,baNewCopyType:b.copy_type,baNewStatus:b.status,baNewCover:b.cover_url};Object.keys(map).forEach(function(k){var e=document.getElementById(k);if(e&&map[k]!=null)e.value=map[k];});if(b.list_price&&b.discount_price){var d=document.getElementById("baNewDiscount");if(d)d.value=Math.max(0,Math.round((1-Number(b.discount_price)/Number(b.list_price))*100));}if(b.cover_url){preview.src=b.cover_url;preview.hidden=false;}var tab=document.querySelector('[data-tab="books"]');if(tab)tab.click();form.scrollIntoView({behavior:"smooth"});};
+window.baEditBook=function(b){b=b||{};var map={baBookId:b.id,baNewTitle:b.title,baNewSubtitle:b.subtitle,baNewAuthor:b.author,baNewTranslator:b.translator,baNewPublisher:b.publisher,baNewIsbn:b.isbn,baNewSlug:b.slug,baNewListPrice:(b.list_price!=null?b.list_price:b.price),baNewStock:b.stock,baNewCopyType:b.copy_type,baNewStatus:b.status,baNewCover:b.cover_url};Object.keys(map).forEach(function(k){var e=document.getElementById(k);if(e&&map[k]!=null)e.value=map[k];});if(b.list_price&&b.discount_price){var d=document.getElementById("baNewDiscount");if(d)d.value=Math.max(0,Math.round((1-Number(b.discount_price)/Number(b.list_price))*100));}if(b.cover_url){preview.src=b.cover_url;preview.hidden=false;}if(window.BaAuthors)window.BaAuthors.setByName(b.author,b.author_id);var tab=document.querySelector('[data-tab="books"]');if(tab)tab.click();form.scrollIntoView({behavior:"smooth"});};
 document.addEventListener("submit",function(ev){
 if(ev.target!==form)return;
 var f=file.files&&file.files[0];
@@ -357,10 +366,119 @@ if(!f&&!extra)return;
 if(!window.BaAdminCover||!window.BaAdminCover.uploadAndSave)return;
 ev.preventDefault();ev.stopPropagation();
 var list=num("baNewListPrice"),sale=num("baNewSalePrice");
-var data={title:v("baNewTitle"),subtitle:v("baNewSubtitle")||null,author:v("baNewAuthor"),translator:v("baNewTranslator")||null,publisher:v("baNewPublisher")||null,isbn:v("baNewIsbn")||null,slug:v("baNewSlug")||slug(v("baNewTitle")),price:list,list_price:list,discount_price:sale,stock:num("baNewStock")||0,copy_type:v("baNewCopyType")||"new",status:v("baNewStatus")||"available",is_active:(v("baNewStatus")||"available")==="available",cover_url:v("baNewCover")||null};
+var data={title:v("baNewTitle"),subtitle:v("baNewSubtitle")||null,author:v("baNewAuthor"),author_id:v("baAuthorId")||null,translator:v("baNewTranslator")||null,publisher:v("baNewPublisher")||null,isbn:v("baNewIsbn")||null,slug:v("baNewSlug")||slug(v("baNewTitle")),price:list,list_price:list,discount_price:sale,stock:num("baNewStock")||0,copy_type:v("baNewCopyType")||"new",status:v("baNewStatus")||"available",is_active:(v("baNewStatus")||"available")==="available",cover_url:v("baNewCover")||null};
 if(v("baBookId"))data.id=v("baBookId");
 if(submitBtn)submitBtn.disabled=true;
 msg.textContent="Saving book...";
-window.BaAdminCover.uploadAndSave(f||null,data).then(function(r){var book=(r&&r.book)||r||{};if(book.id)document.getElementById("baBookId").value=book.id;if(book.cover_url&&coverUrl){coverUrl.value=book.cover_url;preview.src=book.cover_url;preview.hidden=false;}msg.textContent="Book saved."+((r&&r.warning)?" "+r.warning:"");}).catch(function(e){msg.textContent="Save failed: "+((e&&e.message)||e);}).finally(function(){if(submitBtn)submitBtn.disabled=false;});
+(window.BaAuthors?window.BaAuthors.ensure():Promise.resolve(null)).then(function(aid){if(aid)data.author_id=aid;return window.BaAdminCover.uploadAndSave(f||null,data);}).then(function(r){var book=(r&&r.book)||r||{};if(book.id)document.getElementById("baBookId").value=book.id;if(book.cover_url&&coverUrl){coverUrl.value=book.cover_url;preview.src=book.cover_url;preview.hidden=false;}msg.textContent="Book saved."+((r&&r.warning)?" "+r.warning:"");}).catch(function(e){msg.textContent="Save failed: "+((e&&e.message)||e);}).finally(function(){if(submitBtn)submitBtn.disabled=false;});
 },true);
+})();
+
+/* Writer system: search/select an existing writer once, bio comes
+   automatically on every book. New writer name+bio is saved to the
+   authors table on book save (BaAuthors.ensure), then reused. */
+(function () {
+  "use strict";
+  var URL_ = "https://abupzbefkpcwziiponql.supabase.co";
+  var KEY = "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS";
+  var input = document.getElementById("baNewAuthor");
+  var select = document.getElementById("baAuthorSelect");
+  var hidden = document.getElementById("baAuthorId");
+  var preview = document.getElementById("baAuthorBioPreview");
+  var bioEl = document.getElementById("baNewWriterBio");
+  var photoEl = document.getElementById("baNewWriterPhoto");
+  var details = document.getElementById("baNewWriter");
+  if (!input || !select || !hidden) return;
+  var authors = [];
+  var loaded = false;
+  function token() { try { var s = JSON.parse(localStorage.getItem("ba_admin_session") || "null"); return s && s.access_token; } catch (e) { return null; } }
+  function norm(t) { return String(t || "").toLowerCase().normalize("NFC").replace(/[\u200c\u200d]/g, "").replace(/\s+/g, " ").trim(); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function exact(name) {
+    var n = norm(name);
+    for (var i = 0; i < authors.length; i++) if (norm(authors[i].name) === n) return authors[i];
+    return null;
+  }
+  function paint() {
+    var q = norm(input.value);
+    var list = authors.filter(function (a) { return !q || norm(a.name).indexOf(q) >= 0; });
+    select.innerHTML = '<option value="">' + (loaded
+      ? (list.length ? "লেখক বেছে নিন (" + list.length + " জন)" : "এই নামে লেখক নেই, নতুন যোগ করুন")
+      : "লেখক তালিকা আসেনি, নাম লিখলেই হবে") + "</option>" +
+      list.map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(a.name) + "</option>"; }).join("");
+    if (hidden.value) select.value = hidden.value;
+  }
+  function choose(a) {
+    if (!a) { hidden.value = ""; select.value = ""; if (preview) preview.textContent = ""; return; }
+    hidden.value = a.id;
+    input.value = a.name;
+    select.value = a.id;
+    if (preview) preview.textContent = a.bio ? "লেখক সম্পর্কে: " + a.bio : "এই লেখকের bio এখনো লেখা হয়নি।";
+    if (details) details.open = false;
+  }
+  function load() {
+    fetch(URL_ + "/rest/v1/authors?select=id,name,bio,photo_url&order=name.asc",
+      { headers: { apikey: KEY, Authorization: "Bearer " + (token() || KEY) } })
+      .then(function (r) { if (!r.ok) throw new Error("authors " + r.status); return r.json(); })
+      .then(function (rows) {
+        authors = Array.isArray(rows) ? rows : [];
+        loaded = true;
+        paint();
+        var a = exact(input.value);
+        if (a) choose(a);
+      })
+      .catch(function () { loaded = false; paint(); });
+  }
+  input.addEventListener("input", function () {
+    var a = exact(input.value);
+    if (a) { choose(a); paint(); return; }
+    hidden.value = "";
+    if (preview) preview.textContent = input.value.trim()
+      ? "নতুন লেখক হলে নিচে bio লিখুন, বই সেভের সঙ্গে লেখকও সেভ হবে।" : "";
+    paint();
+  });
+  select.addEventListener("change", function () {
+    var a = authors.filter(function (x) { return x.id === select.value; })[0];
+    choose(a || null);
+  });
+  function ensure() {
+    if (hidden.value) return Promise.resolve(hidden.value);
+    var name = input.value.trim();
+    if (!name) return Promise.resolve(null);
+    var a = exact(name);
+    if (a) { choose(a); return Promise.resolve(a.id); }
+    if (!token()) return Promise.resolve(null);
+    var body = { name: name, bio: (bioEl && bioEl.value.trim()) || null,
+                 photo_url: (photoEl && photoEl.value.trim()) || null };
+    return fetch(URL_ + "/rest/v1/authors", {
+      method: "POST",
+      headers: { apikey: KEY, Authorization: "Bearer " + token(),
+                 "Content-Type": "application/json", Prefer: "return=representation" },
+      body: JSON.stringify(body)
+    }).then(function (r) { return r.json().catch(function () { return null; }).then(function (j) {
+      if (!r.ok || !j || !j[0]) throw new Error("author save");
+      authors.push(j[0]); choose(j[0]); paint();
+      return j[0].id;
+    }); }).catch(function () {
+      // Authors table not migrated yet or no admin role: the book
+      // still saves with the typed author name, nothing is lost.
+      if (preview) preview.textContent = "লেখক আলাদা করে সেভ হয়নি, বইয়ে নাম থাকবে।";
+      return null;
+    });
+  }
+  window.BaAuthors = {
+    ensure: ensure,
+    setByName: function (name, id) {
+      var a = authors.filter(function (x) { return x.id === id; })[0] || exact(name || "");
+      if (a) { choose(a); paint(); }
+      else { hidden.value = id || ""; if (name) input.value = name; paint(); }
+    },
+    reload: load
+  };
+  load();
+  var internal = document.getElementById("baAdminInternal");
+  if (internal && window.MutationObserver) {
+    new MutationObserver(function () { if (!internal.hidden && !loaded) load(); })
+      .observe(internal, { attributes: true, attributeFilter: ["hidden"] });
+  }
 })();
