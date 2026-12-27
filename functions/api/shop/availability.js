@@ -68,7 +68,7 @@ export async function onRequestGet({ env }) {
   }
   return Response.json(
     { enabled: enabled && items.length > 0, items: enabled ? items : [] },
-    { headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+    { headers: { "Cache-Control": "public, max-age=60, s-maxage=60, stale-while-revalidate=300",
       "X-Content-Type-Options": "nosniff" } }
   );
 }
