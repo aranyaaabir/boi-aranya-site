@@ -123,6 +123,11 @@
       });
       loaded = true;
       setMsg("সর্বশেষ " + (data ? data.length : 0) + "টি অর্ডার দেখানো হচ্ছে।");
+      var pending = (data || []).filter(function (o) { return String(o.order_status || o.status || "pending").toLowerCase() === "pending"; }).length;
+      var ob = document.querySelector('[data-home-count="orders"]');
+      if (ob) ob.textContent = pending ? pending + "টি নতুন অর্ডার বাকি" : "নতুন অর্ডার নেই";
+      var oa = document.querySelector("[data-alert-orders]");
+      if (oa) oa.textContent = pending ? pending + "টি নতুন অর্ডার এসেছে" : "নতুন অর্ডার নেই";
     } catch (e) {
       setMsg("অর্ডার লোড করা যায়নি: " + e.message + "। রিফ্রেশ বোতামে আবার চেষ্টা করুন।");
     }

@@ -24,11 +24,49 @@
   var internal = document.getElementById("baAdminInternal");
   var loginCard = document.getElementById("baAdminLogin");
   var logoutBtn = document.getElementById("baLogout");
+  var home = document.getElementById("baAdminHome");
+  /* sajano30: dashboard card home. One tap opens one section only,
+     back button returns. Hidden tab buttons stay for other scripts
+     that click [data-tab] (orders load, edit book). */
+  function showHome() {
+    panels.forEach(function (p) { p.hidden = true; });
+    tabs.forEach(function (x) { x.classList.remove("on"); });
+    if (home) home.hidden = false;
+    window.scrollTo({ top: 0 });
+  }
+  function openPanel(name) {
+    var found = false;
+    panels.forEach(function (p) { p.hidden = p.dataset.panel !== name; if (!p.hidden) found = true; });
+    tabs.forEach(function (x) { x.classList.toggle("on", x.dataset.tab === name); });
+    if (home) home.hidden = found;
+    window.scrollTo({ top: 0 });
+    return found;
+  }
+  if (typeof globalThis !== "undefined") globalThis.BaAdminHome = { showHome: showHome, openPanel: openPanel };
   tabs.forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      tabs.forEach(function (x) { x.classList.toggle("on", x === btn); });
-      panels.forEach(function (p) { p.hidden = p.dataset.panel !== btn.dataset.tab; });
+    btn.addEventListener("click", function () { openPanel(btn.dataset.tab); });
+  });
+  document.querySelectorAll("[data-open-panel]").forEach(function (card) {
+    card.addEventListener("click", function () {
+      var name = card.getAttribute("data-open-panel");
+      var tab = document.querySelector('[data-tab="' + name + '"]');
+      if (tab) tab.click(); else openPanel(name);
     });
+  });
+  document.querySelectorAll("[data-back-home]").forEach(function (btn) {
+    btn.addEventListener("click", showHome);
+  });
+  var homeSearch = document.getElementById("baHomeSearch");
+  if (homeSearch) homeSearch.addEventListener("input", function () {
+    var q = homeSearch.value.trim().toLowerCase();
+    var shown = 0;
+    document.querySelectorAll(".ba-home-card").forEach(function (card) {
+      var hay = (card.textContent + " " + (card.getAttribute("data-keywords") || "")).toLowerCase();
+      card.hidden = !!q && hay.indexOf(q) < 0;
+      if (!card.hidden) shown++;
+    });
+    var none = document.getElementById("baHomeNoResult");
+    if (none) none.hidden = shown > 0;
   });
   function setMsg(id, text) { var el = document.getElementById(id); if (el) el.textContent = text; }
   function lock(message) {
@@ -40,8 +78,7 @@
   function unlock() {
     if (loginCard) loginCard.hidden = true;
     if (internal) internal.hidden = false;
-    panels.forEach(function (p, i) { p.hidden = i !== 0; });
-    tabs.forEach(function (x, i) { x.classList.toggle("on", i === 0); });
+    showHome();
     setMsg("baLoginMsg", "লগইন হয়েছে।");
   }
   function saveSession(s) {
@@ -336,6 +373,11 @@
     var start = (bookState.page - 1) * bookState.perPage;
     var pageList = list.slice(start, start + bookState.perPage);
     el("baBooksCount").textContent = list.length + " / " + books.length + "টি বই দেখাচ্ছে";
+    var badge = document.querySelector('[data-home-count="books"]');
+    if (badge) badge.textContent = books.length + "টি বই আছে";
+    var low = books.filter(function (b) { return Number(b.stock_quantity || 0) <= 2; }).length;
+    var alertEl = document.querySelector("[data-alert-lowstock]");
+    if (alertEl) alertEl.textContent = low ? low + "টি বইয়ের স্টক কম (২ বা তার কম)" : "স্টক ঠিক আছে";
     var selCount = selectedIndexes().length;
     bulkBar.hidden = !selCount;
     el("baBooksBulkCount").textContent = selCount + "টি বই বাছাই করা";
@@ -494,7 +536,7 @@
   "use strict";
   var URL_ = "https://abupzbefkpcwziiponql.supabase.co";
   var KEY = "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS";
-  var panel = document.querySelector('[data-panel="books"]');
+  var panel = document.querySelector('[data-panel="add-stock"]') || document.querySelector('[data-panel="books"]');
   if (!panel || document.getElementById("baNewBookForm")) return;
   function el(id) { return document.getElementById(id); }
   function token() { try { var s = JSON.parse(localStorage.getItem("ba_admin_session") || "null"); return s && s.access_token; } catch (e) { return null; } }
@@ -594,7 +636,7 @@ if(window.BaAdminCover&&window.BaAdminCover.bindCoverInput)window.BaAdminCover.b
 function v(id){var e=document.getElementById(id);return e?String(e.value||"").trim():"";}
 function num(id){return v(id)===""?null:Number(v(id));}
 function slug(s){return s.toLowerCase().trim().replace(/[^a-z0-9\u0980-\u09FF]+/g,"-").replace(/^-+|-+$/g,"");}
-window.baEditBook=function(b){b=b||{};var map={baBookId:b.id,baNewTitle:b.title,baNewSubtitle:b.subtitle,baNewAuthor:b.author,baNewTranslator:b.translator,baNewPublisher:b.publisher,baNewIsbn:b.isbn,baNewSlug:b.slug,baNewListPrice:(b.list_price!=null?b.list_price:b.price),baNewStock:b.stock,baNewCopyType:b.copy_type,baNewStatus:b.status,baNewCover:b.cover_url};Object.keys(map).forEach(function(k){var e=document.getElementById(k);if(e&&map[k]!=null)e.value=map[k];});if(b.list_price&&b.discount_price){var d=document.getElementById("baNewDiscount");if(d)d.value=Math.max(0,Math.round((1-Number(b.discount_price)/Number(b.list_price))*100));}if(b.cover_url){preview.src=b.cover_url;preview.hidden=false;}if(window.BaAuthors)window.BaAuthors.setByName(b.author,b.author_id);var tab=document.querySelector('[data-tab="books"]');if(tab)tab.click();form.scrollIntoView({behavior:"smooth"});};
+window.baEditBook=function(b){b=b||{};var map={baBookId:b.id,baNewTitle:b.title,baNewSubtitle:b.subtitle,baNewAuthor:b.author,baNewTranslator:b.translator,baNewPublisher:b.publisher,baNewIsbn:b.isbn,baNewSlug:b.slug,baNewListPrice:(b.list_price!=null?b.list_price:b.price),baNewStock:b.stock,baNewCopyType:b.copy_type,baNewStatus:b.status,baNewCover:b.cover_url};Object.keys(map).forEach(function(k){var e=document.getElementById(k);if(e&&map[k]!=null)e.value=map[k];});if(b.list_price&&b.discount_price){var d=document.getElementById("baNewDiscount");if(d)d.value=Math.max(0,Math.round((1-Number(b.discount_price)/Number(b.list_price))*100));}if(b.cover_url){preview.src=b.cover_url;preview.hidden=false;}if(window.BaAuthors)window.BaAuthors.setByName(b.author,b.author_id);var tab=document.querySelector('[data-tab="add-stock"]');if(tab)tab.click();form.scrollIntoView({behavior:"smooth"});};
 document.addEventListener("submit",function(ev){
 if(ev.target!==form)return;
 var f=file.files&&file.files[0];

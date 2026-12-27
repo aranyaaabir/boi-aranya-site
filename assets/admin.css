@@ -110,3 +110,29 @@ th,td{padding:10px;border-bottom:1px solid var(--ba-border);text-align:left}th{b
   .ba-book-quick{flex-direction:column}
 }
 @media(max-width:380px){.ba-books-toolbar{grid-template-columns:1fr}.ba-book-card-cover,.ba-book-card-icon{height:112px}}
+
+/* sajano30 admin home: compact dense card grid, thumb friendly */
+.ba-home-title{margin:14px 0 2px;font-size:1.35rem;color:var(--ba-green)}
+.ba-home-sub{margin:0 0 10px;color:var(--ba-muted)}
+.ba-home-alerts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}
+.ba-home-alert{display:flex;gap:7px;align-items:center;min-height:44px;padding:8px 11px;border:1.5px solid #bfe0cd;border-radius:11px;background:var(--ba-soft);color:var(--ba-ink);font:inherit;font-weight:750;text-align:left;cursor:pointer}
+.ba-home-alert.warn{border-color:#ead98a;background:#fff7dd}
+.ba-home-search{display:grid;gap:5px;font-weight:750;margin:0 0 10px}
+.ba-home-search input{width:100%;min-height:46px;padding:10px 13px;border:1.5px solid var(--ba-border);border-radius:11px;font:inherit;background:#fff}
+.ba-home-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.ba-home-card{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:118px;padding:13px;border:1.5px solid var(--ba-border);border-radius:15px;background:#fff;color:var(--ba-ink);font:inherit;text-align:left;cursor:pointer}
+.ba-home-card:hover,.ba-home-card:focus-visible{border-color:var(--ba-green);box-shadow:0 5px 14px rgba(29,107,69,.12);outline:none}
+.ba-home-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--ba-soft);font-size:1.35rem}
+.ba-home-label{font-weight:850;line-height:1.3}
+.ba-home-desc{color:var(--ba-muted);font-size:.86rem;line-height:1.35}
+.ba-home-badge{margin-top:auto;padding:2px 9px;border-radius:999px;background:var(--ba-soft);color:var(--ba-green);font-size:.8rem;font-weight:850}
+.ba-admin-back{min-height:44px;padding:8px 15px;margin:0 0 8px;border:1.5px solid var(--ba-green);border-radius:999px;background:#fff;color:var(--ba-green);font:inherit;font-weight:850;cursor:pointer}
+@media(max-width:760px){
+  .ba-home-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .ba-home-card{min-height:108px;padding:11px;border-radius:13px}
+  .ba-home-icon{width:36px;height:36px;font-size:1.2rem}
+  .ba-home-label{font-size:.96rem}
+  .ba-home-desc{font-size:.8rem}
+  .ba-home-alerts{grid-template-columns:1fr}
+  .ba-home-title{font-size:1.2rem}
+}
