@@ -295,7 +295,7 @@
     var stock = Number(el("baNewStock").value);
     if (!title || !(list >= 0) || disc < 0 || disc > 100 || stock < 0) { msg.textContent = "নাম, আসল দাম, ছাড় (০–১০০) ও স্টক ঠিক করে দিন।"; return; }
     if (!token()) { msg.textContent = "অ্যাডমিন লগইন নেই।"; return; }
-    var payload = { slug: slugify(el("baNewSlug").value || title), title: title, author: el("baNewAuthor").value.trim() || null, cover_url: el("baNewCover").value.trim() || null, price: list, list_price: list, discount_price: sale(list, disc), stock: stock, copy_type: el("baNewCopyType").value, status: el("baNewStatus").value };
+    var payload = { slug: slugify(el("baNewSlug").value || title), title: title, author: el("baNewAuthor").value.trim() || null, cover_url: el("baNewCover").value.trim() || null, price: list, list_price: list, discount_price: sale(list, disc), stock: stock, copy_type: el("baNewCopyType").value, status: el("baNewStatus").value, is_active: el("baNewStatus").value === "available" };
     msg.textContent = "সেভ হচ্ছে…";
     fetch(URL_ + "/rest/v1/books", { method: "POST", headers: { apikey: KEY, Authorization: "Bearer " + token(), "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify(payload) })
       .then(function (r) { return r.text().then(function (t) { var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {} if (!r.ok) throw new Error((j && (j.message || j.hint || j.details)) || ("HTTP " + r.status)); return j; }); })
@@ -339,7 +339,7 @@ if(!f&&!extra)return;
 if(!window.BaAdminCover||!window.BaAdminCover.uploadAndSave)return;
 ev.preventDefault();ev.stopPropagation();
 var list=num("baNewListPrice"),sale=num("baNewSalePrice");
-var data={title:v("baNewTitle"),subtitle:v("baNewSubtitle")||null,author:v("baNewAuthor"),translator:v("baNewTranslator")||null,publisher:v("baNewPublisher")||null,isbn:v("baNewIsbn")||null,slug:v("baNewSlug")||slug(v("baNewTitle")),price:list,list_price:list,discount_price:sale,stock:num("baNewStock")||0,copy_type:v("baNewCopyType")||"new",status:v("baNewStatus")||"available",cover_url:v("baNewCover")||null};
+var data={title:v("baNewTitle"),subtitle:v("baNewSubtitle")||null,author:v("baNewAuthor"),translator:v("baNewTranslator")||null,publisher:v("baNewPublisher")||null,isbn:v("baNewIsbn")||null,slug:v("baNewSlug")||slug(v("baNewTitle")),price:list,list_price:list,discount_price:sale,stock:num("baNewStock")||0,copy_type:v("baNewCopyType")||"new",status:v("baNewStatus")||"available",is_active:(v("baNewStatus")||"available")==="available",cover_url:v("baNewCover")||null};
 if(v("baBookId"))data.id=v("baBookId");
 if(submitBtn)submitBtn.disabled=true;
 msg.textContent="Saving book...";
