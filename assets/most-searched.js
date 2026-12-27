@@ -28,7 +28,7 @@
   "use strict";
   var MAX_CARDS = 10;
   var MAX_TERMS = 22; /* candidates: resolve until 6 unique cards */
-  var CACHE_KEY = "baMostSearchedV6";
+  var CACHE_KEY = "baMostSearchedV7";
   var CACHE_TTL = 30 * 60 * 1000;
   var CURATED = ["সাতকাহন","টিনটিন","ফেলুদা","শার্লক হোমস","হুমায়ূন আহমেদ","Rich Dad Poor Dad","Tuesdays with Morrie","দেবদাস","শেষের কবিতা","পথের পাঁচালী","চাঁদের পাহাড়","আরণ্যক","নৌকাডুবি","হাজার বছর ধরে","মাসুদ রানা","তিন গোয়েন্দা"];
 
@@ -71,12 +71,34 @@
       cover: "/assets/covers/cover-tuesdays-with-morrie.jpg" },
     { titles: ["গোয়েন্দা গার্গী সমগ্র ৫", "গোয়েন্দা গার্গী সমগ্র পঞ্চম খণ্ড",
                "গোয়েন্দা গার্গী সমগ্র 5"],
-      authors: ["তপন বন্দ্যোপাধ্যায়", "তপন বন্দোপাধ্যায়"],
+      authors: ["তপন বন্দ্যোপাধ্যায়", "তপন বন্দোপাধ্যায়",
+                "Tapan Bandyopadhyay", "Tapan Bandopadhyay"],
+      allowUnknownAuthor: true,
       cover: "/assets/covers/cover-goyenda-gargi-samagra-5.jpg" },
     { titles: ["বর্ণশিল্প রহস্য", "বর্ণশিল্প রহস্য টিনটিন",
-               "দুঃসাহসী টিনটিন বর্ণশিল্প রহস্য"],
-      authors: ["অ্যার্জে", "হার্জ", "Hergé", "Herge"],
+               "বর্ণশিল্প রহস্য (টিনটিন)", "টিনটিন বর্ণশিল্প রহস্য",
+               "দুঃসাহসী টিনটিন বর্ণশিল্প রহস্য", "আলফা কলা ও টিনটিন"],
+      authors: ["অ্যার্জে", "এর্জে", "হার্জ", "Hergé", "Herge",
+                "জর্জ রেমি", "সুদীপ দেব"],
+      allowUnknownAuthor: true,
       cover: "/assets/covers/cover-bornoshilpo-rohossho-tintin.jpg" },
+    { titles: ["উপন্যাস সমগ্র ৬", "উপন্যাস সমগ্র ৬ষ্ঠ খণ্ড",
+               "উপন্যাস সমগ্র ষষ্ঠ খণ্ড", "উপন্যাস সমগ্র 6"],
+      authors: ["রমাপদ চৌধুরী", "রামপদ চৌধুরী",
+                "Ramapada Chowdhury", "Ramapada Chaudhuri"],
+      cover: "/assets/covers/cover-upanyas-samagra-6-ramapada-chowdhury.jpg" },
+    { titles: ["IELTS Foundation Study Skills",
+               "IELTS Foundation Study Skills Academic",
+               "IELTS Foundation Study Skills (Academic)",
+               "IELTS Foundation Study Skills Second edition",
+               "IELTS Foundation Second Edition Study Skills Pack"],
+      authors: ["Rachael Roberts", "Jane Short", "Joanne Gakonga",
+                "Andrew Preshous"],
+      allowUnknownAuthor: true,
+      cover: "/assets/covers/cover-ielts-foundation-study-skills-academic.jpg" },
+    { titles: ["How to Deal with Difficult People"],
+      authors: ["Gill Hasson"],
+      cover: "/assets/covers/cover-how-to-deal-with-difficult-people-gill-hasson.jpg" },
     { titles: ["সাতকাহন"],
       authors: ["সমরেশ মজুমদার"],
       cover: "/assets/covers/cover-satkahon.jpg" },
@@ -108,6 +130,11 @@
         if (!entry.titles.some(function (et) { return norm(et) === bt; }))
           return false;
         if (!entry.authors || !entry.authors.length) return true;
+        var knownAuthors = (authors || []).filter(function (ga) {
+          return norm(cleanAuthor(ga)) &&
+            !/^(unknown|অজানা|লেখক অজানা)$/i.test(norm(cleanAuthor(ga)));
+        });
+        if (entry.allowUnknownAuthor && !knownAuthors.length) return true;
         return entry.authors.some(function (ea) {
           return authorMatches(ea, a) ||
             (authors || []).some(function (ga) {
