@@ -28,10 +28,9 @@
   "use strict";
   var MAX_CARDS = 10;
   var MAX_TERMS = 22; /* candidates: resolve until 6 unique cards */
-  var CACHE_KEY = "baMostSearchedV4";
+  var CACHE_KEY = "baMostSearchedV5";
   var CACHE_TTL = 30 * 60 * 1000;
-  var CURATED = ["সাতকাহন", "টিনটিন", "ফেলুদা", "শার্লক হোমস",
-    "হুমায়ূন আহমেদ", "Rich Dad Poor Dad"];
+  var CURATED = ["সাতকাহন","টিনটিন","ফেলুদা","শার্লক হোমস","হুমায়ূন আহমেদ","Rich Dad Poor Dad","Tuesdays with Morrie","দেবদাস","শেষের কবিতা","পথের পাঁচালী","চাঁদের পাহাড়","আরণ্যক","নৌকাডুবি","হাজার বছর ধরে","মাসুদ রানা","তিন গোয়েন্দা"];
 
   function norm(s) {
     return String(s || "").toLowerCase().normalize("NFC")
@@ -59,7 +58,7 @@
     "book-my5a5j6s": "/assets/covers/cover-salat.jpg"
   };
   function cleanAuthor(a) {
-    return String(a || "").replace(/\s*\(contributor.*$/i, "")
+    return String(a || "").replace(/\s*\((contributor|contributed by).*$/i, "")
       .replace(/\s*\(সম্পাদক.*$/i, "").trim();
   }
   function baseTitle(title, author) {
@@ -108,7 +107,7 @@
   }
   function validCache(o, now) {
     /* A 1-card cache (screenshot bug) must not stick for 30 min. */
-    return !!(o && Array.isArray(o.cards) && o.cards.length >= 4 &&
+    return !!(o && Array.isArray(o.cards) && o.cards.length >= 8 &&
       now - (+o.ts || 0) < CACHE_TTL &&
       o.cards.every(function (c) {
         return c && c.row && typeof c.row.name === "string" && c.term;
@@ -170,7 +169,7 @@
   function resolveTerm(term) {
     /* nocount=1: resolving a popular term must not bump its counter. */
     return fetchJson("/api/search?q=" + encodeURIComponent(term) +
-      "&nocount=1").then(function (d) {
+      "&nocount=1", 9000).then(function (d) {
       var rows = (d && Array.isArray(d.results)) ? d.results.slice(0, 30) : [];
       if (!rows.length) return null;
       if (typeof window.searchRank === "function") {
@@ -352,7 +351,7 @@
 
   function skeleton(section) {
     var rail = section.querySelector(".ba-ms-rail");
-    if (!rail || rail.children.length) return;
+    if (!rail) return; rail.innerHTML="";
     rail.setAttribute("aria-busy", "true");
     var frag = document.createDocumentFragment();
     for (var i = 0; i < MAX_CARDS; i++) {
@@ -404,7 +403,7 @@
               .concat([displayTitle(card.row), card.term]),
             card.rows.map(function (r) { return authorOfRow(r); }));
         });
-        if (cards.length >= 4) saveCache(source, cards);
+        if (cards.length >= 8) saveCache(source, cards);
         render(section, source, cards);
       });
     }).catch(function () { section.hidden = true; });
