@@ -497,3 +497,79 @@ body.ba-menu-open{overflow:hidden}
 .ba-deals-track .ba-shop-title,.ba-deals-track .ba-shop-author,.ba-deals-track .ba-shop-price,.ba-deals-track .ba-shop-interest{min-width:0;max-width:100%}
 @media(max-width:1050px){.ba-deals-track .ba-shop-card{flex-basis:calc((100% - 42px)/4);width:calc((100% - 42px)/4);min-width:calc((100% - 42px)/4);max-width:calc((100% - 42px)/4)}}
 @media(max-width:760px){.ba-deals-track .ba-shop-card{flex-basis:46%;width:46%;min-width:46%;max-width:46%}}
+/* sajano15: clean shop footer */
+.ba-shop-foot{text-align:left;padding:34px 4px 22px}
+.ba-foot-grid{display:grid;grid-template-columns:1.4fr 1fr 1fr 1.2fr;gap:26px}
+.ba-foot-col h3{margin:0 0 12px;font-size:.98rem;color:var(--ba-green-dark)}
+.ba-foot-col p{margin:0 0 10px;line-height:1.65}
+.ba-foot-col a,.ba-foot-col button{display:block;margin:0 0 9px;color:var(--ba-muted);text-decoration:none;background:none;border:0;padding:0;font:inherit;cursor:pointer;text-align:left}
+.ba-foot-col a:hover,.ba-foot-col button:hover{color:var(--ba-green-dark);text-decoration:underline}
+.ba-foot-brand strong{display:block;font-size:1.25rem;color:var(--ba-green-dark);margin-bottom:8px}
+.ba-foot-social a{display:inline-block;margin-right:14px;font-weight:700;color:var(--ba-green-dark)}
+.ba-foot-bottom{margin-top:26px;padding-top:16px;border-top:1px solid var(--ba-border);text-align:center}
+@media(max-width:760px){.ba-foot-grid{grid-template-columns:1fr 1fr;gap:22px 18px}.ba-foot-brand{grid-column:1/-1}}
+/* sajano16: search in header middle on PC, below header on
+   mobile/tablet; sort dropdown sits with the filter chips. */
+.ba-shop-head-search{display:none}
+@media(min-width:1024px){
+  .ba-shop-top{gap:18px;padding:10px 22px}
+  .ba-shop-brand{flex:0 0 auto}
+  .ba-shop-brand small{white-space:nowrap}
+  .ba-shop-head-search{display:block;flex:1 1 auto;min-width:240px;max-width:620px;margin:0 auto}
+  .ba-shop-head-search:empty{display:none}
+  .ba-shop-head-search .ba-shop-search{display:flex;gap:8px;width:100%}
+  .ba-shop-head-search .ba-shop-search input{flex:1;min-width:0;height:44px;padding:0 18px;box-sizing:border-box}
+  .ba-shop-head-search .ba-shop-search button{height:44px;padding:0 24px;flex:0 0 auto}
+  /* Search moved to header: toolbar row keeps only filters,
+     duplicate sticky cart row goes away on PC. */
+  .ba-head-search-on .ba-shop-tools .ba-shop-stickybar{display:none}
+  .ba-shop-tools{gap:8px;margin-top:0}
+}
+@media(max-width:1023px){
+  .ba-shop-head-search{display:none!important}
+  .ba-shop-tools .ba-shop-stickybar{display:flex}
+  .ba-shop-tools .ba-shop-search{flex:1;min-width:0}
+}
+/* Sort with the chips, same row, no far-right empty gap. */
+.ba-shop-filterbar{justify-content:flex-start}
+.ba-shop-filterbar .ba-shop-sort{margin-left:2px;flex:0 0 auto}
+.ba-shop-filterbar .ba-shop-sort select{height:38px;padding:0 12px;box-sizing:border-box}
+@media(max-width:640px){
+  .ba-shop-filterbar .ba-shop-sort{margin-left:0}
+  .ba-shop-filterbar .ba-shop-sort select{height:34px;width:118px}
+}
+
+/* sajano18: shorter cards, less empty space, clear Bangla digits.
+   Cover 3/4 (was 2/3), tighter title/author/price/button spacing,
+   uniform heights kept. Prices/discount use Noto Sans Bengali first
+   so ১ reads clearly, tabular numbers. */
+.ba-shop-price,.ba-shop-discount,.ba-shop-count{font-family:"Noto Sans Bengali","Hind Siliguri",system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.ba-shop-discount{font-size:.86rem;font-weight:800;padding:3px 8px;top:8px;left:8px}
+.ba-shop-grid{gap:12px}
+.ba-shop-grid .ba-shop-card,.ba-deals-track .ba-shop-card{padding:10px;border-radius:14px}
+.ba-shop-grid .ba-shop-card .ba-shop-cover,.ba-deals-track .ba-shop-card .ba-shop-cover{aspect-ratio:3/4}
+.ba-shop-grid .ba-shop-card .ba-shop-title,.ba-deals-track .ba-shop-card .ba-shop-title{margin:8px 0 2px;font-size:1rem;line-height:1.28;height:2.56em;min-height:2.56em;max-height:2.56em}
+.ba-shop-grid .ba-shop-card .ba-shop-author,.ba-deals-track .ba-shop-card .ba-shop-author{font-size:.88rem;line-height:1.3;height:1.3em;min-height:1.3em;max-height:1.3em}
+.ba-shop-grid .ba-shop-card .ba-shop-price,.ba-deals-track .ba-shop-card .ba-shop-price{margin:5px 0 4px;height:1.45em;min-height:1.45em;gap:6px}
+.ba-shop-grid .ba-shop-card .ba-shop-price strong,.ba-deals-track .ba-shop-card .ba-shop-price strong{font-size:1.22rem;font-weight:800}
+.ba-shop-grid .ba-shop-card .ba-shop-price s,.ba-deals-track .ba-shop-card .ba-shop-price s{font-size:.95rem;margin-right:0}
+.ba-shop-grid .ba-shop-card .ba-shop-interest,.ba-deals-track .ba-shop-card .ba-shop-interest{margin:0 0 6px;font-size:.8rem;line-height:1.25;height:1.25em;min-height:1.25em;max-height:1.25em}
+.ba-shop-grid .ba-shop-card .ba-shop-actions,.ba-deals-track .ba-shop-card .ba-shop-actions{height:42px;flex:0 0 42px;gap:7px}
+.ba-shop-grid .ba-shop-card .ba-shop-actions .ba-shop-btn,.ba-deals-track .ba-shop-card .ba-shop-actions .ba-shop-btn{height:42px;min-height:42px;padding:8px}
+.ba-shop-grid .ba-wish-btn,.ba-deals-track .ba-wish-btn{width:36px;height:36px;top:14px;right:14px}
+.ba-shop-skeleton{padding:10px;border-radius:14px}
+.ba-shop-skel.cover{aspect-ratio:3/4}
+.ba-shop-skel.line{height:14px;margin-top:10px}
+.ba-shop-skel.btn{height:42px;margin-top:12px}
+@media(max-width:760px){
+  .ba-shop-grid{gap:10px}
+  .ba-shop-grid .ba-shop-card,.ba-deals-track .ba-shop-card{padding:8px;border-radius:12px}
+  .ba-shop-grid .ba-shop-card .ba-shop-title,.ba-deals-track .ba-shop-card .ba-shop-title{margin:7px 0 1px;font-size:.92rem}
+  .ba-shop-grid .ba-shop-card .ba-shop-author,.ba-deals-track .ba-shop-card .ba-shop-author{font-size:.8rem}
+  .ba-shop-grid .ba-shop-card .ba-shop-price strong,.ba-deals-track .ba-shop-card .ba-shop-price strong{font-size:1.05rem}
+  .ba-shop-grid .ba-shop-card .ba-shop-price s,.ba-deals-track .ba-shop-card .ba-shop-price s{font-size:.85rem}
+  .ba-shop-grid .ba-shop-card .ba-shop-actions,.ba-deals-track .ba-shop-card .ba-shop-actions{height:40px;flex-basis:40px}
+  .ba-shop-grid .ba-shop-card .ba-shop-actions .ba-shop-btn,.ba-deals-track .ba-shop-card .ba-shop-actions .ba-shop-btn{height:40px;min-height:40px}
+  .ba-shop-grid .ba-wish-btn,.ba-deals-track .ba-wish-btn{width:34px;height:34px;top:12px;right:12px}
+  .ba-shop-discount{font-size:.78rem;padding:2px 7px}
+}
