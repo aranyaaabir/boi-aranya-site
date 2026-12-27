@@ -7,7 +7,8 @@ const env = { SHOP_ENABLED: "true", SHOP_MANUAL_PAYMENT_CONFIGURED: "true",
   MAIL_API_URL: "https://mail.test/send", MAIL_API_KEY: "k", MAIL_FROM: "a@b.co",
   SHOP_ORDER_RPC_URL: "https://db.test/rest/v1/rpc/create_shop_order", SHOP_SUPABASE_PUBLISHABLE_KEY: "p" };
 const input = { slug: "x", option_type: "new", mode: "guest", name: "Test", phone: "০১৭১২৩৪৫৬৭৮",
-  email: "c@d.co", address: "Road 1, Dhaka", area: "inside_dhaka", quantity: 1, payment_method: "cod",
+  email: "c@d.co", address: "Road 1, Dhaka", division_id: 6, district_id: 55, thana_id: 437,
+  area: "inside_dhaka", quantity: 1, payment_method: "cod",
   payment_reference: "leftover", idempotency_key: "abcdefgh12" };
 
 function stub(t, rpcResult, mailOk = true) {
@@ -46,6 +47,8 @@ test("Bangla phone digits are normalised, COD carries no reference, Brevo refusa
   const { rpc } = stub(t, { ok: true, order_code: "BA-2", subtotal: 200, delivery_charge: 60, total: 260 }, false);
   const body = await (await post()).json();
   assert.equal(rpc[0].phone, "01712345678");
+  assert.equal(rpc[0].area, "inside_dhaka");
+  assert.deepEqual([rpc[0].division_id, rpc[0].district_id, rpc[0].thana_id], [6, 55, 437]);
   assert.equal(rpc[0].payment_reference, null);
   assert.equal(body.mail_sent, false);
 });

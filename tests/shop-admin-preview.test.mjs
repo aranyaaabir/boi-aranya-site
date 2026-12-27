@@ -42,7 +42,8 @@ test("feature flag off means availability empty and order disabled", async () =>
 
 test("order validation: guest email, broker COD blocked, manual disabled, qty cap", () => {
   const base = { slug: "mith", option_type: "new", mode: "guest", name: "Reader",
-    phone: "01712345678", email: "", address: "Dhaka address", area: "inside_dhaka",
+    phone: "01712345678", email: "", address: "Dhaka address", division_id: 6,
+    district_id: 55, thana_id: 437, area: "inside_dhaka",
     quantity: 1, payment_method: "cod", source_type: "own_stock" };
   assert.equal(validateOrder(base).ok, false);
   assert.equal(validateOrder({ ...base, email: "reader@example.test" }).ok, true);
@@ -57,12 +58,19 @@ test("order validation: guest email, broker COD blocked, manual disabled, qty ca
 test("order endpoint fails closed without RPC even when flag on", async () => {
   const body = { slug: "mith", option_type: "new", mode: "guest", name: "Reader",
     phone: "01712345678", email: "reader@example.test", address: "Dhaka address",
-    area: "inside_dhaka", quantity: 1, payment_method: "cod", source_type: "own_stock" };
+    division_id: 6, district_id: 55, thana_id: 437, area: "inside_dhaka",
+    quantity: 1, payment_method: "cod", source_type: "own_stock" };
   const res = await order({ env: { SHOP_ENABLED: "true" },
     request: new Request("https://example.test/api/shop/order", { method: "POST",
       body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }) });
   assert.equal(res.status, 503);
   assert.equal((await res.json()).error, "order_backend_not_ready");
+  const forged = await order({ env: { SHOP_ENABLED: "true" },
+    request: new Request("https://example.test/api/shop/order", { method: "POST",
+      body: JSON.stringify({ ...body, area: "outside_dhaka" }),
+      headers: { "Content-Type": "application/json" } }) });
+  assert.equal(forged.status, 422);
+  assert.deepEqual((await forged.json()).fields, ["area"]);
 });
 
 test("shop route validates slug and references scoped assets", async () => {
@@ -83,7 +91,8 @@ test("service worker route rules protect root, shop, admin and api", () => {
   assert.equal(swRoute("/assets/admin.js"), "no-store");
   assert.equal(swRoute("/api/shop/availability"), "network-only");
   const swPatch = readFileSync(new URL("patches/sw.js.patch", root), "utf8");
-  assert.match(swPatch, /boi-aranya-v3/);
+  assert.match(readFileSync(new URL("sw.js", root), "utf8"), /boi-aranya-v4/);
+  assert.match(swPatch, /boi-aranya-v4/);
   assert.match(swPatch, /url\.pathname === "\/" \? networkFirst\(e, "\/"\) : networkFirst\(e\)/);
   assert.doesNotMatch(swPatch, /^\+\s*e\.respondWith\(networkFirst\(e, "\/"\)\);/m);
 });
@@ -99,7 +108,7 @@ test("patch files and internal references exist, no secret-shaped values", () =>
   assert.doesNotMatch(all, /service[_-]?role|SUPABASE_SECRET|sb_secret_|eyJ[A-Za-z0-9_-]{30,}/i);
   assert.match(all, /কিনুন/);
   assert.match(all, /নতুন নাকি পুরান/);
-  assert.match(all, /পুরান বই যোগ করুন/);
+  assert.match(all, /পুরান বইটি নিন/);
   assert.match(all, /noindex/);
 });
 

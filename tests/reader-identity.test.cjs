@@ -12,7 +12,7 @@ test("switch, pending retry, cross-tab sign out and legacy local data", async ()
     GUEST_MODE:false, BOI_ACCOUNTS_ENDPOINT:"fixture", BA_POS_KEY:"boiAranyaPositions",
     fetch:async()=>{calls++;return {json:async()=>({ok:false,error:"busy"})}},
     renderShelfExtras:noop, exitShelf:noop, renderHomeContinue:noop, shelfHealSeq:0,
-    baAcctPaintDob:noop, baAcctPaintUser:()=>run("refreshHomeReadingIdentity(baAcct.user)")
+    baAcctPaintDob:noop, baAcctPaintGender:noop, baAcctPaintUser:()=>run("refreshHomeReadingIdentity(baAcct.user)")
   });
   const run = s=>vm.runInContext(s,context);
   run(block("  function readerKey(","  var SHELF_KEY")+
