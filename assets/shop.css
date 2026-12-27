@@ -490,3 +490,10 @@ body.ba-menu-open{overflow:hidden}
 .ba-shop-card .ba-shop-actions .ba-shop-btn{height:48px;min-height:48px;box-sizing:border-box}
 @media(max-width:760px){.ba-shop-card .ba-shop-title{height:2.6em;min-height:2.6em;max-height:2.6em}.ba-shop-card .ba-shop-actions{height:44px;flex-basis:44px}.ba-shop-card .ba-shop-actions .ba-shop-btn{height:44px;min-height:44px}}
 .ba-shop-card .ba-shop-interest[hidden]{display:block!important;visibility:hidden}
+/* sajano14: deals card fixed width, long cover/title cannot widen it */
+.ba-deals-track .ba-shop-card{flex:0 0 calc((100% - 56px)/5);width:calc((100% - 56px)/5);min-width:calc((100% - 56px)/5);max-width:calc((100% - 56px)/5);box-sizing:border-box;overflow:hidden}
+.ba-deals-track .ba-shop-cover{position:relative;width:100%;aspect-ratio:2/3;overflow:hidden}
+.ba-deals-track .ba-shop-cover img{position:absolute;inset:0;width:100%!important;height:100%!important;object-fit:cover}
+.ba-deals-track .ba-shop-title,.ba-deals-track .ba-shop-author,.ba-deals-track .ba-shop-price,.ba-deals-track .ba-shop-interest{min-width:0;max-width:100%}
+@media(max-width:1050px){.ba-deals-track .ba-shop-card{flex-basis:calc((100% - 42px)/4);width:calc((100% - 42px)/4);min-width:calc((100% - 42px)/4);max-width:calc((100% - 42px)/4)}}
+@media(max-width:760px){.ba-deals-track .ba-shop-card{flex-basis:46%;width:46%;min-width:46%;max-width:46%}}
