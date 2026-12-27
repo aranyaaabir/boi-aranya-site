@@ -122,11 +122,15 @@
      compare consonant skeletons (volume included) so a duplicate
      audio card never gets its own কিনুন beside the book card. */
   function cleanAudioTitle(title) {
-    var t = String(title || "").replace(/\s+/g, " ").trim();
+    var t = String(title || "").replace(/\s+/g, " ").trim()
+      .replace(/^\s*[\[\(\{]?\s*(audio ?book|e-?book|book)\s*[\]\)\}]\s*/i, "")
+      .replace(/\s*(…|\.\.\.)\s*$/, "");
     if (t.indexOf("|") !== -1) {
       var META = { full: 1, bangla: 1, bengali: 1, english: 1,
         audio: 1, book: 1, audiobook: 1, episode: 1, ep: 1,
-        chapter: 1, "বাংলা": 1, "ইংরেজি": 1, "অডিওবুক": 1,
+        chapter: 1, in: 1, telugu: 1, tamil: 1, malayalam: 1,
+        kannada: 1, marathi: 1, gujarati: 1, punjabi: 1, hindi: 1,
+        urdu: 1, arabic: 1, "বাংলা": 1, "ইংরেজি": 1, "অডিওবুক": 1,
         "অডিও": 1, "পর্ব": 1 };
       var kept = t.split("|").map(function (x) { return x.trim(); })
         .filter(Boolean).filter(function (seg) {
@@ -144,6 +148,9 @@
       var before = t;
       t = t.replace(/[\s\-–—|,:]+(episode|ep|chapter|পর্ব)\s*[-#:]?\s*[0-9০-৯]+\s*$/i, "")
            .replace(/[\s\-–—|,:]+(full\s+)?(bangla|bengali|english|বাংলা|ইংরেজি)?\s*(audio\s*book|audiobook|অডিওবুক|অডিও)(\s+(full|bangla|bengali|english|বাংলা|ইংরেজি))?\s*$/i, "")
+           .replace(/[\s\-–—|,:]+(full\s+)?(audio\s*book|audiobook|book|e-?book)?\s*in\s+(telugu|tamil|malayalam|kannada|marathi|gujarati|punjabi|hindi|urdu|arabic|english|bangla|bengali)\s*$/i, "")
+           .replace(/[\s\-–—|,:]+(full\s+)?(audio\s*book|audiobook)\s+in\s*$/i, "")
+           .replace(/\s*(…|\.\.\.)\s*$/, "")
            .trim();
       if (t === before || !t) { t = before; break; }
     }
@@ -166,6 +173,23 @@
     if (!G || !G.titleKey) return key(a.title, a.author) &&
       key(a.title, a.author) === key(b.title, b.author);
     if (G.editionKey && G.editionKey(a.title) !== G.editionKey(b.title)) return false;
+    /* Title carries the book author as bare prefix / by-tail while
+       the audio card author is channel junk: same book, no কিনুন. */
+    if (b.author) {
+      var cleanA = cleanAudioTitle(a.title);
+      var kb = G.titleKey(cleanAudioTitle(b.title), b.author);
+      var carried = [b.author,
+        b.author.replace(/\b[A-Za-z]\.?\s+/g, "").trim()]
+        .some(function (v) {
+          if (!v || v.length < 4) return false;
+          var esc = v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+            .replace(/\s+/g, "\\s+");
+          return (new RegExp("^" + esc + "\\b", "i").test(cleanA) ||
+            new RegExp("\\bby\\s+" + esc + "$", "i").test(cleanA)) &&
+            G.titleKey(cleanA, v) === kb;
+        });
+      if (carried) return true;
+    }
     if (a.author && b.author && G.sameAuthor(a.author, b.author) === false) return false;
     var ka = G.titleKey(cleanAudioTitle(a.title), a.author);
     if (ka && (ka === G.titleKey(cleanAudioTitle(b.title), b.author) ||
