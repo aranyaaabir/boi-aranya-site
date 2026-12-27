@@ -15,11 +15,9 @@ function json(body, status = 200) {
 // Bro confirms the RPC contract.
 export async function onRequestPost({ request, env }) {
   if (!env || env.SHOP_ENABLED !== "true") return json({ ok: false, error: "shop_disabled" }, 503);
-
   let input;
   try { input = await request.json(); }
   catch { return json({ ok: false, error: "invalid_json" }, 400); }
-
   const manualConfigured = env.SHOP_MANUAL_PAYMENT_CONFIGURED === "true";
   const check = validateOrder(input, { manualConfigured });
   if (!check.ok) return json({ ok: false, error: "validation", fields: check.errors }, 422);
@@ -45,6 +43,7 @@ export async function onRequestPost({ request, env }) {
     payment_method: input.payment_method,
     payment_reference: input.payment_method !== "cod" && input.payment_reference ? String(input.payment_reference).trim().slice(0, 80) : null,
     idempotency_key: input.idempotency_key ? String(input.idempotency_key).slice(0, 80) : null,
+    source_type: input.source_type === "broker" ? "broker" : "own_stock",
   };
 
   try {
