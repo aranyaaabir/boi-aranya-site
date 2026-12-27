@@ -2670,12 +2670,19 @@ function renderStats(){
     var extra = markers.concat(vols);
     return extra.length ? title + " — " + extra.join(" — ") : title;
   }
+  var searchRankMemo = typeof WeakMap !== "undefined" ? new WeakMap() : null;
   function searchRank(rows, query){
     var q = searchNormalize(query);
     var keys = [q, searchNormalize(searchAliases.get(q))].filter(Boolean);
     function score(row){
-      var title = searchNormalize(searchTitle(row.name));
-      var author = searchNormalize(authorOf(row));
+      var memo = searchRankMemo && searchRankMemo.get(row);
+      if (!memo){
+        memo = { title: searchNormalize(searchTitle(row.name)),
+                 author: searchNormalize(authorOf(row)),
+                 edition: searchNormalize(searchEditionTitle(row.name)) };
+        if (searchRankMemo) searchRankMemo.set(row, memo);
+      }
+      var title = memo.title, author = memo.author;
       return keys.reduce(function(best, key){
         var points = title === key ? 4 : title.startsWith(key + " ") ? 3 :
           (" " + title + " ").includes(" " + key + " ") ? 2 : author === key ? 1 : 0;
@@ -2684,7 +2691,8 @@ function renderStats(){
     }
     return rows.map(function(row, i){
         return {row:row, i:i, points:score(row),
-          title:searchNormalize(searchEditionTitle(row.name))};
+          title:(searchRankMemo && searchRankMemo.get(row) || {}).edition ||
+            searchNormalize(searchEditionTitle(row.name))};
       })
       .sort(function(a,b){
         if (b.points !== a.points) return b.points - a.points;
@@ -3592,6 +3600,19 @@ function baAppendDlChips(actions, entry, fallback){
       a.dataset.dlLabel = label;
       a.textContent = label;
       a.setAttribute("aria-label", label);
+      // Paint only this chip. The old code repainted globally
+      // here, which rescanned every download anchor in the document
+      // for every card built: O(cards x anchors) and a main-thread
+      // hang on broad searches. Global repaint still runs when the
+      // blocked set itself changes.
+      if (dlBlockedForBook(r)){
+        a.removeAttribute("href");
+        a.setAttribute("aria-disabled", "true");
+        a.classList.add("dl-blocked");
+        a.textContent = t("ডাউনলোড বন্ধ আছে", "Downloads are off");
+      } else {
+        a.href = r.dl;
+      }
       a.addEventListener("click", (function(nm, row){ return function(e){
         if (dlBlockedForBook(row)){ e.preventDefault(); paintDlButtons(); return; }
         track("download_book", { book_name: nm });
@@ -3599,7 +3620,6 @@ function baAppendDlChips(actions, entry, fallback){
       wrap.appendChild(a);
     });
     actions.appendChild(wrap);
-    paintDlButtons();
   }
 function baReaderCopies(entry, fallback){
     var rows = entry && entry.rows && entry.rows.length ? entry.rows : [fallback];
@@ -3628,6 +3648,46 @@ function baReaderCopies(entry, fallback){
   function cancelSearchRequest(){
     if (searchRequest){ searchRequest.abort(); searchRequest = null; }
   }
+  // Search hang guards (2026-12-27): card building is chunked across
+  // frames, clearing tears the old list down in chunks after the UI
+  // has already reset, and both are cancellable by token so a stale
+  // chunk can never repaint over a newer search or a clear.
+  var searchRenderToken = 0, searchClearToken = 0, searchInFlightQuery = "";
+  function searchYield(cb){
+    if (typeof requestIdleCallback === "function")
+      requestIdleCallback(cb, { timeout: 100 });
+    else setTimeout(cb, 0);
+  }
+  function searchYieldPromise(){
+    return new Promise(function(resolve){ setTimeout(resolve, 0); });
+  }
+  // Session cache: a repeat search in the same tab paints instantly
+  // instead of waiting on the backend again. Bounded size/count.
+  var SEARCH_CACHE_KEY = "boiSearchCacheV1", SEARCH_CACHE_TTL = 300000;
+  function readSearchSessionCache(key){
+    try {
+      var all = JSON.parse(sessionStorage.getItem(SEARCH_CACHE_KEY) || "{}");
+      var hit = all[key];
+      if (hit && Array.isArray(hit.rows) && Date.now() - (+hit.at || 0) < SEARCH_CACHE_TTL)
+        return hit.rows;
+    } catch(e){}
+    return null;
+  }
+  function saveSearchSessionCache(key, rows){
+    if (!rows || rows.length > 300) return;
+    try {
+      var all = JSON.parse(sessionStorage.getItem(SEARCH_CACHE_KEY) || "{}");
+      var now = Date.now();
+      Object.keys(all).forEach(function(k){
+        if (!all[k] || now - (+all[k].at || 0) >= SEARCH_CACHE_TTL) delete all[k];
+      });
+      all[key] = { at: now, rows: rows };
+      var keys = Object.keys(all).sort(function(a,b){ return (+all[a].at||0) - (+all[b].at||0); });
+      while (keys.length > 10) delete all[keys.shift()];
+      var body = JSON.stringify(all);
+      if (body.length < 250000) sessionStorage.setItem(SEARCH_CACHE_KEY, body);
+    } catch(e){}
+  }
   document.getElementById("searchRetry").addEventListener("click",function(){
     runSearch(document.getElementById("q").value.trim());
   });
@@ -3635,13 +3695,20 @@ function baReaderCopies(entry, fallback){
     if (searchMessage && searchMessage.requestTitle) openReq(searchMessage.requestTitle, this);
   });
   function runSearch(query){
+    query = String(query || "").trim();
+    // Double Enter / double chip tap on the same query must not
+    // restart (and re-block on) a search already in flight.
+    if (query && query === searchInFlightQuery) return;
     closeBookSuggestions();
     cancelSearchRequest();
+    searchInFlightQuery = "";
+    searchRenderToken++; searchClearToken++;
     var mySearchSeq = ++searchSeq;
     var results = document.getElementById("results");
     var formatRowBuilt = false;
     if (results.baClearSearchFocus) results.baClearSearchFocus();
     delete results.dataset.bookQuery;
+    results.style.display = "";
     results.innerHTML = "";
     searchFmt = "all"; searchLastResults = null;
     var sfr0 = document.getElementById("searchFmtRow"); if (sfr0) sfr0.hidden = true;
@@ -3663,16 +3730,25 @@ function baReaderCopies(entry, fallback){
     var cacheKey = query.normalize("NFC").toLowerCase().replace(/\s+/g," ");
     var cached = !comics && searchCache.get(cacheKey);
     if (cached && Date.now() - cached.at < 300000){ renderResults({results:cached.rows}); return; }
+    if (!comics){
+      var sessionRows = readSearchSessionCache(cacheKey);
+      if (sessionRows){
+        searchCache.set(cacheKey, {at:Date.now(), rows:sessionRows});
+        renderResults({results:sessionRows});
+        return;
+      }
+    }
+    searchInFlightQuery = query;
     var controller = new AbortController();
     var fastController = comics ? null : new AbortController();
     var provisional = null, finalRows = null, liveDone = false, liveVisible = false;
     searchRequest = controller;
     if (fastController) controller.signal.addEventListener("abort",function(){ fastController.abort(); },{once:true});
-    var timer = setTimeout(function(){ controller.abort(); }, comics ? 45000 : 8000);
-    var fastTimer = fastController && setTimeout(function(){ fastController.abort(); },3500);
+    var timer = setTimeout(function(){ controller.abort(); }, comics ? 15000 : 6000);
+    var fastTimer = fastController && setTimeout(function(){ fastController.abort(); },2500);
     var slow = setTimeout(function(){
       if (mySearchSeq === searchSeq && !provisional && !liveVisible) setSearchMessage("এখনও খুঁজছি, একটু সময় লাগছে…","Still searching. This is taking a little longer…");
-    }, 3500);
+    }, 2000);
     var searchUrl = "/api/search?q=" + encodeURIComponent(query);
     function fetchResults(url, signal){
       return fetch(url,{signal:signal}).then(function(res){
@@ -3684,8 +3760,11 @@ function baReaderCopies(entry, fallback){
       });
     }
     var fastLoad = fastController ? fetchResults(searchUrl + "&fast=1", fastController.signal)
-      .then(function(rows){
+      .then(async function(rows){
         if (liveDone || mySearchSeq !== searchSeq || !rows.length) return;
+        // Let a clear tap land before heavy ranking/grouping starts.
+        if (rows.length > 300){ await searchYieldPromise();
+          if (liveDone || mySearchSeq !== searchSeq) return; }
         // Give a quick, usable first result without making the snapshot
         // authoritative for recent books, transliteration, or empty searches.
         provisional = searchRank(rows,query);
@@ -3695,6 +3774,8 @@ function baReaderCopies(entry, fallback){
     fetchResults(comics ? "/api/all" : searchUrl, controller.signal)
       .then(async function(rows){
         if (mySearchSeq !== searchSeq) return;
+        if (rows.length > 300){ await searchYieldPromise();
+          if (mySearchSeq !== searchSeq) return; }
         if (comics){ allBooks = rows; rows = rows.filter(isComicBook); }
         else {
           if (!provisional){
@@ -3710,13 +3791,20 @@ function baReaderCopies(entry, fallback){
           rows = mergeSearchMatches(rows, provisional, query);
           searchCache.delete(cacheKey);
           searchCache.set(cacheKey,{at:Date.now(),rows:rows});
+          saveSearchSessionCache(cacheKey, rows);
           if (searchCache.size > 20) searchCache.delete(searchCache.keys().next().value);
           /* recent updated locally */
         }
-        if (searchLastResults && rows.length === searchLastResults.length &&
-            rows.every(function(r,i){ return r === searchLastResults[i]; })){
-          renderResultStatus(rows, "");
-          return;
+        if (searchLastResults && rows.length === searchLastResults.length){
+          // Same set as the provisional render (any order): only the
+          // status line changes. Rebuilding every card here was a
+          // second full grouping+render hang per search.
+          var shownSet = new Set(searchLastResults);
+          if (rows.every(function(r){ return shownSet.has(r); })){
+            searchLastResults = rows;
+            renderResultStatus(rows, "");
+            return;
+          }
         }
         if ((!liveVisible && !provisional) || !results.contains(document.activeElement)){
           renderResults({results:rows}, "", liveVisible || !!provisional);
@@ -3762,6 +3850,7 @@ function baReaderCopies(entry, fallback){
         if (fastController) fastController.abort();
         clearTimeout(timer); clearTimeout(slow); clearTimeout(fastTimer);
         if (searchRequest === controller) searchRequest = null;
+        if (mySearchSeq === searchSeq) searchInFlightQuery = "";
       });
     var renderedState;
     function renderResultStatus(rows, state, entries){
@@ -3792,6 +3881,7 @@ function baReaderCopies(entry, fallback){
       return shown;
     }
     function renderResults(data, state, skipScroll){
+      results.style.display = "";
       results.innerHTML = "";
       searchLastResults = data.results || [];
       var sfr = document.getElementById("searchFmtRow");
@@ -3815,20 +3905,37 @@ function baReaderCopies(entry, fallback){
         : searchLastResults.filter(function(r){ return fmtOfBook(r.name) === searchFmt; });
       var entries = searchEditionGroups(shownRows);
       renderResultStatus(searchLastResults,state,entries);
-      var _frag = document.createDocumentFragment();
-      entries.forEach(function(entry){
-        _frag.appendChild(buildSearchCard(entry.best, entry));
-      });
       // External merged results read these to keep the combined
       // status in books (cards) + files, not cards-as-files.
       results.dataset.searchState = entries.length ? "results" : "empty";
       results.dataset.cardCount = String(entries.length);
       results.dataset.fileCount = String(shownRows.length);
-      // Audio suggestions must follow the submitted query, even on an
-      // empty render with no child mutation for the observer to see.
-      results.appendChild(_frag);
       results.dataset.bookQuery = searchFmt === "all" ? query : "";
-      results.dispatchEvent(new Event("bookresults"));
+      // Chunked card building: first screenful paints now, the rest
+      // follow across idle frames. Building hundreds of cards (plus
+      // audio/shop decoration per card) in one task froze the page
+      // and queued the clear tap behind it. Token cancels stale
+      // chunks when a newer search, filter or clear takes over.
+      var myRender = ++searchRenderToken;
+      searchClearToken++;
+      var entryIdx = 0, firstChunk = true;
+      function appendChunk(){
+        if (myRender !== searchRenderToken) return;
+        var frag = document.createDocumentFragment();
+        var end = Math.min(entries.length, entryIdx + 24);
+        for (; entryIdx < end; entryIdx++)
+          frag.appendChild(buildSearchCard(entries[entryIdx].best, entries[entryIdx]));
+        results.appendChild(frag);
+        // Audio suggestions must follow the submitted query, even on
+        // an empty render with no child mutation to observe. Fire on
+        // the first chunk (starts audio/shop decoration early) and
+        // again at the end (external merge appends after all cards).
+        if (firstChunk || entryIdx >= entries.length)
+          results.dispatchEvent(new Event("bookresults"));
+        firstChunk = false;
+        if (entryIdx < entries.length) searchYield(appendChunk);
+      }
+      appendChunk();
       if (!skipScroll) searchxScroll();
     }
     function buildSearchCard(r, entry){
@@ -4035,22 +4142,42 @@ function baReaderCopies(entry, fallback){
     searchxSync();
   }
   function searchxOff(refocus){
+    // Instant reset first, teardown after: abort pending fetch and
+    // suggestion, cancel pending render chunks, restore the home
+    // blocks and status in this same frame. Removing hundreds of
+    // cards synchronously was the clear-tap hang, so the old list is
+    // hidden now and emptied in chunks across idle frames.
     closeBookSuggestions();
     searchSeq++;
+    searchRenderToken++;
+    var myClear = ++searchClearToken;
     cancelSearchRequest();
+    searchInFlightQuery = "";
     searchxActive = false;
     document.body.classList.remove("searchx-on");
     var resultList = document.getElementById("results");
     if (resultList.baClearSearchFocus) resultList.baClearSearchFocus();
     delete resultList.dataset.bookQuery;
     delete resultList.dataset.searchState;
-    resultList.innerHTML = "";
+    delete resultList.dataset.cardCount;
+    delete resultList.dataset.fileCount;
     searchMessage = null;
     updateSearchMessage();
     var sfr = document.getElementById("searchFmtRow"); if (sfr) sfr.hidden = true;
     searchFmt = "all"; searchLastResults = null;
     searchxSync();
     if (refocus) searchxQ.focus();
+    if (!resultList.children.length){ resultList.style.display = ""; return; }
+    resultList.style.display = "none";
+    (function teardown(){
+      if (myClear !== searchClearToken) return;
+      var n = 0;
+      while (resultList.firstChild && n < 60){
+        resultList.removeChild(resultList.firstChild); n++;
+      }
+      if (resultList.firstChild) searchYield(teardown);
+      else resultList.style.display = "";
+    })();
   }
   function searchxScroll(){
     var st = document.getElementById("status");
