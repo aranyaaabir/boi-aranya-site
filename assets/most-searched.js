@@ -26,9 +26,9 @@
   else { root.BaMostSearched = api; api.init(); }
 })(typeof window !== "undefined" ? window : null, function () {
   "use strict";
-  var MAX_CARDS = 6;
-  var MAX_TERMS = 6;
-  var CACHE_KEY = "baMostSearchedV2";
+  var MAX_CARDS = 10;
+  var MAX_TERMS = 22; /* candidates: resolve until 6 unique cards */
+  var CACHE_KEY = "baMostSearchedV4";
   var CACHE_TTL = 30 * 60 * 1000;
   var CURATED = ["সাতকাহন", "টিনটিন", "ফেলুদা", "শার্লক হোমস",
     "হুমায়ূন আহমেদ", "Rich Dad Poor Dad"];
@@ -53,6 +53,50 @@
   function cardKey(title, author) {
     return norm(title) + "|" + norm(author);
   }
+  var LOCAL_COVERS = {
+    "tuesdays-with-morrie": "/assets/covers/cover-tuesdays-with-morrie.png",
+    "book-my5a2aqu": "/assets/covers/cover-ghyachang-samagra.jpg",
+    "book-my5a5j6s": "/assets/covers/cover-salat.jpg"
+  };
+  function cleanAuthor(a) {
+    return String(a || "").replace(/\s*\(contributor.*$/i, "")
+      .replace(/\s*\(সম্পাদক.*$/i, "").trim();
+  }
+  function baseTitle(title, author) {
+    var t = String(title || "").replace(/\.(pdf|epub|mobi)$/i, "")
+      .replace(/\s+/g, " ").trim();
+    var a = cleanAuthor(author);
+    if (a && t.toLowerCase().endsWith((" - " + a).toLowerCase()))
+      t = t.slice(0, t.length - a.length - 3).trim();
+    return t.replace(/\s*[-–—]\s*[^\-–—]{2,60}$/, function (m) {
+      return a && norm(m).indexOf(norm(a).split(" ").pop()) !== -1 ? "" : m;
+    }).trim();
+  }
+  /* Exact shop match only; ambiguous title+author = no cover guess. */
+  function matchShopCover(items, titles, authors) {
+    var found = null;
+    (items || []).forEach(function (item) {
+      var cover = item.cover_url || item.cover || LOCAL_COVERS[item.slug] || "";
+      if (!cover) return;
+      var hit = (titles || []).some(function (t, i) {
+        var a = cleanAuthor((authors || [])[i] || (authors || [])[0] || "");
+        return norm(baseTitle(t, a)) === norm(baseTitle(item.title, item.author)) &&
+          (!a || !item.author || norm(a) === norm(cleanAuthor(item.author)) ||
+           norm(a).split(" ").pop() === norm(cleanAuthor(item.author)).split(" ").pop());
+      });
+      if (hit) found = found && found !== cover ? "ambiguous" : cover;
+    });
+    return found === "ambiguous" ? "" : (found || "");
+  }
+  function mergeCandidates() {
+    var seen = {}, out = [];
+    Array.prototype.forEach.call(arguments, function (list) {
+      cleanTerms(list, MAX_TERMS).forEach(function (t) {
+        if (!seen[norm(t)]) { seen[norm(t)] = 1; out.push(t); }
+      });
+    });
+    return out.slice(0, MAX_TERMS);
+  }
   /* Exact audio hit only: registry matched_name or title must equal one
      of the card's variant titles after norm(). No substring guessing. */
   function audioHit(registry, titles) {
@@ -63,7 +107,8 @@
     });
   }
   function validCache(o, now) {
-    return !!(o && Array.isArray(o.cards) && o.cards.length &&
+    /* A 1-card cache (screenshot bug) must not stick for 30 min. */
+    return !!(o && Array.isArray(o.cards) && o.cards.length >= 4 &&
       now - (+o.ts || 0) < CACHE_TTL &&
       o.cards.every(function (c) {
         return c && c.row && typeof c.row.name === "string" && c.term;
@@ -96,9 +141,9 @@
       return b.textContent.trim();
     });
   }
-  function fetchJson(url) {
+  function fetchJson(url, timeoutMs) {
     var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
-    var kill = ctl ? setTimeout(function () { ctl.abort(); }, 5000) : null;
+    var kill = ctl ? setTimeout(function () { ctl.abort(); }, timeoutMs || 4000) : null;
     return fetch(url, { credentials: "same-origin",
       signal: ctl ? ctl.signal : undefined }).then(function (r) {
       if (kill) clearTimeout(kill);
@@ -126,7 +171,7 @@
     /* nocount=1: resolving a popular term must not bump its counter. */
     return fetchJson("/api/search?q=" + encodeURIComponent(term) +
       "&nocount=1").then(function (d) {
-      var rows = (d && Array.isArray(d.results)) ? d.results.slice(0, 60) : [];
+      var rows = (d && Array.isArray(d.results)) ? d.results.slice(0, 30) : [];
       if (!rows.length) return null;
       if (typeof window.searchRank === "function") {
         try { rows = window.searchRank(rows, term); } catch (e) {}
@@ -167,12 +212,12 @@
     if (window.BoiGroup && window.BoiGroup.cleanDisplayTitle) {
       name = window.BoiGroup.cleanDisplayTitle(name);
     }
-    return name.replace(/\.(pdf|epub|mobi)$/i, "");
+    return baseTitle(name, authorOfRow(row));
   }
 
   function buildCard(card) {
     var row = card.row;
-    var author = authorOfRow(row);
+    var author = cleanAuthor(authorOfRow(row));
     var div = document.createElement("article");
     div.className = "book ba-ms-card";
     /* shop-buy.js reads these identities to add কিনুন when in stock. */
@@ -189,11 +234,11 @@
     coverBox.setAttribute("aria-label", displayTitle(row));
     var ph = document.createElement("span");
     ph.className = "ph ba-ms-ph";
-    ph.textContent = "🌳 " + (displayTitle(row) || card.term || "").slice(0, 18);
+    ph.textContent = "🌳"; ph.setAttribute("aria-hidden", "true");
     if (card.cover) {
       var img = document.createElement("img");
       img.src = card.cover; img.alt = "";
-      img.loading = "lazy"; img.decoding = "async"; img.referrerPolicy = "no-referrer";
+      img.loading = "lazy"; img.decoding = "async"; img.width = 196; img.height = 294; img.fetchPriority = "low"; img.referrerPolicy = "no-referrer";
       img.onerror = function () { img.replaceWith(ph); };
       coverBox.appendChild(img);
     } else coverBox.appendChild(ph);
@@ -260,17 +305,21 @@
     /* audio.json is big: only after cards render, force-cache, exact
        title hits only. শুনুন opens the one-book search card so the
        Bangla/English choice and player stay in one place. */
-    fetchJson("audio.json?v=20261218a")
-      .then(function (r) { return r.ok ? r.json() : null; })
+    var start = function () { fetchJson("audio.json?v=20261218a", 6000)
       .then(function (d) {
         var registry = (d && d.books) || [];
         if (!registry.length) return;
+        var regSet = {};
+        registry.forEach(function (e) {
+          if (e && norm(e.matched_name)) regSet[norm(e.matched_name)] = 1;
+          if (e && norm(e.title)) regSet[norm(e.title)] = 1;
+        });
         section.querySelectorAll(".ba-ms-card").forEach(function (el) {
           var card = el._baMsCard;
           if (!card || el.querySelector(".ba-ms-listen")) return;
           var titles = card.rows.map(function (r) { return r.name; });
           titles.push(displayTitle(card.row));
-          if (!audioHit(registry, titles)) return;
+          if (!titles.some(function (t) { return regSet[norm(t)]; })) return;
           var b = document.createElement("button");
           b.type = "button";
           b.className = "ba-ms-listen";
@@ -282,46 +331,82 @@
           });
           el.querySelector(".actions").appendChild(b);
         });
-      }).catch(function () {});
+      }).catch(function () {}); };
+    if (window.requestIdleCallback) requestIdleCallback(start, { timeout: 2500 });
+    else setTimeout(start, 1200);
   }
 
   function render(section, source, cards) {
     var rail = section.querySelector(".ba-ms-rail");
     rail.textContent = "";
+    var frag = document.createDocumentFragment();
     cards.slice(0, MAX_CARDS).forEach(function (card) {
-      rail.appendChild(buildCard(card));
+      frag.appendChild(buildCard(card));
     });
+    rail.appendChild(frag);
     section.dataset.source = source;
     rail.setAttribute("aria-busy", "false");
     section.hidden = !cards.length;
     if (cards.length) addListenButtons(section, cards);
   }
 
+  function skeleton(section) {
+    var rail = section.querySelector(".ba-ms-rail");
+    if (!rail || rail.children.length) return;
+    rail.setAttribute("aria-busy", "true");
+    var frag = document.createDocumentFragment();
+    for (var i = 0; i < MAX_CARDS; i++) {
+      var d = document.createElement("div");
+      d.className = "ba-ms-skel"; d.innerHTML = "<i></i><i></i><i></i>";
+      frag.appendChild(d);
+    }
+    rail.appendChild(frag);
+  }
+  function yieldMain() {
+    return new Promise(function (res) {
+      if (window.requestIdleCallback) requestIdleCallback(res, { timeout: 300 });
+      else setTimeout(res, 0);
+    });
+  }
   function load(section) {
     var cached = readCache();
     if (cached) { render(section, cached.source || "cache", cached.cards); return; }
-    fetchJson("/api/search?popular=1").then(function (d) {
-      var terms = cleanTerms(d && d.popular);
-      if (terms.length) return { source: "popular", terms: terms };
-      throw new Error("no popular terms");
-    }).catch(function () {
-      var terms = cleanTerms(recentTerms());
-      if (terms.length) return { source: "recent", terms: terms };
-      return { source: "curated", terms: cleanTerms(CURATED) };
-    }).then(function (picked) {
-      return mapLimit(picked.terms, 3, resolveTerm)
-        .then(function (resolved) {
-          var seen = {}, cards = [];
+    skeleton(section);
+    var shopP = fetchJson("/api/shop/availability", 3000)
+      .then(function (d) { return (d && d.items) || []; })
+      .catch(function () { return []; });
+    fetchJson("/api/search?popular=1", 4000).then(function (d) {
+      return cleanTerms(d && d.popular);
+    }).catch(function () { return []; }).then(function (popular) {
+      /* Fill to 6: popular first, then recent, then curated. A short
+         popular list must not leave a single lonely card. */
+      var terms = mergeCandidates(popular, recentTerms(), CURATED);
+      var source = popular.length ? "popular" : "fallback";
+      var seen = {}, cards = [], idx = 0;
+      function batch() {
+        if (cards.length >= MAX_CARDS || idx >= terms.length)
+          return Promise.resolve();
+        var slice = terms.slice(idx, idx + 2); idx += 2;
+        return mapLimit(slice, 2, resolveTerm).then(function (resolved) {
           resolved.forEach(function (card) {
             if (!card || cards.length >= MAX_CARDS) return;
-            var k = cardKey(displayTitle(card.row),
-              authorOfRow(card.row));
+            var k = cardKey(displayTitle(card.row), authorOfRow(card.row));
             if (seen[k]) return;
             seen[k] = 1; cards.push(card);
           });
-          if (cards.length) saveCache(picked.source, cards);
-          render(section, picked.source, cards);
+          return yieldMain().then(batch);
         });
+      }
+      return batch().then(function () { return shopP; }).then(function (items) {
+        cards.forEach(function (card) {
+          if (!card.cover) card.cover = matchShopCover(items,
+            card.rows.map(function (r) { return r.name; })
+              .concat([displayTitle(card.row), card.term]),
+            card.rows.map(function (r) { return authorOfRow(r); }));
+        });
+        if (cards.length >= 4) saveCache(source, cards);
+        render(section, source, cards);
+      });
     }).catch(function () { section.hidden = true; });
   }
 
@@ -340,7 +425,7 @@
 
   return {
     norm: norm, cleanTerms: cleanTerms, cardKey: cardKey,
-    audioHit: audioHit, validCache: validCache,
+    audioHit: audioHit, validCache: validCache, matchShopCover: matchShopCover, mergeCandidates: mergeCandidates, baseTitle: baseTitle, cleanAuthor: cleanAuthor,
     MAX_CARDS: MAX_CARDS, CACHE_TTL: CACHE_TTL, init: init
   };
 });
