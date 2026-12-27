@@ -16,3 +16,6 @@ th,td{padding:10px;border-bottom:1px solid var(--ba-border);text-align:left}th{b
 
 [hidden]{display:none!important}
 @media(max-width:560px){table{min-width:0}}
+.ba-cover-preview{width:160px;aspect-ratio:2/3;object-fit:cover;border:1px solid var(--ba-border,#d8e0d2);border-radius:10px}
+
+
