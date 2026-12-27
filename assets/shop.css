@@ -393,3 +393,26 @@ body.ba-menu-open{overflow:hidden}
 .ba-shop-card .ba-shop-cover{flex:0 0 auto}
 .ba-shop-card .ba-shop-cover img{aspect-ratio:2/3;height:auto;max-height:none}
 @media(max-width:760px){.ba-deals-track .ba-shop-card{flex-basis:46%}}
+
+/* Clean home 27 Dec sajano5: Nilkhet-like white space, no clutter */
+.ba-shop-hero{padding:18px 2px 6px}
+.ba-shop-hero h1{font-size:clamp(1.5rem,3.4vw,2.1rem);letter-spacing:-.01em}
+.ba-shop-hero p{font-size:.95rem}
+.ba-shop-section{margin:38px 0 6px}
+.ba-shop-section-head{border-bottom:0;margin-bottom:18px;padding-bottom:0}
+.ba-shop-section-head h2{font-size:1.35rem;padding-left:0}
+.ba-shop-section-head h2::before{display:none}
+.ba-shop-card{border:1px solid color-mix(in srgb,var(--ba-border) 70%,transparent);border-radius:14px;padding:12px;box-shadow:none;background:var(--ba-card)}
+.ba-shop-card .ba-shop-title{margin-top:12px}
+.ba-shop-author{color:var(--ba-muted);margin:0 0 6px}
+.ba-shop-price{margin:4px 0 0;font-size:1.02rem}
+.ba-shop-price s{color:var(--ba-muted);font-weight:500;margin-right:7px}
+.ba-shop-card .ba-shop-actions{display:flex;gap:8px;margin-top:12px}
+.ba-shop-card .ba-shop-actions .ba-shop-btn{flex:1;padding:11px 8px}
+.ba-shop-card .ba-shop-add-cart{flex:0 0 48px!important;font-size:1.05rem}
+.ba-shop-more-wrap{display:flex;justify-content:center;margin:28px 0 8px}
+.ba-shop-more{padding:12px 34px;border-radius:999px;border:1.5px solid var(--ba-green);background:transparent;color:var(--ba-green-dark);font:inherit;font-weight:800;cursor:pointer}
+.ba-shop-more:hover{background:var(--ba-green);color:#fff}
+.ba-shop-foot{text-align:center;color:var(--ba-muted);font-size:.9rem;padding:42px 0 26px;margin-top:24px;border-top:1px solid var(--ba-border)}
+.ba-deals{background:transparent;border:0;padding:0;border-radius:0}
+@media(max-width:760px){.ba-shop-section{margin:28px 0 4px}.ba-shop-card{padding:9px}.ba-shop-hero{padding:10px 2px 4px}}
