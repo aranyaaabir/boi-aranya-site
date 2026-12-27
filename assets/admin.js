@@ -101,27 +101,12 @@
     }).then(function (s) { saveSession(s); return s; });
   }
   // Access tokens last about an hour; the other panels read the stored one.
-  var tokenRefreshTimer = 0;
-  function refreshStoredSession() {
+  setInterval(function () {
     var s = loadSession();
     if (s && s.refresh_token && s.expires_at < Math.floor(Date.now() / 1000) + 300) {
       s.expires_at = 0; refresh(s).catch(function () {});
     }
-  }
-  function scheduleTokenRefresh() {
-    clearTimeout(tokenRefreshTimer);
-    tokenRefreshTimer = 0;
-    if (!document.hidden) tokenRefreshTimer = setTimeout(function () {
-      refreshStoredSession();
-      scheduleTokenRefresh();
-    }, 60000);
-  }
-  document.addEventListener("visibilitychange", function () {
-    if (document.hidden) clearTimeout(tokenRefreshTimer);
-    else refreshStoredSession();
-    scheduleTokenRefresh();
-  });
-  scheduleTokenRefresh();
+  }, 60000);
   function restore() {
     var hash = parseHash(location.hash);
     if (hash.access_token) {
@@ -266,7 +251,7 @@
   if (internal && window.MutationObserver) { new MutationObserver(function () { if (!internal.hidden) loadBooks(); }).observe(internal, { attributes: true, attributeFilter: ["hidden"] }); }
 })();
 
-/* Add new book (Books & Stock): insert into public.books, then reload list. */
+/* Add new book (Books & Stock): grouped fast entry, insert into public.books. */
 (function () {
   "use strict";
   var URL_ = "https://abupzbefkpcwziiponql.supabase.co";
@@ -279,19 +264,26 @@
   function slugify(t) { var s = String(t || "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); return s || ("book-" + Date.now().toString(36)); }
   var form = document.createElement("form");
   form.id = "baNewBookForm";
-  form.innerHTML = '<h3>নতুন বই যোগ করুন</h3>' +
-    '<label>বইয়ের নাম<input id="baNewTitle" required></label>' +
-    '<label>লেখক<input id="baNewAuthor"></label>' +
-    '<label>আসল দাম (টাকা)<input id="baNewListPrice" type="number" min="0" step="1" required></label>' +
-    '<label>ছাড় / discount (%)<input id="baNewDiscount" type="number" min="0" max="100" step="any" value="0" required></label>' +
-    '<label>বিক্রির দাম (টাকা)<input id="baNewSalePrice" type="number" readonly></label>' +
-    '<label>স্টক<input id="baNewStock" type="number" min="0" step="1" value="1" required></label>' +
+  form.className = "ba-admin-form ba-new-book";
+  form.innerHTML = '<h3>নতুন বই যোগ করুন</h3><p class="ba-admin-muted">কভার, নাম, দাম আর স্টক দিলেই হবে। বাকি তথ্য চাইলে নিচে খুলুন।</p>' +
+    '<fieldset class="ba-group"><legend>১ · কভার</legend><div id="baCoverSlot"></div>' +
+    '<label>কভারের লিংক (থাকলে)<input id="baNewCover" type="url" placeholder="https://…"></label></fieldset>' +
+    '<fieldset class="ba-group"><legend>২ · বই</legend><div class="ba-grid2">' +
+    '<label>বইয়ের নাম *<input id="baNewTitle" required placeholder="বইয়ের নাম লিখুন"></label>' +
+    '<label>লেখক<input id="baNewAuthor" placeholder="লেখকের নাম"></label></div></fieldset>' +
+    '<fieldset class="ba-group"><legend>৩ · দাম</legend><div class="ba-grid3">' +
+    '<label>আসল দাম (টাকা) *<input id="baNewListPrice" type="number" min="0" step="1" inputmode="numeric" required placeholder="650"></label>' +
+    '<label>ছাড় (%)<input id="baNewDiscount" type="number" min="0" max="100" step="any" inputmode="decimal" value="0" required></label>' +
+    '<label>বিক্রির দাম (টাকা)<input id="baNewSalePrice" type="number" min="0" step="1" inputmode="numeric" placeholder="442"></label></div>' +
+    '<p class="ba-admin-muted">ছাড় বা বিক্রির দাম, যেকোনো একটা বদলালে অন্যটা নিজে হিসাব হবে।</p></fieldset>' +
+    '<fieldset class="ba-group"><legend>৪ · স্টক</legend><div class="ba-grid3">' +
+    '<label>স্টক (কপি) *<input id="baNewStock" type="number" min="0" step="1" inputmode="numeric" value="3" required></label>' +
     '<label>বইয়ের ধরন<select id="baNewCopyType"><option value="new">নতুন বই</option><option value="used">পুরাতন বই</option></select></label>' +
-    '<label>Cover image URL<input id="baNewCover" type="url" placeholder="https://…"></label>' +
-    '<label>Slug (auto)<input id="baNewSlug"></label>' +
-    '<label>Status<select id="baNewStatus"><option value="available">available (দোকানে দেখাবে)</option><option value="draft">draft (দোকানে দেখাবে না)</option></select></label>' +
-    '<button type="submit" id="baNewBookSave">নতুন বই সেভ করুন</button>' +
-    '<p id="baNewBookMsg" aria-live="polite"></p>';
+    '<label>অবস্থা<select id="baNewStatus"><option value="available">দোকানে দেখাবে</option><option value="draft">ড্রাফট (দেখাবে না)</option></select></label></div></fieldset>' +
+    '<details class="ba-group ba-optional"><summary>আরো তথ্য (ঐচ্ছিক)</summary><div id="baOptionalSlot"></div>' +
+    '<label>Slug (নিজে তৈরি হয়)<input id="baNewSlug"></label></details>' +
+    '<div class="ba-savebar"><button type="submit" id="baNewBookSave" class="ba-admin-btn">বই সেভ করুন</button>' +
+    '<p id="baNewBookMsg" aria-live="polite"></p></div>';
   var stockForm = el("baUsedForm");
   if (stockForm && stockForm.parentNode) stockForm.parentNode.insertBefore(form, stockForm);
   else panel.appendChild(form);
@@ -300,6 +292,7 @@
     if (!el("baNewSlug").dataset.touched) el("baNewSlug").value = el("baNewTitle").value ? slugify(el("baNewTitle").value) : "";
   }
   ["baNewTitle", "baNewListPrice", "baNewDiscount"].forEach(function (id) { el(id).addEventListener("input", sync); });
+  el("baNewSalePrice").addEventListener("input", function () { var list = Number(el("baNewListPrice").value), salePrice = Number(el("baNewSalePrice").value); if (list > 0 && salePrice >= 0) el("baNewDiscount").value = Math.round((1 - salePrice / list) * 10000) / 100; });
   el("baNewSlug").addEventListener("input", function () { el("baNewSlug").dataset.touched = "1"; });
   form.addEventListener("submit", function (ev) {
     ev.preventDefault();
@@ -315,14 +308,15 @@
     fetch(URL_ + "/rest/v1/books", { method: "POST", headers: { apikey: KEY, Authorization: "Bearer " + token(), "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify(payload) })
       .then(function (r) { return r.text().then(function (t) { var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {} if (!r.ok) throw new Error((j && (j.message || j.hint || j.details)) || ("HTTP " + r.status)); return j; }); })
       .then(function (rows) {
-        if (!rows || !rows.length) throw new Error("সেভ হয়নি: অনুমতি (RLS) নেই। backend/supabase/20261226_admin_new_book_order_actions.sql চালানো আছে কিনা দেখুন।");
+        if (!rows || !rows.length) throw new Error("সেভ হয়নি: অনুমতি (RLS) নেই।");
         msg.textContent = "নতুন বই যোগ হয়েছে: " + rows[0].title + " (" + rows[0].status + ")";
-        form.reset(); delete el("baNewSlug").dataset.touched; el("baNewDiscount").value = 0; el("baNewStock").value = 1; sync();
+        form.reset(); delete el("baNewSlug").dataset.touched; el("baNewDiscount").value = 0; el("baNewStock").value = 3; sync();
         setTimeout(function () { location.reload(); }, 800);
       })
       .catch(function (e) { msg.textContent = "নতুন বই যোগ হয়নি: " + e.message; });
   });
 })();
+
 /* Admin cover upload: merges cover file + extra book fields into the existing new-book form, preserving login/orders/settings/stock wiring. */
 (function(){
 "use strict";
@@ -330,15 +324,23 @@ var form=document.getElementById("baNewBookForm");
 if(!form||document.getElementById("baCoverFile"))return;
 var box=document.createElement("div");
 box.innerHTML='<input type="hidden" id="baBookId" name="id">'
-+'<label>Subtitle <input id="baNewSubtitle" name="subtitle" type="text"></label>'
-+'<label>Translator <input id="baNewTranslator" name="translator" type="text"></label>'
-+'<label>Publisher <input id="baNewPublisher" name="publisher" type="text"></label>'
-+'<label>ISBN <input id="baNewIsbn" name="isbn" type="text"></label>'
-+'<label>Cover image <input id="baCoverFile" name="cover_file" type="file" accept="image/jpeg,image/png,image/webp"></label>'
-+'<img id="baCoverPreview" class="ba-cover-preview" alt="Cover preview" hidden>'
++'<label class="ba-drop" id="baCoverDrop"><img id="baCoverPreview" class="ba-cover-preview" alt="কভার" hidden>'
++'<span class="ba-drop-text">কভারের ছবি এখানে টেনে আনুন<br>অথবা চাপ দিয়ে বেছে নিন</span>'
++'<input id="baCoverFile" name="cover_file" type="file" accept="image/jpeg,image/png,image/webp"></label>'
 +'<p id="baBookMsg" aria-live="polite"></p>';
+var opt=document.createElement("div");opt.className="ba-grid2";
+opt.innerHTML='<label>উপশিরোনাম<input id="baNewSubtitle" name="subtitle" type="text"></label>'
++'<label>অনুবাদক<input id="baNewTranslator" name="translator" type="text"></label>'
++'<label>প্রকাশনী<input id="baNewPublisher" name="publisher" type="text"></label>'
++'<label>ISBN<input id="baNewIsbn" name="isbn" type="text" inputmode="numeric"></label>';
 var submitBtn=form.querySelector('button[type="submit"]')||form.querySelector("button");
-form.insertBefore(box,submitBtn);
+var slot=document.getElementById("baCoverSlot"),optSlot=document.getElementById("baOptionalSlot");
+if(slot)slot.appendChild(box);else form.insertBefore(box,submitBtn);
+if(optSlot)optSlot.appendChild(opt);else form.insertBefore(opt,submitBtn);
+var drop=document.getElementById("baCoverDrop");
+if(drop){["dragover","dragenter"].forEach(function(e){drop.addEventListener(e,function(ev){ev.preventDefault();drop.classList.add("over");});});
+["dragleave","drop"].forEach(function(e){drop.addEventListener(e,function(ev){ev.preventDefault();drop.classList.remove("over");});});
+drop.addEventListener("drop",function(ev){var f=ev.dataTransfer&&ev.dataTransfer.files&&ev.dataTransfer.files[0];var inp=document.getElementById("baCoverFile");if(f&&inp){try{var dt=new DataTransfer();dt.items.add(f);inp.files=dt.files;inp.dispatchEvent(new Event("change",{bubbles:true}));}catch(e){}}});}
 var file=document.getElementById("baCoverFile"),preview=document.getElementById("baCoverPreview"),msg=document.getElementById("baBookMsg"),coverUrl=document.getElementById("baNewCover");
 if(coverUrl){coverUrl.name="cover_url";coverUrl.addEventListener("input",function(){if(coverUrl.value){preview.src=coverUrl.value;preview.hidden=false;}else if(!file.files.length){preview.hidden=true;}});}
 if(window.BaAdminCover&&window.BaAdminCover.bindCoverInput)window.BaAdminCover.bindCoverInput(file,preview,msg);
