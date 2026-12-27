@@ -251,9 +251,9 @@
   function api(path, opts) { opts = opts || {}; var h = { apikey: KEY, Authorization: "Bearer " + (token() || KEY), "Content-Type": "application/json" }; if (opts.prefer) h.Prefer = opts.prefer; return fetch(URL_ + path, { method: opts.method || "GET", headers: h, body: opts.body ? JSON.stringify(opts.body) : undefined }).then(function (r) { return r.text().then(function (t) { var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {} if (!r.ok) throw new Error((j && (j.message || j.hint)) || ("HTTP " + r.status)); return j; }); }); }
   var books = Array.prototype.map.call(tbody.querySelectorAll("tr"), function (tr) { var c = tr.querySelectorAll("td"); return { slug: null, title: c[0] ? c[0].textContent.trim() : "", list_price: bnNum(c[1] && c[1].textContent), discount_percent: bnNum(c[2] && c[2].textContent), sale_price: bnNum(c[3] && c[3].textContent), stock_quantity: bnNum(c[4] && c[4].textContent), status: c[5] ? c[5].textContent.trim() : "", copy_type: "new" }; });
   var fromDb = false;
-  /* sajano29: card grid, search, dropdown filters, pagination.
+  /* sajano29 card grid/search/dropdown; sajano31: show 5, see-more +5.
      Seed table stays in DOM only as fallback data; cards are the UI. */
-  var bookState = { q: "", status: "", type: "", category: "", author: "", sort: "title-asc", page: 1, perPage: 10 };
+  var bookState = { q: "", status: "", type: "", category: "", author: "", sort: "title-asc", shown: 5 };
   var selectedBooks = {};
   var expandedBook = -1;
   var tableWrap = table.parentNode;
@@ -267,7 +267,6 @@
     '<label>বিষয়<select id="baBooksCategory"><option value="">সব বিষয়</option></select></label>' +
     '<label>লেখক<select id="baBooksAuthor"><option value="">সব লেখক</option></select></label>' +
     '<label>সাজান<select id="baBooksSort"><option value="title-asc">নাম: অ থেকে য়</option><option value="title-desc">নাম: য় থেকে অ</option><option value="price-low">দাম: কম থেকে বেশি</option><option value="price-high">দাম: বেশি থেকে কম</option><option value="discount-high">ছাড়: বেশি আগে</option><option value="stock-low">স্টক: কম আগে</option><option value="stock-high">স্টক: বেশি আগে</option><option value="newest">নতুন যোগ আগে</option></select></label>' +
-    '<label>এক পেজে<select id="baBooksPerPage"><option value="10">১০টি</option><option value="20">২০টি</option><option value="50">৫০টি</option></select></label>' +
     '<button type="button" id="baBooksReset" class="ba-books-reset">ফিল্টার মুছুন</button>' +
     '<p id="baBooksCount" class="ba-books-count" aria-live="polite"></p>';
   tableWrap.parentNode.insertBefore(toolbar, tableWrap);
@@ -281,7 +280,7 @@
   tableWrap.parentNode.insertBefore(bulkBar, tableWrap);
   var grid = document.createElement("div"); grid.className = "ba-books-grid"; grid.id = "baBooksGrid";
   tableWrap.parentNode.insertBefore(grid, tableWrap);
-  var pager = document.createElement("nav"); pager.className = "ba-books-pager"; pager.id = "baBooksPager"; pager.setAttribute("aria-label", "বইয়ের পেজ");
+  var pager = document.createElement("nav"); pager.className = "ba-books-pager"; pager.id = "baBooksPager"; pager.setAttribute("aria-label", "আরো বই দেখুন");
   tableWrap.parentNode.insertBefore(pager, tableWrap.nextSibling);
   var editForm = document.createElement("form"); editForm.id = "baEditBookForm"; editForm.hidden = true;
   editForm.innerHTML = '<h3>বই এডিট করুন</h3>' + '<label>বইয়ের নাম<input id="baEditTitle" required></label>' + '<label>তালিকা দাম (টাকা)<input id="baEditListPrice" type="number" min="0" step="1" required></label>' + '<label>ছাড় (%)<input id="baEditDiscount" type="number" min="0" max="100" step="any" required></label>' + '<label>বিক্রির দাম (টাকা)<input id="baEditSalePrice" type="number" readonly></label>' + '<label>স্টক<input id="baEditStock" type="number" min="0" step="1" required></label>' + '<div><button type="button" id="baEditStockMinus">স্টক −</button> <button type="button" id="baEditStockPlus">স্টক +</button></div>' + '<label>বইয়ের ধরন<select id="baEditCopyType"><option value="new">নতুন বই</option><option value="used">পুরাতন বই</option></select></label>' + '<button type="submit" id="baEditSave">এডিট সেভ করুন</button> <button type="button" id="baEditCancel">বাতিল</button>' + '<p id="baEditMsg" aria-live="polite"></p>';
@@ -368,11 +367,9 @@
     if (editForm.parentNode === grid || grid.contains(editForm)) tableWrap.parentNode.insertBefore(editForm, pager.nextSibling);
     fillFilterOptions();
     var list = filteredBooks();
-    var pages = Math.max(1, Math.ceil(list.length / bookState.perPage));
-    if (bookState.page > pages) bookState.page = pages;
-    var start = (bookState.page - 1) * bookState.perPage;
-    var pageList = list.slice(start, start + bookState.perPage);
-    el("baBooksCount").textContent = list.length + " / " + books.length + "টি বই দেখাচ্ছে";
+    if (bookState.shown < 5) bookState.shown = 5;
+    var pageList = list.slice(0, bookState.shown);
+    el("baBooksCount").textContent = pageList.length + " / " + list.length + "টি বই দেখাচ্ছে";
     var badge = document.querySelector('[data-home-count="books"]');
     if (badge) badge.textContent = books.length + "টি বই আছে";
     var low = books.filter(function (b) { return Number(b.stock_quantity || 0) <= 2; }).length;
@@ -410,14 +407,11 @@
     var slot = grid.querySelector(".ba-book-editor-slot");
     if (slot && expandedBook >= 0) { slot.appendChild(editForm); editForm.hidden = editing !== expandedBook; }
     else editForm.hidden = true;
-    pager.innerHTML = pages > 1
-      ? '<button type="button" id="baBooksPrev"' + (bookState.page <= 1 ? " disabled" : "") + '>‹ আগের</button>' +
-        '<span>পেজ ' + bookState.page + " / " + pages + '</span>' +
-        '<button type="button" id="baBooksNext"' + (bookState.page >= pages ? " disabled" : "") + '>পরের ›</button>'
+    pager.innerHTML = list.length > pageList.length
+      ? '<button type="button" id="baBooksMore" class="ba-books-more">আরো বই দেখুন (' + (list.length - pageList.length) + 'টি বাকি)</button>'
       : "";
-    var prev = el("baBooksPrev"), next = el("baBooksNext");
-    if (prev) prev.addEventListener("click", function () { bookState.page--; render(); grid.scrollIntoView({ block: "start" }); });
-    if (next) next.addEventListener("click", function () { bookState.page++; render(); grid.scrollIntoView({ block: "start" }); });
+    var more = el("baBooksMore");
+    if (more) more.addEventListener("click", function () { bookState.shown += 5; render(); });
     grid.querySelectorAll(".ba-book-card").forEach(function (card) {
       function toggle(ev) {
         if (ev.target.closest("button,input,select,label,a")) return;
@@ -458,14 +452,11 @@
    ["baBooksCategory", "category", "change"], ["baBooksAuthor", "author", "change"], ["baBooksSort", "sort", "change"]
   ].forEach(function (cfg) {
     el(cfg[0]).addEventListener(cfg[2], function () {
-      bookState[cfg[1]] = this.value; bookState.page = 1; render();
+      bookState[cfg[1]] = this.value; bookState.shown = 5; render();
     });
   });
-  el("baBooksPerPage").addEventListener("change", function () {
-    bookState.perPage = Number(this.value) || 10; bookState.page = 1; render();
-  });
   el("baBooksReset").addEventListener("click", function () {
-    bookState = { q: "", status: "", type: "", category: "", author: "", sort: "title-asc", page: 1, perPage: bookState.perPage };
+    bookState = { q: "", status: "", type: "", category: "", author: "", sort: "title-asc", shown: 5 };
     el("baBooksSearch").value = ""; el("baBooksStatus").value = ""; el("baBooksType").value = "";
     el("baBooksSort").value = "title-asc"; render();
   });

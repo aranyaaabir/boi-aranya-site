@@ -136,3 +136,5 @@ th,td{padding:10px;border-bottom:1px solid var(--ba-border);text-align:left}th{b
   .ba-home-alerts{grid-template-columns:1fr}
   .ba-home-title{font-size:1.2rem}
 }
+
+.ba-books-more{width:min(420px,100%)}
