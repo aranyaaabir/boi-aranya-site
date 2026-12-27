@@ -580,6 +580,7 @@
     rail.setAttribute("aria-busy", "false");
     section.hidden = !cards.length;
     if (cards.length) addListenButtons(section);
+    if (section._baMsUpdateArrows) section._baMsUpdateArrows();
   }
 
   function skeleton(section) {
@@ -651,10 +652,102 @@
     }).catch(function () { /* instant cards stay; never hide */ });
   }
 
+  /* Rail navigation: arrows (desktop), drag, keyboard. */
+  function railArrowState(scrollLeft, scrollWidth, clientWidth) {
+    var max = Math.max(0, scrollWidth - clientWidth);
+    return { prevDisabled: scrollLeft <= 2,
+             nextDisabled: scrollLeft >= max - 2 };
+  }
+  function railScrollStep(clientWidth, cardWidth, gap) {
+    var unit = (cardWidth || 0) + (gap || 0);
+    if (!cardWidth || !clientWidth) return clientWidth || 0;
+    var perPage = Math.max(1, Math.floor((clientWidth + (gap || 0)) / unit));
+    return perPage * unit;
+  }
+  function setupRail(section) {
+    var rail = section.querySelector(".ba-ms-rail");
+    if (!rail || rail.dataset.baMsNav) return;
+    rail.dataset.baMsNav = "1";
+    if (!rail.hasAttribute("tabindex")) rail.tabIndex = 0;
+    var prev = section.querySelector(".ba-ms-prev");
+    var next = section.querySelector(".ba-ms-next");
+    var ticking = false;
+    function update() {
+      ticking = false;
+      var st = railArrowState(rail.scrollLeft, rail.scrollWidth,
+                              rail.clientWidth);
+      if (prev) prev.disabled = st.prevDisabled;
+      if (next) next.disabled = st.nextDisabled;
+    }
+    section._baMsUpdateArrows = function () {
+      if (!ticking) { ticking = true; requestAnimationFrame(update); }
+    };
+    function page(dir) {
+      var card = rail.querySelector(".ba-ms-card,.ba-ms-skel");
+      var gap = parseFloat(getComputedStyle(rail).columnGap) || 12;
+      var step = railScrollStep(rail.clientWidth,
+                                card ? card.offsetWidth : 0, gap);
+      var reduce = window.matchMedia &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      rail.scrollBy({ left: dir * step,
+                      behavior: reduce ? "auto" : "smooth" });
+    }
+    if (prev) prev.addEventListener("click", function () { page(-1); });
+    if (next) next.addEventListener("click", function () { page(1); });
+    rail.addEventListener("scroll", section._baMsUpdateArrows,
+                          { passive: true });
+    window.addEventListener("resize", section._baMsUpdateArrows,
+                            { passive: true });
+    rail.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowRight") { e.preventDefault(); page(1); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); page(-1); }
+      else if (e.key === "Home") {
+        e.preventDefault(); rail.scrollTo({ left: 0, behavior: "smooth" });
+      } else if (e.key === "End") {
+        e.preventDefault();
+        rail.scrollTo({ left: rail.scrollWidth, behavior: "smooth" });
+      }
+    });
+    /* Mouse drag-to-scroll. A plain click (no real movement) still
+       reaches card buttons; a drag suppresses the trailing click. */
+    var drag = null, suppressClick = false;
+    rail.addEventListener("pointerdown", function (e) {
+      if (e.pointerType !== "mouse" || e.button !== 0) return;
+      drag = { x: e.clientX, left: rail.scrollLeft, moved: false };
+    });
+    rail.addEventListener("pointermove", function (e) {
+      if (!drag) return;
+      var dx = e.clientX - drag.x;
+      if (!drag.moved && Math.abs(dx) > 5) {
+        drag.moved = true;
+        rail.classList.add("ba-ms-dragging");
+        try { rail.setPointerCapture(e.pointerId); } catch (err) {}
+      }
+      if (drag.moved) rail.scrollLeft = drag.left - dx;
+    });
+    function endDrag() {
+      if (!drag) return;
+      suppressClick = drag.moved;
+      drag = null;
+      rail.classList.remove("ba-ms-dragging");
+      section._baMsUpdateArrows();
+    }
+    rail.addEventListener("pointerup", endDrag);
+    rail.addEventListener("pointercancel", endDrag);
+    rail.addEventListener("click", function (e) {
+      if (suppressClick) {
+        suppressClick = false;
+        e.preventDefault(); e.stopPropagation();
+      }
+    }, true);
+    update();
+  }
+
   function init() {
     var section = document.getElementById("mostSearched");
     if (!section || section.dataset.baMsInit) return;
     section.dataset.baMsInit = "1";
+    setupRail(section);
     /* Instant paint before any network/observer: cached popular
        merged over static, else static 10. load() re-renders the
        same set and starts background refresh near viewport. */
@@ -681,6 +774,7 @@
     POPULAR_TIMEOUT: POPULAR_TIMEOUT, RESOLVE_TIMEOUT: RESOLVE_TIMEOUT,
     RESOLVE_CONCURRENCY: RESOLVE_CONCURRENCY,
     RESOLVE_DEADLINE: RESOLVE_DEADLINE,
-    MAX_CARDS: MAX_CARDS, CACHE_TTL: CACHE_TTL, init: init
+    MAX_CARDS: MAX_CARDS, CACHE_TTL: CACHE_TTL, init: init,
+    railArrowState: railArrowState, railScrollStep: railScrollStep
   };
 });
