@@ -3068,11 +3068,26 @@ function renderStats(){
     var SOURCE_TAILS = [["z","lib","org"],["z","lib"],["oceanofpdf","com"],
       ["oceanofpdf"],["pdfdrive","com"],["pdfdrive"],["annas","archive"],
       ["anna","archive"],["dokumen","pub"]];
+    /* Format words baked into a file name are not a different book:
+       "Rich Dad Poor Dad eBook.pdf" keyed as "... ebook" and split
+       from the EPUB/Bangla PDF card (live 27 Dec 2026). Strip only
+       explicit format tails, never a bare trailing "book" ("The
+       Jungle Book" keeps its title), and never the whole title. */
+    var FORMAT_TAILS = [["full","audio","book"],["full","audiobook"],
+      ["audio","book"],["e","book"],["audiobook"],["ebook"],
+      ["pdf"],["epub"],["mobi"]];
     var PUBLISHER_TAIL = ["penguin","viking","harpercollins","macmillan",
       "hachette","scholastic","press","publishing","publisher","publishers",
       "publication","publications"];
     for (var round = 0; round < 8 && ws.length > 1; round++) {
       var before = ws.length;
+      for (var fi = 0; fi < FORMAT_TAILS.length; fi++) {
+        var ft = FORMAT_TAILS[fi];
+        if (ws.length > ft.length &&
+            ft.every(function (w, j) { return ws[ws.length - ft.length + j] === w; })) {
+          ws = ws.slice(0, ws.length - ft.length); break;
+        }
+      }
       for (var si = 0; si < SOURCE_TAILS.length; si++) {
         var st = SOURCE_TAILS[si];
         if (ws.length > st.length &&
@@ -3136,6 +3151,17 @@ function renderStats(){
     var small = ta.length <= tb.length ? ta : tb;
     var big = ta.length <= tb.length ? tb : ta;
     return small.every(function (w) { return big.indexOf(w) !== -1; });
+  }
+  /* Canonical author identity for grouping keys: initials dropped,
+     cross-script aliases folded, order ignored. "Robert Kiyosaki",
+     "Robert T. Kiyosaki" and "রবার্ট টি. কিয়োসাকি" share one key, so
+     audio copies filed under any spelling group together. */
+  function authorKey(author) {
+    var seen = {}, out = [];
+    canonAuthorTokens(author).forEach(function (w) {
+      if (!seen[w]) { seen[w] = 1; out.push(w); }
+    });
+    return out.sort().join(" ");
   }
 
   function formatRank(format) {
@@ -3415,6 +3441,7 @@ function renderStats(){
     groupRows: groupRows,
     titleKey: titleKey,
     sameAuthor: sameAuthor,
+    authorKey: authorKey,
     authorTokens: authorTokens,
     normalizeText: normalizeText,
     titleSkeleton: titleSkeleton,
@@ -10924,7 +10951,7 @@ document.addEventListener("DOMContentLoaded",function(){
 });
 })();
 </script>
-<script src="audio.js?v=20261227-onebook" defer></script>
+<script src="audio.js?v=20261227-onebook2" defer></script>
 <link rel="stylesheet" href="/assets/book-requests.css">
 <script src="/assets/book-requests.js?v=20261227shop" defer></script>
 <style>
@@ -10966,6 +10993,6 @@ setTimeout(maybeShow,120000);
 </script>
 <script src="/openlibrary.js?v=20261227-onebook" defer></script>
 <link rel="stylesheet" href="/assets/shop-buy.css?v=20261225-shop1">
-<script src="/assets/shop-buy.js?v=20261227-onebook" defer></script>
+<script src="/assets/shop-buy.js?v=20261227-onebook2" defer></script>
 </body>
 </html>

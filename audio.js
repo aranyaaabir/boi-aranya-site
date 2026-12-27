@@ -1084,19 +1084,51 @@
   }
   /* Registry title "Robert Kiyosaki Rich Dad Poor Dad" never equals
      or prefixes the card title, so it used to inject a second card.
-     Match on BoiGroup titleKey (leading author stripped) + author. */
+     Match on BoiGroup titleKey (leading author stripped) + author.
+     A grouped card carries EVERY variant title/author in
+     data-ba-titles/authors; matching only the best row missed audio
+     filed under another variant (eBook PDF / Bangla author), so a
+     separate audio card was injected beside a card that already had
+     শুনুন (live Rich Dad, 27 Dec 2026). */
+  function cardIdentities(card) {
+    var out = [{ title: card.getAttribute("data-ba-title") || "",
+                 author: card.getAttribute("data-ba-author") || "" }];
+    try {
+      var titles = JSON.parse(card.getAttribute("data-ba-titles") || "[]");
+      var authors = JSON.parse(card.getAttribute("data-ba-authors") || "[]");
+      titles.forEach(function (title, i) {
+        out.push({ title: title, author: authors[i] || out[0].author });
+      });
+    } catch (e) { /* best-row identity above still applies */ }
+    return out.filter(function (id) { return id.title; });
+  }
+  function audioMatchesIdentity(entry, title, author) {
+    if (!window.BoiGroup || !title) return false;
+    if (window.BoiGroup.editionKey(entry.title) !==
+        window.BoiGroup.editionKey(title)) return false;
+    var auth = audioCleanAuthor(entry);
+    if (author && auth &&
+        window.BoiGroup.sameAuthor(author, auth) === false) return false;
+    var cardKey = window.BoiGroup.titleKey(title, author);
+    if (!cardKey) return false;
+    var clean = audioCleanTitle(entry.title);
+    /* Audio author may be blank/channel junk while the title carries
+       the author prefix, so also key it with the card author. */
+    return [auth, author, ""].some(function (a) {
+      return window.BoiGroup.titleKey(clean, a) === cardKey;
+    });
+  }
+  function audioMatchesCard(entry, card) {
+    return cardIdentities(card).some(function (id) {
+      return audioMatchesIdentity(entry, id.title, id.author);
+    });
+  }
   function findForCard(card) {
     if (!registry || !window.BoiGroup) return null;
-    var title = card.getAttribute("data-ba-title") || "";
-    var author = card.getAttribute("data-ba-author") || "";
-    var want = window.BoiGroup.titleKey(title, author);
-    if (!want) return null;
     var best = null;
     registry.forEach(function (entry) {
       if (entry.matched_name) return;
-      var auth = audioCleanAuthor(entry);
-      if (window.BoiGroup.titleKey(audioCleanTitle(entry.title), auth) !== want) return;
-      if (window.BoiGroup.sameAuthor(author, auth) === false) return;
+      if (!audioMatchesCard(entry, card)) return;
       if (!best || (entry.parts && entry.parts.length > 1)) best = entry;
     });
     return best;
@@ -1170,11 +1202,42 @@
       if (expanded === t) break;
       t = expanded;
     }
-    return t.replace(/\s+/g, " ").replace(/[\s\-–—]+$/, "").trim();
+    return t.replace(/\s+/g, " ")
+      .replace(/^(full\s+)?(audio ?book|e-?book)\s*[-:–—]?\s+/i, "")
+      .replace(/[\s\-–—:,]+(full\s+)?(audio ?book|e-?book|pdf|epub|mobi)\s*$/i, "")
+      .replace(/[\s\-–—]+$/, "").trim();
+  }
+  /* An audio card injected by an earlier pass (or older cached
+     audio.js) must not survive beside the book card it duplicates,
+     even when the book card already has শুনুন. */
+  function removeDuplicateAudioCards(results) {
+    if (!window.BoiGroup) return;
+    var bookCards = Array.prototype.slice.call(
+      results.querySelectorAll(".book:not([data-ba-audio])"));
+    if (!bookCards.length) return;
+    results.querySelectorAll("[data-ba-audio]").forEach(function (div) {
+      var nameEl = div.querySelector(".name");
+      var pathEl = div.querySelector(".path");
+      var pseudo = {
+        title: div.getAttribute("data-ba-title") ||
+          (nameEl ? nameEl.textContent.replace(/\s*(অডিও|Audio)\b.*$/, "").trim() : ""),
+        author: div.getAttribute("data-ba-author") ||
+          (pathEl ? pathEl.textContent.split("·")[0].trim() : ""),
+        channel: ""
+      };
+      if (!pseudo.title) return;
+      var dup = bookCards.some(function (cardEl) {
+        return audioMatchesCard(pseudo, cardEl);
+      });
+      if (dup) div.remove();
+    });
+    results.dataset.baAudioCount = String(
+      results.querySelectorAll("[data-ba-audio]").length);
   }
   function injectAudioOnly(results) {
     var query = norm(results.dataset.bookQuery);
     if (!query || query.length < 2) return;
+    removeDuplicateAudioCards(results);
     /* Already injected for this query and still in the DOM: the
        MutationObserver + 1s interval would otherwise rescan all
        10k entries and re-query the DOM on every tick. */
@@ -1200,16 +1263,25 @@
         // channel variants of one book must merge.
         var auth = audioCleanAuthor(entry);
         key = window.BoiGroup.titleKey(audioCleanTitle(entry.title), auth) + "|" +
-          window.BoiGroup.normalizeText(auth) +
+          (window.BoiGroup.authorKey
+            ? window.BoiGroup.authorKey(auth)
+            : window.BoiGroup.normalizeText(auth)) +
           "|ed=" + window.BoiGroup.editionKey(entry.title);
         // Same title, author unknown on one side: merge into it,
-        // whichever side arrived first.
-        var tk = window.BoiGroup.titleKey(audioCleanTitle(entry.title), "");
+        // whichever side arrived first. Compare with each side's own
+        // author too, so an author-prefixed title with blank author
+        // still merges with the plain title.
+        var tk = window.BoiGroup.titleKey(audioCleanTitle(entry.title), auth);
+        var tkBare = window.BoiGroup.titleKey(audioCleanTitle(entry.title), "");
         for (var i = 0; i < groups.length; i++) {
-          if (window.BoiGroup.titleKey(audioCleanTitle(groups[i].best.title), "") !== tk) continue;
+          var gAuth = audioCleanAuthor(groups[i].best);
+          var gk = window.BoiGroup.titleKey(
+            audioCleanTitle(groups[i].best.title), gAuth);
+          var gkBare = window.BoiGroup.titleKey(
+            audioCleanTitle(groups[i].best.title), "");
+          if (gk !== tk && gk !== tkBare && gkBare !== tk) continue;
           if (window.BoiGroup.editionKey(groups[i].best.title) !==
               window.BoiGroup.editionKey(entry.title)) continue;
-          var gAuth = audioCleanAuthor(groups[i].best);
           if (!auth || !gAuth ||
               window.BoiGroup.sameAuthor(auth, gAuth) !== false) {
             key = groups[i].key; break;
@@ -1239,18 +1311,10 @@
         var dupCard = false;
         results.querySelectorAll(".book:not([data-ba-audio])").forEach(function (cardEl) {
           if (dupCard) return;
-          var nameEl = cardEl.querySelector(".name");
-          if (!nameEl) return;
-          var titleEl = nameEl.querySelector(".card-mobile-name") ||
-                        nameEl.querySelector(".card-desktop-name") || nameEl;
-          var authorEl = cardEl.querySelector(".author-link");
-          var cardAuthor = cardEl.getAttribute("data-ba-author") ||
-            (authorEl ? authorEl.textContent.trim() : "");
-          var cardTitle = cardEl.getAttribute("data-ba-title") || titleEl.textContent;
-          if (window.BoiGroup.titleKey(cardTitle, cardAuthor) !==
-              window.BoiGroup.titleKey(audioCleanTitle(entry.title), audioCleanAuthor(entry))) return;
-          if (!cardAuthor || !audioCleanAuthor(entry) ||
-              window.BoiGroup.sameAuthor(cardAuthor, audioCleanAuthor(entry)) !== false) {
+          /* Every variant identity on the grouped card counts, not
+             only its best row. If it already has শুনুন, still a
+             duplicate: skip injection, never a second card. */
+          if (audioMatchesCard(entry, cardEl)) {
             dupCard = true;
             if (!cardEl.querySelector(".ba-listen-btn")) {
               var acts = cardEl.querySelector(".actions");
@@ -1269,6 +1333,8 @@
       var div = document.createElement("div");
       div.className = "book";
       div.setAttribute("data-ba-audio", entryKey(entry));
+      div.setAttribute("data-ba-title", entry.title || "");
+      div.setAttribute("data-ba-author", audioCleanAuthor(entry) || "");
       var cover = document.createElement("div");
       cover.className = "cover";
       if (coverUrl(entry)) {
@@ -1316,6 +1382,12 @@
     results.dataset.baAudioCount = String(
       results.querySelectorAll("[data-ba-audio]").length);
   }
+  try {
+    window.__baAudioDedupe = { audioCleanTitle: audioCleanTitle,
+      audioCleanAuthor: audioCleanAuthor,
+      audioMatchesIdentity: audioMatchesIdentity,
+      cardIdentities: cardIdentities };
+  } catch (e) {}
 
   function openFromDeepLink() {
     try {
