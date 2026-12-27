@@ -16,15 +16,15 @@
    Each term is resolved through the existing search API with
    nocount=1 so resolving never inflates the popularity counters, then
    grouped with the same one-book grouping as search results
-   (window.searchEditionGroups). Max 6 cards, deduped across terms.
+   (window.searchEditionGroups). Up to 10 cards, deduped across terms.
 
-   Perf: nothing loads until the section nears the viewport
-   (IntersectionObserver), resolved cards cache 30 min in localStorage,
-   covers lazy-load, skeleton reserves the final height (no jump).
+   Perf: the ten curated cards paint immediately; background requests
+   wait until the section nears the viewport. Resolved cards cache 30 min,
+   the first four covers load eagerly, and the rest load lazily.
    কিনুন is added by shop-buy.js (it decorates every .book card with
-   data-ba-title/author); শুনুন appears only on an exact audio.json
-   title/matched_name hit and opens the one-book search card, where
-   the Bangla/English listen choices already live. */
+   data-ba-title/author); শুনুন appears only on an exact known or already
+   loaded audio title and opens the one-book search card. The homepage
+   never fetches the large audio registry just to decorate these cards. */
 (function (root, factory) {
   "use strict";
   var api = factory();
@@ -33,8 +33,8 @@
 })(typeof window !== "undefined" ? window : null, function () {
   "use strict";
   var MAX_CARDS = 10;
-  var MAX_TERMS = 22; /* candidates: resolve until 6 unique cards */
-  var CACHE_KEY = "baMostSearchedV8";
+  var MAX_TERMS = 22; /* candidates: resolve until 10 unique cards */
+  var CACHE_KEY = "baMostSearchedV9";
   var CACHE_TTL = 30 * 60 * 1000;
   var CURATED = ["সাতকাহন","Tuesdays with Morrie","উপন্যাস সমগ্র ৬ রামপদ চৌধুরী","গোয়েন্দা গার্গী সমগ্র ৫","বর্ণশিল্প রহস্য টিনটিন","সাতগাঁর হাওয়াতাঁতিরা","ঘ্যাচাং সমগ্র","সালাত","হুমায়ূন আহমেদ স্মারকগ্রন্থ","How to Deal with Difficult People Gill Hasson","ফেলুদা","শার্লক হোমস","Rich Dad Poor Dad","দেবদাস","শেষের কবিতা","পথের পাঁচালী","চাঁদের পাহাড়","আরণ্যক","নৌকাডুবি","হাজার বছর ধরে"];
   /* Background budget: popular list 2.5s, each resolve 4s,
@@ -137,6 +137,11 @@
     { title: "হুমায়ূন আহমেদ স্মারকগ্রন্থ", author: "মফিজ ইমাম মিলন", term: "হুমায়ূন আহমেদ স্মারকগ্রন্থ মফিজ ইমাম মিলন", cover: "/assets/covers/cover-humayun-ahmed-smarokgrontho-mofiz-imam-milon.jpg" },
     { title: "How to Deal with Difficult People", author: "Gill Hasson", term: "How to Deal with Difficult People Gill Hasson", cover: "/assets/covers/cover-how-to-deal-with-difficult-people-gill-hasson.jpg" }
   ];
+  var KNOWN_AUDIO_TITLES = [
+    "সাতকাহন",
+    "Tuesdays with Morrie",
+    "সাতগাঁর হাওয়াতাঁতিরা"
+  ];
   function staticCards() {
     return STATIC_CARDS.map(function (c) {
       var row = { name: c.title, author: c.author };
@@ -148,20 +153,31 @@
      by title+author and by title alone for static fill. Always
      returns up to MAX_CARDS when static set is intact. */
   function mergeCards(primary, fill) {
-    var seen = {}, seenTitle = {}, out = [], fillCover = {};
+    var seen = {}, seenTitle = {}, out = [], fillCovers = [];
     (fill || []).forEach(function (c) {
-      if (c && c.row && c.cover)
-        fillCover[norm(parseTitleAuthor(c.row.name, c.row.author).title)] = c.cover;
+      if (c && c.row && c.cover) {
+        var parsed = parseTitleAuthor(c.row.name, c.row.author);
+        fillCovers.push({ title: norm(parsed.title), author: parsed.author,
+          cover: c.cover });
+      }
     });
     (primary || []).concat(fill || []).forEach(function (card) {
       /* A coverless resolved card must not displace the exact
-         static cover for the same title. */
+         static cover for the same title or create a placeholder card. */
       if (card && card.row && !card.cover) {
         var pt = parseTitleAuthor(card.row.name, card.row.author);
-        card.cover = fillCover[norm(pt.title)] ||
+        var inherited = "";
+        fillCovers.forEach(function (candidate) {
+          if (candidate.title !== norm(pt.title) ||
+              !candidate.author || !pt.author ||
+              norm(cleanAuthor(candidate.author)) !== norm(cleanAuthor(pt.author))) return;
+          inherited = inherited && inherited !== candidate.cover
+            ? "ambiguous" : candidate.cover;
+        });
+        card.cover = (inherited !== "ambiguous" && inherited) ||
           localTitleCover([card.row.name], [pt.author]) || "";
       }
-      if (!card || !card.row || out.length >= MAX_CARDS) return;
+      if (!card || !card.row || !card.cover || out.length >= MAX_CARDS) return;
       var t = norm(parseTitleAuthor(card.row.name, card.row.author).title);
       var k = t + "|" + norm(cleanAuthor(card.row.author || ""));
       if (!t || seen[k]) return;
@@ -306,6 +322,14 @@
       return e && (names[norm(e.matched_name)] || names[norm(e.title)]);
     });
   }
+  function hasAudioTitle(titles, registrySet) {
+    return (titles || []).some(function (title) {
+      var key = norm(title);
+      return !!key && (KNOWN_AUDIO_TITLES.some(function (known) {
+        return norm(known) === key;
+      }) || !!(registrySet && registrySet[key]));
+    });
+  }
   function validCache(o, now) {
     /* Stale-while-revalidate: any well-shaped cached popular set
        renders instantly merged over static fill; age only decides
@@ -423,7 +447,7 @@
     return parseTitleAuthor(name, authorOfRow(row)).title;
   }
 
-  function buildCard(card) {
+  function buildCard(card, idx) {
     var row = card.row;
     if (!Array.isArray(card.rows) || !card.rows.length) card.rows = [row];
     if (!Array.isArray(card.variants)) card.variants = [];
@@ -456,7 +480,11 @@
     if (card.cover) {
       var img = document.createElement("img");
       img.src = card.cover; img.alt = "";
-      img.loading = "lazy"; img.decoding = "async"; img.width = 196; img.height = 294; img.fetchPriority = "low"; img.referrerPolicy = "no-referrer";
+      var eager = typeof idx === "number" && idx < 4;
+      img.loading = eager ? "eager" : "lazy";
+      img.decoding = "async"; img.width = 196; img.height = 294;
+      img.fetchPriority = eager ? "high" : "low";
+      img.referrerPolicy = "no-referrer";
       img.onerror = function () { img.replaceWith(ph); };
       coverBox.appendChild(img);
     } else coverBox.appendChild(ph);
@@ -519,53 +547,39 @@
     return div;
   }
 
-  function addListenButtons(section, cards) {
-    /* audio.json is big: only after cards render, force-cache, exact
-       title hits only. শুনুন opens the one-book search card so the
-       Bangla/English choice and player stay in one place. */
-    var start = function () { fetchJson("audio.json?v=20261218a", 6000)
-      .then(function (d) {
-        var registry = (d && d.books) || [];
-        if (!registry.length) return;
-        var regSet = {};
-        registry.forEach(function (e) {
-          if (e && norm(e.matched_name)) regSet[norm(e.matched_name)] = 1;
-          if (e && norm(e.title)) regSet[norm(e.title)] = 1;
-        });
-        section.querySelectorAll(".ba-ms-card").forEach(function (el) {
-          var card = el._baMsCard;
-          if (!card || el.querySelector(".ba-ms-listen")) return;
-          var titles = card.rows.map(function (r) { return r.name; });
-          titles.push(displayTitle(card.row));
-          if (!titles.some(function (t) { return regSet[norm(t)]; })) return;
-          var b = document.createElement("button");
-          b.type = "button";
-          b.className = "ba-ms-listen";
-          b.textContent = L("শুনুন", "Listen");
-          b.addEventListener("click", function () {
-            if (typeof window.chipSearch === "function") {
-              window.chipSearch(displayTitle(card.row));
-            }
-          });
-          el.querySelector(".actions").appendChild(b);
-        });
-      }).catch(function () {}); };
-    if (window.requestIdleCallback) requestIdleCallback(start, { timeout: 2500 });
-    else setTimeout(start, 1200);
+  function addListenButtons(section) {
+    var regSet = window.__baAudioRegSet;
+    section.querySelectorAll(".ba-ms-card").forEach(function (el) {
+      var card = el._baMsCard;
+      if (!card || el.querySelector(".ba-ms-listen")) return;
+      var titles = card.rows.map(function (r) { return r.name; });
+      titles.push(displayTitle(card.row));
+      if (!hasAudioTitle(titles, regSet)) return;
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "ba-ms-listen";
+      b.textContent = L("শুনুন", "Listen");
+      b.addEventListener("click", function () {
+        if (typeof window.chipSearch === "function") {
+          window.chipSearch(displayTitle(card.row));
+        }
+      });
+      el.querySelector(".actions").appendChild(b);
+    });
   }
 
   function render(section, source, cards) {
     var rail = section.querySelector(".ba-ms-rail");
     rail.textContent = "";
     var frag = document.createDocumentFragment();
-    cards.slice(0, MAX_CARDS).forEach(function (card) {
-      frag.appendChild(buildCard(card));
+    cards.slice(0, MAX_CARDS).forEach(function (card, idx) {
+      frag.appendChild(buildCard(card, idx));
     });
     rail.appendChild(frag);
     section.dataset.source = source;
     rail.setAttribute("aria-busy", "false");
     section.hidden = !cards.length;
-    if (cards.length) addListenButtons(section, cards);
+    if (cards.length) addListenButtons(section);
   }
 
   function skeleton(section) {
@@ -658,7 +672,7 @@
 
   return {
     norm: norm, cleanTerms: cleanTerms, cardKey: cardKey,
-    audioHit: audioHit, validCache: validCache, matchShopCover: matchShopCover, mergeCandidates: mergeCandidates, baseTitle: baseTitle, cleanAuthor: cleanAuthor,
+    audioHit: audioHit, hasAudioTitle: hasAudioTitle, validCache: validCache, matchShopCover: matchShopCover, mergeCandidates: mergeCandidates, baseTitle: baseTitle, cleanAuthor: cleanAuthor,
     localTitleCover: localTitleCover, TITLE_COVERS: TITLE_COVERS,
     STATIC_CARDS: STATIC_CARDS, staticCards: staticCards,
     mergeCards: mergeCards, orderTerms: orderTerms,

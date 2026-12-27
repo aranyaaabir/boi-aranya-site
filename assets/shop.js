@@ -1,3 +1,14 @@
+/* Stable idempotency: same checkout signature reuses one key across
+   retries/network failures; changed cart/customer/payment gets new. */
+window.__baStableIdemKey = window.__baStableIdemKey || function (sig) {
+  var store = {};
+  try { store = JSON.parse(sessionStorage.getItem("baIdemKeysV1") || "{}"); } catch (e) {}
+  if (!store[sig]) {
+    store[sig] = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ("idem-" + Date.now() + "-" + Math.random().toString(36).slice(2));
+    try { sessionStorage.setItem("baIdemKeysV1", JSON.stringify(store)); } catch (e) {}
+  }
+  return store[sig];
+};
 /* ===== Bangladesh delivery location cascade =====
    বিভাগ -> জেলা -> থানা/উপজেলা -> বিস্তারিত ঠিকানা.
    Delivery is derived from district only: Dhaka district 60, every
@@ -454,22 +465,27 @@ window.addEventListener('pagehide',saveShopState);function bookCat(b){return b.c
       if (!locPayload.ok) return;
       var payload = {
         slug: book.slug, option_type: selected.option_type, used_copy_id: selected.used_copy_id || null,
-        source_type: selected.source_type, mode: "guest", name: fd.get("name"), phone: fd.get("phone"),
+        source_type: selected.source_type, mode: (window.BaProfileCart && window.BaProfileCart.auth && window.BaProfileCart.auth() && window.BaProfileCart.auth().access_token) ? "account" : "guest", name: fd.get("name"), phone: fd.get("phone"),
         email: fd.get("email"), address: locPayload.address, address_detail: locPayload.address_detail,
         division_id: locPayload.division_id, division: locPayload.division,
         district_id: locPayload.district_id, district: locPayload.district,
         thana_id: locPayload.thana_id, thana: locPayload.thana,
         area: locPayload.delivery_zone, delivery_zone: locPayload.delivery_zone, quantity: 1,
         payment_method: fd.get("payment_method"), payment_reference: fd.get("payment_reference") || null,
-        idempotency_key: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()), website: ""
+        idempotency_key: window.__baStableIdemKey(JSON.stringify([book.slug,selected.option_type,selected.used_copy_id,fd.get("phone"),fd.get("email"),locPayload.district_id,locPayload.thana_id,fd.get("payment_method"),fd.get("payment_reference")||""])), website: ""
       };
       var msg = document.getElementById("baOrderMsg");
       var submitBtn = form.querySelector('button[type="submit"]');
       if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "অর্ডার পাঠানো হচ্ছে…"; }
       msg.textContent = "অর্ডার পাঠানো হচ্ছে…";
-      fetch("/api/shop/order", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload) })
-        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      var kill = ctl ? setTimeout(function () { ctl.abort(); }, 10000) : null;
+      var headers = { "Content-Type": "application/json" };
+      var auth = window.BaProfileCart && window.BaProfileCart.auth && window.BaProfileCart.auth();
+      if (auth && auth.access_token) headers.Authorization = "Bearer " + auth.access_token;
+      fetch("/api/shop/order", { method: "POST", headers: headers,
+        body: JSON.stringify(payload), signal: ctl ? ctl.signal : undefined })
+        .then(function (r) { if (kill) clearTimeout(kill); return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
         .then(function (x) {
           if (x.ok) {
             var o = (x.d && x.d.order) || {};
@@ -486,7 +502,7 @@ window.addEventListener('pagehide',saveShopState);function bookCat(b){return b.c
           msg.className = "ba-shop-error";
           msg.textContent = "অর্ডার নেওয়া যায়নি। স্টক বা তথ্য আবার যাচাই করুন।";
         })
-        .catch(function () { if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "অর্ডার নিশ্চিত করুন"; } msg.className = "ba-shop-error"; msg.textContent = "নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।"; });
+        .catch(function () { if (kill) clearTimeout(kill); if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "অর্ডার নিশ্চিত করুন"; } msg.className = "ba-shop-error"; msg.textContent = "নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।"; });
     });
   }
 
@@ -819,7 +835,17 @@ var BaProfileCartCore = (function () {
       otp.addEventListener("submit",function(e){e.preventDefault(); verifyEmailOtp(boxes.map(function(b){return b.value;}).join(""));});
       var ch=body.querySelector("#baChangeEmail"); if(ch)ch.addEventListener("click",function(){state.otpEmail="";paintDrawer();});
       var rs=body.querySelector("#baResendOtp"); if(rs&&!rs.disabled)rs.addEventListener("click",function(){sendEmailOtp(state.otpEmail);});
-      if(state.otpSentAt) setTimeout(function(){ if(state.tab==="profile"&&state.otpEmail)paintDrawer(); },1000);
+      if(state.otpSentAt&&rs){
+        if(window._baOtpTick)clearInterval(window._baOtpTick);
+        window._baOtpTick=setInterval(function(){
+          var live=document.getElementById("baResendOtp");
+          if(!live||state.tab!=="profile"||!state.otpEmail){clearInterval(window._baOtpTick);window._baOtpTick=0;return;}
+          var rem=Math.max(0,60-Math.floor((Date.now()-state.otpSentAt)/1000));
+          live.disabled=rem>0;
+          live.textContent=rem?("আবার কোড পাঠান ("+bnum(rem)+" সেকেন্ড)"):"আবার কোড পাঠান";
+          if(!rem){clearInterval(window._baOtpTick);window._baOtpTick=0;}
+        },1000);
+      }
     }
     var form=body.querySelector("#baAuthForm"); if(form)form.addEventListener("submit",function(e){e.preventDefault();emailAuth((e.submitter&&e.submitter.dataset.mode)||"login",new FormData(form));});
     var rb=body.querySelector("#baResetBtn"); if(rb)rb.addEventListener("click",function(){var email=form&&form.elements.email.value;if(email)passwordReset(email);});
@@ -1116,14 +1142,17 @@ var BaProfileCartCore = (function () {
       }),
       payment_method: fd.get("payment_method"),
       payment_reference: fd.get("payment_reference") || null,
-      idempotency_key: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()),
+      idempotency_key: window.__baStableIdemKey(JSON.stringify([state.items,fd.get("phone"),fd.get("email"),loc.district_id,loc.thana_id,fd.get("payment_method"),fd.get("payment_reference")||""])),
+      mode: (state.auth && state.auth.access_token) ? "account" : "guest",
       website: ""
     };
     btn.disabled = true; msg.textContent = "অর্ডার পাঠানো হচ্ছে…";
     var headers = { "Content-Type": "application/json" };
     if (state.auth && state.auth.access_token) headers.Authorization = "Bearer " + state.auth.access_token;
-    fetch("/api/shop/cart-order", { method: "POST", headers: headers, body: JSON.stringify(payload) })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, d: d }; }); })
+    var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var kill = ctl ? setTimeout(function () { ctl.abort(); }, 10000) : null;
+    fetch("/api/shop/cart-order", { method: "POST", headers: headers, body: JSON.stringify(payload), signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { if (kill) clearTimeout(kill); return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, d: d }; }); })
       .then(function (x) {
         if (x.ok) {
           saveProfileFromForm(fd);
@@ -1145,6 +1174,7 @@ var BaProfileCartCore = (function () {
           : "অর্ডার নেওয়া যায়নি। স্টক বা তথ্য আবার যাচাই করুন।";
       })
       .catch(function () {
+        if (kill) clearTimeout(kill);
         btn.disabled = false;
         msg.textContent = "নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।";
       });
@@ -1208,8 +1238,13 @@ var BaProfileCartCore = (function () {
   }
   var moQueued=false;
   new MutationObserver(function () {
-    if(moQueued)return; moQueued=true;
-    requestAnimationFrame(function(){moQueued=false;ensureHeader();prefillCheckout();});
+    if(moQueued)return;
+    var needHeader=!document.getElementById("baProfileBtn")&&!!document.querySelector(".ba-shop-top");
+    var form=document.getElementById("baCheckout");
+    var needPrefill=!!(form&&!form.dataset.baPrefilled);
+    if(!needHeader&&!needPrefill)return;
+    moQueued=true;
+    requestAnimationFrame(function(){moQueued=false;if(needHeader)ensureHeader();if(needPrefill)prefillCheckout();});
   }).observe(document.body||document.documentElement, { childList: true, subtree: true });
 
   window.BaProfileCart = { add: addToCart, open: openDrawer,

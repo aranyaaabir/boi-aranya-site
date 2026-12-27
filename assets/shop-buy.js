@@ -231,14 +231,21 @@
   /* An injected audio card duplicating a book card must not get its
      own কিনুন (live Rich Dad: main card + audio card both had one).
      A lone audio-only card keeps কিনুন. */
-  function isDuplicateAudioCard(card, root) {
+  function isDuplicateAudioCard(card, root, precomputedOthers) {
     if (!card.getAttribute || !card.getAttribute("data-ba-audio")) return false;
     var mine = cardIdentities(card);
-    var others = (root || document)
-      .querySelectorAll(".book:not([data-ba-audio]),.all-row:not([data-ba-audio])");
-    for (var i = 0; i < others.length; i++) {
-      if (others[i] === card) continue;
-      var theirs = cardIdentities(others[i]);
+    var othersList = precomputedOthers;
+    if (!othersList) {
+      var others = (root || document)
+        .querySelectorAll(".book:not([data-ba-audio]),.all-row:not([data-ba-audio])");
+      othersList = [];
+      for (var oi = 0; oi < others.length; oi++) {
+        othersList.push({ el: others[oi], ids: cardIdentities(others[oi]) });
+      }
+    }
+    for (var i = 0; i < othersList.length; i++) {
+      if (othersList[i].el === card) continue;
+      var theirs = othersList[i].ids;
       for (var j = 0; j < mine.length; j++)
         for (var k = 0; k < theirs.length; k++)
           if (identitiesMatch(mine[j], theirs[k])) return true;
@@ -250,14 +257,30 @@
     if (decorateBusy) return;
     decorateBusy = true;
     try {
-    (root || document).querySelectorAll(".book,.all-row").forEach(function (card) {
+    var scope = root || document;
+    var allCards = [];
+    if (scope.nodeType === 1 && scope.matches &&
+        scope.matches(".book,.all-row")) allCards.push(scope);
+    Array.prototype.push.apply(allCards,
+      scope.querySelectorAll(".book,.all-row"));
+    var nonAudioIds = null;
+    allCards.forEach(function (card) {
       if (card.querySelector(":scope .actions > .ba-buy-btn")) return;
       /* Hang guard: a non-matching card was rescanned (duplicate
          check O(cards^2) + fuzzy findItem) on EVERY body mutation,
          forever. Check each card once per availability load. */
       if (card.dataset && card.dataset.baBuyChecked === "1") return;
       if (card.dataset) card.dataset.baBuyChecked = "1";
-      if (isDuplicateAudioCard(card, root || document)) return;
+      if (card.getAttribute && card.getAttribute("data-ba-audio")) {
+        if (!nonAudioIds) {
+          nonAudioIds = [];
+          allCards.forEach(function (o) {
+            if (!o.getAttribute || !o.getAttribute("data-ba-audio"))
+              nonAudioIds.push({ el: o, ids: cardIdentities(o) });
+          });
+        }
+        if (isDuplicateAudioCard(card, scope, nonAudioIds)) return;
+      }
       var item = findItem(card);
       if (!item) return;
       var actions = card.querySelector(":scope .actions") || card.querySelector(".actions");
@@ -301,14 +324,25 @@
           var nav = document.querySelector("header nav") || document.querySelector("nav") || document.querySelector("header"); if (nav) nav.appendChild(link);
         }
         decorate(document);
-        var timer = null, queued = false;
-        function queueDecorate() {
+        var timer = null, queued = false, pendingRoots = [];
+        function queueDecorate(root) {
+          if (pendingRoots.some(function (pending) {
+            return pending === root || (pending.contains && pending.contains(root));
+          })) return;
+          pendingRoots = pendingRoots.filter(function (pending) {
+            return !(root.contains && root.contains(pending));
+          });
+          pendingRoots.push(root);
           if (queued) return;
           queued = true;
           requestAnimationFrame(function () {
             queued = false;
             clearTimeout(timer);
-            timer = setTimeout(function () { decorate(document); }, 80);
+            timer = setTimeout(function () {
+              var roots = pendingRoots;
+              pendingRoots = [];
+              roots.forEach(function (node) { decorate(node); });
+            }, 80);
           });
         }
         /* Only new book cards can need কিনুন. Ignoring every other
@@ -321,9 +355,10 @@
               var n = added[j];
               if (n.nodeType !== 1) continue;
               if ((n.classList && (n.classList.contains("book") ||
-                    n.classList.contains("all-row"))) ||
-                  (n.querySelector && n.querySelector(".book,.all-row"))) {
-                queueDecorate(); return;
+                    n.classList.contains("all-row")) &&
+                    (!n.dataset || n.dataset.baBuyChecked !== "1")) ||
+                  (n.querySelector && n.querySelector('.book:not([data-ba-buy-checked="1"]),.all-row:not([data-ba-buy-checked="1"])'))) {
+                queueDecorate(n);
               }
             }
           }

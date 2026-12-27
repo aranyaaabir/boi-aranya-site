@@ -140,7 +140,7 @@
   }
   var ACTIONS = [
     { key: "confirm", label: "Confirm (নিশ্চিত করুন)", run: function (o) { return patchOrder(o, { order_status: "confirmed" }); }, done: "অর্ডার confirmed হয়েছে।" },
-    { key: "pay", label: "Payment verified (পেমেন্ট যাচাই)", run: function (o) { return patchOrder(o, { payment_status: "verified" }); }, done: "পেমেন্ট verified হয়েছে।" },
+    { key: "pay", label: "Payment verified (পেমেন্ট যাচাই)", run: function (o) { return api("/rest/v1/rpc/verify_shop_payment", { method: "POST", body: { p_order_id: o.id } }).then(function (r) { if (r && r.ok === false) throw new Error(r.error || "payment verify failed"); return r; }); }, done: "পেমেন্ট verified হয়েছে।" },
     { key: "deliver", label: "Delivered (ডেলিভারি হয়েছে)", run: function (o) { return patchOrder(o, { order_status: "delivered" }); }, done: "অর্ডার delivered হয়েছে।" },
     { key: "cancel", label: "Cancel (বাতিল + স্টক ফেরত)", run: function (o) { return api("/rest/v1/rpc/admin_cancel_order", { method: "POST", body: { p_order_id: o.id } }); }, done: "অর্ডার cancelled হয়েছে, স্টক ফেরত গেছে।" }
   ];
@@ -177,7 +177,18 @@
   }
   function init() {
     var p = panel(); if (!p) return;
-    new MutationObserver(function () { setTimeout(decorate, 300); }).observe(p, { childList: true, subtree: true });
+    var timer = null;
+    new MutationObserver(function (muts) {
+      var relevant = muts.some(function (m) {
+        return Array.prototype.some.call(m.addedNodes, function (n) {
+          return n.nodeType === 1 && !n.hasAttribute("data-orders-msg") &&
+            !(n.classList && (n.classList.contains("ba-order-actions") || n.classList.contains("ba-action-th")));
+        });
+      });
+      if (!relevant) return;
+      clearTimeout(timer);
+      timer = setTimeout(decorate, 300);
+    }).observe(p, { childList: true, subtree: true });
     setTimeout(decorate, 800);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
