@@ -679,6 +679,7 @@
       ".book .actions>.read,.book .actions>.dl{display:inline-flex;align-items:center;justify-content:center;min-height:44px;height:44px;line-height:1.2;text-align:center}"+
       ".book .actions>.dl-formats{flex:1 1 100%;display:flex;flex-direction:row;gap:6px;min-height:0}"+
       ".book .actions>.ba-listen-btn{flex:1 1 100%;min-height:40px;height:40px;padding:6px 12px}" +
+      ".book .actions>.ba-listen-btn.ba-listen-half{flex:1 1 42%}" +
       ".ba-audio-badge{display:inline-block;background:var(--accent,#2e7d32);color:#fff;border-radius:999px;padding:2px 10px;font-size:.8rem;margin-left:8px;vertical-align:middle}";
     document.head.appendChild(style);
 
@@ -1144,10 +1145,13 @@
         return audioSkeleton(entry.title, a) === cardSkel;
       });
   }
-  function audioMatchesCard(entry, card) {
-    return cardIdentities(card).some(function (id) {
+  function audioMatchesIdentities(entry, identities) {
+    return identities.some(function (id) {
       return audioMatchesIdentity(entry, id.title, id.author);
     });
+  }
+  function audioMatchesCard(entry, card) {
+    return audioMatchesIdentities(entry, cardIdentities(card));
   }
   function findForCard(card) {
     if (!registry || !window.BoiGroup) return null;
@@ -1159,13 +1163,274 @@
     });
     return best;
   }
-  function listenButton(entry, token) {
+  function listenButton(entry, token, langLabel, half) {
     var btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "ba-listen-btn";
-    btn.textContent = L("🎧 শুনুন","🎧 Listen");
+    btn.className = "ba-listen-btn" + (half ? " ba-listen-half" : "");
+    btn.textContent = L("🎧 শুনুন","🎧 Listen") +
+      (langLabel ? " (" + langLabel + ")" : "");
     btn.addEventListener("click", function () { openPlayer(entry, token); });
     return btn;
+  }
+  /* One Bangla + one English audiobook per book is enough (owner,
+     27 Dec 2026): five Bangla uploads of Rich Dad Poor Dad must not
+     become five choices. Every surface that offers audio (search
+     card শুনুন, audio-only card, audio tab) keeps only the best
+     entry per language slot for a canonical book+edition/volume;
+     extras are suppressed, never listed. Ranking is deterministic:
+     own Boi Aranya voice first, then complete/full over a single
+     episode/part (a volume marker that IS the book identity is not
+     penalised), then clear title/author match, then longer/complete
+     metadata, then a stable entry-key tie-break. */
+  function audioLanguage(entry) {
+    if (!entry) return "unknown";
+    var explicit = "";
+    if (window.BoiGroup && window.BoiGroup.languageKey)
+      explicit = window.BoiGroup.languageKey("", "",
+        entry.language || entry.lang);
+    if (explicit) return explicit;
+    var title = String(entry.title || "");
+    var channel = String(entry.channel || "");
+    /* Explicit narration-language metadata wins over title script:
+       "Rich Dad Poor Dad | Bangla Audio Book" is Bangla audio with
+       a Latin title, "… | English Audiobook" is English even when
+       the book title itself is Bangla script. The own-brand channel
+       name is a brand, not a language signal. */
+    var meta = title + " | " +
+      (/বই অরণ্য|boi aranya|boiaranyabd/i.test(channel) ? "" : channel);
+    if (/\b(bangla|bengali)\b|বাংলা|অনুবাদ/i.test(meta)) return "bn";
+    if (/\benglish\b|ইংরেজি/i.test(meta)) return "en";
+    if (/\bhindi\b|हिन्दी|हिंदी/i.test(meta)) return "hi";
+    if (/\burdu\b|اردو/i.test(meta)) return "ur";
+    if (/\barabic\b|العربية/i.test(meta)) return "ar";
+    if (/[\u0980-\u09FF]/.test(title)) return "bn";
+    if (/[A-Za-z]/.test(title)) return "en";
+    if (/[\u0980-\u09FF]/.test(String(entry.author || "") + channel))
+      return "bn";
+    return "unknown";
+  }
+  function audioIsOwn(entry) {
+    if (!entry) return false;
+    if (entry.rights === "own" || entry.own === true ||
+        entry.own_voice === true) return true;
+    if (/বই অরণ্য|boi aranya|boiaranyabd/i.test(String(entry.channel || "")))
+      return true;
+    /* Own-voice stream entries are the Drive-hosted ones with no
+       external video/embed; an external upload never carries a
+       drive_file_id in this registry. */
+    return !!(entry.drive_file_id && !entry.youtube_id && !entry.embed_url);
+  }
+  function audioDurationSec(entry) {
+    var raw = entry && (entry.duration_seconds != null
+      ? entry.duration_seconds
+      : entry.duration != null ? entry.duration
+      : entry.length_seconds != null ? entry.length_seconds
+      : entry.length);
+    if (typeof raw === "number" && isFinite(raw) && raw > 0) return raw;
+    if (typeof raw === "string") {
+      var t = raw.trim();
+      if (/^\d+(\.\d+)?$/.test(t)) return parseFloat(t);
+      var m = /^(?:(\d+):)?([0-5]?\d):([0-5]\d)$/.exec(t);
+      if (m) return (+(m[1] || 0)) * 3600 + (+m[2]) * 60 + (+m[3]);
+      var iso = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/i.exec(t);
+      if (iso) return (+(iso[1] || 0)) * 3600 + (+(iso[2] || 0)) * 60 +
+        (+(iso[3] || 0));
+    }
+    if (entry && entry.parts && entry.parts.length) {
+      var sum = 0, any = false;
+      entry.parts.forEach(function (pt) {
+        var d = audioDurationSec(pt);
+        if (d > 0) { sum += d; any = true; }
+      });
+      if (any) return sum;
+    }
+    return 0;
+  }
+  /* 0 complete/full, 1 plain (no completeness marker),
+     2 single episode/part/chapter of a larger whole. */
+  function audioCompleteness(entry) {
+    var title = String((entry && entry.title) || "");
+    if (entry && entry.parts && entry.parts.length > 1) return 0;
+    if (/\b(full|complete|unabridged)\b|সম্পূর্ণ|পুরো\s*(বই|অডিও)/i.test(title))
+      return 0;
+    var pp = parsePart(title);
+    var episode = /\b(episode|ep\.?|chapter)\b|পর্ব\s*[-#:]?\s*[0-9০-৯]/i
+      .test(title);
+    if (episode) return 2;
+    if (pp) {
+      /* "Part 2" as the book's own volume identity (titleKey |v=2)
+         is a separate book, not an incomplete upload of the base
+         book, so it is not penalised inside its own slot. A bare
+         "1/16" fraction is one piece of a series: incomplete. */
+      if (pp.total && pp.total > 1) return 2;
+      if (window.BoiGroup && window.BoiGroup.titleKey) {
+        var key = window.BoiGroup.titleKey(
+          audioCleanTitle(title), audioCleanAuthor(entry));
+        var vol = (key.match(/\|v=(\d+)$/) || [])[1];
+        if (vol && +vol === pp.n) return 1;
+      }
+      return 2;
+    }
+    return 1;
+  }
+  function audioPartNo(entry) {
+    var pp = parsePart(String((entry && entry.title) || ""));
+    if (pp && pp.n) return pp.n;
+    if (entry && entry.parts && entry.parts.length &&
+        entry.parts[0].part) return entry.parts[0].part;
+    return 0;
+  }
+  /* Clear title/author match against the canonical book (ctx:
+     {title, author} or {identities:[{title,author}]}). 0 clear,
+     1 partial, 2 weak/unknown. Without ctx, a present clean author
+     and a matched library copy still count as clearer metadata. */
+  function audioMatchClass(entry, ctx) {
+    var auth = audioCleanAuthor(entry);
+    var ids = ctx && ctx.identities && ctx.identities.length
+      ? ctx.identities
+      : ctx && ctx.title ? [{ title: ctx.title, author: ctx.author || "" }]
+      : null;
+    if (!ids) {
+      if (entry.matched_name && auth) return 0;
+      if (entry.matched_name || auth) return 1;
+      return 2;
+    }
+    var best = 2;
+    ids.forEach(function (id) {
+      if (!window.BoiGroup) return;
+      var cardKey = window.BoiGroup.titleKey(id.title, id.author);
+      var clean = audioCleanTitle(entry.title);
+      var exact = [auth, id.author, ""].some(function (a) {
+        return window.BoiGroup.titleKey(clean, a) === cardKey;
+      });
+      var authorClear = !!(auth && id.author &&
+        window.BoiGroup.sameAuthor(auth, id.author) === true);
+      var cls = exact && (authorClear || entry.matched_name) ? 0
+        : exact || authorClear ? 1 : 2;
+      if (cls < best) best = cls;
+    });
+    return best;
+  }
+  function audioScore(entry, ctx) {
+    var dur = audioDurationSec(entry);
+    return (audioIsOwn(entry) ? 0 : 1000000) +
+      audioCompleteness(entry) * 100000 +
+      audioMatchClass(entry, ctx) * 10000 +
+      audioPartNo(entry) * 100 -
+      Math.min(dur / 3600, 60) * 10 -
+      ((entry && entry.parts && entry.parts.length > 1)
+        ? Math.min(entry.parts.length, 40) : 0) -
+      (coverUrl(entry) ? 1 : 0);
+  }
+  function compareAudio(a, b, ctx) {
+    var d = audioScore(a, ctx) - audioScore(b, ctx);
+    if (d) return d;
+    var ka = entryKey(a), kb = entryKey(b);
+    return ka < kb ? -1 : ka > kb ? 1 : 0;
+  }
+  var AUDIO_LANG_ORDER = { bn: 0, en: 1, unknown: 2 };
+  function audioLangRank(lang) {
+    return AUDIO_LANG_ORDER[lang] != null ? AUDIO_LANG_ORDER[lang] : 3;
+  }
+  /* Best entry per language slot for ONE canonical book.
+     Returns [{lang, entry, suppressed}] in bn, en, unknown, other
+     order. Unknown-language duplicates collapse into one slot;
+     a known other language (Hindi, Urdu, …) also gets one slot. */
+  function bestAudioPerLanguage(entries, ctx) {
+    var byLang = {}, order = [];
+    (entries || []).forEach(function (entry) {
+      if (!entry) return;
+      var lang = audioLanguage(entry);
+      if (!byLang[lang]) {
+        byLang[lang] = { lang: lang, entry: entry, suppressed: [] };
+        order.push(lang);
+      } else if (compareAudio(entry, byLang[lang].entry, ctx) < 0) {
+        byLang[lang].suppressed.push(byLang[lang].entry);
+        byLang[lang].entry = entry;
+      } else {
+        byLang[lang].suppressed.push(entry);
+      }
+    });
+    return order.map(function (lang) { return byLang[lang]; })
+      .sort(function (a, b) {
+        return audioLangRank(a.lang) - audioLangRank(b.lang) ||
+          (a.lang < b.lang ? -1 : a.lang > b.lang ? 1 : 0);
+      });
+  }
+  /* Same canonical book? Edition (summary), volume (in titleKey /
+     skeleton) and a clearly different author stay separate;
+     Bangla transliteration merges with the Latin title. */
+  function audioSameBook(a, b) {
+    if (!window.BoiGroup) return norm(a.title) === norm(b.title);
+    if (window.BoiGroup.editionKey(a.title) !==
+        window.BoiGroup.editionKey(b.title)) return false;
+    var authA = audioCleanAuthor(a), authB = audioCleanAuthor(b);
+    if (authA && authB &&
+        window.BoiGroup.sameAuthor(authA, authB) === false) return false;
+    var keysA = [authA, authB, ""].map(function (x) {
+      return window.BoiGroup.titleKey(audioCleanTitle(a.title), x);
+    });
+    var keysB = [authB, authA, ""].map(function (x) {
+      return window.BoiGroup.titleKey(audioCleanTitle(b.title), x);
+    });
+    if (keysA.some(function (k) { return k && keysB.indexOf(k) >= 0; }))
+      return true;
+    var skelA = audioSkeleton(a.title, authA) ||
+      audioSkeleton(a.title, authB);
+    var skelB = audioSkeleton(b.title, authB) ||
+      audioSkeleton(b.title, authA);
+    return !!skelA && skelA.length >= 5 && skelA === skelB;
+  }
+  /* Group a mixed candidate list into canonical books, each limited
+     to one kept entry per language slot. */
+  function limitAudioVariants(entries, ctx) {
+    var groups = [];
+    (entries || []).forEach(function (entry) {
+      if (!entry) return;
+      var g = null;
+      for (var i = 0; i < groups.length; i++) {
+        /* A blank-author row must not bridge a clearly different
+           author into the group: the entry's known author has to
+           be compatible with every known author already grouped. */
+        var entryAuth = audioCleanAuthor(entry);
+        var authorOk = !entryAuth || !window.BoiGroup ||
+          groups[i].rows.every(function (r) {
+            var ra = audioCleanAuthor(r);
+            return !ra ||
+              window.BoiGroup.sameAuthor(entryAuth, ra) !== false;
+          });
+        if (authorOk && groups[i].rows.some(function (r) {
+          return audioSameBook(r, entry);
+        })) { g = groups[i]; break; }
+      }
+      if (!g) { g = { rows: [] }; groups.push(g); }
+      g.rows.push(entry);
+    });
+    groups.forEach(function (g) {
+      g.kept = bestAudioPerLanguage(g.rows, ctx);
+      g.best = g.kept.length ? g.kept[0].entry : g.rows[0];
+      g.suppressed = g.kept.reduce(function (all, k) {
+        return all.concat(k.suppressed);
+      }, []);
+    });
+    return groups;
+  }
+  function audioLangLabel(lang) {
+    if (lang === "bn") return L("বাংলা", "Bangla");
+    if (lang === "en") return "English";
+    if (lang === "hi") return L("হিন্দি", "Hindi");
+    if (lang === "ur") return L("উর্দু", "Urdu");
+    if (lang === "ar") return L("আরবি", "Arabic");
+    return "";
+  }
+  /* Append the kept শুনুন choices: one plain button when a single
+     language survives, labelled side-by-side buttons otherwise. */
+  function appendListenChoices(actions, kept, token) {
+    var half = kept.length > 1;
+    kept.forEach(function (k) {
+      actions.appendChild(listenButton(k.entry, token,
+        half ? audioLangLabel(k.lang) : "", half));
+    });
   }
   var registryRetryAt = 0;
   function decorateResults() {
@@ -1182,9 +1447,33 @@
       if (card.querySelector(".ba-listen-btn")) return;
       var nameEl = card.querySelector(".name");
       if (!nameEl) return;
-      var entry = findForBookName((nameEl.querySelector(".card-desktop-name") || nameEl).textContent);
-      if (!entry) entry = findForCard(card);
-      if (!entry) return;
+      /* Every audio variant of this book, then one kept entry per
+         language: the card offers at most শুনুন (বাংলা) and
+         শুনুন (English), never five Bangla uploads. */
+      var identities = cardIdentities(card);
+      var names = {};
+      identities.forEach(function (id) { names[norm(id.title)] = 1; });
+      names[norm((nameEl.querySelector(".card-desktop-name") || nameEl)
+        .textContent)] = 1;
+      var seenKeys = {}, candidates = [];
+      registry.forEach(function (entry) {
+        var k = entryKey(entry);
+        if (seenKeys[k]) return;
+        if (entry.matched_name && entry._baNormMatched == null)
+          entry._baNormMatched = norm(entry.matched_name);
+        var hit = (entry.matched_name &&
+            names[entry._baNormMatched]) ||
+          audioMatchesIdentities(entry, identities);
+        if (hit) { seenKeys[k] = 1; candidates.push(entry); }
+      });
+      if (!candidates.length) {
+        var fallback = findForBookName(
+          (nameEl.querySelector(".card-desktop-name") || nameEl).textContent);
+        if (fallback) candidates.push(fallback);
+      }
+      if (!candidates.length) return;
+      var kept = bestAudioPerLanguage(candidates,
+        { identities: identities });
       var actions = card.querySelector(".actions");
       if (!actions) {
         actions = document.createElement("div");
@@ -1197,7 +1486,7 @@
         var dl = card.querySelector("a.dl[data-token], a.dl-chip[data-token]");
         if (dl) token = dl.getAttribute("data-token");
       }
-      actions.appendChild(listenButton(entry, token));
+      appendListenChoices(actions, kept, token);
     });
     injectAudioOnly(results);
   }
@@ -1325,57 +1614,25 @@
       if (!audioQueryMatch(entry._baNormTitle, entry._baNormAuthor, query)) return;
       cands.push(entry);
     });
-    var groups = [], byKey = {};
-    cands.forEach(function (entry) {
-      var key;
-      if (window.BoiGroup) {
-        // Author counts only when it is not just the channel name;
-        // channel variants of one book must merge.
-        var auth = audioCleanAuthor(entry);
-        key = window.BoiGroup.titleKey(audioCleanTitle(entry.title), auth) + "|" +
-          (window.BoiGroup.authorKey
-            ? window.BoiGroup.authorKey(auth)
-            : window.BoiGroup.normalizeText(auth)) +
-          "|ed=" + window.BoiGroup.editionKey(entry.title);
-        // Same title, author unknown on one side: merge into it,
-        // whichever side arrived first. Compare with each side's own
-        // author too, so an author-prefixed title with blank author
-        // still merges with the plain title.
-        var tk = window.BoiGroup.titleKey(audioCleanTitle(entry.title), auth);
-        var tkBare = window.BoiGroup.titleKey(audioCleanTitle(entry.title), "");
-        for (var i = 0; i < groups.length; i++) {
-          var gAuth = audioCleanAuthor(groups[i].best);
-          var gk = window.BoiGroup.titleKey(
-            audioCleanTitle(groups[i].best.title), gAuth);
-          var gkBare = window.BoiGroup.titleKey(
-            audioCleanTitle(groups[i].best.title), "");
-          if (gk !== tk && gk !== tkBare && gkBare !== tk &&
-              !(audioSkeleton(entry.title, auth) &&
-                audioSkeleton(entry.title, auth) ===
-                  audioSkeleton(groups[i].best.title, gAuth)))
-            continue;
-          if (window.BoiGroup.editionKey(groups[i].best.title) !==
-              window.BoiGroup.editionKey(entry.title)) continue;
-          if (!auth || !gAuth ||
-              window.BoiGroup.sameAuthor(auth, gAuth) !== false) {
-            key = groups[i].key; break;
-          }
-        }
-      } else key = norm(entry.title) + "|" + norm(entry.author);
-      if (!byKey[key]) {
-        byKey[key] = { key: key, best: entry, rows: [] };
-        groups.push(byKey[key]);
-      }
-      byKey[key].rows.push(entry);
-    });
-    // Best = has cover, then earliest registry order (matched-first
-    // sort already applied to the registry).
+    /* Canonical grouping + one kept entry per language slot.
+       Summary, volume and a clearly different author stay separate
+       groups; Bangla transliteration merges with the Latin title.
+       Suppressed extras are never counted or offered. Primary card
+       entry prefers the UI language, then Bangla, then English. */
+    var groups = window.BoiGroup
+      ? limitAudioVariants(cands)
+      : cands.map(function (entry) {
+          return { rows: [entry],
+            kept: [{ lang: audioLanguage(entry), entry: entry,
+                     suppressed: [] }],
+            best: entry, suppressed: [] };
+        });
     groups.forEach(function (g) {
-      g.rows.sort(function (a, b) {
-        return ((audioCleanAuthor(a) ? 0 : 1) - (audioCleanAuthor(b) ? 0 : 1)) ||
-          ((coverUrl(b) ? 1 : 0) - (coverUrl(a) ? 1 : 0));
-      });
-      g.best = g.rows[0];
+      var uiLang = curLangIsEn() ? "en" : "bn";
+      var primary = g.kept.filter(function (k) {
+        return k.lang === uiLang;
+      })[0] || g.kept[0];
+      g.best = primary ? primary.entry : g.rows[0];
     });
     var injected = 0;
     groups.forEach(function (g) {
@@ -1397,7 +1654,7 @@
                 acts.className = "actions";
                 cardEl.appendChild(acts);
               }
-              acts.appendChild(listenButton(entry));
+              appendListenChoices(acts, g.kept);
             }
           }
         });
@@ -1428,10 +1685,10 @@
       badge.textContent = L("অডিও","Audio");
       nm.appendChild(document.createTextNode(" "));
       nm.appendChild(badge);
-      if (g.rows.length > 1) {
+      if (g.kept.length > 1) {
         var copies = document.createElement("span");
         copies.className = "fmt copy-chip";
-        copies.textContent = bnFmt(g.rows.length) + L("টি অডিও", " audio");
+        copies.textContent = bnFmt(g.kept.length) + L("টি অডিও", " audio");
         nm.appendChild(copies);
       }
       var pt = document.createElement("div");
@@ -1441,7 +1698,7 @@
       paintListenCount(info, entry, null);
       var actions = document.createElement("div");
       actions.className = "actions";
-      actions.appendChild(listenButton(entry));
+      appendListenChoices(actions, g.kept);
       actions.appendChild(laterButton(entry));
       div.appendChild(cover); div.appendChild(info); div.appendChild(actions);
       results.appendChild(div);
@@ -1461,7 +1718,16 @@
       audioCleanAuthor: audioCleanAuthor,
       audioMatchesIdentity: audioMatchesIdentity,
       audioSkeleton: audioSkeleton,
-      cardIdentities: cardIdentities };
+      cardIdentities: cardIdentities,
+      audioLanguage: audioLanguage,
+      audioIsOwn: audioIsOwn,
+      audioCompleteness: audioCompleteness,
+      audioDurationSec: audioDurationSec,
+      audioScore: audioScore,
+      compareAudio: compareAudio,
+      bestAudioPerLanguage: bestAudioPerLanguage,
+      limitAudioVariants: limitAudioVariants,
+      audioSameBook: audioSameBook };
   } catch (e) {}
 
   function openFromDeepLink() {
@@ -1635,10 +1901,13 @@
     var search = document.getElementById("baAudioSearch");
     if (search) search.placeholder = L("অডিও বই বা লেখক খুঁজুন…", "Search audio books or authors…");
     var count = document.getElementById("baAudioCount");
-    if (count && registry) count.textContent = audioEntries.length === audioPool.length
-      ? "(" + bnFmt(audioPool.length) + ")"
+    var keptAudio = audioEntries.reduce(function (sum, e) {
+      return sum + (e.kept ? e.kept.length : 1);
+    }, 0);
+    if (count && registry) count.textContent = audioEntries.length === keptAudio
+      ? "(" + bnFmt(keptAudio) + ")"
       : "(" + bnFmt(audioEntries.length) + L(" টি বই · ", " books · ") +
-        bnFmt(audioPool.length) + L(" টি অডিও", " audio") + ")";
+        bnFmt(keptAudio) + L(" টি অডিও", " audio") + ")";
     paintAudioChips();
     paintAudioMore();
     document.querySelectorAll("#baAudioList .ba-read-btn,#baAudioList .ba-dl-btn")
@@ -1682,13 +1951,29 @@ function groupAudioEntries(pool) {
         return window.BoiGroup.editionKey(e.matched_name || e.title);
       },
       rank: function (e) {
-        return (e.matched_name ? 0 : 10) + (audioCleanAuthor(e) ? 0 : 5) +
+        return audioScore(e) +
                window.BoiGroup.formatRank(entryFormat(e));
       }
+    }).map(function (entry) {
+      /* Audio tab: same one-per-language limit. Preserve the best
+         matched library row for পড়ুন/ডাউনলোড even when the kept
+         audio row itself has no matched copy. */
+      var matched = entry.rows.filter(function (e) {
+        return e.matched_name;
+      });
+      if (matched.length) entry._readRow = matched[0];
+      var kept = bestAudioPerLanguage(entry.rows);
+      entry.kept = kept;
+      entry.suppressedCount = entry.rows.length - kept.length;
+      entry.rows = kept.map(function (k) { return k.entry; });
+      entry.copyCount = kept.length;
+      entry.best = entry.rows[0] || entry.best;
+      return entry;
     });
   }
 function audioReadEntry(entry) {
     // Best matched copy for পড়ুন/ডাউনলোড: EPUB > PDF > MOBI.
+    if (entry._readRow) return entry._readRow;
     var matched = entry.rows.filter(function (e) { return e.matched_name; });
     if (!matched.length) return null;
     return matched.slice().sort(function (a, b) {
@@ -1930,7 +2215,11 @@ function audioReadEntry(entry) {
           actions.appendChild(readButton(readEntry));
           actions.appendChild(downloadButton(readEntry));
         }
-        actions.appendChild(listenButton(best));
+        if (entry.kept && entry.kept.length) {
+          appendListenChoices(actions, entry.kept);
+        } else {
+          actions.appendChild(listenButton(best));
+        }
         actions.appendChild(laterButton(best));
         info.appendChild(actions);
         row.appendChild(cover); row.appendChild(info);
