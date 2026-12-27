@@ -7,7 +7,7 @@ index 7ff9e64..80bc91d 100644
  //   migrated into the static cache before old caches are deleted, so
  //   offline reading of already-cached books keeps working.
 -const CACHE = "boi-aranya-v2";
-+const CACHE = "boi-aranya-v3";
++const CACHE = "boi-aranya-v4";
  const STATIC_CACHE = "boi-aranya-static-v1";
  const SHELL = [
    "/",
