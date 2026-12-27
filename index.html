@@ -842,12 +842,12 @@ html{scrollbar-color:#3f5a3c #121c12}
   #noticeBar .nb-tag::after{content:"";position:absolute;right:-12px;top:0;bottom:0;width:12px;background:#1e4023;clip-path:polygon(0 0,100% 50%,0 100%);}
   #noticeBar .nb-wrap{flex:1;overflow:hidden;display:flex;align-items:center;}
   #noticeBar .nb-track{display:inline-flex;align-items:center;white-space:nowrap;width:max-content;padding-left:28px;will-change:transform;animation:nbScroll 40s linear infinite;}
-  #noticeBar .nb-wrap:hover .nb-track,#noticeBar .nb-wrap:focus-within .nb-track,#noticeBar.nb-paused .nb-track{animation-play-state:paused;}
+  #noticeBar.nb-paused .nb-track{animation-play-state:paused;}
   #noticePause{flex:0 0 auto;color:#fff;background:#1e4023;border:0;padding:0 10px;cursor:pointer;}
   #noticePause:focus-visible{outline:2px solid #ffe9a8;outline-offset:-3px;}
   @media(prefers-reduced-motion:reduce){
     #noticeBar .nb-wrap{overflow-x:auto;}
-    #noticeBar .nb-track{animation:none;}
+    #noticeBar .nb-track{animation:nbScroll 60s linear infinite;}
     #noticeBar .nb-copy,#noticePause{display:none;}
   }
   #noticeBar .nb-item a{color:#ffe9a8;font-weight:600;text-decoration:none;}
