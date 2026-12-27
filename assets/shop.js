@@ -1152,10 +1152,10 @@ var BaProfileCartCore = (function () {
     var u = user(), legacy = legacyUser(), t = core.totals(state.items, state.area), html = "";
     if (!u) {
       html += '<section class="ba-auth-sheet" aria-label="লগইন বা অ্যাকাউন্ট খুলুন"><h2>লগইন বা অ্যাকাউন্ট খুলুন</h2>' +
-        '<p class="ba-drawer-note">' + (legacy ? 'আপনার ওয়েবসাইট অ্যাকাউন্ট (' + esc(legacy.email) + ') পেয়েছি। একই ইমেইল বা Google দিয়ে ঢুকুন।' : 'আগে অ্যাকাউন্ট না থাকলে কোড যাচাইয়ের পর নিজে থেকে তৈরি হয়ে যাবে।') + '</p>' +
+        '<p class="ba-drawer-note">' + (legacy ? 'আপনার ওয়েবসাইট অ্যাকাউন্ট (' + esc(legacy.email) + ') পেয়েছি। একই ইমেইলে কোড নিয়ে ঢুকুন।' : 'আগে অ্যাকাউন্ট না থাকলে কোড যাচাইয়ের পর নিজে থেকে তৈরি হয়ে যাবে।') + '</p>' +
         '<div class="ba-segmented" role="tablist" aria-label="লগইনের মাধ্যম"><button type="button" data-auth-method="mobile" class="' + (state.authMethod==="mobile"?"is-active":"") + '">মোবাইল</button><button type="button" data-auth-method="email" class="' + (state.authMethod==="email"?"is-active":"") + '">ইমেইল</button></div>';
       if (state.authMethod === "mobile") {
-        html += '<div class="ba-auth-empty"><strong>মোবাইল কোড শিগগির আসছে</strong><p>এখন ইমেইল কোড বা Google দিয়ে ঢুকুন। মোবাইল নম্বর প্রোফাইলে সেভ করে রাখতে পারবেন।</p><button type="button" class="ba-shop-btn ba-drawer-wide" id="baUseEmail">ইমেইল দিয়ে এগোন</button></div>';
+        html += '<div class="ba-auth-empty"><strong>মোবাইল কোড শিগগির আসছে</strong><p>এখন ইমেইল কোড দিয়ে ঢুকুন। মোবাইল নম্বর প্রোফাইলে সেভ করে রাখতে পারবেন।</p><button type="button" class="ba-shop-btn ba-drawer-wide" id="baUseEmail">ইমেইল দিয়ে এগোন</button></div>';
       } else if (state.otpEmail) {
         var left = Math.max(0, 60 - Math.floor((Date.now() - state.otpSentAt) / 1000));
         html += '<form id="baOtpForm" class="ba-drawer-form"><p class="ba-drawer-note"><strong>' + esc(state.otpEmail) + '</strong> ঠিকানায় ৬ সংখ্যার কোড পাঠানো হয়েছে। <button type="button" class="ba-drawer-link" id="baChangeEmail">ইমেইল বদলান</button></p>' +
@@ -1166,7 +1166,6 @@ var BaProfileCartCore = (function () {
       } else {
         html += '<form id="baOtpStartForm" class="ba-drawer-form"><label>ইমেইল<input name="email" type="email" required autocomplete="email" placeholder="you@example.com" value="' + esc(state.profile.email || (legacy && legacy.email) || "") + '"></label>' +
           '<button type="submit" class="ba-shop-btn ba-drawer-wide">ইমেইলে কোড পাঠান</button><p id="baAuthMsg" role="status"></p></form>' +
-          '<div class="ba-auth-divider"><span>অথবা</span></div><button type="button" class="ba-shop-btn secondary ba-drawer-wide" id="baGoogleBtn">Google দিয়ে এগোন</button>' +
           '<details class="ba-password-auth"><summary>পাসওয়ার্ড দিয়ে ঢুকতে চাই</summary><form class="ba-drawer-form" id="baAuthForm"><label>নাম (নতুন অ্যাকাউন্টে)<input name="name" autocomplete="name" value="' + esc(state.profile.name || (legacy && legacy.name) || "") + '"></label><label>ইমেইল<input name="email" type="email" required autocomplete="email"></label><label>পাসওয়ার্ড<input name="password" type="password" required minlength="8" autocomplete="current-password"></label><div class="ba-drawer-row"><button type="submit" class="ba-shop-btn" data-mode="login">সাইন ইন</button><button type="submit" class="ba-shop-btn secondary" data-mode="signup">অ্যাকাউন্ট খুলুন</button></div><button type="button" class="ba-drawer-link" id="baResetBtn">পাসওয়ার্ড ভুলে গেছেন?</button></form></details>';
       }
       html += '</section>';
@@ -1181,7 +1180,6 @@ var BaProfileCartCore = (function () {
     body.querySelectorAll("[data-go]").forEach(function (b) { b.addEventListener("click", function () { state.tab=b.dataset.go; paintDrawer(); if(state.tab==="orders") loadOrders(); }); });
     body.querySelectorAll("[data-auth-method]").forEach(function(b){ b.addEventListener("click",function(){ state.authMethod=b.dataset.authMethod; paintDrawer(); }); });
     var ue=body.querySelector("#baUseEmail"); if(ue) ue.addEventListener("click",function(){state.authMethod="email";paintDrawer();});
-    var gb=body.querySelector("#baGoogleBtn"); if(gb) gb.addEventListener("click",function(){ location.href=SUPABASE_URL+"/auth/v1/authorize?provider=google&redirect_to="+encodeURIComponent(location.origin+"/shop/"); });
     var start=body.querySelector("#baOtpStartForm"); if(start) start.addEventListener("submit",function(e){e.preventDefault(); sendEmailOtp(String(new FormData(start).get("email")||"").trim());});
     var otp=body.querySelector("#baOtpForm");
     if(otp){
