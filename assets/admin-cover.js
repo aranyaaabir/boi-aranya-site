@@ -103,7 +103,7 @@
       cover_url: coverUrl || input.cover_url || null,
       price: price, list_price: price,
       discount_price: sale || null,
-      discount_percent: price > 0 && sale > 0 ? Math.round((1 - sale / price) * 10000) / 100 : 0,
+      
       stock: Math.max(0, parseInt(input.stock || 0, 10) || 0),
       status: input.status || "available",
       copy_type: input.copy_type === "used" ? "used" : "new"
