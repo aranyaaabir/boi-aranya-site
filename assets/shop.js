@@ -1123,12 +1123,6 @@ var BaProfileCartCore = (function () {
     var loc = window.BaLocation.validate(form);
     if (!loc.ok) return;
     state.location = loc; state.area = loc.delivery_zone; persist();
-    /* Single book: existing proven order flow on the book page. */
-    if (state.items.length === 1 && state.items[0].qty === 1) {
-      saveProfileFromForm(fd);
-      location.href = "/shop/" + state.items[0].slug + "/";
-      return;
-    }
     var payload = {
       customer: { name: fd.get("name"), phone: fd.get("phone"), email: fd.get("email"),
         address: loc.address, address_detail: loc.address_detail,
