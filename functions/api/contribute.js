@@ -6,7 +6,10 @@
 import { relayJson, validEmail, oneLine } from "../_shared.js";
 
 export async function onRequestPost(context) {
-  return relayJson(context, 40 * 1024 * 1024, function (b) {
+  // Apps Script/Drive accepts contribution files up to 25 MiB. Base64
+  // expands binary content by roughly 4/3, so cap the JSON envelope at
+  // 34 MiB and the decoded payload at 25 MiB before forwarding it.
+  return relayJson(context, 34 * 1024 * 1024, function (b) {
     const title = oneLine(b.title, 200);
     const author = oneLine(b.author, 150);
     const contributor = oneLine(b.contributor, 100);
@@ -18,6 +21,12 @@ export async function onRequestPost(context) {
     if (!author) return { error: "author required" };
     if (!filename) return { error: "filename required" };
     if (!data) return { error: "file data required" };
+    const encoded = data.replace(/^data:[^,]*;base64,/i, "").replace(/\s/g, "");
+    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(encoded) || encoded.length % 4 !== 0) {
+      return { error: "invalid file data" };
+    }
+    const decodedBytes = Math.floor(encoded.length * 3 / 4) - (encoded.endsWith("==") ? 2 : encoded.endsWith("=") ? 1 : 0);
+    if (decodedBytes > 25 * 1024 * 1024) return { error: "file too big" };
     return { payload: { action: "contribute", title, author, contributor, contributorEmail, filename, data } };
   });
 }
