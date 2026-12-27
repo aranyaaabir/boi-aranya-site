@@ -2,11 +2,17 @@
    Card section below লাইভ রিসেন্ট সার্চ. Name-only chips were rejected:
    readers get real book cards (cover/title/author/পড়ুন/শুনুন/কিনুন).
 
-   Data, in order:
+   Instant first paint (27 Dec hang fix): 10 static cover-ready
+   curated cards render synchronously on init, or stale cached
+   popular cards merged over them. No skeleton, never blank.
+   Background, in order:
    1. GET /api/search?popular=1 -> {popular:[terms]} sorted by the real
       backend search counters (POPULAR_STATS). Counts are never shown.
-   2. Fallback: live recent-search terms (local cache / chips), then a
-      small curated set. No fake counts anywhere.
+   2. Fill remaining slots from the cover-ready curated set.
+   3. Recent-search terms only if still short (weird rotating
+      recent titles never displace cover-ready cards).
+   Resolved popular cards replace static ones progressively;
+   a failed/slow background never blanks the section.
    Each term is resolved through the existing search API with
    nocount=1 so resolving never inflates the popularity counters, then
    grouped with the same one-book grouping as search results
@@ -28,9 +34,15 @@
   "use strict";
   var MAX_CARDS = 10;
   var MAX_TERMS = 22; /* candidates: resolve until 6 unique cards */
-  var CACHE_KEY = "baMostSearchedV7";
+  var CACHE_KEY = "baMostSearchedV8";
   var CACHE_TTL = 30 * 60 * 1000;
-  var CURATED = ["সাতকাহন","টিনটিন","ফেলুদা","শার্লক হোমস","হুমায়ূন আহমেদ","Rich Dad Poor Dad","Tuesdays with Morrie","দেবদাস","শেষের কবিতা","পথের পাঁচালী","চাঁদের পাহাড়","আরণ্যক","নৌকাডুবি","হাজার বছর ধরে","মাসুদ রানা","তিন গোয়েন্দা"];
+  var CURATED = ["সাতকাহন","Tuesdays with Morrie","উপন্যাস সমগ্র ৬ রামপদ চৌধুরী","গোয়েন্দা গার্গী সমগ্র ৫","বর্ণশিল্প রহস্য টিনটিন","সাতগাঁর হাওয়াতাঁতিরা","ঘ্যাচাং সমগ্র","সালাত","হুমায়ূন আহমেদ স্মারকগ্রন্থ","How to Deal with Difficult People Gill Hasson","ফেলুদা","শার্লক হোমস","Rich Dad Poor Dad","দেবদাস","শেষের কবিতা","পথের পাঁচালী","চাঁদের পাহাড়","আরণ্যক","নৌকাডুবি","হাজার বছর ধরে"];
+  /* Background budget: popular list 2.5s, each resolve 4s,
+     concurrency 3, stop starting new resolves after 10s.
+     Worst case background settles ~14s; first paint is 0ms. */
+  var POPULAR_TIMEOUT = 2500, RESOLVE_TIMEOUT = 4000;
+  var RESOLVE_CONCURRENCY = 3, RESOLVE_DEADLINE = 10000;
+  var STALE_REFRESH_AFTER = 10 * 60 * 1000;
 
   function norm(s) {
     return String(s || "").toLowerCase().normalize("NFC")
@@ -109,6 +121,61 @@
       authors: ["মফিজ ইমাম মিলন"],
       cover: "/assets/covers/cover-humayun-ahmed-smarokgrontho-mofiz-imam-milon.jpg" }
   ];
+  /* 10 instant cards: exact title/author/verified cover each.
+     Read/cover opens the exact one-book search (chipSearch term),
+     where পড়ুন/শুনুন/কিনুন already live; shop-buy also decorates
+     in-stock ones (Tuesdays/ঘ্যাচাং/সালাত) from data-ba-*. */
+  var STATIC_CARDS = [
+    { title: "সাতকাহন", author: "সমরেশ মজুমদার", term: "সাতকাহন সমরেশ মজুমদার", cover: "/assets/covers/cover-satkahon.jpg" },
+    { title: "Tuesdays with Morrie", author: "Mitch Albom", term: "Tuesdays with Morrie", cover: "/assets/covers/cover-tuesdays-with-morrie.jpg" },
+    { title: "উপন্যাস সমগ্র ৬", author: "রমাপদ চৌধুরী", term: "উপন্যাস সমগ্র ৬ রামপদ চৌধুরী", cover: "/assets/covers/cover-upanyas-samagra-6-ramapada-chowdhury.jpg" },
+    { title: "গোয়েন্দা গার্গী সমগ্র ৫", author: "তপন বন্দ্যোপাধ্যায়", term: "গোয়েন্দা গার্গী সমগ্র ৫", cover: "/assets/covers/cover-goyenda-gargi-samagra-5.jpg" },
+    { title: "বর্ণশিল্প রহস্য টিনটিন", author: "অ্যার্জে", term: "বর্ণশিল্প রহস্য টিনটিন", cover: "/assets/covers/cover-bornoshilpo-rohossho-tintin.jpg" },
+    { title: "সাতগাঁর হাওয়াতাঁতিরা", author: "পরিমল ভট্টাচার্য", term: "সাতগাঁর হাওয়াতাঁতিরা", cover: "/assets/covers/cover-satgar-hawatatira.jpg" },
+    { title: "ঘ্যাচাং সমগ্র", author: "আদিল মোর্শেদ", term: "ঘ্যাচাং সমগ্র", cover: "/assets/covers/cover-ghyachang-samagra.jpg" },
+    { title: "সালাত", author: "শাইখ আহমাদ মূসা জিবরীল", term: "সালাত নবীজির শেষ আদেশ", cover: "/assets/covers/cover-salat.jpg" },
+    { title: "হুমায়ূন আহমেদ স্মারকগ্রন্থ", author: "মফিজ ইমাম মিলন", term: "হুমায়ূন আহমেদ স্মারকগ্রন্থ মফিজ ইমাম মিলন", cover: "/assets/covers/cover-humayun-ahmed-smarokgrontho-mofiz-imam-milon.jpg" },
+    { title: "How to Deal with Difficult People", author: "Gill Hasson", term: "How to Deal with Difficult People Gill Hasson", cover: "/assets/covers/cover-how-to-deal-with-difficult-people-gill-hasson.jpg" }
+  ];
+  function staticCards() {
+    return STATIC_CARDS.map(function (c) {
+      var row = { name: c.title, author: c.author };
+      return { term: c.term, row: row, rows: [row], variants: [],
+               cover: c.cover, isStatic: true };
+    });
+  }
+  /* Popular/resolved first, then cover-ready curated fill, deduped
+     by title+author and by title alone for static fill. Always
+     returns up to MAX_CARDS when static set is intact. */
+  function mergeCards(primary, fill) {
+    var seen = {}, seenTitle = {}, out = [], fillCover = {};
+    (fill || []).forEach(function (c) {
+      if (c && c.row && c.cover)
+        fillCover[norm(parseTitleAuthor(c.row.name, c.row.author).title)] = c.cover;
+    });
+    (primary || []).concat(fill || []).forEach(function (card) {
+      /* A coverless resolved card must not displace the exact
+         static cover for the same title. */
+      if (card && card.row && !card.cover) {
+        var pt = parseTitleAuthor(card.row.name, card.row.author);
+        card.cover = fillCover[norm(pt.title)] ||
+          localTitleCover([card.row.name], [pt.author]) || "";
+      }
+      if (!card || !card.row || out.length >= MAX_CARDS) return;
+      var t = norm(parseTitleAuthor(card.row.name, card.row.author).title);
+      var k = t + "|" + norm(cleanAuthor(card.row.author || ""));
+      if (!t || seen[k]) return;
+      if (card.isStatic && seenTitle[t]) return;
+      seen[k] = 1; seenTitle[t] = 1; out.push(card);
+    });
+    return out;
+  }
+  function orderTerms(popular, curated, recent) {
+    return mergeCandidates(popular, curated, recent);
+  }
+  function withinDeadline(startedAt, now) {
+    return now - startedAt < RESOLVE_DEADLINE;
+  }
   function authorMatches(want, got) {
     var w = norm(cleanAuthor(want)), g = norm(cleanAuthor(got));
     if (!w || !g) return false;
@@ -126,7 +193,7 @@
     TITLE_COVERS.forEach(function (entry) {
       var hit = (titles || []).some(function (t, i) {
         var a = (authors || [])[i] || (authors || [])[0] || "";
-        var bt = norm(baseTitle(t, a));
+        var bt = norm(parseTitleAuthor(t, a).title);
         if (!entry.titles.some(function (et) { return norm(et) === bt; }))
           return false;
         if (!entry.authors || !entry.authors.length) return true;
@@ -159,6 +226,51 @@
     return t.replace(/\s*[-–—]\s*[^\-–—]{2,60}$/, function (m) {
       return a && norm(m).indexOf(norm(a).split(" ").pop()) !== -1 ? "" : m;
     }).trim();
+  }
+  /* Filename rows like "উপন্যাস সমগ্র ৬ রামপদ চৌধুরী" carry the
+     author as a bare suffix and authorOf() returns empty, which
+     showed the suffix in the title + "Unknown author" and broke
+     the cover guard. Split a trailing KNOWN author (cover-map +
+     static authors) off the title. Unknown suffixes stay put. */
+  var KNOWN_AUTHORS = null;
+  function knownAuthors() {
+    if (KNOWN_AUTHORS) return KNOWN_AUTHORS;
+    var seen = {}, out = [];
+    TITLE_COVERS.forEach(function (e) {
+      (e.authors || []).forEach(function (a) {
+        if (!seen[norm(a)]) { seen[norm(a)] = 1; out.push(a); }
+      });
+    });
+    STATIC_CARDS.forEach(function (c) {
+      if (!seen[norm(c.author)]) { seen[norm(c.author)] = 1; out.push(c.author); }
+    });
+    out.sort(function (a, b) { return b.length - a.length; });
+    KNOWN_AUTHORS = out; return out;
+  }
+  function parseTitleAuthor(name, author) {
+    var t = String(name || "").replace(/_/g, " ")
+      .replace(/\.(pdf|epub|mobi)$/i, "").replace(/\s+/g, " ").trim();
+    var a = cleanAuthor(author);
+    if (a && !/^(unknown( author)?|অজানা|লেখক জানা নেই|লেখক অজানা)$/i.test(a)) {
+      var bt = baseTitle(t, a);
+      if (bt.length > a.length + 1 &&
+          bt.toLowerCase().endsWith((" " + a).toLowerCase()))
+        bt = bt.slice(0, bt.length - a.length - 1).trim();
+      return { title: bt, author: a };
+    }
+    var list = knownAuthors();
+    for (var i = 0; i < list.length; i++) {
+      var cand = list[i];
+      var suffixes = [" - " + cand, " – " + cand, " " + cand];
+      for (var j = 0; j < suffixes.length; j++) {
+        if (t.length > suffixes[j].length &&
+            t.toLowerCase().endsWith(suffixes[j].toLowerCase())) {
+          return { title: t.slice(0, t.length - suffixes[j].length).trim(),
+                   author: cand };
+        }
+      }
+    }
+    return { title: baseTitle(t, ""), author: "" };
   }
   /* Exact shop match only; ambiguous title+author = no cover guess. */
   function matchShopCover(items, titles, authors) {
@@ -195,12 +307,17 @@
     });
   }
   function validCache(o, now) {
-    /* A 1-card cache (screenshot bug) must not stick for 30 min. */
-    return !!(o && Array.isArray(o.cards) && o.cards.length >= 8 &&
-      now - (+o.ts || 0) < CACHE_TTL &&
+    /* Stale-while-revalidate: any well-shaped cached popular set
+       renders instantly merged over static fill; age only decides
+       background refresh, never blanking. */
+    return !!(o && Array.isArray(o.cards) && o.cards.length >= 1 &&
+      (+o.ts || 0) > 0 &&
       o.cards.every(function (c) {
         return c && c.row && typeof c.row.name === "string" && c.term;
       }));
+  }
+  function cacheNeedsRefresh(o, now) {
+    return !o || now - (+o.ts || 0) > STALE_REFRESH_AFTER;
   }
 
   function L(bn, en) {
@@ -258,7 +375,7 @@
   function resolveTerm(term) {
     /* nocount=1: resolving a popular term must not bump its counter. */
     return fetchJson("/api/search?q=" + encodeURIComponent(term) +
-      "&nocount=1", 9000).then(function (d) {
+      "&nocount=1", RESOLVE_TIMEOUT).then(function (d) {
       var rows = (d && Array.isArray(d.results)) ? d.results.slice(0, 30) : [];
       if (!rows.length) return null;
       if (typeof window.searchRank === "function") {
@@ -289,10 +406,13 @@
     }).catch(function () { return null; });
   }
   function authorOfRow(row) {
+    var a = "";
     if (typeof window.authorOf === "function") {
-      try { return window.authorOf(row) || ""; } catch (e) {}
+      try { a = window.authorOf(row) || ""; } catch (e) {}
     }
-    return row.author || "";
+    if (!a) a = row.author || "";
+    if (!cleanAuthor(a)) a = parseTitleAuthor(row.name, "").author;
+    return a;
   }
   function displayTitle(row) {
     var name = String(row.name || "").replace(/_/g, " ")
@@ -300,11 +420,13 @@
     if (window.BoiGroup && window.BoiGroup.cleanDisplayTitle) {
       name = window.BoiGroup.cleanDisplayTitle(name);
     }
-    return baseTitle(name, authorOfRow(row));
+    return parseTitleAuthor(name, authorOfRow(row)).title;
   }
 
   function buildCard(card) {
     var row = card.row;
+    if (!Array.isArray(card.rows) || !card.rows.length) card.rows = [row];
+    if (!Array.isArray(card.variants)) card.variants = [];
     var author = cleanAuthor(authorOfRow(row));
     var div = document.createElement("article");
     div.className = "book ba-ms-card";
@@ -447,16 +569,8 @@
   }
 
   function skeleton(section) {
-    var rail = section.querySelector(".ba-ms-rail");
-    if (!rail) return; rail.innerHTML="";
-    rail.setAttribute("aria-busy", "true");
-    var frag = document.createDocumentFragment();
-    for (var i = 0; i < MAX_CARDS; i++) {
-      var d = document.createElement("div");
-      d.className = "ba-ms-skel"; d.innerHTML = "<i></i><i></i><i></i>";
-      frag.appendChild(d);
-    }
-    rail.appendChild(frag);
+    /* No skeletons anymore: instant static cards instead. */
+    render(section, "curated", staticCards());
   }
   function yieldMain() {
     return new Promise(function (res) {
@@ -465,57 +579,80 @@
     });
   }
   function load(section) {
+    /* Instant: stale cached popular over static fill, else static.
+       Rendered synchronously; background only improves it. */
     var cached = readCache();
-    if (cached) { render(section, cached.source || "cache", cached.cards); return; }
-    skeleton(section);
+    var shown = mergeCards(cached ? cached.cards : [], staticCards());
+    render(section, cached ? "cache" : "curated", shown);
+    if (cached && !cacheNeedsRefresh(cached, Date.now())) return;
+    var startedAt = Date.now();
     var shopP = fetchJson("/api/shop/availability", 3000)
       .then(function (d) { return (d && d.items) || []; })
       .catch(function () { return []; });
-    fetchJson("/api/search?popular=1", 4000).then(function (d) {
+    fetchJson("/api/search?popular=1", POPULAR_TIMEOUT).then(function (d) {
       return cleanTerms(d && d.popular);
     }).catch(function () { return []; }).then(function (popular) {
-      /* Fill to 6: popular first, then recent, then curated. A short
-         popular list must not leave a single lonely card. */
-      var terms = mergeCandidates(popular, recentTerms(), CURATED);
-      var source = popular.length ? "popular" : "fallback";
-      var seen = {}, cards = [], idx = 0;
-      function batch() {
-        if (cards.length >= MAX_CARDS || idx >= terms.length)
-          return Promise.resolve();
-        var slice = terms.slice(idx, idx + 2); idx += 2;
-        return mapLimit(slice, 2, resolveTerm).then(function (resolved) {
-          resolved.forEach(function (card) {
-            if (!card || cards.length >= MAX_CARDS) return;
-            var k = cardKey(displayTitle(card.row), authorOfRow(card.row));
-            if (seen[k]) return;
-            seen[k] = 1; cards.push(card);
-          });
-          return yieldMain().then(batch);
-        });
+      if (!popular.length) return; /* keep instant cards as-is */
+      /* Popular first; curated cover-ready fill is already static,
+         recent only as last-resort resolve candidates. */
+      var terms = orderTerms(popular, [], recentTerms());
+      var seen = {}, cards = [], idx = 0, rendered = 0;
+      function paint() {
+        if (!cards.length || cards.length === rendered) return;
+        rendered = cards.length;
+        render(section, "popular", mergeCards(cards, staticCards()));
       }
-      return batch().then(function () { return shopP; }).then(function (items) {
-        cards.forEach(function (card) {
-          if (!card.cover) card.cover = matchShopCover(items,
-            card.rows.map(function (r) { return r.name; })
-              .concat([displayTitle(card.row), card.term]),
-            card.rows.map(function (r) { return authorOfRow(r); }));
+      function batch() {
+        if (cards.length >= MAX_CARDS || idx >= terms.length ||
+            !withinDeadline(startedAt, Date.now()))
+          return Promise.resolve();
+        var slice = terms.slice(idx, idx + RESOLVE_CONCURRENCY);
+        idx += RESOLVE_CONCURRENCY;
+        return mapLimit(slice, RESOLVE_CONCURRENCY, resolveTerm)
+          .then(function (resolved) {
+            resolved.forEach(function (card) {
+              if (!card || cards.length >= MAX_CARDS) return;
+              var k = cardKey(displayTitle(card.row),
+                              authorOfRow(card.row));
+              if (seen[k]) return;
+              seen[k] = 1; cards.push(card);
+            });
+            paint(); /* progressive, never blank */
+            return yieldMain().then(batch);
+          });
+      }
+      return batch().then(function () { return shopP; })
+        .then(function (items) {
+          cards.forEach(function (card) {
+            if (!card.cover) card.cover = matchShopCover(items,
+              card.rows.map(function (r) { return r.name; })
+                .concat([displayTitle(card.row), card.term]),
+              card.rows.map(function (r) { return authorOfRow(r); }));
+          });
+          if (cards.length) {
+            saveCache("popular", cards);
+            render(section, "popular", mergeCards(cards, staticCards()));
+          }
         });
-        if (cards.length >= 8) saveCache(source, cards);
-        render(section, source, cards);
-      });
-    }).catch(function () { section.hidden = true; });
+    }).catch(function () { /* instant cards stay; never hide */ });
   }
 
   function init() {
     var section = document.getElementById("mostSearched");
     if (!section || section.dataset.baMsInit) return;
     section.dataset.baMsInit = "1";
+    /* Instant paint before any network/observer: cached popular
+       merged over static, else static 10. load() re-renders the
+       same set and starts background refresh near viewport. */
+    var cached = readCache();
+    render(section, cached ? "cache" : "curated",
+           mergeCards(cached ? cached.cards : [], staticCards()));
     if (!("IntersectionObserver" in window)) { load(section); return; }
     var io = new IntersectionObserver(function (entries) {
       if (entries.some(function (e) { return e.isIntersecting; })) {
         io.disconnect(); load(section);
       }
-    }, { rootMargin: "320px 0px" });
+    }, { rootMargin: "600px 0px" });
     io.observe(section);
   }
 
@@ -523,6 +660,13 @@
     norm: norm, cleanTerms: cleanTerms, cardKey: cardKey,
     audioHit: audioHit, validCache: validCache, matchShopCover: matchShopCover, mergeCandidates: mergeCandidates, baseTitle: baseTitle, cleanAuthor: cleanAuthor,
     localTitleCover: localTitleCover, TITLE_COVERS: TITLE_COVERS,
+    STATIC_CARDS: STATIC_CARDS, staticCards: staticCards,
+    mergeCards: mergeCards, orderTerms: orderTerms,
+    parseTitleAuthor: parseTitleAuthor,
+    withinDeadline: withinDeadline, cacheNeedsRefresh: cacheNeedsRefresh,
+    POPULAR_TIMEOUT: POPULAR_TIMEOUT, RESOLVE_TIMEOUT: RESOLVE_TIMEOUT,
+    RESOLVE_CONCURRENCY: RESOLVE_CONCURRENCY,
+    RESOLVE_DEADLINE: RESOLVE_DEADLINE,
     MAX_CARDS: MAX_CARDS, CACHE_TTL: CACHE_TTL, init: init
   };
 });
