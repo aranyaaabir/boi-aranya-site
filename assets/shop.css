@@ -417,7 +417,7 @@ body.ba-menu-open{overflow:hidden}
 .ba-deals{background:transparent;border:0;padding:0;border-radius:0}
 @media(max-width:760px){.ba-shop-section{margin:28px 0 4px}.ba-shop-card{padding:9px}.ba-shop-hero{padding:10px 2px 4px}}
 /* sajano6: side menu dropdowns with search */
-.ba-menu-drop{margin-top:10px;border:1px solid var(--ba-border);border-radius:12px;overflow:hidden}
+.ba-menu-nav>*{flex:0 0 auto}.ba-menu-drop{display:block;flex:0 0 auto;margin-top:10px;border:1px solid var(--ba-border);border-radius:12px;overflow:hidden}
 .ba-menu-drop-head{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:12px;border:0;background:var(--ba-green-soft);color:var(--ba-green-dark);font:inherit;font-weight:800;cursor:pointer;text-align:left}
 .ba-menu-drop-meta{display:inline-flex;align-items:center;gap:8px}
 .ba-menu-chev{transition:transform .25s ease;font-size:.9rem}
