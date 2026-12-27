@@ -11209,5 +11209,26 @@ setTimeout(maybeShow,120000);
 <script src="/openlibrary.js?v=20261227-fix3" defer></script>
 <link rel="stylesheet" href="/assets/shop-buy.css?v=20261225-shop1">
 <script src="/assets/shop-buy.js?v=20261227-fix3" defer></script><script src="/assets/most-searched.js?v=20261227-ms10" defer></script>
+<style>
+/* Perf 27 Dec: pause decorative infinite animations when hero is
+   offscreen or tab hidden; ticker keeps running visibly as before
+   but without a permanent will-change layer. */
+html.ba-anim-off .tree-svg,html.ba-anim-off .sway-a,html.ba-anim-off .sway-b,html.ba-anim-off .sway-c,html.ba-anim-off .fall-leaf,html.ba-anim-off .catbrowse-tab-inner,html.ba-anim-off .recent-live-dot{animation-play-state:paused}
+#noticeBar .nb-track{will-change:auto}
+html.ba-tab-hidden #noticeBar .nb-track{animation-play-state:paused}
+#reviewCard,#donation{content-visibility:auto;contain-intrinsic-size:auto 420px}
+</style>
+<script>
+(function(){
+  function sync(){document.documentElement.classList.toggle("ba-tab-hidden",document.hidden);}
+  document.addEventListener("visibilitychange",sync);sync();
+  var hero=document.querySelector(".hero");
+  if(hero&&"IntersectionObserver" in window){
+    new IntersectionObserver(function(es){
+      document.documentElement.classList.toggle("ba-anim-off",!es.some(function(e){return e.isIntersecting;}));
+    },{rootMargin:"60px"}).observe(hero);
+  }
+})();
+</script>
 </body>
 </html>
