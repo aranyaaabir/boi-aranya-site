@@ -1,39 +1,48 @@
 import { sanitizeAvailability } from "../../_lib/shop-core.mjs";
 
-// Fail closed: flag off means no Buy buttons.
-// When SHOP_ENABLED is exactly "true", items come from Supabase books
-// (available + stock > 0), with SHOP_AVAILABILITY_JSON as fallback.
-// Never put seller, asking price, payout, margin or customer data here.
-const FALLBACK_SUPABASE_URL = "https://abupzbefkpcwziiponql.supabase.co";
-const FALLBACK_PUBLISHABLE_KEY = "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS";
+// Availability comes from the same Supabase books table the admin
+// writes and the public shop reads, so an admin-added available book
+// gets a কিনুন button without editing SHOP_AVAILABILITY_JSON by hand.
+// SHOP_AVAILABILITY_JSON remains a fallback if Supabase is unreachable.
+// Fail closed: flag off / no items = no Buy buttons. The publishable
+// key is public (already in assets/shop.js); env overrides it.
+const DEFAULT_SUPABASE_URL = "https://abupzbefkpcwziiponql.supabase.co";
+const DEFAULT_PUBLISHABLE_KEY = "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS";
+
+async function supabaseItems(env) {
+  const base = (env && env.SUPABASE_URL) || DEFAULT_SUPABASE_URL;
+  const key = (env && (env.SUPABASE_PUBLISHABLE_KEY || env.SHOP_SUPABASE_PUBLISHABLE_KEY)) ||
+    DEFAULT_PUBLISHABLE_KEY;
+  const url = base + "/rest/v1/books?select=slug,title,author,cover_url,stock,status,copy_type" +
+    "&status=eq.available&stock=gt.0&order=title.asc";
+  const res = await fetch(url, {
+    headers: { apikey: key, Authorization: "Bearer " + key },
+    cf: { cacheTtl: 60, cacheEverything: true },
+  });
+  if (!res.ok) throw new Error("supabase availability " + res.status);
+  const rows = await res.json();
+  return (Array.isArray(rows) ? rows : []).map((r) => ({
+    slug: r.slug,
+    title: r.title,
+    author: r.author,
+    cover_url: r.cover_url || null,
+    aliases: [],
+    has_new: r.copy_type !== "used",
+    has_used: r.copy_type === "used",
+    has_affiliate: false,
+  }));
+}
 
 export async function onRequestGet({ env }) {
-  const enabled = Boolean(env && env.SHOP_ENABLED === "true");
+  const enabled = env && env.SHOP_ENABLED === "true";
   let items = [];
   if (enabled) {
-    try {
-      const base = String(env.SUPABASE_URL || FALLBACK_SUPABASE_URL).replace(/\/$/, "");
-      const key = env.SUPABASE_PUBLISHABLE_KEY || env.SHOP_SUPABASE_PUBLISHABLE_KEY || FALLBACK_PUBLISHABLE_KEY;
-      const url = base + "/rest/v1/books?select=slug,title,author,stock,status,copy_type&status=eq.available&stock=gt.0&order=title.asc";
-      const res = await fetch(url, { headers: { apikey: key, Authorization: "Bearer " + key } });
-      if (!res.ok) throw new Error("supabase " + res.status);
-      const rows = await res.json();
-      if (!Array.isArray(rows)) throw new Error("supabase shape");
-      items = sanitizeAvailability(rows.map((r) => ({
-        slug: r.slug,
-        title: r.title,
-        author: r.author,
-        aliases: [],
-        has_new: r.copy_type !== "used",
-        has_used: r.copy_type === "used",
-        has_affiliate: false,
-      })));
-    } catch {
-      items = [];
-    }
-    if (!items.length && env.SHOP_AVAILABILITY_JSON) {
-      try { items = sanitizeAvailability(JSON.parse(env.SHOP_AVAILABILITY_JSON)); }
-      catch { items = []; }
+    try { items = sanitizeAvailability(await supabaseItems(env)); }
+    catch {
+      if (env.SHOP_AVAILABILITY_JSON) {
+        try { items = sanitizeAvailability(JSON.parse(env.SHOP_AVAILABILITY_JSON)); }
+        catch { items = []; }
+      }
     }
   }
   return Response.json(
