@@ -53,7 +53,7 @@ export async function onRequestGet({ params }) {
   <div id="baShopStatus" role="status" aria-label="ছাপা বই লোড হচ্ছে"><div class="ba-shop-skeleton-grid">${skeletonCard.repeat(5)}</div></div>
   <div id="baShopApp"></div>
 </main>
-<script src="/assets/shop.js?v=20261227-fix3" defer></script>
+<script src="/assets/shop.js?v=20261227-fix4" defer></script>
 </body>
 </html>`;
   return new Response(html, { headers: {
