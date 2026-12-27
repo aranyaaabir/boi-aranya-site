@@ -146,7 +146,10 @@
     }
     for (var i = 0; i < 4; i++) {
       var before = t;
-      t = t.replace(/[\s\-–—|,:]+(episode|ep|chapter|পর্ব)\s*[-#:]?\s*[0-9০-৯]+\s*$/i, "")
+      t = t.replace(/,\s*with\b[^,]*\b(voice|audio|hd|clear)\b.*$/i, "")
+           .replace(/[\s\-–—|,:]+(with\s+)?(crystal\s+clear\s+)?(hd\s+|clear\s+|human\s+|ai\s+)?voice\b.*$/i, "")
+           .replace(/[\s\-–—|,:]+no\s+ads!?\s*$/i, "")
+           .replace(/[\s\-–—|,:]+(episode|ep|chapter|পর্ব)\s*[-#:]?\s*[0-9০-৯]+\s*$/i, "")
            .replace(/[\s\-–—|,:]+(full\s+)?(bangla|bengali|english|বাংলা|ইংরেজি)?\s*(audio\s*book|audiobook|অডিওবুক|অডিও)(\s+(full|bangla|bengali|english|বাংলা|ইংরেজি))?\s*$/i, "")
            .replace(/[\s\-–—|,:]+(full\s+)?(audio\s*book|audiobook|book|e-?book)?\s*in\s+(telugu|tamil|malayalam|kannada|marathi|gujarati|punjabi|hindi|urdu|arabic|english|bangla|bengali)\s*$/i, "")
            .replace(/[\s\-–—|,:]+(full\s+)?(audio\s*book|audiobook)\s+in\s*$/i, "")
@@ -167,6 +170,30 @@
       .replace(/th/g, "t").replace(/ph/g, "f").replace(/sh/g, "s")
       .replace(/([bcdfgjklmnpqrstvwxz])y(?=[bcdfgjklmnpqrstvwxz]|$)/g, "$1");
     return skel ? skel + "|v=" + vol : "";
+  }
+
+  function authorNear(a, b) {
+    function toks(x) {
+      return String(x || "").toLowerCase()
+        .replace(/[^a-z\u0980-\u09FF ]+/g, " ").split(/\s+/)
+        .filter(function (w) { return w.length > 1; });
+    }
+    var A = toks(a), B = toks(b);
+    if (A.length < 2 || B.length < 2) return false;
+    if (A[A.length - 1] !== B[B.length - 1]) return false;
+    var x = A[0], y = B[0];
+    if (x === y) return true;
+    if (Math.abs(x.length - y.length) > 2) return false;
+    var prev = [], i, j;
+    for (j = 0; j <= y.length; j++) prev[j] = j;
+    for (i = 1; i <= x.length; i++) {
+      var cur = [i];
+      for (j = 1; j <= y.length; j++)
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1,
+          prev[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+    return prev[y.length] <= 2;
   }
   function identitiesMatch(a, b) {
     var G = typeof window !== "undefined" && window.BoiGroup;
@@ -190,7 +217,7 @@
         });
       if (carried) return true;
     }
-    if (a.author && b.author && G.sameAuthor(a.author, b.author) === false) return false;
+    if (a.author && b.author && G.sameAuthor(a.author, b.author) === false && !authorNear(a.author, b.author)) return false;
     var ka = G.titleKey(cleanAudioTitle(a.title), a.author);
     if (ka && (ka === G.titleKey(cleanAudioTitle(b.title), b.author) ||
                ka === G.titleKey(cleanAudioTitle(b.title), a.author) ||
