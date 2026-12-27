@@ -6,6 +6,7 @@
   var started = false;
   var byKey = Object.create(null);
   var ambiguous = Object.create(null);
+  var items = [];
 
   function normalize(value) {
     return String(value || "").normalize("NFKC").toLowerCase()
@@ -32,8 +33,12 @@
     }
     return out;
   }
-  function indexItems(items) {
-    (items || []).forEach(function (item) {
+  function indexItems(list) {
+    items = (list || []).filter(function (item) {
+      return item && /^[a-z0-9][a-z0-9-]{0,120}$/.test(item.slug || "") &&
+        (item.has_new || item.has_used || item.has_affiliate);
+    });
+    items.forEach(function (item) {
       if (!item || !/^[a-z0-9][a-z0-9-]{0,120}$/.test(item.slug || "")) return;
       if (!item.has_new && !item.has_used && !item.has_affiliate) return;
       var pairs = [{ title: item.title, author: item.author }]
@@ -63,12 +68,50 @@
     }
     return { title: title, author: author };
   }
+  function matchItem(list, title, author) {
+    /* Canonical match: BoiGroup.titleKey drops "(Bangla)"/edition
+       brackets and a leading/trailing author; sameAuthor knows
+       রবার্ট টি. কিয়োসাকি = Robert T. Kiyosaki. Two different shop
+       slugs matching one card = ambiguous = no button (fail closed). */
+    var G = typeof window !== "undefined" && window.BoiGroup;
+    var found = null;
+    (list || []).forEach(function (item) {
+      var pairs = [{ title: item.title, author: item.author }]
+        .concat(Array.isArray(item.aliases) ? item.aliases : []);
+      var hit = pairs.some(function (pair) {
+        if (G && G.titleKey && G.sameAuthor) {
+          return G.titleKey(title, author) &&
+            G.titleKey(title, author) === G.titleKey(pair.title, pair.author) &&
+            G.sameAuthor(author, pair.author) !== false;
+        }
+        return key(title, author) && key(title, author) === key(pair.title, pair.author);
+      });
+      if (hit) found = found && found.slug !== item.slug ? "ambiguous" : item;
+    });
+    return found === "ambiguous" ? null : found;
+  }
+  function cardIdentities(card) {
+    var out = [cardIdentity(card)];
+    try {
+      var titles = JSON.parse(card.getAttribute("data-ba-titles") || "[]");
+      var authors = JSON.parse(card.getAttribute("data-ba-authors") || "[]");
+      titles.forEach(function (title, i) {
+        out.push({ title: title, author: authors[i] || out[0].author });
+      });
+    } catch (e) { /* best-row identity above still applies */ }
+    return out;
+  }
   function findItem(card) {
-    var id = cardIdentity(card);
-    var variants = titleVariants(id.title, id.author);
-    for (var i = 0; i < variants.length; i++) {
-      var k = key(variants[i], id.author);
-      if (k && byKey[k] && !ambiguous[k]) return byKey[k];
+    var identities = cardIdentities(card);
+    for (var j = 0; j < identities.length; j++) {
+      var id = identities[j];
+      var variants = titleVariants(id.title, id.author);
+      for (var i = 0; i < variants.length; i++) {
+        var k = key(variants[i], id.author);
+        if (k && byKey[k] && !ambiguous[k]) return byKey[k];
+      }
+      var item = matchItem(items, id.title, id.author);
+      if (item) return item;
     }
     return null;
   }
@@ -78,7 +121,12 @@
       var item = findItem(card);
       if (!item) return;
       var actions = card.querySelector(":scope .actions") || card.querySelector(".actions");
-      if (!actions) return;
+      if (!actions) {
+        /* PDF/download removed later: কিনুন must remain on the card. */
+        actions = document.createElement("div");
+        actions.className = "actions";
+        card.appendChild(actions);
+      }
       var a = document.createElement("a");
       a.className = "ba-buy-btn";
       a.href = "/shop/" + encodeURIComponent(item.slug) + "/";
@@ -118,5 +166,6 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
-  window.BAShopBuy = { decorate: decorate, _normalize: normalize, _key: key };
+  window.BAShopBuy = { decorate: decorate, _normalize: normalize, _key: key,
+    _matchItem: matchItem, _indexItems: indexItems };
 })();
