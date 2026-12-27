@@ -45,15 +45,15 @@ export async function onRequestGet({ params }) {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&amp;family=Noto+Sans+Bengali:wght@400;600;700&amp;display=swap" rel="stylesheet">
 <script>try{if(localStorage.getItem("boiAranyaNight")==="1")document.documentElement.setAttribute("data-night","1");}catch(e){}</script>
-<link rel="stylesheet" href="/assets/shop.css?v=20261227-ux1">
+<link rel="stylesheet" href="/assets/shop.css?v=20261227-mobilepro1">
 </head>
 <body>
-<header class="ba-shop-top"><a class="ba-shop-brand" href="/">বই অরণ্য<small>বইয়ের এক সবুজ বন</small></a><span>ছাপা বই</span></header>
+<header class="ba-shop-top"><a class="ba-shop-brand" href="/">বই অরণ্য<small>বইয়ের এক সবুজ বন</small></a><span class="ba-shop-top-label">ছাপা বই</span></header>
 <main id="baShop" class="ba-shop-wrap" data-slug="${slug}">
   <div id="baShopStatus" role="status" aria-label="ছাপা বই লোড হচ্ছে"><div class="ba-shop-skeleton-grid">${skeletonCard.repeat(5)}</div></div>
   <div id="baShopApp"></div>
 </main>
-<script src="/assets/shop.js?v=20261227-ux1" defer></script>
+<script src="/assets/shop.js?v=20261227-mobilepro1" defer></script>
 </body>
 </html>`;
   return new Response(html, { headers: {
