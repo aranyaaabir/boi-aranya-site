@@ -521,6 +521,104 @@ var BaLocationCore = (function () {
   var status = document.getElementById("baShopStatus");
   var slug = root && root.dataset.slug;
   var saleEnabled = false;
+  /* sajano28: admin-controlled sections/settings. Defaults = sajano27
+     behaviour; every fetch fails soft so reading/catalogue never breaks. */
+  var BA_SET_DEFAULTS = { deals_enabled: true, popular_enabled: true,
+    banner_enabled: true, coupon_enabled: true, shop_open: true,
+    cod_enabled: true, qr_enabled: true, delivery_inside: 60,
+    delivery_outside: 120, free_delivery_threshold: 0,
+    shop_notice: "", maintenance_message: "",
+    banner_order: 1, deals_order: 2, collections_order: 3, popular_order: 4 };
+  window.__baShopSettings = Object.assign({}, BA_SET_DEFAULTS);
+  var baCollections = [], baBanners = [];
+  function baSet(k) { var v = window.__baShopSettings[k];
+    return v === undefined ? BA_SET_DEFAULTS[k] : v; }
+  function baShopOpen() { return baSet("shop_open") !== false; }
+  window.BaCoupon = (function () {
+    var KEY = "baShopCouponV1";
+    function get() { try { return JSON.parse(localStorage.getItem(KEY) || "null"); }
+      catch (e) { return null; } }
+    function set(c) { try { c ? localStorage.setItem(KEY, JSON.stringify(c))
+      : localStorage.removeItem(KEY); } catch (e) {} }
+    function discountFor(subtotal, delivery) {
+      var c = get(); if (!c || !c.code) return 0;
+      if (window.__baShopSettings.coupon_enabled === false) return 0;
+      /* Recompute from quoted type/value so qty changes stay honest;
+         server revalidates at order time regardless. */
+      var d = 0, cap = c.max_discount ? Number(c.max_discount) : Infinity;
+      if (c.discount_type === "percent")
+        d = Math.min(Math.round(subtotal * Number(c.discount_value || 0) / 100), cap);
+      else if (c.discount_type === "fixed")
+        d = Math.min(Number(c.discount_value || 0), cap);
+      else if (c.discount_type === "free_delivery") d = delivery;
+      if (subtotal < Number(c.min_subtotal || 0)) return 0;
+      return Math.max(0, Math.min(subtotal + delivery, d));
+    }
+    function quote(code, subtotal, delivery) {
+      return fetch("https://abupzbefkpcwziiponql.supabase.co/rest/v1/rpc/ba_coupon_quote", {
+        method: "POST",
+        headers: { apikey: "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS",
+          "Content-Type": "application/json" },
+        body: JSON.stringify({ p_code: String(code || "").trim().toUpperCase(),
+          p_subtotal: Math.round(subtotal), p_delivery: Math.round(delivery) })
+      }).then(function (r) { return r.json().catch(function () { return null; }); });
+    }
+    function html() {
+      if (window.__baShopSettings.coupon_enabled === false) return "";
+      var c = get();
+      return '<div class="ba-coupon"><label>কুপন কোড (থাকলে)' +
+        '<input name="coupon_code" autocomplete="off" placeholder="কোড লিখুন" value="' +
+        (c ? esc(c.code) : "") + '"></label>' +
+        '<button type="button" class="ba-shop-btn secondary" data-ba-coupon-apply>কুপন বসান</button>' +
+        '<p class="ba-coupon-msg" role="status">' +
+        (c ? "কুপন বসানো আছে: " + esc(c.code) : "") + "</p></div>";
+    }
+    return { get: get, set: set, discountFor: discountFor, quote: quote, html: html };
+  })();
+  function baBannerHtml() {
+    if (baSet("banner_enabled") === false || !baBanners.length) return "";
+    return baBanners.map(function (b) {
+      var href = b.link_url || (b.book_slug ? "/shop/" + b.book_slug + "/" : "");
+      var inner = (b.image_url ? '<img src="' + esc(b.image_url) + '" alt="" loading="lazy">' : "") +
+        '<span class="ba-banner-text"><strong>' + esc(b.title) + "</strong>" +
+        (b.subtitle ? "<small>" + esc(b.subtitle) + "</small>" : "") + "</span>";
+      return '<section class="ba-shop-banner">' +
+        (href ? '<a href="' + esc(href) + '">' + inner + "</a>" : inner) + "</section>";
+    }).join("");
+  }
+  function baCollectionsHtml() {
+    var bySlug = {}; BOOKS.forEach(function (b) { bySlug[b.slug] = b; });
+    return baCollections.map(function (c) {
+      var books = (c.shop_collection_books || []).slice()
+        .sort(function (a, b) { return a.sort_order - b.sort_order; })
+        .map(function (x) { return bySlug[x.book_slug]; }).filter(Boolean);
+      if (!books.length) return "";
+      return '<section class="ba-shop-section" aria-label="' + esc(c.title) + '">' +
+        '<div class="ba-shop-section-head"><h2>' + esc(c.title) + "</h2>" +
+        '<span class="ba-shop-section-count">' + bn(books.length).replace("৳ ", "") +
+        "টি বই</span></div>" +
+        (c.subtitle ? '<p class="ba-shop-muted">' + esc(c.subtitle) + "</p>" : "") +
+        '<div class="ba-shop-grid">' + books.map(cardHtml).join("") + "</div></section>";
+    }).join("");
+  }
+  function baLoadSections() {
+    var base = "https://abupzbefkpcwziiponql.supabase.co/rest/v1/";
+    var head = { headers: { apikey: "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS" } };
+    function get(path) {
+      return fetch(base + path, head).then(function (r) {
+        return r.ok ? r.json() : [];
+      }).catch(function () { return []; });
+    }
+    Promise.all([
+      get("shop_settings?select=key,value"),
+      get("shop_collections?select=*,shop_collection_books(book_slug,sort_order)&order=sort_order.asc"),
+      get("shop_banners?select=*&order=sort_order.asc")
+    ]).then(function (r) {
+      (r[0] || []).forEach(function (x) { window.__baShopSettings[x.key] = x.value; });
+      baCollections = r[1] || []; baBanners = r[2] || [];
+      if (catalogueState === "ready") render();
+    }).catch(function () {});
+  }
   var catalogueState = "loading";
   var selected = null;
 
@@ -538,7 +636,7 @@ var BaLocationCore = (function () {
     '<rect width="100" height="140" fill="#e3edde"/>' +
     '<text x="50" y="78" font-size="42" text-anchor="middle">🌳</text></svg>');
   function coverFor(book) { if (book.cover) return book.cover; var local = {"book-my5a2aqu":"/assets/covers/cover-ghyachang-samagra.jpg","book-my5a5j6s":"/assets/covers/cover-salat.jpg","tuesdays-with-morrie":"/assets/covers/cover-tuesdays-with-morrie.png"}; if (local[book.slug]) return local[book.slug]; if (book.title === "ঘ্যাচাং সমগ্র") return "/assets/covers/cover-ghyachang-samagra.jpg"; if (book.title === "সালাত") return "/assets/covers/cover-salat.jpg"; return COVER_FALLBACK; }
-  function delivery(area) { return area === "outside_dhaka" ? 120 : area === "inside_dhaka" ? 60 : 0; }
+  function delivery(area) { return area === "outside_dhaka" ? Number(baSet("delivery_outside")) || 120 : area === "inside_dhaka" ? Number(baSet("delivery_inside")) || 60 : 0; }
   var PREVIEW_SLUGS = { "rich-dad-poor-dad": true };
   var SEARCH_ALIASES = {
     "rich-dad-poor-dad": "rich dad poor dad robert kiyosaki finance business taka",
@@ -685,7 +783,7 @@ var menuPanel=document.getElementById('baMenuPanel'),menuOverlay=document.getEle
 function closeMenu(){var mp=document.getElementById('baMenuPanel'),ov=document.getElementById('baMenuOverlay');if(mp){mp.classList.remove('is-open');mp.setAttribute('aria-hidden','true');}if(ov)ov.hidden=true;document.body.classList.remove('ba-menu-open');var mb=document.getElementById('baMenuBtn');if(mb)mb.setAttribute('aria-expanded','false');}
 function openMenu(){var mp=document.getElementById('baMenuPanel'),ov=document.getElementById('baMenuOverlay');if(mp){mp.classList.add('is-open');mp.setAttribute('aria-hidden','false');}if(ov)ov.hidden=false;document.body.classList.add('ba-menu-open');var mb=document.getElementById('baMenuBtn');if(mb)mb.setAttribute('aria-expanded','true');}
 paint();
-function initDeals(){var track=document.getElementById('baDealsTrack');if(window.__baDealsTimer){clearInterval(window.__baDealsTimer);window.__baDealsTimer=null;}if(!track)return;var dots=Array.prototype.slice.call(document.querySelectorAll('#baDealsDots .ba-deals-dot'));var stepCache=0;function step(){if(!stepCache){var card=track.querySelector('.ba-shop-card');stepCache=card?card.offsetWidth+14:280;}return stepCache;}window.addEventListener('resize',function(){stepCache=0;},{passive:true});function go(dir){var max=track.scrollWidth-track.clientWidth;var next=track.scrollLeft+dir*step();if(dir>0&&track.scrollLeft>=max-8)next=0;if(dir<0&&track.scrollLeft<=8)next=max;track.scrollTo({left:next,behavior:'smooth'});}var prev=document.querySelector('[data-ba-deals-prev]'),nextBtn=document.querySelector('[data-ba-deals-next]');if(prev)prev.addEventListener('click',function(){pause();go(-1);resumeSoon();});if(nextBtn)nextBtn.addEventListener('click',function(){pause();go(1);resumeSoon();});var ticking=false;track.addEventListener('scroll',function(){if(ticking)return;ticking=true;requestAnimationFrame(function(){ticking=false;var idx=Math.min(dots.length-1,Math.max(0,Math.round(track.scrollLeft/step())));dots.forEach(function(d,i){d.classList.toggle('is-active',i===idx);});});},{passive:true});var reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;var resumeTimer=null;var dealsVisible=true;function start(){if(reduced||window.__baDealsTimer)return;window.__baDealsTimer=setInterval(function(){if(!document.hidden&&dealsVisible&&document.body.contains(track))go(1);},5000);}if('IntersectionObserver' in window){new IntersectionObserver(function(es){dealsVisible=es.some(function(e){return e.isIntersecting;});},{rootMargin:'80px'}).observe(track);}function pause(){if(window.__baDealsTimer){clearInterval(window.__baDealsTimer);window.__baDealsTimer=null;}if(resumeTimer){clearTimeout(resumeTimer);resumeTimer=null;}}function resumeSoon(){if(reduced)return;if(resumeTimer)clearTimeout(resumeTimer);resumeTimer=setTimeout(start,5000);}track.addEventListener('mouseenter',pause);track.addEventListener('mouseleave',resumeSoon);track.addEventListener('touchstart',pause,{passive:true});track.addEventListener('touchend',resumeSoon,{passive:true});track.addEventListener('focusin',pause);track.addEventListener('focusout',resumeSoon);start();}function baGridCols(){return window.innerWidth<=760?2:window.innerWidth<=1050?4:5;}function baTwoRows(){return baGridCols()*2;}function baPagedHtml(books){var shown=Math.min(baTwoRows(),books.length);window.__baAllList=books;window.__baAllShown=shown;window.__baAllCols=baGridCols();window.__baAllRows=2;return '<div class="ba-shop-grid" id="baAllGrid">'+books.slice(0,shown).map(cardHtml).join('')+'</div>'+(books.length>shown?'<div class="ba-shop-more-wrap"><button type="button" class="ba-shop-more" id="baMoreBooks" aria-controls="baAllGrid">আরো বই দেখুন</button></div>':'');}function baBindMore(){var moreBtn=document.getElementById('baMoreBooks');if(moreBtn)moreBtn.addEventListener('click',function(){var all=window.__baAllList||[];var from=window.__baAllShown||0;var to=Math.min(all.length,from+baTwoRows());window.__baAllShown=to;window.__baAllCols=baGridCols();window.__baAllRows=(window.__baAllRows||2)+2;document.getElementById('baAllGrid').insertAdjacentHTML('beforeend',all.slice(from,to).map(cardHtml).join(''));if(to>=all.length)moreBtn.parentNode.remove();BaInterest.paint();});if(!window.__baPagedResize){window.__baPagedResize=true;window.addEventListener('resize',function(){var grid=document.getElementById('baAllGrid');var all=window.__baAllList||[];var cols=baGridCols();if(!grid||!all.length||cols===window.__baAllCols)return;var rows=window.__baAllRows||2;var shown=Math.min(all.length,rows*cols);window.__baAllShown=shown;window.__baAllCols=cols;grid.innerHTML=all.slice(0,shown).map(cardHtml).join('');var wrap=grid.parentNode.querySelector('.ba-shop-more-wrap');if(shown<all.length&&!wrap){grid.insertAdjacentHTML('afterend','<div class="ba-shop-more-wrap"><button type="button" class="ba-shop-more" id="baMoreBooks" aria-controls="baAllGrid">আরো বই দেখুন</button></div>');baBindMore();}else if(shown>=all.length&&wrap)wrap.remove();BaInterest.paint();},{passive:true});}}function paint(){var q=shopQ.trim().toLowerCase();var list=BOOKS.filter(function(b){var hay=(b.title+' '+b.author+' '+bookCat(b)+' '+(SEARCH_ALIASES[b.slug]||'')+' '+(b.aliases||'')).toLowerCase();return (!q||hay.indexOf(q)>-1)&&(shopType==='all'||(b.copy_type||'new')===shopType)&&(!shopAuthor||b.author===shopAuthor)&&(!shopCat||bookCat(b)===shopCat)&&(!shopDeal||Number(b.list_price)>sale(b));});list=list.slice();if(shopSort==='price-low')list.sort(function(a,b){return sale(a)-sale(b);});else if(shopSort==='price-high')list.sort(function(a,b){return sale(b)-sale(a);});else if(shopDeal)list.sort(function(a,b){return (1-sale(b)/Number(b.list_price||sale(b)))-(1-sale(a)/Number(a.list_price||sale(a)));});else list.sort(function(a,b){return String(b.created_at||'').localeCompare(String(a.created_at||''));});saveShopState();var gridEl=document.getElementById('baShopGrid');if(!list.length){window.__baAllList=[];window.__baAllShown=0;gridEl.innerHTML='<p class="ba-shop-note">কোনো বই পাওয়া যায়নি।</p>';}else if(!q&&!shopDeal&&!shopAuthor&&!shopCat&&shopType==='all'&&shopSort==='latest'&&list.length>10){var inStock=list.filter(function(b){return b.stock>0;});var popular=inStock.slice().sort(function(a,b){return BaInterest.score(b.slug)-BaInterest.score(a.slug);}).slice(0,10);var deals=inStock.filter(function(b){return Number(b.list_price)>sale(b);}).sort(function(a,b){return (1-sale(b)/Number(b.list_price))-(1-sale(a)/Number(a.list_price));}).slice(0,10);function section(title,books,id){return books.length?'<section class="ba-shop-section"'+(id?' id="'+id+'"':'')+' aria-label="'+title+'"><div class="ba-shop-section-head"><h2>'+title+'</h2><span class="ba-shop-section-count">'+bn(books.length).replace('৳ ','')+'টি বই</span></div><div class="ba-shop-grid">'+books.map(cardHtml).join('')+'</div></section>':'';}var dealsHtml=deals.length?'<section class="ba-shop-section ba-deals" aria-label="সপ্তাহের অফার"><div class="ba-shop-section-head"><h2>সপ্তাহের অফার</h2><span class="ba-deals-nav"><button type="button" class="ba-deals-arrow" data-ba-deals-prev aria-label="আগের বই">‹</button><button type="button" class="ba-deals-arrow" data-ba-deals-next aria-label="পরের বই">›</button></span></div><div class="ba-deals-track" id="baDealsTrack" tabindex="0" aria-label="সপ্তাহের অফারের বই, পাশে টেনে দেখুন">'+deals.map(cardHtml).join('')+'</div><div class="ba-deals-dots" id="baDealsDots" aria-hidden="true">'+deals.map(function(_,i){return '<span class="ba-deals-dot'+(i===0?' is-active':'')+'"></span>';}).join('')+'</div></section>':'';var allHtml='<section class="ba-shop-section" aria-label="সব ছাপা বই"><div class="ba-shop-section-head"><h2>সব ছাপা বই</h2><span class="ba-shop-section-count">'+bn(list.length).replace('৳ ','')+'টি বই</span></div>'+baPagedHtml(list)+'</section>';gridEl.innerHTML=dealsHtml+section('জনপ্রিয় বই',popular,'baPopularSection')+allHtml;initDeals();baBindMore();}else{gridEl.innerHTML=baPagedHtml(list);baBindMore();}BaInterest.paint();}var input=document.getElementById('baShopSearch');var paintTimer=null;input.addEventListener('input',function(){shopQ=input.value;saveShopState();if(paintTimer)clearTimeout(paintTimer);if(!shopQ.trim()){paint();return;}paintTimer=setTimeout(paint,180);});document.getElementById('baShopSearchBtn').addEventListener('click',paint);app.querySelectorAll('[data-tab]').forEach(function(btn){btn.addEventListener('click',function(){shopTab='all';shopAuthor='';shopCat='';shopDeal=false;catalogue();});});app.querySelectorAll('[data-dd-toggle]').forEach(function(btn){btn.addEventListener('click',function(e){e.stopPropagation();var wrap=btn.parentNode,panel=wrap.querySelector('.ba-dd-panel'),open=panel.hidden;app.querySelectorAll('.ba-dd-panel').forEach(function(x){x.hidden=true;});app.querySelectorAll('[data-dd-toggle]').forEach(function(x){x.setAttribute('aria-expanded','false');x.parentNode.classList.remove('is-open');});if(open){panel.hidden=false;btn.setAttribute('aria-expanded','true');wrap.classList.add('is-open');var inp=panel.querySelector('.ba-dd-search');if(inp&&window.matchMedia('(min-width:761px)').matches)inp.focus();}});});app.querySelectorAll('.ba-dd-panel').forEach(function(panel){panel.addEventListener('click',function(e){e.stopPropagation();});});if(!window.__baDdOutside){window.__baDdOutside=true;document.addEventListener('click',function(e){if(!e.target.closest||!e.target.closest('.ba-dd')){document.querySelectorAll('.ba-dd-panel').forEach(function(x){x.hidden=true;});document.querySelectorAll('[data-dd-toggle]').forEach(function(x){x.setAttribute('aria-expanded','false');x.parentNode.classList.remove('is-open');});}});document.addEventListener('keydown',function(e){if(e.key==='Escape'){document.querySelectorAll('.ba-dd-panel').forEach(function(x){x.hidden=true;});}});}app.querySelectorAll('[data-dd-search]').forEach(function(inp){inp.addEventListener('input',function(){var q=inp.value.trim().toLowerCase(),list=app.querySelector('[data-dd-list="'+inp.dataset.ddSearch+'"]'),shown=0;list.querySelectorAll('.ba-dd-item').forEach(function(item){var hit=!q||item.textContent.toLowerCase().indexOf(q)>-1;item.hidden=!hit;if(hit)shown++;});var none=list.querySelector('.ba-menu-none');if(none)none.hidden=shown>0;});});app.querySelectorAll('[data-dd-cat]').forEach(function(btn){btn.addEventListener('click',function(){shopCat=btn.dataset.ddCat;shopAuthor='';shopTab=shopCat?'cat':'all';catalogue();});});app.querySelectorAll('[data-dd-author]').forEach(function(btn){btn.addEventListener('click',function(){shopAuthor=btn.dataset.ddAuthor;shopCat='';shopTab=shopAuthor?'author':'all';catalogue();});});app.querySelectorAll('[data-dd-type]').forEach(function(btn){btn.addEventListener('click',function(){shopType=btn.dataset.ddType;saveShopState();catalogue();});});app.querySelectorAll('[data-dd-sort]').forEach(function(btn){btn.addEventListener('click',function(){shopSort=btn.dataset.ddSort;saveShopState();catalogue();});});app.querySelectorAll('[data-menu-search]').forEach(function(inp){inp.addEventListener('input',function(){var q=inp.value.trim().toLowerCase(),list=app.querySelector('[data-menu-list="'+inp.dataset.menuSearch+'"]'),shown=0;list.querySelectorAll('.ba-menu-item').forEach(function(item){var hit=!q||item.textContent.toLowerCase().indexOf(q)>-1;item.hidden=!hit;if(hit)shown++;});var none=list.querySelector('.ba-menu-none');if(none)none.hidden=shown>0;});});var __mb=document.getElementById('baMenuBtn');if(__mb){__mb.onclick=null;if(!__mb.dataset.baMenuBound){__mb.dataset.baMenuBound='1';__mb.addEventListener('click',function(){var mp=document.getElementById('baMenuPanel');if(mp&&mp.classList.contains('is-open'))closeMenu();else openMenu();});}}
+function initDeals(){var track=document.getElementById('baDealsTrack');if(window.__baDealsTimer){clearInterval(window.__baDealsTimer);window.__baDealsTimer=null;}if(!track)return;var dots=Array.prototype.slice.call(document.querySelectorAll('#baDealsDots .ba-deals-dot'));var stepCache=0;function step(){if(!stepCache){var card=track.querySelector('.ba-shop-card');stepCache=card?card.offsetWidth+14:280;}return stepCache;}window.addEventListener('resize',function(){stepCache=0;},{passive:true});function go(dir){var max=track.scrollWidth-track.clientWidth;var next=track.scrollLeft+dir*step();if(dir>0&&track.scrollLeft>=max-8)next=0;if(dir<0&&track.scrollLeft<=8)next=max;track.scrollTo({left:next,behavior:'smooth'});}var prev=document.querySelector('[data-ba-deals-prev]'),nextBtn=document.querySelector('[data-ba-deals-next]');if(prev)prev.addEventListener('click',function(){pause();go(-1);resumeSoon();});if(nextBtn)nextBtn.addEventListener('click',function(){pause();go(1);resumeSoon();});var ticking=false;track.addEventListener('scroll',function(){if(ticking)return;ticking=true;requestAnimationFrame(function(){ticking=false;var idx=Math.min(dots.length-1,Math.max(0,Math.round(track.scrollLeft/step())));dots.forEach(function(d,i){d.classList.toggle('is-active',i===idx);});});},{passive:true});var reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;var resumeTimer=null;var dealsVisible=true;function start(){if(reduced||window.__baDealsTimer)return;window.__baDealsTimer=setInterval(function(){if(!document.hidden&&dealsVisible&&document.body.contains(track))go(1);},5000);}if('IntersectionObserver' in window){new IntersectionObserver(function(es){dealsVisible=es.some(function(e){return e.isIntersecting;});},{rootMargin:'80px'}).observe(track);}function pause(){if(window.__baDealsTimer){clearInterval(window.__baDealsTimer);window.__baDealsTimer=null;}if(resumeTimer){clearTimeout(resumeTimer);resumeTimer=null;}}function resumeSoon(){if(reduced)return;if(resumeTimer)clearTimeout(resumeTimer);resumeTimer=setTimeout(start,5000);}track.addEventListener('mouseenter',pause);track.addEventListener('mouseleave',resumeSoon);track.addEventListener('touchstart',pause,{passive:true});track.addEventListener('touchend',resumeSoon,{passive:true});track.addEventListener('focusin',pause);track.addEventListener('focusout',resumeSoon);start();}function baGridCols(){return window.innerWidth<=760?2:window.innerWidth<=1050?4:5;}function baTwoRows(){return baGridCols()*2;}function baPagedHtml(books){var shown=Math.min(baTwoRows(),books.length);window.__baAllList=books;window.__baAllShown=shown;window.__baAllCols=baGridCols();window.__baAllRows=2;return '<div class="ba-shop-grid" id="baAllGrid">'+books.slice(0,shown).map(cardHtml).join('')+'</div>'+(books.length>shown?'<div class="ba-shop-more-wrap"><button type="button" class="ba-shop-more" id="baMoreBooks" aria-controls="baAllGrid">আরো বই দেখুন</button></div>':'');}function baBindMore(){var moreBtn=document.getElementById('baMoreBooks');if(moreBtn)moreBtn.addEventListener('click',function(){var all=window.__baAllList||[];var from=window.__baAllShown||0;var to=Math.min(all.length,from+baTwoRows());window.__baAllShown=to;window.__baAllCols=baGridCols();window.__baAllRows=(window.__baAllRows||2)+2;document.getElementById('baAllGrid').insertAdjacentHTML('beforeend',all.slice(from,to).map(cardHtml).join(''));if(to>=all.length)moreBtn.parentNode.remove();BaInterest.paint();});if(!window.__baPagedResize){window.__baPagedResize=true;window.addEventListener('resize',function(){var grid=document.getElementById('baAllGrid');var all=window.__baAllList||[];var cols=baGridCols();if(!grid||!all.length||cols===window.__baAllCols)return;var rows=window.__baAllRows||2;var shown=Math.min(all.length,rows*cols);window.__baAllShown=shown;window.__baAllCols=cols;grid.innerHTML=all.slice(0,shown).map(cardHtml).join('');var wrap=grid.parentNode.querySelector('.ba-shop-more-wrap');if(shown<all.length&&!wrap){grid.insertAdjacentHTML('afterend','<div class="ba-shop-more-wrap"><button type="button" class="ba-shop-more" id="baMoreBooks" aria-controls="baAllGrid">আরো বই দেখুন</button></div>');baBindMore();}else if(shown>=all.length&&wrap)wrap.remove();BaInterest.paint();},{passive:true});}}function paint(){var q=shopQ.trim().toLowerCase();var list=BOOKS.filter(function(b){var hay=(b.title+' '+b.author+' '+bookCat(b)+' '+(SEARCH_ALIASES[b.slug]||'')+' '+(b.aliases||'')).toLowerCase();return (!q||hay.indexOf(q)>-1)&&(shopType==='all'||(b.copy_type||'new')===shopType)&&(!shopAuthor||b.author===shopAuthor)&&(!shopCat||bookCat(b)===shopCat)&&(!shopDeal||Number(b.list_price)>sale(b));});list=list.slice();if(shopSort==='price-low')list.sort(function(a,b){return sale(a)-sale(b);});else if(shopSort==='price-high')list.sort(function(a,b){return sale(b)-sale(a);});else if(shopDeal)list.sort(function(a,b){return (1-sale(b)/Number(b.list_price||sale(b)))-(1-sale(a)/Number(a.list_price||sale(a)));});else list.sort(function(a,b){return String(b.created_at||'').localeCompare(String(a.created_at||''));});saveShopState();var gridEl=document.getElementById('baShopGrid');if(!list.length){window.__baAllList=[];window.__baAllShown=0;gridEl.innerHTML='<p class="ba-shop-note">কোনো বই পাওয়া যায়নি।</p>';}else if(!q&&!shopDeal&&!shopAuthor&&!shopCat&&shopType==='all'&&shopSort==='latest'&&list.length>10){var inStock=list.filter(function(b){return b.stock>0;});var popular=inStock.slice().sort(function(a,b){return BaInterest.score(b.slug)-BaInterest.score(a.slug);}).slice(0,10);var deals=inStock.filter(function(b){return Number(b.list_price)>sale(b);}).sort(function(a,b){return (1-sale(b)/Number(b.list_price))-(1-sale(a)/Number(a.list_price));}).slice(0,10);function section(title,books,id){return books.length?'<section class="ba-shop-section"'+(id?' id="'+id+'"':'')+' aria-label="'+title+'"><div class="ba-shop-section-head"><h2>'+title+'</h2><span class="ba-shop-section-count">'+bn(books.length).replace('৳ ','')+'টি বই</span></div><div class="ba-shop-grid">'+books.map(cardHtml).join('')+'</div></section>':'';}var dealsHtml=deals.length?'<section class="ba-shop-section ba-deals" aria-label="সপ্তাহের অফার"><div class="ba-shop-section-head"><h2>সপ্তাহের অফার</h2><span class="ba-deals-nav"><button type="button" class="ba-deals-arrow" data-ba-deals-prev aria-label="আগের বই">‹</button><button type="button" class="ba-deals-arrow" data-ba-deals-next aria-label="পরের বই">›</button></span></div><div class="ba-deals-track" id="baDealsTrack" tabindex="0" aria-label="সপ্তাহের অফারের বই, পাশে টেনে দেখুন">'+deals.map(cardHtml).join('')+'</div><div class="ba-deals-dots" id="baDealsDots" aria-hidden="true">'+deals.map(function(_,i){return '<span class="ba-deals-dot'+(i===0?' is-active':'')+'"></span>';}).join('')+'</div></section>':'';var allHtml='<section class="ba-shop-section" aria-label="সব ছাপা বই"><div class="ba-shop-section-head"><h2>সব ছাপা বই</h2><span class="ba-shop-section-count">'+bn(list.length).replace('৳ ','')+'টি বই</span></div>'+baPagedHtml(list)+'</section>';var __blocks=[[Number(baSet('banner_order'))||1,baBannerHtml()],[Number(baSet('deals_order'))||2,baSet('deals_enabled')===false?'':dealsHtml],[Number(baSet('collections_order'))||3,baCollectionsHtml()],[Number(baSet('popular_order'))||4,baSet('popular_enabled')===false?'':section('জনপ্রিয় বই',popular,'baPopularSection')]];__blocks.sort(function(a,b){return a[0]-b[0];});var __notice=baSet('shop_notice')?'<p class="ba-shop-notice" role="status">'+esc(baSet('shop_notice'))+'</p>':'';var __maint=baShopOpen()?'':'<p class="ba-shop-notice is-maint" role="alert">'+esc(baSet('maintenance_message')||'দোকান সাময়িক বন্ধ আছে। বই দেখা যাবে, অর্ডার একটু পরে আবার চালু হবে।')+'</p>';gridEl.innerHTML=__notice+__maint+__blocks.map(function(x){return x[1];}).join('')+allHtml;initDeals();baBindMore();}else{gridEl.innerHTML=baPagedHtml(list);baBindMore();}BaInterest.paint();}var input=document.getElementById('baShopSearch');var paintTimer=null;input.addEventListener('input',function(){shopQ=input.value;saveShopState();if(paintTimer)clearTimeout(paintTimer);if(!shopQ.trim()){paint();return;}paintTimer=setTimeout(paint,180);});document.getElementById('baShopSearchBtn').addEventListener('click',paint);app.querySelectorAll('[data-tab]').forEach(function(btn){btn.addEventListener('click',function(){shopTab='all';shopAuthor='';shopCat='';shopDeal=false;catalogue();});});app.querySelectorAll('[data-dd-toggle]').forEach(function(btn){btn.addEventListener('click',function(e){e.stopPropagation();var wrap=btn.parentNode,panel=wrap.querySelector('.ba-dd-panel'),open=panel.hidden;app.querySelectorAll('.ba-dd-panel').forEach(function(x){x.hidden=true;});app.querySelectorAll('[data-dd-toggle]').forEach(function(x){x.setAttribute('aria-expanded','false');x.parentNode.classList.remove('is-open');});if(open){panel.hidden=false;btn.setAttribute('aria-expanded','true');wrap.classList.add('is-open');var inp=panel.querySelector('.ba-dd-search');if(inp&&window.matchMedia('(min-width:761px)').matches)inp.focus();}});});app.querySelectorAll('.ba-dd-panel').forEach(function(panel){panel.addEventListener('click',function(e){e.stopPropagation();});});if(!window.__baDdOutside){window.__baDdOutside=true;document.addEventListener('click',function(e){if(!e.target.closest||!e.target.closest('.ba-dd')){document.querySelectorAll('.ba-dd-panel').forEach(function(x){x.hidden=true;});document.querySelectorAll('[data-dd-toggle]').forEach(function(x){x.setAttribute('aria-expanded','false');x.parentNode.classList.remove('is-open');});}});document.addEventListener('keydown',function(e){if(e.key==='Escape'){document.querySelectorAll('.ba-dd-panel').forEach(function(x){x.hidden=true;});}});}app.querySelectorAll('[data-dd-search]').forEach(function(inp){inp.addEventListener('input',function(){var q=inp.value.trim().toLowerCase(),list=app.querySelector('[data-dd-list="'+inp.dataset.ddSearch+'"]'),shown=0;list.querySelectorAll('.ba-dd-item').forEach(function(item){var hit=!q||item.textContent.toLowerCase().indexOf(q)>-1;item.hidden=!hit;if(hit)shown++;});var none=list.querySelector('.ba-menu-none');if(none)none.hidden=shown>0;});});app.querySelectorAll('[data-dd-cat]').forEach(function(btn){btn.addEventListener('click',function(){shopCat=btn.dataset.ddCat;shopAuthor='';shopTab=shopCat?'cat':'all';catalogue();});});app.querySelectorAll('[data-dd-author]').forEach(function(btn){btn.addEventListener('click',function(){shopAuthor=btn.dataset.ddAuthor;shopCat='';shopTab=shopAuthor?'author':'all';catalogue();});});app.querySelectorAll('[data-dd-type]').forEach(function(btn){btn.addEventListener('click',function(){shopType=btn.dataset.ddType;saveShopState();catalogue();});});app.querySelectorAll('[data-dd-sort]').forEach(function(btn){btn.addEventListener('click',function(){shopSort=btn.dataset.ddSort;saveShopState();catalogue();});});app.querySelectorAll('[data-menu-search]').forEach(function(inp){inp.addEventListener('input',function(){var q=inp.value.trim().toLowerCase(),list=app.querySelector('[data-menu-list="'+inp.dataset.menuSearch+'"]'),shown=0;list.querySelectorAll('.ba-menu-item').forEach(function(item){var hit=!q||item.textContent.toLowerCase().indexOf(q)>-1;item.hidden=!hit;if(hit)shown++;});var none=list.querySelector('.ba-menu-none');if(none)none.hidden=shown>0;});});var __mb=document.getElementById('baMenuBtn');if(__mb){__mb.onclick=null;if(!__mb.dataset.baMenuBound){__mb.dataset.baMenuBound='1';__mb.addEventListener('click',function(){var mp=document.getElementById('baMenuPanel');if(mp&&mp.classList.contains('is-open'))closeMenu();else openMenu();});}}
 app.querySelectorAll('.ba-menu-drop-head').forEach(function(head){head.addEventListener('click',function(){var body=head.parentNode.querySelector('.ba-menu-drop-body');var open=body.hidden;body.hidden=!open;head.setAttribute('aria-expanded',open?'true':'false');head.parentNode.classList.toggle('is-open',open);});});
 document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(menuOverlay)menuOverlay.addEventListener('click',closeMenu);if(!window.__baMenuEsc){window.__baMenuEsc=true;document.addEventListener('keydown',function(e){if(e.key==='Escape'){var mp=document.getElementById('baMenuPanel');if(mp&&mp.classList.contains('is-open'))closeMenu();}});}app.querySelectorAll('[data-menu-cat]').forEach(function(btn){btn.addEventListener('click',function(){shopCat=btn.dataset.menuCat;shopAuthor='';shopDeal=false;shopTab='cat';closeMenu();catalogue();window.scrollTo(0,0);});});app.querySelectorAll('[data-menu-author]').forEach(function(btn){btn.addEventListener('click',function(){shopAuthor=btn.dataset.menuAuthor;shopCat='';shopDeal=false;shopTab='author';closeMenu();catalogue();window.scrollTo(0,0);});});app.querySelectorAll('[data-menu-open]').forEach(function(btn){btn.addEventListener('click',function(){closeMenu();if(window.BaProfileCart)window.BaProfileCart.open(btn.dataset.menuOpen);});});app.querySelectorAll('[data-foot-open]').forEach(function(btn){btn.addEventListener('click',function(){if(window.BaProfileCart)window.BaProfileCart.open(btn.dataset.footOpen);});});app.querySelectorAll('[data-menu-action]').forEach(function(btn){btn.addEventListener('click',function(){var act=btn.dataset.menuAction;closeMenu();shopQ='';shopAuthor='';shopCat='';shopType='all';shopTab='all';shopDeal=(act==='deals');catalogue();if(act==='popular'){var el=document.getElementById('baPopularSection');if(el)el.scrollIntoView({behavior:'smooth'});}else window.scrollTo(0,0);});});if(shopScroll>0){window.scrollTo(0,shopScroll);shopScroll=0;}}function catalogueOld() {
     app.innerHTML = '<h1>ছাপা বই</h1><p class="ba-shop-muted">নতুন বইয়ের পাশাপাশি পুরান বই থাকলে একই বইয়ের পেজে দুটো অপশন পাবেন। ডেলিভারি ঢাকায় ৳ ৬০, ঢাকার বাইরে ৳ ১২০।</p>' +
@@ -709,11 +807,12 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       '<label>নাম<input name="name" required autocomplete="name"></label>' +
       '<label>মোবাইল<input name="phone" required inputmode="tel" placeholder="01XXXXXXXXX"></label>' +
       '<label>ইমেইল (গেস্ট অর্ডারে লাগবে)<input name="email" type="email" autocomplete="email"></label>' +
-      window.BaLocation.html() +
+      window.BaLocation.html() + window.BaCoupon.html() +
       '<label>পেমেন্ট<select name="payment_method">' +
-      (selected.source_type === "broker"
+      (selected.source_type === "broker" || baSet("cod_enabled") === false
         ?  '<option value="bkash">Bangla QR স্ক্যান করে পেমেন্ট</option>'
-        :  '<option value="cod">ক্যাশ অন ডেলিভারি (COD)</option><option value="bkash">Bangla QR স্ক্যান করে পেমেন্ট</option>') +
+        :  '<option value="cod">ক্যাশ অন ডেলিভারি (COD)</option>' +
+           (baSet("qr_enabled") === false ? "" : '<option value="bkash">Bangla QR স্ক্যান করে পেমেন্ট</option>')) +
       '</select></label>' +
       '<div class="ba-shop-qr" id="baQrBox" hidden><img src="/assets/donation-qr.png" alt="Bangla QR পেমেন্ট" width="220">' +
       '<p class="ba-shop-muted">QR স্ক্যান করে মোট টাকা পাঠান, তারপর Transaction ID দিন।</p></div>' +
@@ -808,18 +907,40 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
     var total = document.getElementById("baTotal"), loc = null;
     function paint(p) {
       loc = p || loc;
-      var d = loc ? loc.delivery_charge : 0;
-      total.textContent = d ? "বই " + bn(selected.price) + " + ডেলিভারি " + bn(d) + " = মোট " + bn(selected.price + d)
-        : "বই " + bn(selected.price) + " + ডেলিভারি (জেলা সিলেক্ট করলে বসবে)";
+      var d = loc ? delivery(loc.delivery_zone) : 0;
+      var th = Number(baSet("free_delivery_threshold")) || 0;
+      if (th && selected.price >= th) d = 0;
+      var disc = window.BaCoupon.discountFor(selected.price, d);
+      total.textContent = "বই " + bn(selected.price) +
+        (loc ? " + ডেলিভারি " + bn(d) : " + ডেলিভারি (জেলা সিলেক্ট করলে বসবে)") +
+        (disc ? " − কুপন " + bn(disc) : "") +
+        (loc ? " = মোট " + bn(selected.price + d - disc) : "");
     }
     window.BaLocation.bind(form, { onChange: paint }); paint();
     var pay = form.elements.payment_method, qrBox = document.getElementById("baQrBox");
     function paintQr() { var hide = !pay || pay.value === "cod"; if (qrBox) { qrBox.hidden = hide; qrBox.style.display = hide ? "none" : ""; } var trx = document.getElementById("baTrxField"); if (trx) { trx.hidden = hide; trx.style.display = hide ? "none" : ""; var inp = trx.querySelector("input"); if (inp) { inp.required = !hide; inp.setAttribute("aria-required", hide ? "false" : "true"); } } }
     if (pay) pay.addEventListener("change", paintQr);
     paintQr();
+    var couponBtn = form.querySelector("[data-ba-coupon-apply]");
+    if (couponBtn) couponBtn.addEventListener("click", function () {
+      var inp = form.elements.coupon_code, cmsg = form.querySelector(".ba-coupon-msg");
+      var d = loc ? delivery(loc.delivery_zone) : 0;
+      window.BaCoupon.quote(inp.value, selected.price, d).then(function (r) {
+        if (r && r.ok) {
+          window.BaCoupon.set({ code: r.code, discount_type: r.discount_type,
+            discount_value: r.discount_value, max_discount: r.max_discount,
+            min_subtotal: r.min_subtotal });
+          if (cmsg) cmsg.textContent = "কুপন বসেছে, ছাড় " + bn(r.discount);
+        } else {
+          window.BaCoupon.set(null);
+          if (cmsg) cmsg.textContent = "কুপনটি চলছে না বা মেয়াদ শেষ।";
+        }
+        paint();
+      });
+    });
     form.addEventListener("submit", function (e) {
       e.preventDefault();
-      if (!saleEnabled) return;
+      if (!saleEnabled || !baShopOpen()) return;
       var fd = new FormData(form);
       if (fd.get("payment_method") !== "cod" && String(fd.get("payment_reference") || "").trim().length < 4) {
         var trxErr = form.querySelector('[data-error-for="payment_reference"]');
@@ -837,7 +958,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
         district_id: locPayload.district_id, district: locPayload.district,
         thana_id: locPayload.thana_id, thana: locPayload.thana,
         area: locPayload.delivery_zone, delivery_zone: locPayload.delivery_zone, quantity: 1,
-        payment_method: fd.get("payment_method"), payment_reference: fd.get("payment_reference") || null,
+        payment_method: fd.get("payment_method"), payment_reference: fd.get("payment_reference") || null, coupon_code: (window.BaCoupon.get() || {}).code || null,
         idempotency_key: window.__baStableIdemKey(JSON.stringify([book.slug,selected.option_type,selected.used_copy_id,fd.get("phone"),fd.get("email"),locPayload.district_id,locPayload.thana_id,fd.get("payment_method"),fd.get("payment_reference")||""])), website: ""
       };
       var msg = document.getElementById("baOrderMsg");
@@ -941,6 +1062,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       var old = {}; BOOKS.forEach(function(b){old[b.slug]=b;}); BOOKS.length = 0;
       rows.forEach(function(r){ var o = old[r.slug] || {}; BOOKS.push({ slug: r.slug, title: r.title, author: (r.authors && r.authors.name) || r.author || o.author || "", author_id: r.author_id || o.author_id || null, author_bio: (r.authors && r.authors.bio) || o.author_bio || "", author_photo: (r.authors && r.authors.photo_url) || o.author_photo || "", meta: o.meta || "", note: o.note || "", category: r.category || o.category || "", list_price: Number(r.list_price || r.price), sale_price: Number(r.discount_price || 0), discount_percent: Number(r.discount_percent || 0), stock: Number(r.stock || 0), copy_type: r.copy_type || "new", condition: r.condition || r.condition_grade || o.condition || "", created_at: r.created_at || o.created_at || "", description: r.description || o.description || "", aliases: o.aliases || "", cover: r.cover_url || o.cover || "" }); });
   }
+  baLoadSections();
   Promise.all([loadAvailability(), loadBooks()]).then(function (d) {
       var rows = Array.isArray(d[1]) ? d[1] : [];
       applyRows(rows);
@@ -1188,9 +1310,18 @@ var BaProfileCartCore = (function () {
       subtotal += it.price_snapshot * it.qty; count += it.qty;
       if (it.source_type === "broker") broker = true;
     });
-    var delivery = count && DELIVERY[area] ? DELIVERY[area] : 0;
+    var set = window.__baShopSettings || {};
+    var charge = area === "outside_dhaka"
+      ? (Number(set.delivery_outside) || DELIVERY.outside_dhaka)
+      : (Number(set.delivery_inside) || DELIVERY.inside_dhaka);
+    var delivery = count && area ? charge : 0;
+    var th = Number(set.free_delivery_threshold) || 0;
+    if (th && subtotal >= th) delivery = 0;
+    var discount = window.BaCoupon ? window.BaCoupon.discountFor(subtotal, delivery) : 0;
     return { count: count, subtotal: subtotal, delivery: delivery,
-      total: subtotal + delivery, has_broker: broker, cod_allowed: !broker };
+      discount: discount,
+      total: subtotal + delivery - discount, has_broker: broker,
+      cod_allowed: !broker && set.cod_enabled !== false };
   }
   return { DELIVERY: DELIVERY, key: key, cap: cap, normalize: normalize,
     add: add, setQty: setQty, merge: merge, totals: totals };
@@ -1883,7 +2014,7 @@ var BaProfileCartCore = (function () {
     var p = state.profile, legacy = legacyUser();
     return items +
       '<div class="ba-cart-foot">' +
-      '<p class="ba-cart-lines" id="baCartLines">বই ' + bn(t.subtotal) + '<br>ডেলিভারি ' + (t.delivery ? bn(t.delivery) : "জেলা সিলেক্ট করলে বসবে") +
+      '<p class="ba-cart-lines" id="baCartLines">বই ' + bn(t.subtotal) + '<br>ডেলিভারি ' + (t.delivery ? bn(t.delivery) : "জেলা সিলেক্ট করলে বসবে") + (t.discount ? '<br>কুপন ছাড় −' + bn(t.discount) : "") +
       '<br><strong>মোট ' + bn(t.total) + '</strong></p>' +
       '<p class="ba-drawer-note">কার্টে রাখলে স্টক আটকে থাকে না, অর্ডার করলেই নিশ্চিত।' +
       (t.cod_allowed ? "" : " এই কার্টে পুরান বই আছে, টাকা আগে Bangla QR এ পাঠাতে হবে, COD হবে না।") + '</p>' +
@@ -1892,10 +2023,11 @@ var BaProfileCartCore = (function () {
       '<label>মোবাইল<input name="phone" required inputmode="tel" placeholder="01XXXXXXXXX" value="' + esc(p.phone || "") + '"></label>' +
       '<label>ইমেইল<input name="email" type="email" autocomplete="email" value="' +
         esc(p.email || (user() && user().email) || (legacy && legacy.email) || "") + '"></label>' +
-      window.BaLocation.html(state.location || undefined) +
+      window.BaLocation.html(state.location || undefined) + window.BaCoupon.html() +
       '<label>পেমেন্ট<select name="payment_method">' +
       (t.cod_allowed ? '<option value="cod">ক্যাশ অন ডেলিভারি (COD)</option>' : "") +
-      '<option value="bkash">Bangla QR স্ক্যান করে পেমেন্ট</option></select></label>' +
+      ((window.__baShopSettings || {}).qr_enabled === false && t.cod_allowed ? "" :
+        '<option value="bkash">Bangla QR স্ক্যান করে পেমেন্ট</option>') + '</select></label>' +
       '<div id="baCartQr" hidden><img src="/assets/donation-qr.png" alt="Bangla QR পেমেন্ট" width="200">' +
       '<p class="ba-drawer-note">QR স্ক্যান করে মোট টাকা পাঠান, তারপর Transaction ID দিন।</p></div>' +
       '<label id="baCartTrx" hidden>Transaction ID<input name="payment_reference" aria-required="false"><small class="ba-field-error" data-error-for="payment_reference"></small></label>' +
@@ -1928,7 +2060,7 @@ var BaProfileCartCore = (function () {
       state.area = loc.delivery_zone || "";
       persist();
       var t = core.totals(state.items, state.area), lines = body.querySelector("#baCartLines"), btn = body.querySelector("#baCartOrderBtn");
-      if (lines) lines.innerHTML = "বই " + bn(t.subtotal) + "<br>ডেলিভারি " + (t.delivery ? bn(t.delivery) : "জেলা সিলেক্ট করলে বসবে") + "<br><strong>মোট " + bn(t.total) + "</strong>";
+      if (lines) lines.innerHTML = "বই " + bn(t.subtotal) + "<br>ডেলিভারি " + (t.delivery ? bn(t.delivery) : "জেলা সিলেক্ট করলে বসবে") + (t.discount ? "<br>কুপন ছাড় −" + bn(t.discount) : "") + "<br><strong>মোট " + bn(t.total) + "</strong>";
       if (btn) btn.textContent = "অর্ডার করুন · " + bn(t.total);
     } });
     var form = body.querySelector("#baCartCheckoutForm");
@@ -1942,8 +2074,29 @@ var BaProfileCartCore = (function () {
     }
     if (pay) pay.addEventListener("change", paintQr);
     paintQr();
+    var couponBtn = form.querySelector("[data-ba-coupon-apply]");
+    if (couponBtn) couponBtn.addEventListener("click", function () {
+      var inp = form.elements.coupon_code, cmsg = form.querySelector(".ba-coupon-msg");
+      var t = core.totals(state.items, state.area);
+      window.BaCoupon.quote(inp.value, t.subtotal, t.delivery).then(function (r) {
+        if (r && r.ok) {
+          window.BaCoupon.set({ code: r.code, discount_type: r.discount_type,
+            discount_value: r.discount_value, max_discount: r.max_discount,
+            min_subtotal: r.min_subtotal });
+          paintDrawer();
+        } else {
+          window.BaCoupon.set(null);
+          if (cmsg) cmsg.textContent = "কুপনটি চলছে না বা মেয়াদ শেষ।";
+        }
+      });
+    });
     form.addEventListener("submit", function (e) {
       e.preventDefault();
+      if ((window.__baShopSettings || {}).shop_open === false) {
+        var m = body.querySelector("#baCartMsg");
+        if (m) m.textContent = "দোকান সাময়িক বন্ধ আছে। একটু পরে আবার চেষ্টা করুন।";
+        return;
+      }
       submitCartOrder(form, body);
     });
   }
@@ -1980,7 +2133,8 @@ var BaProfileCartCore = (function () {
       }),
       payment_method: fd.get("payment_method"),
       payment_reference: fd.get("payment_reference") || null,
-      idempotency_key: window.__baStableIdemKey(JSON.stringify([state.items,fd.get("phone"),fd.get("email"),loc.district_id,loc.thana_id,fd.get("payment_method"),fd.get("payment_reference")||""])),
+      coupon_code: (window.BaCoupon.get() || {}).code || null,
+      idempotency_key: window.__baStableIdemKey(JSON.stringify([state.items,fd.get("phone"),fd.get("email"),loc.district_id,loc.thana_id,fd.get("payment_method"),fd.get("payment_reference")||"", (window.BaCoupon.get() || {}).code || ""])),
       mode: (state.auth && state.auth.access_token) ? "account" : "guest",
       website: ""
     };
@@ -1996,7 +2150,7 @@ var BaProfileCartCore = (function () {
           saveProfileFromForm(fd);
           var o = (x.d && x.d.order) || {};
           var orderedSlugs = state.items.map(function (it) { return it.slug; });
-          state.items = [];
+          state.items = []; window.BaCoupon.set(null);
           orderedSlugs.forEach(function (slug) { cartInterestSync(slug); });
           persist();
           state.orders = null; state.ordersState = "idle";

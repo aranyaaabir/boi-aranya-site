@@ -777,3 +777,16 @@ body.ba-menu-open{overflow:hidden}
   .ba-shop-top{min-height:72px;padding-bottom:27px}
   .ba-shop-brand small{top:49px}
 }
+
+/* sajano28 admin sections */
+.ba-shop-banner{margin:14px 0;border-radius:16px;overflow:hidden;background:linear-gradient(135deg,#14532d,#1e6b3a);color:#fff}
+.ba-shop-banner a{display:flex;align-items:center;gap:16px;color:#fff;text-decoration:none;padding:16px 18px}
+.ba-shop-banner img{width:92px;height:92px;object-fit:cover;border-radius:12px;flex:0 0 auto}
+.ba-banner-text{display:flex;flex-direction:column;gap:4px}
+.ba-banner-text strong{font-size:1.25rem}
+.ba-banner-text small{opacity:.92}
+.ba-shop-notice{margin:12px 0;padding:10px 14px;border-radius:12px;background:#e8f3e4;color:#14532d;font-weight:700}
+.ba-shop-notice.is-maint{background:#fdf0e2;color:#8a4b12}
+.ba-coupon{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:10px 0}
+.ba-coupon label{flex:1 1 160px}
+.ba-coupon-msg{flex-basis:100%;margin:0;color:#14532d;font-weight:700}
