@@ -270,6 +270,7 @@ var BaLocationCore = (function () {
   var status = document.getElementById("baShopStatus");
   var slug = root && root.dataset.slug;
   var saleEnabled = false;
+  var catalogueState = "loading";
   var selected = null;
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -390,7 +391,7 @@ window.addEventListener('pagehide',saveShopState);function bookCat(b){return b.c
       '</select></label>' +
       '<div class="ba-shop-qr" id="baQrBox" hidden><img src="/assets/donation-qr.png" alt="Bangla QR পেমেন্ট" width="220">' +
       '<p class="ba-shop-muted">QR স্ক্যান করে মোট টাকা পাঠান, তারপর Transaction ID দিন।</p></div>' +
-      '<label id="baTrxField" hidden>Transaction ID (QR পেমেন্ট হলে লাগবে)<input name="payment_reference"></label>' +
+      '<label id="baTrxField" hidden>Transaction ID (QR পেমেন্ট হলে লাগবে)<input name="payment_reference" aria-required="false"><small class="ba-field-error" data-error-for="payment_reference"></small></label>' +
       '<p class="ba-shop-muted">অর্ডার নিশ্চিত করার আগেই ডেলিভারি চার্জসহ মোট দেখতে পাবেন।</p><p class="ba-shop-total" id="baTotal"></p><p id="baOrderMsg" role="status"></p>' +
       '<button class="ba-shop-btn" type="submit" ' + (saleEnabled ? "" : "disabled") + '>' +
       (saleEnabled ? "অর্ডার নিশ্চিত করুন" : "বিক্রি এখনো চালু হয়নি") + '</button></form></section>';
@@ -464,6 +465,12 @@ window.addEventListener('pagehide',saveShopState);function bookCat(b){return b.c
     });
   }
 
+  var FIELD_ERRORS = { payment_reference: "QR পেমেন্টের Transaction ID দিন।", name: "নাম ঠিক করে দিন।", phone: "সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।", email: "সঠিক ইমেইল ঠিকানা দিন।", address: "বিস্তারিত ঠিকানা দিন।", location: "বিভাগ, জেলা ও থানা সিলেক্ট করুন।", area: "ঠিকানা অনুযায়ী ডেলিভারি এলাকা মিলছে না।", payment_method: "পেমেন্টের ধরন সিলেক্ট করুন।", quantity: "বইয়ের সংখ্যা ঠিক করুন।", items: "কার্টে বই যোগ করুন।" };
+  function fieldErrorText(d) {
+    var fields = d && Array.isArray(d.fields) ? d.fields : [];
+    var msgs = fields.map(function (f) { return FIELD_ERRORS[f]; }).filter(Boolean);
+    return msgs.length ? msgs.join(" ") : "";
+  }
   function bindCheckout(book) {
     var form = document.getElementById("baCheckout");
     if (!form) return;
@@ -476,13 +483,19 @@ window.addEventListener('pagehide',saveShopState);function bookCat(b){return b.c
     }
     window.BaLocation.bind(form, { onChange: paint }); paint();
     var pay = form.elements.payment_method, qrBox = document.getElementById("baQrBox");
-    function paintQr() { var hide = !pay || pay.value === "cod"; if (qrBox) { qrBox.hidden = hide; qrBox.style.display = hide ? "none" : ""; } var trx = document.getElementById("baTrxField"); if (trx) { trx.hidden = hide; trx.style.display = hide ? "none" : ""; } }
+    function paintQr() { var hide = !pay || pay.value === "cod"; if (qrBox) { qrBox.hidden = hide; qrBox.style.display = hide ? "none" : ""; } var trx = document.getElementById("baTrxField"); if (trx) { trx.hidden = hide; trx.style.display = hide ? "none" : ""; var inp = trx.querySelector("input"); if (inp) { inp.required = !hide; inp.setAttribute("aria-required", hide ? "false" : "true"); } } }
     if (pay) pay.addEventListener("change", paintQr);
     paintQr();
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       if (!saleEnabled) return;
       var fd = new FormData(form);
+      if (fd.get("payment_method") !== "cod" && String(fd.get("payment_reference") || "").trim().length < 4) {
+        var trxErr = form.querySelector('[data-error-for="payment_reference"]');
+        if (trxErr) trxErr.textContent = "QR পেমেন্টের Transaction ID দিন।";
+        var trxInp = form.elements.payment_reference; if (trxInp) trxInp.focus();
+        return;
+      }
       var locPayload = window.BaLocation.validate(form);
       if (!locPayload.ok) return;
       var payload = {
@@ -522,7 +535,7 @@ window.addEventListener('pagehide',saveShopState);function bookCat(b){return b.c
           }
           if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "অর্ডার নিশ্চিত করুন"; }
           msg.className = "ba-shop-error";
-          msg.textContent = "অর্ডার নেওয়া যায়নি। স্টক বা তথ্য আবার যাচাই করুন।";
+          msg.textContent = fieldErrorText(x.d) || "অর্ডার নেওয়া যায়নি। স্টক বা তথ্য আবার যাচাই করুন।";
         })
         .catch(function () { if (kill) clearTimeout(kill); if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "অর্ডার নিশ্চিত করুন"; } msg.className = "ba-shop-error"; msg.textContent = "নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।"; });
     });
@@ -530,24 +543,42 @@ window.addEventListener('pagehide',saveShopState);function bookCat(b){return b.c
 
   function render() {
     if (status) status.innerHTML = "";
+    if (catalogueState === "loading") {
+      app.innerHTML = '<p class="ba-shop-note" role="status">ছাপা বই লোড হচ্ছে…</p>';
+      return;
+    }
+    if (catalogueState === "error") {
+      app.innerHTML = '<p class="ba-shop-note" role="alert">বইয়ের তালিকা লোড হয়নি। নেটওয়ার্ক দেখে আবার চেষ্টা করুন।</p>' +
+        '<button class="ba-shop-btn" type="button" id="baShopRetry">আবার চেষ্টা করুন</button>';
+      var retry = document.getElementById("baShopRetry");
+      if (retry) retry.addEventListener("click", function () { location.reload(); });
+      return;
+    }
     if (!slug) { catalogue(); return; }
     var book = BOOKS.filter(function (b) { return b.slug === slug; })[0];
     if (!book) { app.innerHTML = '<p class="ba-shop-note">এই বইয়ের শপ পেজ পাওয়া যায়নি। <a href="/shop/">সব ছাপা বই দেখুন</a></p>'; return; }
     titlePage(book);
   }
 
-  render(); Promise.all([fetch("/api/shop/availability", { credentials: "same-origin" }).then(function(r){return r.ok?r.json():{enabled:false};}).catch(function(){return {enabled:false};}), fetch("https://abupzbefkpcwziiponql.supabase.co/rest/v1/books?select=slug,title,author,description,cover_url,price,discount_price,list_price,discount_percent,stock,status,copy_type,created_at&status=eq.available&order=title.asc", { headers: { apikey: "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS", Authorization: "Bearer sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS" }, cache: "no-store" }).then(function(r){return r.ok?r.json():[];}).catch(function(){return [];})])
-    
-    .then(function (d) {
-      var rows = d[1]; d = d[0]; if (rows && rows.length) { var old = {}; BOOKS.forEach(function(b){old[b.slug]=b;}); BOOKS.length = 0; rows.forEach(function(r){ var o = old[r.slug] || {}; BOOKS.push({ slug: r.slug, title: r.title, author: r.author || o.author || "", meta: o.meta || "", note: o.note || "", category: r.category || o.category || "", list_price: Number(r.list_price || r.price), sale_price: Number(r.discount_price || 0), discount_percent: Number(r.discount_percent || 0), stock: Number(r.stock || 0), copy_type: r.copy_type || "new", condition: r.condition || r.condition_grade || o.condition || "", created_at: r.created_at || o.created_at || "", description: r.description || o.description || "", aliases: o.aliases || "", cover: r.cover_url || o.cover || "" }); }); } saleEnabled = !!(d && d.enabled === true);
-      status.textContent = '' && saleEnabled
-        ? "ছাপা বইয়ের অর্ডার চালু আছে। স্টক মাত্র ১ কপি করে, আগে অর্ডার করলে আগে পাবেন।"
-        : "প্রিভিউ: বিক্রি এখনো চালু হয়নি। দাম ও অপশন দেখা যাবে, অর্ডার নেওয়া হবে না।";
+  render();
+  Promise.all([
+    fetch("/api/shop/availability", { credentials: "same-origin" })
+      .then(function (r) { if (!r.ok) throw new Error("availability " + r.status); return r.json(); }),
+    fetch("https://abupzbefkpcwziiponql.supabase.co/rest/v1/books?select=slug,title,author,description,cover_url,price,discount_price,list_price,discount_percent,stock,status,copy_type,created_at&status=eq.available&order=title.asc", { headers: { apikey: "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS", Authorization: "Bearer sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS" }, cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("books " + r.status); return r.json(); })
+  ]).then(function (d) {
+      var rows = Array.isArray(d[1]) ? d[1] : [];
+      var old = {}; BOOKS.forEach(function(b){old[b.slug]=b;}); BOOKS.length = 0;
+      rows.forEach(function(r){ var o = old[r.slug] || {}; BOOKS.push({ slug: r.slug, title: r.title, author: r.author || o.author || "", meta: o.meta || "", note: o.note || "", category: r.category || o.category || "", list_price: Number(r.list_price || r.price), sale_price: Number(r.discount_price || 0), discount_percent: Number(r.discount_percent || 0), stock: Number(r.stock || 0), copy_type: r.copy_type || "new", condition: r.condition || r.condition_grade || o.condition || "", created_at: r.created_at || o.created_at || "", description: r.description || o.description || "", aliases: o.aliases || "", cover: r.cover_url || o.cover || "" }); });
+      saleEnabled = !!(d[0] && d[0].enabled === true);
+      catalogueState = "ready";
+      if (status) status.textContent = "";
       render();
     })
     .catch(function () {
       saleEnabled = false;
-      status.textContent = '';
+      catalogueState = "error";
+      if (status) status.textContent = "";
       render();
     });
 })();
@@ -1001,7 +1032,7 @@ var BaProfileCartCore = (function () {
   function addressCardsHtml(){
     var list=state.addresses.length?state.addresses:(state.profile.address?[{id:"default",label:"বাসা",name:state.profile.name||"",phone:state.profile.phone||"",address:state.profile.address,location:state.location}]:[]);
     if(!list.length) return '<div class="ba-auth-empty"><strong>কোনো ঠিকানা সেভ নেই</strong><p>বাসা বা অফিসের ঠিকানা রাখলে অর্ডারের সময় দ্রুত বসবে।</p></div>';
-    return list.map(function(a,i){return '<article class="ba-address-card"><div><span class="ba-shop-badge">'+esc(a.label||"বাসা")+'</span><strong>'+esc(a.name||"")+'</strong><small>'+esc(a.phone||"")+'</small><p>'+esc(a.address||"")+'</p></div><button type="button" class="ba-drawer-link" data-address-edit="'+i+'">বদলান</button></article>';}).join("");
+    return list.map(function(a,i){return '<article class="ba-address-card"><div><span class="ba-shop-badge">'+esc(a.label||"বাসা")+'</span><strong>'+esc(a.name||"")+'</strong><small>'+esc(a.phone||"")+'</small><p>'+esc(a.address||"")+'</p></div><button type="button" class="ba-drawer-link" data-address-edit="'+i+'">বদলান</button><button type="button" class="ba-drawer-link" data-address-delete="'+i+'">মুছুন</button></article>';}).join("");
   }
   function infoHtml() {
     var p=state.profile,u=user(),legacy=legacyUser(),dis=state.editingInfo?"":" disabled";
@@ -1036,6 +1067,20 @@ var BaProfileCartCore = (function () {
     function openEditor(a){ var ed=body.querySelector("#baAddressEditor"); ed.innerHTML=addressEditorHtml(a); bindAddressEditor(body,ed); ed.scrollIntoView({behavior:"smooth",block:"nearest"}); }
     var add=body.querySelector("#baAddressAdd"); if(add)add.addEventListener("click",function(){openEditor(null);});
     body.querySelectorAll("[data-address-edit]").forEach(function(b){b.addEventListener("click",function(){openEditor(state.addresses[Number(b.dataset.addressEdit)]||{id:"default",label:"বাসা",name:state.profile.name,phone:state.profile.phone,address:state.profile.address,location:state.location});});});
+    body.querySelectorAll("[data-address-delete]").forEach(function(b){b.addEventListener("click",function(){
+      if(!window.confirm("এই ঠিকানা মুছে ফেলবেন?"))return;
+      var ix=Number(b.dataset.addressDelete), removed=state.addresses[ix]||null;
+      if(removed)state.addresses.splice(ix,1);
+      save("baShopAddressesV1",state.addresses);
+      var wasDefault=!removed||state.profile.address===removed.address;
+      if(wasDefault){
+        var next=state.addresses[0]||null;
+        if(next){state.profile=Object.assign({},state.profile,{name:next.name||state.profile.name,phone:next.phone||state.profile.phone,address:next.address,location:next.location||null});state.location=next.location||null;state.area=next.area||(next.location&&next.location.delivery_zone)||"";}
+        else{state.profile=Object.assign({},state.profile,{address:"",location:null});state.location=null;state.area="";}
+        save(PROFILE_KEY,state.profile);
+      }
+      persist();paintDrawer();
+    });});
   }
   function bindAddressEditor(body,ed){
     var form=ed.querySelector("#baAddressForm"); if(!form)return;
@@ -1091,7 +1136,7 @@ var BaProfileCartCore = (function () {
       '<option value="bkash">Bangla QR স্ক্যান করে পেমেন্ট</option></select></label>' +
       '<div id="baCartQr" hidden><img src="/assets/donation-qr.png" alt="Bangla QR পেমেন্ট" width="200">' +
       '<p class="ba-drawer-note">QR স্ক্যান করে মোট টাকা পাঠান, তারপর Transaction ID দিন।</p></div>' +
-      '<label id="baCartTrx" hidden>Transaction ID<input name="payment_reference"></label>' +
+      '<label id="baCartTrx" hidden>Transaction ID<input name="payment_reference" aria-required="false"><small class="ba-field-error" data-error-for="payment_reference"></small></label>' +
       '<button type="submit" class="ba-shop-btn ba-drawer-wide" id="baCartOrderBtn">অর্ডার করুন · ' + bn(t.total) + '</button>' +
       '<p id="baCartMsg" role="status"></p></form></div>';
   }
@@ -1129,7 +1174,7 @@ var BaProfileCartCore = (function () {
       var hide = !pay || pay.value === "cod";
       var qr = body.querySelector("#baCartQr"), trx = body.querySelector("#baCartTrx");
       if (qr) qr.hidden = hide;
-      if (trx) trx.hidden = hide;
+      if (trx) { trx.hidden = hide; var inp = trx.querySelector("input"); if (inp) { inp.required = !hide; inp.setAttribute("aria-required", hide ? "false" : "true"); } }
     }
     if (pay) pay.addEventListener("change", paintQr);
     paintQr();
@@ -1138,10 +1183,23 @@ var BaProfileCartCore = (function () {
       submitCartOrder(form, body);
     });
   }
+  function cartFieldErrorText(d) {
+    var map = { payment_reference: "QR পেমেন্টের Transaction ID দিন।", name: "নাম ঠিক করে দিন।", phone: "সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।", email: "সঠিক ইমেইল ঠিকানা দিন।", address: "বিস্তারিত ঠিকানা দিন।", location: "বিভাগ, জেলা ও থানা সিলেক্ট করুন।", area: "ঠিকানা অনুযায়ী ডেলিভারি এলাকা মিলছে না।", payment_method: "পেমেন্টের ধরন সিলেক্ট করুন।", quantity: "বইয়ের সংখ্যা ঠিক করুন।", items: "কার্টে বই যোগ করুন।" };
+    var fields = d && Array.isArray(d.fields) ? d.fields : [];
+    var msgs = fields.map(function (f) { return map[f]; }).filter(Boolean);
+    return msgs.length ? msgs.join(" ") : "";
+  }
   function submitCartOrder(form, body) {
     var fd = new FormData(form);
     var msg = body.querySelector("#baCartMsg");
     var btn = body.querySelector("#baCartOrderBtn");
+    if (fd.get("payment_method") !== "cod" && String(fd.get("payment_reference") || "").trim().length < 4) {
+      var trxErr = form.querySelector('[data-error-for="payment_reference"]');
+      if (trxErr) trxErr.textContent = "QR পেমেন্টের Transaction ID দিন।";
+      if (msg) msg.textContent = "QR পেমেন্টের Transaction ID দিন।";
+      var trxInp = form.elements.payment_reference; if (trxInp) trxInp.focus();
+      return;
+    }
     var loc = window.BaLocation.validate(form);
     if (!loc.ok) return;
     state.location = loc; state.area = loc.delivery_zone; persist();
@@ -1187,7 +1245,7 @@ var BaProfileCartCore = (function () {
         btn.disabled = false;
         msg.textContent = (x.status === 404 || x.status === 501)
           ? "একসাথে অনেক বইয়ের অর্ডার এখনো চালু হয়নি। আপাতত একটা বইয়ের কিনুন থেকে অর্ডার করুন, কার্ট এখানেই থাকবে।"
-          : "অর্ডার নেওয়া যায়নি। স্টক বা তথ্য আবার যাচাই করুন।";
+          : (cartFieldErrorText(x.d) || "অর্ডার নেওয়া যায়নি। স্টক বা তথ্য আবার যাচাই করুন।");
       })
       .catch(function () {
         if (kill) clearTimeout(kill);
