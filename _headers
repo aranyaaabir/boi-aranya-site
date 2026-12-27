@@ -19,8 +19,20 @@
 /shop/*
   Cache-Control: private, no-cache
 
-/api/shop/*
+/api/shop/availability
+  Cache-Control: public, max-age=60, s-maxage=60, stale-while-revalidate=300
+
+/api/shop/order
   Cache-Control: private, no-store
+
+/api/shop/cart-order
+  Cache-Control: private, no-store
+
+/assets/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
 /assets/covers/*
   Cache-Control: public, max-age=31536000, immutable
+
+/assets/admin.*
+  Cache-Control: private, no-store
