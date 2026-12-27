@@ -1,4 +1,5 @@
-import { sendOrderMails } from "../../_lib/order-mail.mjs";import { validateOrder } from "../../_lib/shop-core.mjs";
+import { sendOrderMails } from "../../_lib/order-mail.mjs";
+import { validateOrder, asciiDigits } from "../../_lib/shop-core.mjs";
 
 function json(body, status = 200) {
   return Response.json(body, { status, headers: {
@@ -36,13 +37,13 @@ export async function onRequestPost({ request, env }) {
     used_copy_id: input.option_type === "used" ? String(input.used_copy_id) : null,
     mode: input.mode === "account" ? "account" : "guest",
     name: String(input.name).trim(),
-    phone: String(input.phone).replace(/[\s-]/g, ""),
+    phone: asciiDigits(input.phone).replace(/[\s-]/g, ""),
     email: input.mode === "guest" ? String(input.email).trim() : null,
     address: String(input.address).trim(),
     area: input.area,
     quantity: 1,
     payment_method: input.payment_method,
-    payment_reference: input.payment_reference ? String(input.payment_reference).slice(0, 80) : null,
+    payment_reference: input.payment_method !== "cod" && input.payment_reference ? String(input.payment_reference).trim().slice(0, 80) : null,
     idempotency_key: input.idempotency_key ? String(input.idempotency_key).slice(0, 80) : null,
   };
 
@@ -57,8 +58,15 @@ export async function onRequestPost({ request, env }) {
       body: JSON.stringify({ payload }),
     });
     const data = await res.json().catch(() => null);
-    if (!res.ok) return json({ ok: false, error: "order_rejected" }, 409);
-    let mailSent = false; try { await sendOrderMails(env, payload, data); mailSent = true; } catch { mailSent = false; }
+    // The RPC reports business failures (out of stock, disabled payment) as
+    // HTTP 200 with ok:false. Those are not orders: no success, no mail.
+    if (!res.ok || !data || data.ok === false) {
+      return json({ ok: false, error: "order_rejected", reason: data?.error || null }, 409);
+    }
+    if (data.message_key === "order_exists") return json({ ok: true, order: data, duplicate: true }, 200);
+    let mailSent = false;
+    try { mailSent = await sendOrderMails(env, payload, data); }
+    catch (e) { console.error("Order mail error", e?.message); }
     return json({ ok: true, order: data, mail_sent: mailSent }, 201);
   } catch {
     return json({ ok: false, error: "order_backend_unavailable" }, 503);

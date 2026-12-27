@@ -1,6 +1,11 @@
 // Pure shop rules shared by Pages Functions and tests. No secrets, no network.
 export const DELIVERY = { inside_dhaka: 60, outside_dhaka: 120 };
 
+// Bangla keyboards type ০-৯; store and validate ASCII digits.
+export function asciiDigits(v) {
+  return String(v ?? "").replace(/[০-৯]/g, (d) => String(d.charCodeAt(0) - 0x09e6));
+}
+
 export function salePrice(listPrice, discountPercent) {
   const list = Math.max(0, Number(listPrice) || 0);
   const pct = Math.min(100, Math.max(0, Number(discountPercent) || 0));
@@ -83,7 +88,7 @@ export function validateOrder(input, { manualConfigured = false } = {}) {
   if (!["new", "used"].includes(x.option_type)) errors.push("option_type");
   if (x.option_type === "used" && !String(x.used_copy_id || "").trim()) errors.push("used_copy_id");
   if (String(x.name || "").trim().length < 2) errors.push("name");
-  if (!/^01[3-9]\d{8}$/.test(String(x.phone || "").replace(/[\s-]/g, ""))) errors.push("phone");
+  if (!/^01[3-9]\d{8}$/.test(asciiDigits(x.phone).replace(/[\s-]/g, ""))) errors.push("phone");
   if (String(x.address || "").trim().length < 8) errors.push("address");
   if (x.mode === "guest" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(x.email || ""))) errors.push("email");
   if (!["inside_dhaka", "outside_dhaka"].includes(x.area)) errors.push("area");
