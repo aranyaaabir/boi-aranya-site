@@ -3291,7 +3291,117 @@ function renderStats(){
     };
     var byTitle = new Map();
     var bySkeleton = new Map();
+    var byTitleAuthors = new Map();
     var entries = [];
+    function titleAuthorBucket(key) {
+      var pool = byTitleAuthors.get(key);
+      if (!pool) {
+        pool = { byToken: new Map(), bySignature: new Map(),
+                 authorless: [] };
+        byTitleAuthors.set(key, pool);
+      }
+      return pool;
+    }
+    function updateAuthorIndex(entry, key, remove) {
+      var pool = titleAuthorBucket(key);
+      var toks = entry._authorIndexTokens || [];
+      var sig = toks.join(" ");
+      function alter(map, token, add) {
+        var list = map.get(token);
+        if (add) {
+          if (!list) { list = []; map.set(token, list); }
+          list.push(entry);
+        } else if (list) {
+          var i = list.indexOf(entry);
+          if (i !== -1) list.splice(i, 1);
+        }
+      }
+      if (remove) {
+        if (!toks.length) {
+          var ui = pool.authorless.indexOf(entry);
+          if (ui !== -1) pool.authorless.splice(ui, 1);
+        } else {
+          toks.forEach(function (token) { alter(pool.byToken, token, false); });
+          alter(pool.bySignature, sig, false);
+        }
+        return;
+      }
+      toks = canonAuthorTokens(entry.author).filter(function (token, i, all) {
+        return all.indexOf(token) === i;
+      }).sort();
+      entry._authorIndexTokens = toks;
+      entry._authorIndexSet = Object.create(null);
+      toks.forEach(function (token) {
+        entry._authorIndexSet[token] = 1;
+        alter(pool.byToken, token, true);
+      });
+      if (toks.length) alter(pool.bySignature, toks.join(" "), true);
+      else pool.authorless.push(entry);
+    }
+    function firstSameAuthorCandidate(key, candidates, author, lang,
+                                       mergeLanguages) {
+      if (!candidates.length) return null;
+      var queryTokens = canonAuthorTokens(author).filter(function (token, i, all) {
+        return all.indexOf(token) === i;
+      }).sort();
+      if (!queryTokens.length) return candidates[0];
+      if (queryTokens.length > 12) {
+        for (var fi = 0; fi < candidates.length; fi++)
+          if (sameAuthor(author, candidates[fi].author) === true ||
+              sameAuthor(author, candidates[fi].author) === null)
+            return candidates[fi];
+        return null;
+      }
+      var pool = byTitleAuthors.get(key);
+      if (!pool || (candidates.length && candidates[0]._groupKey !== key)) {
+        for (var ci = 0; ci < candidates.length; ci++) {
+          var rel = sameAuthor(author, candidates[ci].author);
+          if (rel === true || rel === null) return candidates[ci];
+        }
+        return null;
+      }
+      function compatible(entry) {
+        return mergeLanguages || !lang || !entry.lang || entry.lang === lang;
+      }
+      var best = null;
+      function keep(entry) {
+        if (entry && compatible(entry) &&
+            (!best || entry._groupOrder < best._groupOrder)) best = entry;
+      }
+      if (queryTokens.length === 1) {
+        var posting = pool.byToken.get(queryTokens[0]) || [];
+        for (var pi = 0; pi < posting.length; pi++) {
+          if (compatible(posting[pi])) { keep(posting[pi]); break; }
+        }
+      } else {
+        var postings = queryTokens.map(function (token) {
+          return pool.byToken.get(token) || [];
+        }).sort(function (a, b) { return a.length - b.length; });
+        for (var si = 0; si < postings[0].length; si++) {
+          var candidate = postings[0][si];
+          if (!compatible(candidate)) continue;
+          if (queryTokens.every(function (token) {
+            return candidate._authorIndexSet[token];
+          })) { keep(candidate); break; }
+        }
+      }
+      var subsetCount = Math.pow(2, queryTokens.length);
+      for (var mask = 1; mask < subsetCount; mask++) {
+        var subset = [];
+        for (var ti = 0; ti < queryTokens.length; ti++)
+          if (mask & (1 << ti)) subset.push(queryTokens[ti]);
+        var exact = pool.bySignature.get(subset.join(" ")) || [];
+        for (var ei = 0; ei < exact.length; ei++) {
+          if (compatible(exact[ei])) { keep(exact[ei]); break; }
+        }
+      }
+      for (var ui = 0; ui < pool.authorless.length; ui++) {
+        if (compatible(pool.authorless[ui])) {
+          keep(pool.authorless[ui]); break;
+        }
+      }
+      return best;
+    }
     (rows || []).forEach(function (row, idx) {
       var author = String(authorOf(row) || "").trim();
       var lang = opts.language ? String(opts.language(row) || "")
@@ -3317,7 +3427,7 @@ function renderStats(){
          edition is a file variant inside it. Other views keep the
          old language-separated cards. Volume, summary and graphic/
          workbook markers stay separate in both modes. */
-      var cands = opts.mergeLanguages ? allCands.slice() : allCands.filter(function (c) {
+      var cands = opts.mergeLanguages ? allCands : allCands.filter(function (c) {
         return !lang || !c.lang || c.lang === lang;
       });
       if (!cands.length && author) {
@@ -3340,25 +3450,16 @@ function renderStats(){
           }
         }
       }
-      var entry = null;
-      for (var i = 0; i < cands.length; i++) {
-        var c = cands[i];
-        var same = sameAuthor(author, c.author);
-        if (same === true) { entry = c; break; }
-        if (same === null) {
-          // Author missing on one/both sides: same normalized title,
-          // compatible language and same edition dimension is the
-          // same book; a different folder does not split it. Two
-          // explicitly different authors above still stay separate.
-          entry = c; break;
-        }
-      }
+      var entry = firstSameAuthorCandidate(key, cands, author, lang,
+        !!opts.mergeLanguages);
       if (!entry) {
         entry = makeEntry(key, titleOf(row), author);
         entry.lang = lang; entry.edition = edition;
         entry._folder = folderOf(row);
         entry._rawTitle = titleOf(row);
         entry._isBn = hasBengali(entry._rawTitle);
+        entry._groupOrder = entries.length;
+        entry._groupKey = key;
         entry._skel = titleSkeleton(key);
         if (entry._skel && entry._skel.length >= 3) {
           var eVol = (key.match(/\|v=(\d+)/) || [])[1] || "";
@@ -3369,9 +3470,14 @@ function renderStats(){
         }
         allCands.push(entry);
         byTitle.set(key, allCands);
+        updateAuthorIndex(entry, key, false);
         entries.push(entry);
       }
-      if (!entry.author && author) entry.author = author;
+      if (!entry.author && author) {
+        updateAuthorIndex(entry, key, true);
+        entry.author = author;
+        updateAuthorIndex(entry, key, false);
+      }
       if (!entry.lang && lang) entry.lang = lang;
       addRow(entry, row, idx, lang, edition);
     });
@@ -7112,6 +7218,27 @@ function adminToggle(token, block, btn){
     var st = baAcctState();
     return !!(st.user && baAcctAuthUsable());
   };
+  function baWaitUntilVisible(check, interval, timeout){
+    return new Promise(function(resolve){
+      var done=false,timer=0,deadline=Date.now()+timeout;
+      function finish(value){
+        if(done)return;
+        done=true;clearTimeout(timer);clearTimeout(deadlineTimer);
+        document.removeEventListener("visibilitychange",wake);
+        resolve(value);
+      }
+      function poll(){
+        if(done)return;
+        if(check()){finish(true);return}
+        if(Date.now()>=deadline){finish(false);return}
+        if(!document.hidden)timer=setTimeout(poll,interval);
+      }
+      function wake(){if(!document.hidden){clearTimeout(timer);poll()}}
+      var deadlineTimer=setTimeout(function(){finish(false)},timeout);
+      document.addEventListener("visibilitychange",wake);
+      poll();
+    });
+  }
   window.boiAcctWaitAuth = function(ms){
     var limit = (typeof ms === "number" && ms > 0) ? ms : 30000;
     if (window.boiAcctAuthReady()) return Promise.resolve(true);
@@ -7120,13 +7247,7 @@ function adminToggle(token, block, btn){
     // renewal once and poll for the credential to land.
     if (!baAcctState().user && !baAcctSessionLoad()) return Promise.resolve(false);
     try { baAcctRefreshToken(); } catch(e){}
-    return new Promise(function(resolve){
-      var started = Date.now();
-      var iv = setInterval(function(){
-        if (window.boiAcctAuthReady()){ clearInterval(iv); resolve(true); }
-        else if (Date.now() - started >= limit){ clearInterval(iv); resolve(false); }
-      }, 250);
-    });
+    return baWaitUntilVisible(window.boiAcctAuthReady,250,limit);
   };
   function baAcctApi(payload, retried, scope){
     if (!retried) scope = homeReading;
@@ -10469,7 +10590,17 @@ function tick(){
   }
   lastTick=now;
 }
-setInterval(tick,5000);document.addEventListener("visibilitychange",tick);window.addEventListener("pagehide",function(){tick();pushReading(true)});
+var readerTickTimer=0;
+function scheduleReaderTick(){
+  clearTimeout(readerTickTimer);readerTickTimer=0;
+  if(readerOpen())readerTickTimer=setTimeout(function(){tick();scheduleReaderTick()},5000);
+}
+document.addEventListener("visibilitychange",function(){tick();scheduleReaderTick()});
+window.addEventListener("pagehide",function(){tick();pushReading(true)});
+var readerOverlayEl=document.getElementById("readerOverlay");
+if(readerOverlayEl&&window.MutationObserver)new MutationObserver(scheduleReaderTick)
+  .observe(readerOverlayEl,{attributes:true,attributeFilter:["class"]});
+scheduleReaderTick();
 function sumDays(n){var s=0,today=new Date();for(var i=0;i<n;i++){var d=new Date(today);d.setDate(today.getDate()-i);s+=data.days[dayKey(d)]||0}return s}
 function streak(){var s=0,d=new Date();if(!(data.days[dayKey(d)]>0))d.setDate(d.getDate()-1);while(data.days[dayKey(d)]>0){s++;d.setDate(d.getDate()-1)}return s}
 function shelfBooks(){
@@ -10584,13 +10715,7 @@ function waitAuthReady(maxMs){
   if(window.boiAcctWaitAuth){
     try{return window.boiAcctWaitAuth(maxMs)}catch(e){}
   }
-  return new Promise(function(resolve){
-    var started=Date.now();
-    var iv=setInterval(function(){
-      if(authReady()){clearInterval(iv);resolve(true)}
-      else if(Date.now()-started>=maxMs){clearInterval(iv);resolve(false)}
-    },400);
-  });
+  return baWaitUntilVisible(authReady,400,maxMs);
 }
 /* Challenge calls that must survive the sign-in race: a fresh
    ?challenge= link (or the shelf panel) can fire while the profile
@@ -10808,11 +10933,19 @@ function createChallenge(el){
   var code=m[1];
   if(chJoinStarted===code)return;
   chJoinStarted=code;
-  var tries=0;
-  var iv=setInterval(function(){
-    tries++;
+  var startedAt=Date.now(),joinTimer=0;
+  function stopJoinPoll(){
+    clearTimeout(joinTimer);joinTimer=0;
+    document.removeEventListener("visibilitychange",resumeJoinPoll);
+  }
+  function resumeJoinPoll(){
+    if(document.hidden||joinTimer)return;
+    joinTimer=setTimeout(pollJoin,1000);
+  }
+  function pollJoin(){
+    joinTimer=0;
     if(authReady()&&window.boiAcctApi){
-      clearInterval(iv);
+      stopJoinPoll();
       challengeApi({action:"joinChallenge",code:code}).then(function(j){
         var live=document.getElementById("rrChallenge");
         if(j&&j.ok){
@@ -10838,8 +10971,8 @@ function createChallenge(el){
           if(live)renderChallenge(live);
         }
       }).catch(function(){});
-    }else if(tries>300){
-      clearInterval(iv);
+    }else if(Date.now()-startedAt>=300000){
+      stopJoinPoll();
       /* Never became auth-ready: leave the reason in the panel
          instead of failing silently. No toast for a guest who
          simply has not signed in yet. */
@@ -10848,8 +10981,10 @@ function createChallenge(el){
         :T("বন্ধুর চ্যালেঞ্জে যোগ দিতে সাইন ইন করুন","Sign in to join your friend's challenge")};
       var live2=document.getElementById("rrChallenge");
       if(live2)renderChallenge(live2);
-    }
-  },1000);
+    }else resumeJoinPoll();
+  }
+  document.addEventListener("visibilitychange",resumeJoinPoll);
+  pollJoin();
 })();
 window.boiRenderReadingRoom=render;
 document.addEventListener("DOMContentLoaded",render);
@@ -11018,7 +11153,7 @@ document.addEventListener("DOMContentLoaded",function(){
 });
 })();
 </script>
-<script src="audio.js?v=20261227-fix3" defer></script>
+<script src="audio.js?v=20261227-round2" defer></script>
 <link rel="stylesheet" href="/assets/book-requests.css">
 <script src="/assets/book-requests.js?v=20261227-fix3" defer></script>
 <style>
@@ -11058,8 +11193,8 @@ if(p){
 setTimeout(maybeShow,120000);
 })();
 </script>
-<script src="/openlibrary.js?v=20261227-fix3" defer></script>
+<script src="/openlibrary.js?v=20261227-round2" defer></script>
 <link rel="stylesheet" href="/assets/shop-buy.css?v=20261225-shop1">
-<script src="/assets/shop-buy.js?v=20261227-fix3" defer></script><script src="/assets/most-searched.js?v=20261227-fix5" defer></script>
+<script src="/assets/shop-buy.js?v=20261227-fix3" defer></script><script src="/assets/most-searched.js?v=20261227-round2" defer></script>
 </body>
 </html>

@@ -521,18 +521,35 @@ function olGroupExternal(books, localBooks) {
       }
     });
   }
+  var olRulesFlight = null, olRulesFetchedAt = 0;
   function olRulesFetch() {
-    fetch(OL_ACCOUNTS_ENDPOINT, {
+    if (document.hidden) return Promise.resolve();
+    if (olRulesFlight) return olRulesFlight;
+    if (Date.now() - olRulesFetchedAt < 15000) return Promise.resolve();
+    olRulesFetchedAt = Date.now();
+    var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var kill = ctl ? setTimeout(function () { ctl.abort(); }, 8000) : 0;
+    olRulesFlight = fetch(OL_ACCOUNTS_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: "getBlocked" })
+      body: JSON.stringify({ action: "getBlocked" }),
+      signal: ctl ? ctl.signal : undefined
     }).then(function (r) { return r.json(); }).then(function (j) {
       if (j && j.ok && Array.isArray(j.rules)) {
         olBlockRules = j.rules;
         try { localStorage.setItem(OL_RULES_KEY, JSON.stringify(j.rules)); } catch (e) {}
         paintOlDlButtons();
       }
-    }).catch(function () { /* keep localStorage seed */ });
+    }).catch(function () { /* keep localStorage seed */ })
+      .then(function () {
+        clearTimeout(kill);
+        olRulesFlight = null;
+      }, function (error) {
+        clearTimeout(kill);
+        olRulesFlight = null;
+        throw error;
+      });
+    return olRulesFlight;
   }
   olRulesLoadLocal();
   function readExt(book) {

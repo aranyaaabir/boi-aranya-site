@@ -91,7 +91,7 @@ test("service worker route rules protect root, shop, admin and api", () => {
   assert.equal(swRoute("/assets/admin.js"), "no-store");
   assert.equal(swRoute("/api/shop/availability"), "network-only");
   const swPatch = readFileSync(new URL("patches/sw.js.patch", root), "utf8");
-  assert.match(readFileSync(new URL("sw.js", root), "utf8"), /boi-aranya-v4/);
+  assert.match(readFileSync(new URL("sw.js", root), "utf8"), /boi-aranya-v5/);
   assert.match(swPatch, /boi-aranya-v4/);
   assert.match(swPatch, /url\.pathname === "\/" \? networkFirst\(e, "\/"\) : networkFirst\(e\)/);
   assert.doesNotMatch(swPatch, /^\+\s*e\.respondWith\(networkFirst\(e, "\/"\)\);/m);
@@ -107,7 +107,7 @@ test("patch files and internal references exist, no secret-shaped values", () =>
   const all = files.map((f) => readFileSync(new URL(f, root), "utf8")).join("\n");
   assert.doesNotMatch(all, /service[_-]?role|SUPABASE_SECRET|sb_secret_|eyJ[A-Za-z0-9_-]{30,}/i);
   assert.match(all, /কিনুন/);
-  assert.match(all, /নতুন নাকি পুরান/);
+  assert.match(all, /নতুন বইটি নিন/);
   assert.match(all, /পুরান বইটি নিন/);
   assert.match(all, /noindex/);
 });

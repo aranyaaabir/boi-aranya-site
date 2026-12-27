@@ -3,7 +3,8 @@
    Lazy: registry loads on first search interaction, iframe only on click. */
 (function () {
   "use strict";
-  var registry = null, loading = null, current = null;
+  var registry = null, fullRegistry = null, loading = null;
+  var searchLoading = null, searchIndex = null, current = null;
 
   function norm(s) {
     return String(s || "").toLowerCase()
@@ -33,36 +34,108 @@
     if (query.length < 3) return hasToken(t, query) || hasToken(a, query);
     return t.indexOf(query) >= 0 || a.indexOf(query) >= 0;
   }
-  function entryKey(e){ return e.youtube_id || e.embed_url || e.stream_url || e.original_url || norm(e.title); }
+  function entryKey(e){ return e._baKey || e.youtube_id || e.embed_url || e.stream_url || e.original_url || norm(e.title); }
   function coverUrl(e){ return e.cover_url || (e.youtube_id ? "https://i.ytimg.com/vi/"+e.youtube_id+"/hqdefault.jpg" : ""); }
   function track(name, params) {
     try { if (window.gtag) gtag("event", name, params || {}); } catch (e) {}
   }
-  function loadRegistry() {
+  function publishRegistrySet(list) {
+    if (typeof window === "undefined" || window.__baAudioRegSet) return;
+    var regSet = Object.create(null);
+    for (var i = 0; i < list.length; i++) {
+      var entry = list[i];
+      if (!entry) continue;
+      if (entry.matched_name) regSet[norm(entry.matched_name)] = 1;
+      if (entry.title) regSet[norm(entry.title)] = 1;
+    }
+    window.__baAudioRegSet = regSet;
+  }
+  function decodeSearchIndex(data) {
+    if (!data || data.version !== 1 || !Array.isArray(data.books) ||
+        !Array.isArray(data.keys)) throw new Error("Invalid audio search index");
+    var positions = {};
+    data.keys.forEach(function (key, i) { positions[key] = i; });
+    return data.books.map(function (row) {
+      var e = {};
+      data.keys.forEach(function (key, i) {
+        var value = row[i];
+        if (value !== "" && value != null && value !== 0) e[key] = value;
+      });
+      e._baKey = row[positions.search_key] || norm(e.title);
+      e._baIndex = parseInt(e._baKey.slice(1), 10);
+      delete e.search_key;
+      e._partsCount = row[positions.parts] || 0;
+      e._baSearchIndex = true;
+      return e;
+    });
+  }
+  function loadSearchRegistry() {
     if (registry) return Promise.resolve(registry);
+    if (!searchLoading) {
+      var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      var kill = ctl ? setTimeout(function () { ctl.abort(); }, 10000) : null;
+      searchLoading = fetch("audio-search.json?v=round2", {
+        cache: "force-cache", signal: ctl ? ctl.signal : undefined
+      }).then(function (r) {
+        if (kill) clearTimeout(kill);
+        if (!r.ok) throw new Error("audio-search.json " + r.status);
+        return r.json();
+      }).then(function (data) {
+        registry = decodeSearchIndex(data);
+        publishRegistrySet(registry);
+        buildAudioSearchIndex(registry);
+        return registry;
+      }).catch(function (error) {
+        if (kill) clearTimeout(kill);
+        searchLoading = null;
+        throw error;
+      });
+    }
+    return searchLoading;
+  }
+  function loadRegistry() {
+    if (fullRegistry) return Promise.resolve(fullRegistry);
     if (!loading) {
       var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
       var kill = ctl ? setTimeout(function () { ctl.abort(); }, 10000) : null;
-      loading = fetch("audio.json?v=20261218a", { cache: "force-cache",
+      loading = fetch("audio.json?v=round2", { cache: "force-cache",
         signal: ctl ? ctl.signal : undefined })
         .then(function (r) { if (kill) clearTimeout(kill); if (!r.ok) throw new Error("audio.json " + r.status); return r.json(); })
         .then(function (d) {
-          registry = (d && d.books) || [];
-          if (typeof window !== "undefined" && !window.__baAudioRegSet && registry.length) {
-            var regSet = Object.create(null);
-            for (var ri = 0; ri < registry.length; ri++) {
-              var re = registry[ri];
-              if (!re) continue;
-              if (re.matched_name) regSet[norm(re.matched_name)] = 1;
-              if (re.title) regSet[norm(re.title)] = 1;
-            }
-            window.__baAudioRegSet = regSet;
-          }
-          return registry;
+          fullRegistry = (d && d.books) || [];
+          registry = fullRegistry;
+          publishRegistrySet(registry);
+          if (!searchIndex) buildAudioSearchIndex(registry);
+          return fullRegistry;
         })
-        .catch(function () { if (kill) clearTimeout(kill); loading = null; return []; });
+        .catch(function (error) {
+          if (kill) clearTimeout(kill);
+          loading = null;
+          throw error;
+        });
     }
     return loading;
+  }
+  function loadFullEntry(entry) {
+    if (!entry || !entry._baSearchIndex) return Promise.resolve(entry);
+    return loadRegistry().then(function (list) {
+      var key = entryKey(entry);
+      var found = Number.isInteger(entry._baIndex) && list[entry._baIndex];
+      if (found && (found.title || "") !== (entry.title || "")) found = null;
+      if (!found) found = list.find(function (item) {
+        return entryKey(item) === key ||
+          ((item.title || "") === (entry.title || "") &&
+           (item.youtube_id || "") === (entry.youtube_id || ""));
+      });
+      if (!found && entry.matched_book_id) {
+        found = list.find(function (item) {
+          return String(item.matched_book_id || "") ===
+            String(entry.matched_book_id);
+        });
+      }
+      if (!found) throw new Error("Audio item is missing from the full registry");
+      return found;
+    });
   }
 
   /* ---------- পরে শুনব (listen later, localStorage) ---------- */
@@ -1072,29 +1145,25 @@
        have 2+ audio entries) prefer a multi-part entry so the
        part selector is not lost to a part-less twin. */
     var exact = null;
-    for (var i = 0; i < registry.length; i++) {
-      var e = registry[i];
-      if (e.matched_name) {
-        if (e._baNormMatched == null) e._baNormMatched = norm(e.matched_name);
-        if (e._baNormMatched === n) {
-          if (e.parts && e.parts.length > 1) return e;
-          if (!exact) exact = e;
-        }
-      }
+    var matched = searchIndex && searchIndex.matched[n] || [];
+    for (var i = 0; i < matched.length; i++) {
+      var e = matched[i];
+      if ((e._partsCount || (e.parts || []).length) > 1) return e;
+      if (!exact) exact = e;
     }
     if (exact) return exact;
     /* Prefix fallback: longest title wins, and a multi-part entry
        beats a same-prefix single entry, so the শুনুন button never
        opens a part-less twin and loses the selector. */
     var best = null, bestScore = -1;
-    for (var j = 0; j < registry.length; j++) {
-      var b = registry[j];
+    var possible = searchIndex && searchIndex.firstWord[n.split(" ")[0]] || [];
+    for (var j = 0; j < possible.length; j++) {
+      var b = possible[j];
       if (!b.title) continue;
-      if (b._baNormTitle == null) b._baNormTitle = norm(b.title);
       var bt = b._baNormTitle;
       if (!bt || (n !== bt && n.indexOf(bt + " ") !== 0)) continue;
       var score = bt.length +
-        ((b.parts && b.parts.length > 1) ? 10000 : 0);
+        ((b._partsCount || (b.parts || []).length) > 1 ? 10000 : 0);
       if (score > bestScore) { best = b; bestScore = score; }
     }
     return best;
@@ -1222,13 +1291,140 @@
   function audioMatchesCard(entry, card) {
     return audioMatchesIdentities(entry, cardIdentities(card));
   }
+  function addAudioIndex(map, key, entry) {
+    if (!key) return;
+    if (!map[key]) map[key] = [];
+    map[key].push(entry);
+  }
+  function buildAudioSearchIndex(list) {
+    var index = {
+      bookKey: Object.create(null), skeleton: Object.create(null),
+      matched: Object.create(null), firstWord: Object.create(null),
+      word: Object.create(null), trigram: Object.create(null)
+    };
+    (list || []).forEach(function (entry) {
+      if (!entry) return;
+      entry._baNormTitle = norm(audioCleanTitle(entry.title));
+      entry._baNormAuthor = norm(audioCleanAuthor(entry));
+      entry._baNormMatched = norm(entry.matched_name);
+      var titles = [audioCleanTitle(entry.title)];
+      if (entry.matched_name) titles.push(audioCleanTitle(entry.matched_name));
+      var authors = [audioCleanAuthor(entry), audioTitleAuthor(entry), ""];
+      titles.forEach(function (title) {
+        authors.forEach(function (author) {
+          if (window.BoiGroup && title) {
+            addAudioIndex(index.bookKey,
+              window.BoiGroup.titleKey(title, author), entry);
+            var skel = audioSkeleton(title, author);
+            if (skel) addAudioIndex(index.skeleton, skel, entry);
+          }
+        });
+      });
+      if (entry.matched_name)
+        addAudioIndex(index.matched, entry._baNormMatched, entry);
+      if (entry._baNormTitle) {
+        var first = entry._baNormTitle.split(" ")[0];
+        addAudioIndex(index.firstWord, first, entry);
+      }
+      var words = {};
+      [entry._baNormTitle, entry._baNormAuthor,
+        norm(entry.matched_name)].join(" ").split(" ").forEach(function (word) {
+        if (word && !words[word]) {
+          words[word] = 1;
+          addAudioIndex(index.word, word, entry);
+        }
+      });
+      var grams = {};
+      [entry._baNormTitle, entry._baNormAuthor,
+        norm(entry.matched_name)].forEach(function (text) {
+        var chars = Array.from(text || "");
+        for (var i = 0; i + 2 < chars.length; i++) {
+          var gram = chars.slice(i, i + 3).join("");
+          if (!grams[gram]) {
+            grams[gram] = 1;
+            addAudioIndex(index.trigram, gram, entry);
+          }
+        }
+      });
+    });
+    searchIndex = index;
+    return index;
+  }
+  function audioCandidatesForIdentities(identities) {
+    var out = [], seen = Object.create(null);
+    if (!searchIndex) return out;
+    (identities || []).forEach(function (identity) {
+      var key = window.BoiGroup && window.BoiGroup.titleKey(
+        identity.title, identity.author);
+      var keys = key ? [key] : [];
+      var plain = window.BoiGroup && window.BoiGroup.titleKey(
+        identity.title, "");
+      if (plain && keys.indexOf(plain) < 0) keys.push(plain);
+      keys.forEach(function (k) {
+        (searchIndex.bookKey[k] || []).forEach(function (entry) {
+          var id = entryKey(entry);
+          if (!seen[id]) { seen[id] = 1; out.push(entry); }
+        });
+      });
+      var skeleton = audioSkeleton(identity.title, identity.author);
+      (searchIndex.skeleton[skeleton] || []).forEach(function (entry) {
+        var id = entryKey(entry);
+        if (!seen[id]) { seen[id] = 1; out.push(entry); }
+      });
+      (searchIndex.matched[norm(identity.title)] || []).forEach(function (entry) {
+        var id = entryKey(entry);
+        if (!seen[id]) { seen[id] = 1; out.push(entry); }
+      });
+    });
+    return out;
+  }
+  function audioCandidatesForQuery(query) {
+    if (!searchIndex || !query) return [];
+    var chars = Array.from(query), grams = [];
+    for (var i = 0; i + 2 < chars.length; i++) {
+      var gram = chars.slice(i, i + 3).join("");
+      if (grams.indexOf(gram) < 0) grams.push(gram);
+    }
+    var out = [], seen = Object.create(null);
+    if (grams.length) {
+      var lists = grams.map(function (gram) {
+        return searchIndex.trigram[gram] || [];
+      }).sort(function (a, b) { return a.length - b.length; });
+      if (lists[0].length) {
+        var postingSets = lists.slice(1).map(function (list) {
+          return new Set(list);
+        });
+        lists[0].forEach(function (entry) {
+          var hit = true;
+          for (var j = 0; j < postingSets.length && hit; j++)
+            hit = postingSets[j].has(entry);
+          if (hit && !seen[entryKey(entry)]) {
+            seen[entryKey(entry)] = 1; out.push(entry);
+          }
+        });
+      }
+    }
+    /* A longer query can contain a complete short title rather than
+       being contained by it; token candidates retain that matching rule. */
+    if (!grams.length || !out.length) {
+      query.split(" ").forEach(function (word) {
+        (searchIndex.word[word] || []).forEach(function (entry) {
+          if (!seen[entryKey(entry)]) {
+            seen[entryKey(entry)] = 1; out.push(entry);
+          }
+        });
+      });
+    }
+    return out;
+  }
   function findForCard(card) {
     if (!registry || !window.BoiGroup) return null;
     var best = null;
-    registry.forEach(function (entry) {
+    audioCandidatesForIdentities(cardIdentities(card)).forEach(function (entry) {
       if (entry.matched_name) return;
       if (!audioMatchesCard(entry, card)) return;
-      if (!best || (entry.parts && entry.parts.length > 1)) best = entry;
+      if (!best || ((entry._partsCount || (entry.parts || []).length) > 1 &&
+          !((best._partsCount || (best.parts || []).length) > 1))) best = entry;
     });
     return best;
   }
@@ -1238,7 +1434,16 @@
     btn.className = "ba-listen-btn" + (half ? " ba-listen-half" : "");
     btn.textContent = L("🎧 শুনুন","🎧 Listen") +
       (langLabel ? " (" + langLabel + ")" : "");
-    btn.addEventListener("click", function () { openPlayer(entry, token); });
+    btn.addEventListener("click", function () {
+      btn.disabled = true;
+      loadFullEntry(entry).then(function (full) {
+        openPlayer(full, token);
+      }).catch(function (error) {
+        btn.textContent = L("অডিও লোড হয়নি", "Audio unavailable");
+        btn.title = error && error.message ? error.message : "Audio unavailable";
+        console.error("Could not load audiobook", error);
+      }).then(function () { btn.disabled = false; });
+    });
     return btn;
   }
   /* One Bangla + one English audiobook per book is enough (owner,
@@ -1326,7 +1531,8 @@
      2 single episode/part/chapter of a larger whole. */
   function audioCompleteness(entry) {
     var title = String((entry && entry.title) || "");
-    if (entry && entry.parts && entry.parts.length > 1) return 0;
+    if (entry && ((entry._partsCount || 0) > 1 ||
+        (entry.parts && entry.parts.length > 1))) return 0;
     if (/\b(full|complete|unabridged)\b|সম্পূর্ণ|পুরো\s*(বই|অডিও)/i.test(title))
       return 0;
     var pp = parsePart(title);
@@ -1394,8 +1600,9 @@
       audioMatchClass(entry, ctx) * 10000 +
       audioPartNo(entry) * 100 -
       Math.min(dur / 3600, 60) * 10 -
-      ((entry && entry.parts && entry.parts.length > 1)
-        ? Math.min(entry.parts.length, 40) : 0) -
+      ((entry && ((entry._partsCount || 0) > 1 ||
+        (entry.parts && entry.parts.length > 1)))
+        ? Math.min(entry._partsCount || entry.parts.length, 40) : 0) -
       (coverUrl(entry) ? 1 : 0);
   }
   function compareAudio(a, b, ctx) {
@@ -1570,10 +1777,12 @@
   }
   var registryRetryAt = 0;
   function decorateResults() {
-    if (!registry) {
+    if (!registry || !searchIndex) {
       if (Date.now() - registryRetryAt > 30000) {
         registryRetryAt = Date.now();
-        loadRegistry().then(function () { if (registry) decorateResults(); });
+        loadSearchRegistry().then(decorateResults).catch(function (error) {
+          console.error("Could not load audiobook search index", error);
+        });
       }
       return;
     }
@@ -1597,11 +1806,9 @@
       names[norm((nameEl.querySelector(".card-desktop-name") || nameEl)
         .textContent)] = 1;
       var seenKeys = {}, candidates = [];
-      registry.forEach(function (entry) {
+      audioCandidatesForIdentities(identities).forEach(function (entry) {
         var k = entryKey(entry);
         if (seenKeys[k]) return;
-        if (entry.matched_name && entry._baNormMatched == null)
-          entry._baNormMatched = norm(entry.matched_name);
         var hit = (entry.matched_name &&
             names[entry._baNormMatched]) ||
           audioMatchesIdentities(entry, identities);
@@ -1762,10 +1969,8 @@
     // channels (Pride and Prejudice x3) is ONE card with an
     // "N audio" chip, best entry kept for শুনুন.
     var cands = [];
-    registry.forEach(function (entry) {
+    audioCandidatesForQuery(query).forEach(function (entry) {
       if (entry.matched_name) return;
-      if (entry._baNormTitle == null) entry._baNormTitle = norm(entry.title);
-      if (entry._baNormAuthor == null) entry._baNormAuthor = norm(entry.author);
       if (!audioQueryMatch(entry._baNormTitle, entry._baNormAuthor, query)) return;
       cands.push(entry);
     });
@@ -2578,7 +2783,8 @@ function audioReadEntry(entry) {
     function start() {
       if (started) return;
       started = true;
-      loadRegistry().then(function () {
+      var isDeepLink = !!new URLSearchParams(window.location.search).get("audio");
+      (isDeepLink ? loadRegistry() : loadSearchRegistry()).then(function () {
         decorateResults();
         openFromDeepLink();
         var queued = false;
@@ -2598,6 +2804,8 @@ function audioReadEntry(entry) {
         });
         obs.observe(results, { childList: true });
         /* Perf: MutationObserver above is enough; a 1s interval rescanned 10k entries forever. */
+      }).catch(function (error) {
+        console.error("Could not initialize audiobook search", error);
       });
     }
     // Avoid fetching the entire audio catalog during composition or typing.
