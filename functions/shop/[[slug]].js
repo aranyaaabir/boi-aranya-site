@@ -12,17 +12,17 @@ export async function onRequestGet({ params }) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ছাপা বই | বই অরণ্য</title>
-<meta name="description" content="বই অরণ্য থেকে নতুন ও পুরান ছাপা বই।">
-<link rel="stylesheet" href="/assets/shop.css?v=20261227-live3">
+<title>Shop | বই অরণ্য</title>
+<meta name="description" content="বই অরণ্য Shop">
+<link rel="stylesheet" href="/assets/shop.css?v=20261227-live4">
 </head>
 <body>
-<header class="ba-shop-top"><a href="/">বই অরণ্য</a><span>ছাপা বই</span></header>
+<header class="ba-shop-top"><a href="/">বই অরণ্য</a></header>
 <main id="baShop" class="ba-shop-wrap" data-slug="${slug}">
   <p class="ba-shop-note" id="baShopStatus">লোড হচ্ছে…</p>
   <div id="baShopApp"></div>
 </main>
-<script src="/assets/shop.js?v=20261227-live3" defer></script>
+<script src="/assets/shop.js?v=20261227-live4" defer></script>
 </body>
 </html>`;
   return new Response(html, { headers: {
