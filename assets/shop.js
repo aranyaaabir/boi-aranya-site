@@ -701,6 +701,14 @@ var BaLocationCore = (function () {
       "এই বইটি সম্পর্কে বিস্তারিত জানতে বই অরণ্যের সংগ্রহে খুঁজে দেখুন, অথবা অর্ডারের আগে আমাদের জানান।";
   }
   var extraReviewsState = "";
+  /* Reviews show in full. Only a very long description collapses, with
+     an expand button. (Was: every review cut at 300 chars with "…",
+     and async-loaded extra reviews got no expand button at all, so
+     they looked half-written with no way to read the rest.) */
+  var REVIEW_COLLAPSE_OVER = 900;
+  function reviewPreview(text) {
+    return text.slice(0, 600).replace(/\s+\S*$/, "") + "…";
+  }
   function loadExtraReviews(book) {
     if (extraReviewsState || (book.description && String(book.description).trim()) ||
         BOOK_REVIEWS[normTitle(book.title)]) return;
@@ -709,9 +717,12 @@ var BaLocationCore = (function () {
     sc.src = "/assets/book-reviews-wanted.js?v=20261227-wanted1";
     sc.onload = function () {
       extraReviewsState = "done";
-      var el = document.getElementById("baReviewText");
+      var section = document.getElementById("baReviewSection");
       var text = window.BaBookReviewsExtra && window.BaBookReviewsExtra[normTitle(book.title)];
-      if (el && text) el.textContent = text.length > 300 ? text.slice(0, 300).replace(/\s+\S*$/, "") + "…" : text;
+      if (section && text) {
+        section.outerHTML = reviewHtml(book);
+        bindReviewToggle(book);
+      }
     };
     sc.onerror = function () { extraReviewsState = "error"; };
     document.head.appendChild(sc);
@@ -719,12 +730,24 @@ var BaLocationCore = (function () {
   function reviewHtml(book) {
     loadExtraReviews(book);
     var text = reviewText(book);
-    var long = text.length > 300;
-    var preview = long ? text.slice(0, 300).replace(/\s+\S*$/, "") + "…" : text;
-    return '<section class="ba-shop-review" aria-label="বই রিভিউ"><h2>বই রিভিউ</h2>' +
-      '<p class="ba-shop-review-text" id="baReviewText">' + esc(preview) + '</p>' +
+    var long = text.length > REVIEW_COLLAPSE_OVER;
+    var shown = long ? reviewPreview(text) : text;
+    return '<section class="ba-shop-review" id="baReviewSection" aria-label="বই রিভিউ"><h2>বই রিভিউ</h2>' +
+      '<p class="ba-shop-review-text" id="baReviewText">' + esc(shown) + '</p>' +
       (long ? '<button class="ba-shop-review-toggle" type="button" id="baReviewToggle" aria-expanded="false">আরো পড়ুন</button>' : '') +
       '</section>';
+  }
+  function bindReviewToggle(book) {
+    var reviewToggle = document.getElementById("baReviewToggle");
+    if (!reviewToggle) return;
+    reviewToggle.addEventListener("click", function () {
+      var expanded = reviewToggle.getAttribute("aria-expanded") === "true";
+      var full = reviewText(book);
+      document.getElementById("baReviewText").textContent =
+        expanded ? reviewPreview(full) : full;
+      reviewToggle.textContent = expanded ? "আরো পড়ুন" : "কম দেখুন";
+      reviewToggle.setAttribute("aria-expanded", expanded ? "false" : "true");
+    });
   }
   function cardHtml(b) {
     var buy = b.stock > 0
@@ -863,14 +886,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       (book.stock > 0 && saleEnabled ? '<div class="ba-shop-sticky-order"><span class="ba-shop-sticky-price">' + bn(sale(book)) + '</span><button class="ba-shop-btn" type="button" id="baStickyOrder">অর্ডার করুন</button></div>' : book.stock <= 0 ? '<div class="ba-shop-sticky-order"><span class="ba-shop-sticky-price">' + bn(sale(book)) + '</span><button class="ba-shop-btn" type="button" disabled aria-disabled="true">স্টক শেষ</button></div>' : '') + '<div class="ba-shop-sticky-spacer" aria-hidden="true"></div>';
 
     BaReaderReviews.mount(book.slug);
-    var reviewToggle = document.getElementById("baReviewToggle");
-    if (reviewToggle) reviewToggle.addEventListener("click", function () {
-      var expanded = reviewToggle.getAttribute("aria-expanded") === "true";
-      var full = reviewText(book);
-      document.getElementById("baReviewText").textContent = expanded ? full.slice(0, 300).replace(/\s+\S*$/, "") + "…" : full;
-      reviewToggle.textContent = expanded ? "আরো পড়ুন" : "কম দেখুন";
-      reviewToggle.setAttribute("aria-expanded", expanded ? "false" : "true");
-    });
+    bindReviewToggle(book);
     app.querySelectorAll("[data-select]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         if (btn.dataset.select === "new") {
