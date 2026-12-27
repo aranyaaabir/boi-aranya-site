@@ -442,3 +442,9 @@ body.ba-menu-open{overflow:hidden}
 @media(hover:hover){.ba-shop-card{transition:transform .18s ease}.ba-shop-card:hover{box-shadow:0 6px 18px rgba(34,48,31,.10)}}
 .ba-deals-track{overscroll-behavior-x:contain}
 @media(prefers-reduced-motion:reduce){.ba-shop-card{transition:none}}
+
+/* sajano9 header: menu before brand, tagline visible */
+.ba-shop-top{gap:12px}.ba-shop-top .ba-menu-btn{margin-top:0;width:42px;height:42px}
+.ba-shop-brand{min-width:0;flex:1}.ba-shop-brand small{font-size:.85rem}
+.ba-shop-top-actions{flex:0 0 auto}
+@media(max-width:760px){.ba-shop-top{gap:8px}.ba-shop-top .ba-menu-btn{width:38px;height:38px;border-radius:10px}.ba-shop-brand small{display:block;font-size:.7rem;line-height:1.35;font-weight:600}}
