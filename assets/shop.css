@@ -475,3 +475,18 @@ body.ba-menu-open{overflow:hidden}
 .ba-deals-dots{margin-top:2px;padding:0}
 .ba-shop-section:not(.ba-deals){contain-intrinsic-size:auto 560px}
 @media(max-width:760px){.ba-shop-section:not(.ba-deals){contain-intrinsic-size:auto 480px}.ba-deals{margin-bottom:0}.ba-deals+.ba-shop-section{margin-top:22px}}
+/* sajano13: uniform card size everywhere. Cover box fixed 2/3,
+   title/author/price fixed heights, equal buttons. */
+.ba-shop-grid{align-items:stretch}
+.ba-shop-grid .ba-shop-card,.ba-deals-track .ba-shop-card{display:flex;flex-direction:column;height:100%;align-self:stretch;box-sizing:border-box}
+.ba-deals-track{align-items:stretch}
+.ba-shop-card .ba-shop-cover{display:block;width:100%;aspect-ratio:2/3;overflow:hidden;flex:0 0 auto;border-radius:10px}
+.ba-shop-card .ba-shop-cover img{width:100%!important;height:100%!important;max-height:none!important;aspect-ratio:auto!important;object-fit:cover;object-position:center;display:block}
+.ba-shop-card .ba-shop-title{height:2.7em;min-height:2.7em;max-height:2.7em;overflow:hidden;flex:0 0 auto}
+.ba-shop-card .ba-shop-author{height:1.4em;min-height:1.4em;max-height:1.4em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:0 0 auto}
+.ba-shop-card .ba-shop-price{height:1.6em;min-height:1.6em;overflow:hidden;white-space:nowrap;flex:0 0 auto;display:flex;align-items:center;gap:7px}
+.ba-shop-card .ba-shop-interest{height:1.35em;min-height:1.35em;max-height:1.35em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:0 0 auto}
+.ba-shop-card .ba-shop-actions{margin-top:auto;height:48px;flex:0 0 48px}
+.ba-shop-card .ba-shop-actions .ba-shop-btn{height:48px;min-height:48px;box-sizing:border-box}
+@media(max-width:760px){.ba-shop-card .ba-shop-title{height:2.6em;min-height:2.6em;max-height:2.6em}.ba-shop-card .ba-shop-actions{height:44px;flex-basis:44px}.ba-shop-card .ba-shop-actions .ba-shop-btn{height:44px;min-height:44px}}
+.ba-shop-card .ba-shop-interest[hidden]{display:block!important;visibility:hidden}
