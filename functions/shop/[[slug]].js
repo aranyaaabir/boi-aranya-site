@@ -27,7 +27,7 @@ export async function onRequestGet({ params }) {
   <p class="ba-shop-note" id="baShopStatus">লোড হচ্ছে…</p>
   <div id="baShopApp"></div>
 </main>
-<script src="/assets/shop.js?v=20261227-r1" defer></script>
+<script src="/assets/shop.js?v=20261227-onebook1" defer></script>
 </body>
 </html>`;
   return new Response(html, { headers: {
