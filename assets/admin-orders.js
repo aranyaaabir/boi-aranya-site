@@ -52,7 +52,7 @@
     try {
       var key = await publishableKey();
       if (!key) throw new Error("Supabase key not found");
-      var q = "select=id,reference,customer_name,total,payment_method,payment_status,payment_reference,order_status,stock_reserved,created_at,order_items(title_snapshot,quantity,unit_price)&order=created_at.desc&limit=50";
+      var q = "select=*,order_items(title_snapshot,quantity,unit_price)&order=created_at.desc&limit=50";
       var r = await fetch(SUPABASE_URL + "/rest/v1/orders?" + q, {
         headers: { apikey: key, Authorization: "Bearer " + t },
         cache: "no-store"
@@ -64,12 +64,12 @@
       var rows = (data || []).map(function (o) {
         var items = (o.order_items || []).map(function (i) {
           return esc(i.title_snapshot) + " ×" + esc(i.quantity);
-        }).join("<br>") || "—";
+        }).join("<br>") || "-";
         var pay = esc(o.payment_method || "") + " · " + esc(o.payment_status || "") +
           (o.payment_reference ? "<br>" + esc(o.payment_reference) : "");
         var when = o.created_at ? new Date(o.created_at).toLocaleString("bn-BD") : "";
         return "<tr><td><strong>" + esc(o.reference || o.id) + "</strong><br>" + esc(when) +
-          "</td><td>" + esc(o.customer_name) + "</td><td>" + items + "</td><td>" + esc(o.total) +
+          "</td><td>" + [o.customer_name, o.customer_phone, o.customer_email, o.customer_address].filter(Boolean).map(esc).join("<br>") + "</td><td>" + items + "</td><td>" + esc(o.total) +
           "৳</td><td>" + pay + "</td><td>" + esc(o.order_status) +
           (o.stock_reserved ? "<br>stock reserved" : "") + "</td></tr>";
       }).join("");
@@ -78,7 +78,7 @@
       loaded = true;
       setMsg("সর্বশেষ " + (data ? data.length : 0) + "টি অর্ডার দেখানো হচ্ছে।");
     } catch (e) {
-      setMsg("অর্ডার লোড করা যায়নি: " + e.message + " — রিফ্রেশ বোতামে আবার চেষ্টা করুন।");
+      setMsg("অর্ডার লোড করা যায়নি: " + e.message + "। রিফ্রেশ বোতামে আবার চেষ্টা করুন।");
     }
     loading = false;
   }
@@ -133,10 +133,15 @@
     return fetch(URL_ + path, { method: opts.method || "GET", headers: { apikey: KEY, Authorization: "Bearer " + token(), "Content-Type": "application/json", Prefer: "return=representation" }, body: opts.body ? JSON.stringify(opts.body) : undefined, cache: "no-store" })
       .then(function (r) { return r.text().then(function (t) { var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {} if (!r.ok) throw new Error((j && (j.message || j.hint || j.details)) || ("HTTP " + r.status)); return j; }); });
   }
+  // Never revive a cancelled order from a stale screen.
+  function patchOrder(o, body) {
+    return api("/rest/v1/orders?id=eq." + o.id + "&order_status=neq.cancelled", { method: "PATCH", body: body })
+      .then(function (rows) { if (!rows || !rows.length) throw new Error("অর্ডারটি বাতিল হয়েছে বা অনুমতি নেই, রিফ্রেশ করুন"); return rows; });
+  }
   var ACTIONS = [
-    { key: "confirm", label: "Confirm (নিশ্চিত করুন)", run: function (o) { return api("/rest/v1/orders?id=eq." + o.id, { method: "PATCH", body: { order_status: "confirmed" } }); }, done: "অর্ডার confirmed হয়েছে।" },
-    { key: "pay", label: "Payment verified (পেমেন্ট যাচাই)", run: function (o) { return api("/rest/v1/orders?id=eq." + o.id, { method: "PATCH", body: { payment_status: "verified" } }); }, done: "পেমেন্ট verified হয়েছে।" },
-    { key: "deliver", label: "Delivered (ডেলিভারি হয়েছে)", run: function (o) { return api("/rest/v1/orders?id=eq." + o.id, { method: "PATCH", body: { order_status: "delivered" } }); }, done: "অর্ডার delivered হয়েছে।" },
+    { key: "confirm", label: "Confirm (নিশ্চিত করুন)", run: function (o) { return patchOrder(o, { order_status: "confirmed" }); }, done: "অর্ডার confirmed হয়েছে।" },
+    { key: "pay", label: "Payment verified (পেমেন্ট যাচাই)", run: function (o) { return patchOrder(o, { payment_status: "verified" }); }, done: "পেমেন্ট verified হয়েছে।" },
+    { key: "deliver", label: "Delivered (ডেলিভারি হয়েছে)", run: function (o) { return patchOrder(o, { order_status: "delivered" }); }, done: "অর্ডার delivered হয়েছে।" },
     { key: "cancel", label: "Cancel (বাতিল + স্টক ফেরত)", run: function (o) { return api("/rest/v1/rpc/admin_cancel_order", { method: "POST", body: { p_order_id: o.id } }); }, done: "অর্ডার cancelled হয়েছে, স্টক ফেরত গেছে।" }
   ];
   function refresh() { var b = panel() && panel().querySelector("[data-orders-refresh]"); if (b) b.click(); }
@@ -157,12 +162,12 @@
         ACTIONS.forEach(function (a) {
           var btn = document.createElement("button"); btn.type = "button"; btn.textContent = a.label;
           btn.className = "ba-order-action"; btn.dataset.action = a.key; btn.dataset.ref = ref;
-          if (o.order_status === "cancelled") btn.disabled = true;
+          if (o.order_status === "cancelled" || (o.order_status === "delivered" && a.key !== "pay")) btn.disabled = true;
           btn.addEventListener("click", function () {
-            if (!btn.dataset.armed) { btn.dataset.armed = "1"; btn.dataset.label = a.label; btn.textContent = "নিশ্চিত? আবার ক্লিক করুন — " + a.label; setTimeout(function () { if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = a.label; } }, 6000); return; }
+            if (!btn.dataset.armed) { btn.dataset.armed = "1"; btn.dataset.label = a.label; btn.textContent = "নিশ্চিত? আবার ক্লিক করুন: " + a.label; setTimeout(function () { if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = a.label; } }, 6000); return; }
             delete btn.dataset.armed; btn.disabled = true; btn.textContent = "কাজ হচ্ছে…";
             a.run(o).then(function () { msg(ref + ": " + a.done); setTimeout(refresh, 400); })
-              .catch(function (e) { btn.disabled = false; btn.textContent = a.label; msg(ref + ": কাজ হয়নি — " + e.message); });
+              .catch(function (e) { btn.disabled = false; btn.textContent = a.label; msg(ref + ": কাজ হয়নি: " + e.message); });
           });
           td.appendChild(btn); td.appendChild(document.createElement("br"));
         });
