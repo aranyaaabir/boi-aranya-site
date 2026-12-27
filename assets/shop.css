@@ -429,3 +429,16 @@ body.ba-menu-open{overflow:hidden}
 .ba-menu-list{max-height:240px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .ba-menu-none{margin:8px 6px;color:var(--ba-muted);font-weight:600}
 @media(prefers-reduced-motion:reduce){.ba-menu-drop-body{animation:none}.ba-menu-chev{transition:none}}
+
+/* Perf 27 Dec sajano7: laptop freeze fix. Sticky backdrop blur
+   repainted the full bar on every scroll frame; solid bars look
+   the same and scroll smooth. Offscreen sections skip rendering. */
+.ba-shop-top,.ba-shop-tools,.ba-shop-stickybar,.ba-shop-sticky-order{backdrop-filter:none;-webkit-backdrop-filter:none}
+.ba-shop-top{background:var(--ba-card)}
+.ba-shop-tools,.ba-shop-stickybar{background:var(--ba-bg)}
+.ba-shop-sticky-order{background:var(--ba-card)}
+.ba-shop-section:not(.ba-deals){content-visibility:auto;contain-intrinsic-size:auto 720px}
+.ba-shop-card{contain:layout style}
+@media(hover:hover){.ba-shop-card{transition:transform .18s ease}.ba-shop-card:hover{box-shadow:0 6px 18px rgba(34,48,31,.10)}}
+.ba-deals-track{overscroll-behavior-x:contain}
+@media(prefers-reduced-motion:reduce){.ba-shop-card{transition:none}}
