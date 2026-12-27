@@ -1,33 +1,59 @@
 // Shop shell for /shop/ and /shop/<slug>/.
-// Public sale is controlled by SHOP_ENABLED through the availability/order
-// APIs. This shell may render on a preview branch, but checkout stays
-// disabled while the flag is off or the order backend is not ready.
+// Static OG/meta + skeleton render before JS so crawlers and slow
+// connections never see only "লোড হচ্ছে…". Sale state still comes
+// from /api/shop/availability; checkout logic lives in assets/shop.js.
+const KNOWN = {
+  "rich-dad-poor-dad": { title: "Rich Dad Poor Dad", author: "Robert T. Kiyosaki", image: "/assets/covers/cover-rich-dad.jpg" },
+  "mith-puran-o-jyotish-bijnan": { title: "মিথ-পুরাণ ও জ্যোতিষ বিজ্ঞান", author: "আর কে ভূঁইয়া", image: "/assets/covers/cover-mith-puran.jpg" },
+  "mein-kampf-bangla": { title: "মাইন ক্যাম্ফ", author: "অ্যাডলফ হিটলার", image: "/assets/covers/cover-mein-kampf.jpg" },
+  "book-my5a2aqu": { title: "ঘ্যাচাং সমগ্র", author: "আদিল মোর্শেদ", image: "/assets/covers/cover-ghyachang-samagra.jpg" },
+  "book-my5a5j6s": { title: "সালাত", author: "শাইখ আহমাদ মূসা জিবরীল", image: "/assets/covers/cover-salat.jpg" },
+};
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
 export async function onRequestGet({ params }) {
   const slug = Array.isArray(params.slug) ? params.slug.join("/") : (params.slug || "");
   if (slug && !/^[a-z0-9][a-z0-9-]{0,120}$/.test(slug)) {
     return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
   }
+  const known = KNOWN[slug];
+  const title = known ? `${known.title} | ছাপা বই | বই অরণ্য` : "ছাপা বই | বই অরণ্য";
+  const description = known
+    ? `${known.title} — ${known.author}। বই অরণ্য থেকে ছাপা বই অর্ডার করুন। ক্যাশ অন ডেলিভারি ও Bangla QR পেমেন্ট।`
+    : "বই অরণ্য থেকে নতুন ও পুরান ছাপা বই। বইয়ের এক সবুজ বন। ক্যাশ অন ডেলিভারি ও Bangla QR পেমেন্ট।";
+  const canonical = "https://boi-aranya.pages.dev/shop/" + (slug ? slug + "/" : "");
+  const image = "https://boi-aranya.pages.dev" + (known ? known.image : "/icon-512.png");
+  const skeletonCard = '<div class="ba-shop-skeleton" aria-hidden="true"><div class="ba-shop-skel cover"></div><div class="ba-shop-skel line"></div><div class="ba-shop-skel line short"></div><div class="ba-shop-skel btn"></div></div>';
   const html = `<!doctype html>
 <html lang="bn">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Shop | বই অরণ্য</title>
-<meta name="description" content="বই অরণ্য Shop">
-<link rel="canonical" href="https://boi-aranya.pages.dev/shop/${slug ? slug + "/" : ""}">
-<meta property="og:title" content="Shop | বই অরণ্য">
-<meta property="og:description" content="বই অরণ্য থেকে ছাপা বই অর্ডার করুন।">
-<meta property="og:url" content="https://boi-aranya.pages.dev/shop/${slug ? slug + "/" : ""}">
-<meta property="og:image" content="https://boi-aranya.pages.dev/icon-512.png">
-<link rel="stylesheet" href="/assets/shop.css?v=20261227-live4">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(description)}">
+<link rel="canonical" href="${canonical}">
+<meta property="og:type" content="${known ? "book" : "website"}">
+<meta property="og:site_name" content="বই অরণ্য — Boi Aranya">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(description)}">
+<meta property="og:url" content="${canonical}">
+<meta property="og:image" content="${image}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#2e5d33">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&amp;family=Noto+Sans+Bengali:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<script>try{if(localStorage.getItem("boiAranyaNight")==="1")document.documentElement.setAttribute("data-night","1");}catch(e){}</script>
+<link rel="stylesheet" href="/assets/shop.css?v=20261227-ux1">
 </head>
 <body>
-<header class="ba-shop-top"><a href="/">বই অরণ্য</a></header>
+<header class="ba-shop-top"><a class="ba-shop-brand" href="/">বই অরণ্য<small>বইয়ের এক সবুজ বন</small></a><span>ছাপা বই</span></header>
 <main id="baShop" class="ba-shop-wrap" data-slug="${slug}">
-  <p class="ba-shop-note" id="baShopStatus">লোড হচ্ছে…</p>
+  <div id="baShopStatus" role="status" aria-label="ছাপা বই লোড হচ্ছে"><div class="ba-shop-skeleton-grid">${skeletonCard.repeat(5)}</div></div>
   <div id="baShopApp"></div>
 </main>
-<script src="/assets/shop.js?v=20261227-covers1" defer></script>
+<script src="/assets/shop.js?v=20261227-ux1" defer></script>
 </body>
 </html>`;
   return new Response(html, { headers: {
