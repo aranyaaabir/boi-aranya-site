@@ -6606,7 +6606,7 @@ function adminToggle(token, block, btn){
       var end = pts[N - 1];
       knob.style.transform = "translate(" + (end.x - 14) + "px," + (end.y - 2) + "px)";
     }
-    (function loop() { step(); draw(); requestAnimationFrame(loop); })();
+    var cordVisible=true,lastFrame=0; if("IntersectionObserver" in window){new IntersectionObserver(function(es){cordVisible=es.some(function(e){return e.isIntersecting;});}).observe(wrap);} (function loop(ts){requestAnimationFrame(loop); if(document.hidden||!cordVisible)return; if(ts&&ts-lastFrame<33)return; lastFrame=ts||0; step(); draw();})();
   })();
 
   // --- Reader accounts: Google sign-in, cross-device shelf + position ---
@@ -10959,7 +10959,7 @@ document.addEventListener("DOMContentLoaded",function(){
 });
 })();
 </script>
-<script src="audio.js?v=20261227-audiolive2" defer></script>
+<script src="audio.js?v=20261227-hangfix1" defer></script>
 <link rel="stylesheet" href="/assets/book-requests.css">
 <script src="/assets/book-requests.js?v=20261227shop" defer></script>
 <style>
@@ -10999,8 +10999,8 @@ if(p){
 setTimeout(maybeShow,120000);
 })();
 </script>
-<script src="/openlibrary.js?v=20261227-onebook" defer></script>
+<script src="/openlibrary.js?v=20261227-hangfix1" defer></script>
 <link rel="stylesheet" href="/assets/shop-buy.css?v=20261225-shop1">
-<script src="/assets/shop-buy.js?v=20261227-audiolive2" defer></script><script src="/assets/most-searched.js?v=20261227-mostsearched2" defer></script>
+<script src="/assets/shop-buy.js?v=20261227-hangfix1" defer></script><script src="/assets/most-searched.js?v=20261227-hangfix1" defer></script>
 </body>
 </html>
