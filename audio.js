@@ -1102,6 +1102,25 @@
     } catch (e) { /* best-row identity above still applies */ }
     return out.filter(function (id) { return id.title; });
   }
+  /* Cross-script title identity for audio filed in Bangla script
+     under a Latin book title (রিচ ড্যাড পুওর ড্যাড = Rich Dad Poor
+     Dad). BoiGroup.titleSkeleton drops vowels; fold the remaining
+     spelling differences (ড্যাড -> dyd -> dd, chh/bh/dh/th/sh) so
+     the transliteration and the original share one skeleton.
+     Whole-title equality only, author already checked by caller,
+     and the volume suffix must agree, so a different book, a
+     summary or Part 2 never suppresses against the base card. */
+  function audioSkeleton(title, author) {
+    if (!window.BoiGroup || !window.BoiGroup.titleSkeleton) return "";
+    var key = window.BoiGroup.titleKey(audioCleanTitle(title), author);
+    if (!key) return "";
+    var vol = (key.match(/\|v=(\d+)$/) || [])[1] || "";
+    var skel = window.BoiGroup.titleSkeleton(key)
+      .replace(/chh/g, "ch").replace(/bh/g, "b").replace(/dh/g, "d")
+      .replace(/th/g, "t").replace(/ph/g, "f").replace(/sh/g, "s")
+      .replace(/([bcdfgjklmnpqrstvwxz])y(?=[bcdfgjklmnpqrstvwxz]|$)/g, "$1");
+    return skel ? skel + "|v=" + vol : "";
+  }
   function audioMatchesIdentity(entry, title, author) {
     if (!window.BoiGroup || !title) return false;
     if (window.BoiGroup.editionKey(entry.title) !==
@@ -1114,9 +1133,16 @@
     var clean = audioCleanTitle(entry.title);
     /* Audio author may be blank/channel junk while the title carries
        the author prefix, so also key it with the card author. */
-    return [auth, author, ""].some(function (a) {
+    if ([auth, author, ""].some(function (a) {
       return window.BoiGroup.titleKey(clean, a) === cardKey;
-    });
+    })) return true;
+    /* Bangla-script audio title vs Latin card title (or reverse):
+       exact consonant-skeleton equality, volume included. */
+    var cardSkel = audioSkeleton(title, author);
+    return !!cardSkel && cardSkel.length >= 5 &&
+      [auth, author, ""].some(function (a) {
+        return audioSkeleton(entry.title, a) === cardSkel;
+      });
   }
   function audioMatchesCard(entry, card) {
     return cardIdentities(card).some(function (id) {
@@ -1202,8 +1228,52 @@
       if (expanded === t) break;
       t = expanded;
     }
-    return t.replace(/\s+/g, " ")
-      .replace(/^(full\s+)?(audio ?book|e-?book)\s*[-:–—]?\s+/i, "")
+    t = t.replace(/\s+/g, " ").trim();
+    /* YouTube-style registry titles carry format metadata after a
+       pipe: "Rich Dad Poor Dad – Robert T. Kiyosaki | বাংলা
+       অডিওবুক", "Rich Dad Poor Dad | Full Bangla Audio Book",
+       "Rich Dad Poor Dad Bangla Audiobook | Episode 1". titleKey
+       does not split on "|", so those words entered the key and
+       each variant injected its own card beside the grouped book
+       card that already had শুনুন (live 27 Dec 2026, 5 cards).
+       Drop pipe segments that are only format/language/episode
+       metadata; a real subtitle segment stays, rejoined with a
+       dash so titleKey treats it as a subtitle. "Part 2" is NOT
+       metadata: a book part stays a separate card. */
+    if (t.indexOf("|") !== -1) {
+      var META_WORDS = { full: 1, bangla: 1, bengali: 1, english: 1,
+        audio: 1, book: 1, audiobook: 1, episode: 1, ep: 1,
+        chapter: 1, part: 0, "বাংলা": 1, "ইংরেজি": 1,
+        "অডিওবুক": 1, "অডিও": 1, "পর্ব": 1 };
+      var segs = t.split("|").map(function (x) { return x.trim(); })
+        .filter(Boolean);
+      var keptSegs = segs.filter(function (seg) {
+        var ws = seg.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+        if (!ws.length) return false;
+        var meta = ws.every(function (w) {
+          return META_WORDS[w] === 1 || /^[0-9০-৯]+$/.test(w);
+        });
+        return !(meta && ws.some(function (w) {
+          return w === "audio" || w === "audiobook" ||
+            w === "অডিওবুক" || w === "অডিও" ||
+            w === "episode" || w === "ep" || w === "chapter" ||
+            w === "পর্ব";
+        }));
+      });
+      if (keptSegs.length) t = keptSegs.join(" - ");
+    }
+    /* Same metadata without a pipe, as a trailing phrase, repeated:
+       "... Full Bangla Audio Book", "... Bangla Audiobook",
+       "... বাংলা অডিওবুক", "... Episode 1". Never strip the whole
+       title, and never a bare trailing "book". */
+    for (var round = 0; round < 4; round++) {
+      var before = t;
+      t = t.replace(/[\s\-–—|,:]+(episode|ep|chapter|পর্ব)\s*[-#:]?\s*[0-9০-৯]+\s*$/i, "")
+           .replace(/[\s\-–—|,:]+(full\s+)?(bangla|bengali|english|বাংলা|ইংরেজি)?\s*(audio\s*book|audiobook|অডিওবুক|অডিও)(\s+(full|bangla|bengali|english|বাংলা|ইংরেজি))?\s*$/i, "")
+           .trim();
+      if (t === before || !t) { t = before; break; }
+    }
+    return t.replace(/^(full\s+)?(audio ?book|e-?book)\s*[-:–—]?\s+/i, "")
       .replace(/[\s\-–—:,]+(full\s+)?(audio ?book|e-?book|pdf|epub|mobi)\s*$/i, "")
       .replace(/[\s\-–—]+$/, "").trim();
   }
@@ -1279,7 +1349,11 @@
             audioCleanTitle(groups[i].best.title), gAuth);
           var gkBare = window.BoiGroup.titleKey(
             audioCleanTitle(groups[i].best.title), "");
-          if (gk !== tk && gk !== tkBare && gkBare !== tk) continue;
+          if (gk !== tk && gk !== tkBare && gkBare !== tk &&
+              !(audioSkeleton(entry.title, auth) &&
+                audioSkeleton(entry.title, auth) ===
+                  audioSkeleton(groups[i].best.title, gAuth)))
+            continue;
           if (window.BoiGroup.editionKey(groups[i].best.title) !==
               window.BoiGroup.editionKey(entry.title)) continue;
           if (!auth || !gAuth ||
@@ -1386,6 +1460,7 @@
     window.__baAudioDedupe = { audioCleanTitle: audioCleanTitle,
       audioCleanAuthor: audioCleanAuthor,
       audioMatchesIdentity: audioMatchesIdentity,
+      audioSkeleton: audioSkeleton,
       cardIdentities: cardIdentities };
   } catch (e) {}
 

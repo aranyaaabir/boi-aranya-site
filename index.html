@@ -827,7 +827,7 @@ html{scrollbar-color:#3f5a3c #121c12}
 ::-webkit-scrollbar{width:12px;height:12px}
 ::-webkit-scrollbar-track{background:#121c12}
 ::-webkit-scrollbar-thumb{background:#3f5a3c;border-radius:8px;border:2px solid #121c12}
-@media (max-width:640px){#panelTotal{grid-template-columns:repeat(2,1fr)}#panelTotal .stat-tile:last-child{grid-column:span 1}}
+@media (max-width:640px){#panelTotal{grid-template-columns:repeat(2,1fr)}#panelTotal .stat-tile:last-child{grid-column:span 2}}
   /* Notice ticker: TV-news style running line fixed at the bottom */
   #noticeBar{position:fixed;left:0;right:0;bottom:0;z-index:55;display:flex !important;align-items:stretch;height:44px;background:#2e5d33;color:#fff;font-size:1rem;box-shadow:0 -2px 14px rgba(34,48,31,.25);}
   #noticeBar .nb-tag{flex:0 0 auto;display:flex;align-items:center;background:#1e4023;padding:0 16px;font-weight:700;position:relative;z-index:2;}
@@ -1034,7 +1034,7 @@ header,main,footer{width:100%;max-width:980px;margin-inline:auto;box-sizing:bord
   .browse-panel{max-width:100%;}
   .browse-panel.show{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
   #panelTotal{grid-template-columns:repeat(2,minmax(0,1fr));}
-  #panelTotal .stat-tile:last-child{grid-column:span 1;}
+  #panelTotal .stat-tile:last-child{grid-column:span 2;}
   .stat-tile{min-width:0;padding:9px 4px;}
   .stat-tile b{font-size:clamp(1rem,5.4vw,1.3rem);white-space:nowrap;}
   .chips,.chips.popular{grid-template-columns:repeat(2,minmax(0,1fr));max-width:100%;}
@@ -10951,7 +10951,7 @@ document.addEventListener("DOMContentLoaded",function(){
 });
 })();
 </script>
-<script src="audio.js?v=20261227-onebook2" defer></script>
+<script src="audio.js?v=20261227-onebook3" defer></script>
 <link rel="stylesheet" href="/assets/book-requests.css">
 <script src="/assets/book-requests.js?v=20261227shop" defer></script>
 <style>
@@ -10993,6 +10993,6 @@ setTimeout(maybeShow,120000);
 </script>
 <script src="/openlibrary.js?v=20261227-onebook" defer></script>
 <link rel="stylesheet" href="/assets/shop-buy.css?v=20261225-shop1">
-<script src="/assets/shop-buy.js?v=20261227-onebook2" defer></script>
+<script src="/assets/shop-buy.js?v=20261227-onebook3" defer></script>
 </body>
 </html>
