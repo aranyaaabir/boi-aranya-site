@@ -995,6 +995,18 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
   white-space:nowrap;vertical-align:2px;
 }
 .book .name,.all-row .name{line-height:1.35;}
+/* Title must never render letter-by-letter on desktop: the actions
+   column (read/download chips/listen/buy) used to squeeze .info to
+   one character and overflow-wrap:anywhere broke every letter.
+   Give info a real basis, cap actions, wrap the card instead. */
+.book{flex-wrap:wrap;}
+.book .info,.all-row .info{flex:1 1 220px;min-width:min(220px,100%);}
+.book .actions{flex:1 1 280px;max-width:360px;margin-left:auto;}
+.book .name,.all-row .name{overflow-wrap:break-word;word-break:normal;}
+@media (max-width:560px){
+  .book .info{flex:1 1 100%;}
+  .book .actions{max-width:none;margin-left:0;}
+}
 @media (max-width:560px){
   .book{padding:12px;}
   .book .actions,.all-row .actions{gap:6px;margin-top:8px;}
@@ -10951,7 +10963,7 @@ document.addEventListener("DOMContentLoaded",function(){
 });
 })();
 </script>
-<script src="audio.js?v=20261227-audio1lang1" defer></script>
+<script src="audio.js?v=20261227-audiofinal1" defer></script>
 <link rel="stylesheet" href="/assets/book-requests.css">
 <script src="/assets/book-requests.js?v=20261227shop" defer></script>
 <style>
@@ -10993,6 +11005,6 @@ setTimeout(maybeShow,120000);
 </script>
 <script src="/openlibrary.js?v=20261227-onebook" defer></script>
 <link rel="stylesheet" href="/assets/shop-buy.css?v=20261225-shop1">
-<script src="/assets/shop-buy.js?v=20261227-onebook3" defer></script>
+<script src="/assets/shop-buy.js?v=20261227-audiofinal1" defer></script>
 </body>
 </html>

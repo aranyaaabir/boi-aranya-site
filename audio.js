@@ -1127,11 +1127,32 @@
     if (window.BoiGroup.editionKey(entry.title) !==
         window.BoiGroup.editionKey(title)) return false;
     var auth = audioCleanAuthor(entry);
-    if (author && auth &&
-        window.BoiGroup.sameAuthor(author, auth) === false) return false;
     var cardKey = window.BoiGroup.titleKey(title, author);
     if (!cardKey) return false;
     var clean = audioCleanTitle(entry.title);
+    /* Title itself carries the card author, as a bare prefix
+       ("Robert Kiyosaki Rich Dad Poor Dad") or a by-tail
+       ("Rich Dad Poor Dad by Robert Kiyosaki"), while the registry
+       author field is channel/narrator junk. That is the same book:
+       match it even when the junk author disagrees, or each such
+       upload injects its own audio card beside the book card
+       (live 27 Dec 2026). Initials may be dropped in the title. */
+    if (author) {
+      var variants = [author,
+        author.replace(/\b[A-Za-z]\.?\s+/g, "").trim()];
+      var carried = variants.some(function (v) {
+        if (!v || v.length < 4) return false;
+        var esc = v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+          .replace(/\s+/g, "\\s+");
+        var inTitle = new RegExp("^" + esc + "\\b", "i").test(clean) ||
+          new RegExp("\\bby\\s+" + esc + "$", "i").test(clean);
+        return inTitle &&
+          window.BoiGroup.titleKey(clean, v) === cardKey;
+      });
+      if (carried) return true;
+    }
+    if (author && auth &&
+        window.BoiGroup.sameAuthor(author, auth) === false) return false;
     /* Audio author may be blank/channel junk while the title carries
        the author prefix, so also key it with the card author. */
     if ([auth, author, ""].some(function (a) {
@@ -1203,6 +1224,13 @@
     if (/\bhindi\b|हिन्दी|हिंदी/i.test(meta)) return "hi";
     if (/\burdu\b|اردو/i.test(meta)) return "ur";
     if (/\barabic\b|العربية/i.test(meta)) return "ar";
+    if (/\btelugu\b|తెలుగు/i.test(meta)) return "te";
+    if (/\btamil\b|தமிழ்/i.test(meta)) return "ta";
+    if (/\bmalayalam\b|മലയാളം/i.test(meta)) return "ml";
+    if (/\bkannada\b|ಕನ್ನಡ/i.test(meta)) return "kn";
+    if (/\bmarathi\b|मराठी/i.test(meta)) return "mr";
+    if (/\bgujarati\b|ગુજરાતી/i.test(meta)) return "gu";
+    if (/\bpunjabi\b|ਪੰਜਾਬੀ/i.test(meta)) return "pa";
     if (/[\u0980-\u09FF]/.test(title)) return "bn";
     if (/[A-Za-z]/.test(title)) return "en";
     if (/[\u0980-\u09FF]/.test(String(entry.author || "") + channel))
@@ -1351,7 +1379,19 @@
         byLang[lang].suppressed.push(entry);
       }
     });
-    return order.map(function (lang) { return byLang[lang]; })
+    var keptAll = order.map(function (lang) { return byLang[lang]; });
+    /* Owner rule: one Bangla + one English is enough. When a Bangla
+       or English entry is kept, other-language uploads (Telugu,
+       Hindi, …) are suppressed, not offered as a third choice; an
+       other language survives only when it is the book's only audio.
+       Unknown collapses away once both bn and en are kept. */
+    if (byLang.bn || byLang.en) {
+      keptAll = keptAll.filter(function (k) {
+        return k.lang === "bn" || k.lang === "en" ||
+          (k.lang === "unknown" && !(byLang.bn && byLang.en));
+      });
+    }
+    return keptAll
       .sort(function (a, b) {
         return audioLangRank(a.lang) - audioLangRank(b.lang) ||
           (a.lang < b.lang ? -1 : a.lang > b.lang ? 1 : 0);
@@ -1360,17 +1400,32 @@
   /* Same canonical book? Edition (summary), volume (in titleKey /
      skeleton) and a clearly different author stay separate;
      Bangla transliteration merges with the Latin title. */
+  /* Author carried in the title by-tail: "Rich Dad Poor Dad by
+     Robert Kiyosaki" with a junk registry author. */
+  function audioTitleAuthor(entry) {
+    var m = /\bby\s+([A-Za-z][A-Za-z .'-]{2,40})$/
+      .exec(audioCleanTitle(entry && entry.title));
+    return m ? m[1].trim() : "";
+  }
+  function audioEffectiveAuthor(entry) {
+    return audioCleanAuthor(entry) || audioTitleAuthor(entry);
+  }
   function audioSameBook(a, b) {
     if (!window.BoiGroup) return norm(a.title) === norm(b.title);
     if (window.BoiGroup.editionKey(a.title) !==
         window.BoiGroup.editionKey(b.title)) return false;
-    var authA = audioCleanAuthor(a), authB = audioCleanAuthor(b);
+    var authA = audioEffectiveAuthor(a), authB = audioEffectiveAuthor(b);
     if (authA && authB &&
         window.BoiGroup.sameAuthor(authA, authB) === false) return false;
-    var keysA = [authA, authB, ""].map(function (x) {
+    /* Hint authors let a bare author-prefix title
+       ("Robert Kiyosaki Rich Dad Poor Dad", junk registry author)
+       key to the same book as its by-tail twin. */
+    var hints = [authA, authB, audioTitleAuthor(a),
+                 audioTitleAuthor(b), ""];
+    var keysA = hints.map(function (x) {
       return window.BoiGroup.titleKey(audioCleanTitle(a.title), x);
     });
-    var keysB = [authB, authA, ""].map(function (x) {
+    var keysB = hints.map(function (x) {
       return window.BoiGroup.titleKey(audioCleanTitle(b.title), x);
     });
     if (keysA.some(function (k) { return k && keysB.indexOf(k) >= 0; }))
@@ -1392,10 +1447,10 @@
         /* A blank-author row must not bridge a clearly different
            author into the group: the entry's known author has to
            be compatible with every known author already grouped. */
-        var entryAuth = audioCleanAuthor(entry);
+        var entryAuth = audioEffectiveAuthor(entry);
         var authorOk = !entryAuth || !window.BoiGroup ||
           groups[i].rows.every(function (r) {
-            var ra = audioCleanAuthor(r);
+            var ra = audioEffectiveAuthor(r);
             return !ra ||
               window.BoiGroup.sameAuthor(entryAuth, ra) !== false;
           });
@@ -1497,11 +1552,13 @@
   function audioCleanAuthor(entry) {
     var a = String(entry.author || "").trim();
     if (!a || norm(a) === norm(entry.channel)) return "";
-    if (/free listening|immersive|narrated|audio ?books?|listening|reading hub|learn (&|and) listen|libri ?vox|greatest audio|the ?audio|hub$|library$|channel$/i.test(a)) return "";
+    if (/free listening|immersive|narrated|audio ?books?|listening|reading hub|learn (&|and) listen|libri ?vox|greatest audio|the ?audio|hub$|library$|channel$|audio|book ?(club|hub|world|zone|library|house)|story ?(time|hub|world)|read ?aloud|voice ?(over|book)/i.test(a)) return "";
     return a;
   }
   function audioCleanTitle(title) {
     var t = String(title || "")
+      .replace(/^\s*[\[\(\{]?\s*(audio ?book|e-?book|book)\s*[\]\)\}]\s*/i, "")
+      .replace(/\s*(…|\.\.\.)\s*$/, "")
       .replace(/\.(pdf|epub|mobi)\s*$/i, "")
       .replace(/\b(z-?lib(\.org)?|oceanofpdf(\.com)?|pdfdrive(\.com)?|dokumen\.pub|annas?-?archive)\b/gi, " ")
       .replace(/^\s*(no ads!?\s*)?(audio ?book\s*[-:\u2013]\s*)/i, "")
@@ -1532,7 +1589,10 @@
     if (t.indexOf("|") !== -1) {
       var META_WORDS = { full: 1, bangla: 1, bengali: 1, english: 1,
         audio: 1, book: 1, audiobook: 1, episode: 1, ep: 1,
-        chapter: 1, part: 0, "বাংলা": 1, "ইংরেজি": 1,
+        chapter: 1, part: 0, in: 1, telugu: 1, tamil: 1,
+        malayalam: 1, kannada: 1, marathi: 1, gujarati: 1,
+        punjabi: 1, hindi: 1, urdu: 1, arabic: 1,
+        "বাংলা": 1, "ইংরেজি": 1,
         "অডিওবুক": 1, "অডিও": 1, "পর্ব": 1 };
       var segs = t.split("|").map(function (x) { return x.trim(); })
         .filter(Boolean);
@@ -1559,6 +1619,12 @@
       var before = t;
       t = t.replace(/[\s\-–—|,:]+(episode|ep|chapter|পর্ব)\s*[-#:]?\s*[0-9০-৯]+\s*$/i, "")
            .replace(/[\s\-–—|,:]+(full\s+)?(bangla|bengali|english|বাংলা|ইংরেজি)?\s*(audio\s*book|audiobook|অডিওবুক|অডিও)(\s+(full|bangla|bengali|english|বাংলা|ইংরেজি))?\s*$/i, "")
+           /* "… Full Audiobook In English", "… Audiobook in",
+              "… book in telugu": language/format tail with "in",
+              repeated rounds peel "book in telugu" then nothing. */
+           .replace(/[\s\-–—|,:]+(full\s+)?(audio\s*book|audiobook|book|e-?book)?\s*in\s+(telugu|tamil|malayalam|kannada|marathi|gujarati|punjabi|hindi|urdu|arabic|english|bangla|bengali)\s*$/i, "")
+           .replace(/[\s\-–—|,:]+(full\s+)?(audio\s*book|audiobook)\s+in\s*$/i, "")
+           .replace(/\s*(…|\.\.\.)\s*$/, "")
            .trim();
       if (t === before || !t) { t = before; break; }
     }
@@ -1645,7 +1711,9 @@
           /* Every variant identity on the grouped card counts, not
              only its best row. If it already has শুনুন, still a
              duplicate: skip injection, never a second card. */
-          if (audioMatchesCard(entry, cardEl)) {
+          if (g.rows.some(function (row) {
+                return audioMatchesCard(row, cardEl);
+              })) {
             dupCard = true;
             if (!cardEl.querySelector(".ba-listen-btn")) {
               var acts = cardEl.querySelector(".actions");
