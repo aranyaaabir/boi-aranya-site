@@ -37,7 +37,7 @@
   function sale(book) { return Math.round(book.list_price * (100 - book.discount_percent) / 100); }
   function delivery(area) { return area === "outside_dhaka" ? 120 : 60; }
 
-  function catalogue() {
+  var shopQ='',shopTab='all',shopAuthor='',shopCat='';function bookCat(b){return b.category||({'rich-dad-poor-dad':'ব্যবসা ও অর্থনীতি','mein-kampf-bangla':'ইতিহাস','mith-puran-o-jyotish-bijnan':'পুরাণ ও জ্যোতিষ'}[b.slug]||'অন্যান্য');}function uniq(a){return a.filter(function(v,i){return v&&a.indexOf(v)===i;});}function catalogue(){if(status)status.textContent='';var authors=uniq(BOOKS.map(function(b){return b.author;}));var cats=uniq(BOOKS.map(bookCat));function chips(list,val,attr){return list.map(function(v){return '<button type="button" class="ba-shop-chip'+(val===v?' is-active':'')+'" data-'+attr+'="'+esc(v)+'">'+esc(v)+'</button>';}).join('');}app.innerHTML='<div class="ba-shop-tools"><div class="ba-shop-search"><input id="baShopSearch" type="search" placeholder="বই বা লেখকের নাম খুঁজুন…" value="'+esc(shopQ)+'" aria-label="বই বা লেখক খুঁজুন"><button type="button" id="baShopSearchBtn">খুঁজুন</button></div><div class="ba-shop-tabs" role="tablist"><button type="button" data-tab="all" class="'+(shopTab==='all'?'is-active':'')+'">সব বই</button><button type="button" data-tab="cat" class="'+(shopTab==='cat'?'is-active':'')+'">বিষয়</button><button type="button" data-tab="author" class="'+(shopTab==='author'?'is-active':'')+'">লেখক</button></div><div class="ba-shop-chips" id="baShopChips">'+(shopTab==='cat'?chips(cats,shopCat,'cat'):shopTab==='author'?chips(authors,shopAuthor,'author'):'')+'</div></div><div class="ba-shop-grid" id="baShopGrid"></div>';function paint(){var q=shopQ.trim().toLowerCase();var list=BOOKS.filter(function(b){return (!q||(b.title+' '+b.author+' '+bookCat(b)).toLowerCase().indexOf(q)>-1)&&(!shopAuthor||b.author===shopAuthor)&&(!shopCat||bookCat(b)===shopCat);});document.getElementById('baShopGrid').innerHTML=list.length?list.map(function(b){return '<article class="ba-shop-card"><img src="'+esc(b.cover)+'" alt=""><div><span class="ba-shop-badge">'+esc(bookCat(b))+'</span><span class="ba-shop-badge">'+bn(Math.round(b.discount_percent)).replace('৳','')+'% ছাড়</span></div><h2>'+esc(b.title)+'</h2><p class="ba-shop-muted">'+esc(b.author)+'<br>'+esc(b.meta||'')+'</p>'+(b.note?'<p class="ba-shop-muted">'+esc(b.note)+'</p>':'')+'<p class="ba-shop-price"><s>'+bn(b.list_price)+'</s>'+bn(sale(b))+'</p>'+(saleEnabled?'<a class="ba-shop-btn" href="/shop/'+esc(b.slug)+'/">কিনুন</a>':'<p class="ba-shop-noorder">অর্ডার এখন বন্ধ</p>')+'</article>';}).join(''):'<p class="ba-shop-note">কোনো বই পাওয়া যায়নি।</p>';}var input=document.getElementById('baShopSearch');input.addEventListener('input',function(){shopQ=input.value;paint();});document.getElementById('baShopSearchBtn').addEventListener('click',paint);app.querySelectorAll('[data-tab]').forEach(function(btn){btn.addEventListener('click',function(){shopTab=btn.dataset.tab;if(shopTab==='all'){shopAuthor='';shopCat='';}catalogue();});});app.querySelectorAll('[data-author]').forEach(function(btn){btn.addEventListener('click',function(){shopAuthor=shopAuthor===btn.dataset.author?'':btn.dataset.author;catalogue();});});app.querySelectorAll('[data-cat]').forEach(function(btn){btn.addEventListener('click',function(){shopCat=shopCat===btn.dataset.cat?'':btn.dataset.cat;catalogue();});});paint();}function catalogueOld() {
     app.innerHTML = '<h1>ছাপা বই</h1><p class="ba-shop-muted">নতুন বইয়ের পাশাপাশি পুরান বই থাকলে একই বইয়ের পেজে দুটো অপশন পাবেন। ডেলিভারি ঢাকায় ৬০৳, ঢাকার বাইরে ১২০৳।</p>' +
       '<div class="ba-shop-grid">' + BOOKS.map(function (b) {
         return '<article class="ba-shop-card"><img src="' + esc(b.cover) + '" alt="">' +
@@ -82,7 +82,7 @@
       options += '<article class="ba-shop-card"><span class="ba-shop-badge">নতুন বই</span>' +
         '<span class="ba-shop-badge">স্টক ১ কপি</span><span class="ba-shop-badge">২০% ছাড়</span>' +
         '<p class="ba-shop-price"><s>' + bn(book.list_price) + '</s>' + bn(sale(book)) + '</p>' +
-        '<p class="ba-shop-muted">COD বা চালু হলে ম্যানুয়াল পেমেন্ট। ডেলিভারি ঢাকায় ৬০৳, বাইরে ১২০৳।</p>' +
+        '<p class="ba-shop-muted" hidden>COD বা চালু হলে ম্যানুয়াল পেমেন্ট। ডেলিভারি ঢাকায় ৬০৳, বাইরে ১২০৳।</p>' +
         '<button class="ba-shop-btn" data-select="new"'+(saleEnabled?'':' disabled aria-disabled="true"')+'>নতুন বইটি নিন</button></article>';
     }
     used.forEach(function (copy, i) {
@@ -97,7 +97,7 @@
         '<button class="ba-shop-btn" data-select="used"'+(saleEnabled?'':' disabled aria-disabled="true"')+' data-index="' + i + '">পুরান বইটি নিন</button></article>';
     });
     if (!options) options = '<p class="ba-shop-note">এই বইয়ের ছাপা কপি এখন নেই।</p>';
-    app.innerHTML = '<p><a href="/shop/">← সব ছাপা বই</a></p><article class="ba-shop-card">' +
+    app.innerHTML = '<p><a href="/shop/">← সব বই</a></p><article class="ba-shop-card">' +
       '<img src="' + esc(book.cover) + '" alt=""><h1>' + esc(book.title) + '</h1>' +
       '<p class="ba-shop-muted">' + esc(book.author) + '<br>' + esc(book.meta) + '</p>' +
       (book.note ? '<p class="ba-shop-muted">' + esc(book.note) + '</p>' : '') + '</article>' +
@@ -181,14 +181,14 @@
     
     .then(function (d) {
       var rows = d[1]; d = d[0]; if (rows && rows.length) { var old = {}; BOOKS.forEach(function(b){old[b.slug]=b;}); BOOKS.length = 0; rows.forEach(function(r){ var o = old[r.slug] || {}; BOOKS.push({ slug: r.slug, title: r.title, author: r.author || o.author || "", meta: o.meta || "", note: o.note || "", list_price: Number(r.list_price || r.price), discount_percent: Number(r.discount_percent || 0), stock: Number(r.stock || 0), copy_type: r.copy_type || "new", cover: r.cover_url || o.cover || "" }); }); } saleEnabled = !!(d && d.enabled === true);
-      status.textContent = saleEnabled
+      status.textContent = '' && saleEnabled
         ? "ছাপা বইয়ের অর্ডার চালু আছে। স্টক মাত্র ১ কপি করে, আগে অর্ডার করলে আগে পাবেন।"
         : "প্রিভিউ: বিক্রি এখনো চালু হয়নি। দাম ও অপশন দেখা যাবে, অর্ডার নেওয়া হবে না।";
       render();
     })
     .catch(function () {
       saleEnabled = false;
-      status.textContent = "প্রিভিউ: বিক্রি এখনো চালু হয়নি।";
+      status.textContent = '';
       render();
     });
 })();
