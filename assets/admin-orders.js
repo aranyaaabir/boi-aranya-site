@@ -68,13 +68,59 @@
         var pay = esc(o.payment_method || "") + " · " + esc(o.payment_status || "") +
           (o.payment_reference ? "<br>" + esc(o.payment_reference) : "");
         var when = o.created_at ? new Date(o.created_at).toLocaleString("bn-BD") : "";
-        return "<tr><td><strong>" + esc(o.reference || o.id) + "</strong><br>" + esc(when) +
+        var statuses = ["pending", "confirmed", "processing", "shipped", "delivered", "cancelled"];
+        var cur = String(o.order_status || o.status || "pending").toLowerCase();
+        var opts = statuses.map(function (x) {
+          return '<option value="' + x + '"' + (x === cur ? " selected" : "") + ">" + x + "</option>";
+        }).join("");
+        var courier = '<div class="ba-admin-courier" data-order-id="' + esc(o.id) + '">' +
+          '<select data-courier-status aria-label="অর্ডার স্ট্যাটাস">' + opts + "</select>" +
+          '<input data-courier-name placeholder="কুরিয়ার নাম (Steadfast/Pathao/RedX)" value="' + esc(o.courier_name || "") + '">' +
+          '<input data-courier-tracking placeholder="ট্র্যাকিং আইডি" value="' + esc(o.tracking_id || "") + '">' +
+          '<button type="button" data-courier-save>কুরিয়ার সেভ</button>' +
+          (o.courier_status ? "<small>কুরিয়ার: " + esc(o.courier_status) +
+            (o.courier_location ? " · " + esc(o.courier_location) : "") + "</small>" : "") +
+          "</div>";
+        return "<tr><td><strong>" + esc(o.reference || o.order_number || o.id) + "</strong><br>" + esc(when) +
           "</td><td>" + [o.customer_name, o.customer_phone, o.customer_email, o.customer_address].filter(Boolean).map(esc).join("<br>") + "</td><td>" + items + "</td><td>" + esc(o.total) +
           "৳</td><td>" + pay + "</td><td>" + esc(o.order_status) +
-          (o.stock_reserved ? "<br>stock reserved" : "") + "</td></tr>";
+          (o.stock_reserved ? "<br>stock reserved" : "") + courier + "</td></tr>";
       }).join("");
       table.innerHTML = "<thead><tr><th>অর্ডার</th><th>গ্রাহক</th><th>বই</th><th>মোট</th><th>পেমেন্ট</th><th>স্ট্যাটাস</th></tr></thead><tbody>" +
         (rows || '<tr><td colspan="6">কোনো অর্ডার নেই।</td></tr>') + "</tbody>";
+      table.querySelectorAll("[data-courier-save]").forEach(function (btn) {
+        btn.addEventListener("click", async function () {
+          var box = btn.closest("[data-order-id]");
+          var id = box && box.getAttribute("data-order-id");
+          if (!id) return;
+          btn.disabled = true; btn.textContent = "সেভ হচ্ছে…";
+          try {
+            var key2 = await publishableKey();
+            var body = {
+              order_status: box.querySelector("[data-courier-status]").value,
+              courier_name: box.querySelector("[data-courier-name]").value.trim() || null,
+              tracking_id: box.querySelector("[data-courier-tracking]").value.trim() || null,
+              courier_updated_at: new Date().toISOString()
+            };
+            var rr = await fetch(SUPABASE_URL + "/rest/v1/orders?id=eq." + encodeURIComponent(id), {
+              method: "PATCH",
+              headers: { apikey: key2, Authorization: "Bearer " + token(),
+                         "Content-Type": "application/json", Prefer: "return=representation" },
+              body: JSON.stringify(body)
+            });
+            var rows2 = await rr.json().catch(function () { return null; });
+            if (!rr.ok || !rows2 || !rows2.length)
+              throw new Error((rows2 && rows2.message) || ("HTTP " + rr.status));
+            btn.textContent = "সেভ হয়েছে ✓";
+            setMsg("কুরিয়ার তথ্য সেভ হয়েছে। ক্রেতা অর্ডার খুঁজুনে দেখতে পাবেন।");
+          } catch (e2) {
+            btn.textContent = "কুরিয়ার সেভ";
+            setMsg("কুরিয়ার সেভ হয়নি: " + e2.message +
+              " (courier কলাম migration 20261227_07 চালানো হয়েছে কিনা দেখুন)");
+          }
+          btn.disabled = false;
+        });
+      });
       loaded = true;
       setMsg("সর্বশেষ " + (data ? data.length : 0) + "টি অর্ডার দেখানো হচ্ছে।");
     } catch (e) {

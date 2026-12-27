@@ -37,3 +37,8 @@ th,td{padding:10px;border-bottom:1px solid var(--ba-border);text-align:left}th{b
 .ba-savebar{position:sticky;bottom:0;background:rgba(255,255,255,.96);border-top:1px solid var(--ba-border);padding:12px 0;display:grid;gap:6px}
 .ba-savebar .ba-admin-btn{min-height:56px;font-size:1.1rem;width:100%}
 @media(max-width:640px){.ba-grid2,.ba-grid3{grid-template-columns:1fr}.ba-group{padding:14px}}
+
+.ba-admin-courier{display:grid;gap:6px;margin-top:8px;min-width:190px}
+.ba-admin-courier input,.ba-admin-courier select{width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--ba-border,#ddd);border-radius:8px;font:inherit}
+.ba-admin-courier button{padding:8px;border-radius:8px;cursor:pointer;font:inherit;font-weight:700}
+.ba-admin-courier small{color:#666}

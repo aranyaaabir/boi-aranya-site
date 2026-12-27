@@ -694,7 +694,7 @@ window.addEventListener('pagehide',saveShopState);function bookCat(b){return b.c
     });
     if (!options) options = '<p class="ba-shop-note">এই বইয়ের ছাপা কপি এখন নেই।</p>';
     var preview = previewUrl(book);
-    app.innerHTML = '<p><a href="/shop/">← সব বই</a></p><article class="ba-shop-card ba-shop-detail">' + coverHtml(book) +
+    app.innerHTML = '<p class="ba-back-wrap"><a class="ba-back-pill" href="/shop/">← সব ছাপা বই</a></p><article class="ba-shop-card ba-shop-detail">' + coverHtml(book) +
       '<div><h1>' + esc(book.title) + '</h1>' +
       '<p class="ba-shop-author">' + esc(book.author) + '</p>' +
       (book.meta ? '<p class="ba-shop-muted">' + esc(book.meta) + '</p>' : '') +
@@ -873,6 +873,162 @@ window.addEventListener('pagehide',saveShopState);function bookCat(b){return b.c
    guest sees login prompt. Multi-item checkout posts to
    /api/shop/cart-order when backend is ready; until then it says so
    plainly and single-book কিনুন flow stays the working path. */
+
+/* ===== Order lookup (অর্ডার খুঁজুন) =====
+   Order number + checkout phone -> RPC ba_order_lookup returns safe
+   fields only. Timeline: অর্ডার হয়েছে -> প্যাকেজিং -> কুরিয়ারে দেওয়া
+   হয়েছে -> ডেলিভারি হয়েছে. Backend:
+   backend/supabase/20261227_07_order_lookup.sql */
+var BaOrderLookup = (function () {
+  "use strict";
+  var URL = "https://abupzbefkpcwziiponql.supabase.co";
+  var KEY = "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS";
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function bn(n) { return String(Math.round(Number(n) || 0)).replace(/[0-9]/g,
+    function (d) { return "০১২৩৪৫৬৭৮৯"[d]; }) + "৳"; }
+  function bnum(n) { return String(n).replace(/[0-9]/g,
+    function (d) { return "০১২৩৪৫৬৭৮৯"[d]; }); }
+  function digits(s) {
+    return String(s == null ? "" : s)
+      .replace(/[০-৯]/g, function (d) { return "০১২৩৪৫৬৭৮৯".indexOf(d); })
+      .replace(/\D/g, "");
+  }
+  function normalizePhone(s) {
+    var d = digits(s);
+    if (d.length === 13 && d.indexOf("880") === 0) d = "0" + d.slice(3);
+    return /^01[3-9]\d{8}$/.test(d) ? d : "";
+  }
+  function normalizeOrder(s) {
+    return String(s == null ? "" : s)
+      .replace(/[০-৯]/g, function (d) { return "০১২৩৪৫৬৭৮৯".indexOf(d); })
+      .replace(/[\s#]/g, "").toUpperCase();
+  }
+  var STEPS = ["অর্ডার হয়েছে", "প্যাকেজিং", "কুরিয়ারে দেওয়া হয়েছে", "ডেলিভারি হয়েছে"];
+  function stepFor(o) {
+    var st = String((o && o.status) || "pending").toLowerCase() + " " +
+      String((o && o.courier_status) || "").toLowerCase();
+    if (/cancel/.test(st)) return -1;
+    if (/deliver|complete|done/.test(st)) return 3;
+    if (/ship|courier|dispatch|out_for|transit|handover/.test(st)) return 2;
+    if (/pack|process|prepar|confirm/.test(st) && /pack|process|prepar/.test(st)) return 1;
+    if (o && o.tracking_id) return 2;
+    return 0;
+  }
+  function statusLabel(o) {
+    var st = String((o && o.status) || "pending").toLowerCase();
+    if (/cancel/.test(st)) return "বাতিল হয়েছে";
+    return STEPS[stepFor(o)] || "অর্ডার হয়েছে";
+  }
+  function paymentLabel(o) {
+    var ps = String((o && o.payment_status) || "").toLowerCase();
+    var pm = String((o && o.payment_method) || "").toLowerCase();
+    var method = /cod|cash/.test(pm) ? "ক্যাশ অন ডেলিভারি"
+      : /bkash/.test(pm) ? "বিকাশ" : /nagad/.test(pm) ? "নগদ"
+      : /qr|manual|bank/.test(pm) ? "ম্যানুয়াল পেমেন্ট" : (pm ? pm : "");
+    var state = /verif|paid|success|complete/.test(ps) ? "পেমেন্ট যাচাই হয়েছে"
+      : /fail|reject/.test(ps) ? "পেমেন্ট যাচাই হয়নি"
+      : /cod|cash/.test(pm) ? "ডেলিভারিতে টাকা দেবেন" : "পেমেন্ট বাকি";
+    return method ? method + " · " + state : state;
+  }
+  /* Known public tracking patterns; unknown courier -> copy id. */
+  function trackingLink(courier, id, phone) {
+    var c = String(courier || "").toLowerCase();
+    if (!id) return "";
+    if (/steadfast|স্টেডফাস্ট/.test(c))
+      return "https://steadfast.com.bd/track/consignment/" + encodeURIComponent(id);
+    if (/pathao|পাঠাও/.test(c))
+      return "https://merchant.pathao.com/tracking?consignment_id=" +
+        encodeURIComponent(id) + (phone ? "&phone=" + encodeURIComponent(phone) : "");
+    return "";
+  }
+  function timelineHtml(o) {
+    var step = stepFor(o);
+    if (step < 0) return '<p class="ba-lookup-cancelled">এই অর্ডারটি বাতিল হয়েছে।</p>';
+    return '<ol class="ba-lookup-timeline">' + STEPS.map(function (label, i) {
+      var cls = i < step ? "is-done" : i === step ? "is-now" : "";
+      return '<li class="' + cls + '"><span class="ba-lookup-dot">' +
+        (i < step ? "✓" : bnum(i + 1)) + '</span><span>' + label + '</span></li>';
+    }).join("") + '</ol>';
+  }
+  function resultHtml(o, phone) {
+    if (!o) return "";
+    var items = (o.items || []).map(function (i) {
+      return '<li><span>' + esc(i.title || "বই") +
+        (i.author ? '<small>' + esc(i.author) + '</small>' : '') +
+        '</span><span>' + bnum(i.quantity || 1) + 'টি · ' +
+        bn(i.total_price != null ? i.total_price
+           : (Number(i.unit_price) || 0) * (Number(i.quantity) || 1)) +
+        '</span></li>';
+    }).join("");
+    var area = o.delivery_area ||
+      (/dhaka|ঢাকা/i.test(o.delivery_zone || "") &&
+       !/outside|বাইরে/i.test(o.delivery_zone || "")
+        ? "ঢাকার ভেতরে" : o.delivery_zone ? "ঢাকার বাইরে" : "");
+    var link = trackingLink(o.courier_name, o.tracking_id, phone);
+    var courier = "";
+    if (o.courier_name || o.tracking_id || o.courier_status || o.courier_location) {
+      courier = '<div class="ba-lookup-courier">' +
+        (o.courier_name ? '<p>কুরিয়ার: <strong>' + esc(o.courier_name) + '</strong></p>' : '') +
+        (o.tracking_id ? '<p>ট্র্যাকিং আইডি: <strong>' + esc(o.tracking_id) + '</strong></p>' : '') +
+        (link ? '<a class="ba-shop-btn secondary" target="_blank" rel="noopener" href="' +
+                esc(link) + '">কুরিয়ারে ট্র্যাক করুন</a>'
+              : o.tracking_id
+                ? '<button type="button" class="ba-shop-btn secondary" data-ba-copy-tracking="' +
+                  esc(o.tracking_id) + '">ট্র্যাকিং আইডি কপি করুন</button>' : '') +
+        '</div>';
+      if (o.courier_status || o.courier_location) {
+        var when = o.courier_updated_at
+          ? new Date(o.courier_updated_at).toLocaleString("bn-BD",
+              { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }) : "";
+        courier += '<div class="ba-lookup-auto">' +
+          (o.courier_status ? '<p>কুরিয়ার অবস্থা: <strong>' + esc(o.courier_status) + '</strong></p>' : '') +
+          (o.courier_location ? '<p>এখন আছে: <strong>' + esc(o.courier_location) + '</strong></p>' : '') +
+          (when ? '<p><small>শেষ আপডেট: ' + esc(when) + '</small></p>' : '') + '</div>';
+      }
+
+    }
+    return '<article class="ba-lookup-result">' +
+      '<div class="ba-lookup-head"><strong>' + esc(o.order_number || "") + '</strong>' +
+      '<span class="ba-shop-badge">' + esc(statusLabel(o)) + '</span></div>' +
+      timelineHtml(o) + courier +
+      (items ? '<ul class="ba-lookup-items">' + items + '</ul>' : '') +
+      '<div class="ba-lookup-lines">' +
+      '<p><span>বইয়ের দাম</span><strong>' + bn(o.subtotal) + '</strong></p>' +
+      '<p><span>ডেলিভারি চার্জ</span><strong>' + bn(o.delivery_charge) + '</strong></p>' +
+      '<p class="is-total"><span>সব মিলিয়ে</span><strong>' + bn(o.total) + '</strong></p>' +
+      '<p><span>পেমেন্ট</span><strong>' + esc(paymentLabel(o)) + '</strong></p>' +
+      (area ? '<p><span>ডেলিভারি এলাকা</span><strong>' + esc(area) + '</strong></p>' : '') +
+      '</div></article>';
+  }
+  function lookup(orderNumber, phone, fetchFn) {
+    var num = normalizeOrder(orderNumber), ph = normalizePhone(phone);
+    if (!num) return Promise.reject(new Error("অর্ডার নম্বর দিন।"));
+    if (!ph) return Promise.reject(new Error("সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।"));
+    var f = fetchFn || (typeof fetch !== "undefined" ? fetch : null);
+    if (!f) return Promise.reject(new Error("এখন খোঁজা যাচ্ছে না।"));
+    return f(URL + "/rest/v1/rpc/ba_order_lookup", {
+      method: "POST",
+      headers: { apikey: KEY, Authorization: "Bearer " + KEY,
+                 "Content-Type": "application/json" },
+      body: JSON.stringify({ p_order_number: num, p_phone: ph })
+    }).then(function (r) {
+      if (!r.ok) throw new Error("এখন খোঁজা যাচ্ছে না, একটু পরে আবার চেষ্টা করুন।");
+      return r.json();
+    }).then(function (row) {
+      var o = Array.isArray(row) ? row[0] : row;
+      if (!o) throw new Error("এই নম্বর ও মোবাইলে কোনো অর্ডার পাওয়া যায়নি। অর্ডার নম্বর আর অর্ডারের সময় দেওয়া মোবাইল নম্বর মিলিয়ে দেখুন।");
+      return o;
+    });
+  }
+  return { normalizePhone: normalizePhone, normalizeOrder: normalizeOrder,
+           stepFor: stepFor, statusLabel: statusLabel,
+           paymentLabel: paymentLabel, trackingLink: trackingLink,
+           timelineHtml: timelineHtml, resultHtml: resultHtml,
+           lookup: lookup, STEPS: STEPS };
+})();
+if (typeof window !== "undefined") window.BaOrderLookup = BaOrderLookup;
+
 /* BA_PROFILE_CART_CORE_START */
 var BaProfileCartCore = (function () {
   "use strict";
@@ -960,7 +1116,7 @@ var BaProfileCartCore = (function () {
     profile: load(PROFILE_KEY, {}) || {},
     location: load("baShopLocationV1", null) || (load(PROFILE_KEY, {}) || {}).location || null,
     area: "",
-    tab: "profile", orders: null, ordersState: "idle", authMethod: "email", otpEmail: "", otpSentAt: 0, orderFilter: "all", orderQuery: "", addresses: load("baShopAddressesV1", []) || [], wishlist: load("baShopWishlistV1", []) || [], editingInfo: false
+    tab: "profile", orders: null, ordersState: "idle", authMethod: "email", otpEmail: "", otpSentAt: 0, orderFilter: "all", orderQuery: "", lookup: { state: "idle", result: null, error: "", number: "", phone: "" }, addresses: load("baShopAddressesV1", []) || [], wishlist: load("baShopWishlistV1", []) || [], editingInfo: false
   };
   state.area = state.location ? BaLocationCore.zoneForDistrict(state.location.district_id) : "";
   if (window.BaCart && window.BaCart.auth && window.BaCart.auth()) state.auth = window.BaCart.auth();
@@ -1171,9 +1327,17 @@ var BaProfileCartCore = (function () {
       html += '</section>';
     } else html += '<p class="ba-drawer-note">' + esc(u.email) + ' হিসেবে সাইন ইন করা আছে।</p>';
     html += '<div class="ba-account-groups">' +
-      '<section><h3>কেনাকাটা</h3><div class="ba-drawer-menu"><button type="button" data-go="orders">আমার অর্ডার</button><button type="button" data-go="cart">কার্ট' + (t.count ? " · " + bnum(t.count) + "টি বই · " + bn(t.subtotal) : " খালি") + '</button><button type="button" data-go="wishlist">পছন্দের বই</button></div></section>' +
-      '<section><h3>অ্যাকাউন্ট</h3><div class="ba-drawer-menu"><button type="button" data-go="info">প্রোফাইল ও ঠিকানা</button><a href="/">আমার তাক</a><a href="/shop/">সব ছাপা বই</a></div></section>' +
-      '<section><h3>সাহায্য</h3><div class="ba-drawer-menu"><a href="mailto:boiaranyabd@gmail.com">ইমেইলে যোগাযোগ</a>' + (u ? '<button type="button" id="baSignOut">সাইন আউট</button>' : '') + '</div></section></div>';
+      '<section><h3>কেনাকাটা</h3><div class="ba-drawer-menu ba-account-grid">' +
+        '<button type="button" data-go="orders"><span class="ba-menu-icon" aria-hidden="true">📦</span><span class="ba-menu-label">আমার অর্ডার</span></button>' +
+        '<button type="button" data-go="cart"><span class="ba-menu-icon" aria-hidden="true">🛒</span><span class="ba-menu-label">কার্ট<small>' + (t.count ? bnum(t.count) + "টি বই · " + bn(t.subtotal) : "খালি") + '</small></span></button>' +
+        '<button type="button" data-go="wishlist"><span class="ba-menu-icon" aria-hidden="true">❤️</span><span class="ba-menu-label">পছন্দের বই</span></button></div></section>' +
+      '<section><h3>অ্যাকাউন্ট</h3><div class="ba-drawer-menu ba-account-grid">' +
+        '<button type="button" data-go="info"><span class="ba-menu-icon" aria-hidden="true">👤</span><span class="ba-menu-label">প্রোফাইল ও ঠিকানা</span></button>' +
+        '<a href="/"><span class="ba-menu-icon" aria-hidden="true">📚</span><span class="ba-menu-label">আমার তাক</span></a>' +
+        '<a href="/shop/"><span class="ba-menu-icon" aria-hidden="true">📖</span><span class="ba-menu-label">সব ছাপা বই</span></a></div></section>' +
+      '<section><h3>সাহায্য</h3><div class="ba-drawer-menu ba-account-grid">' +
+        '<a href="mailto:boiaranyabd@gmail.com"><span class="ba-menu-icon" aria-hidden="true">✉️</span><span class="ba-menu-label">ইমেইলে যোগাযোগ</span></a>' +
+        (u ? '<button type="button" id="baSignOut"><span class="ba-menu-icon" aria-hidden="true">🚪</span><span class="ba-menu-label">সাইন আউট</span></button>' : '') + '</div></section></div>';
     return html;
   }
   function bindProfile(body) {
@@ -1304,10 +1468,23 @@ var BaProfileCartCore = (function () {
   }
 
   function orderStatus(o){ return String(o.order_status||o.status||"pending").toLowerCase(); }
+  function lookupHtml() {
+    var L = state.lookup;
+    return '<section class="ba-lookup"><h2 class="ba-section-title">অর্ডার খুঁজুন</h2>' +
+      '<p class="ba-drawer-note">অর্ডার নম্বর আর অর্ডারের সময় দেওয়া মোবাইল নম্বর দিলে অর্ডারের অবস্থা দেখতে পাবেন। লগইন লাগবে না।</p>' +
+      '<form class="ba-drawer-form" id="baLookupForm">' +
+      '<label>অর্ডার নম্বর<input name="order_number" required autocomplete="off" placeholder="BA-XXXXXXXX" value="' + esc(L.number) + '"></label>' +
+      '<label>মোবাইল নম্বর<input name="phone" required inputmode="tel" autocomplete="tel" placeholder="01XXXXXXXXX" value="' + esc(L.phone) + '"></label>' +
+      '<button type="submit" class="ba-shop-btn ba-drawer-wide"' + (L.state === "loading" ? " disabled" : "") + '>' +
+      (L.state === "loading" ? "খোঁজা হচ্ছে…" : "অর্ডার দেখুন") + '</button></form>' +
+      (L.error ? '<p class="ba-field-error" role="alert">' + esc(L.error) + '</p>' : '') +
+      (L.result ? BaOrderLookup.resultHtml(L.result, BaOrderLookup.normalizePhone(L.phone)) : '') +
+      '</section>';
+  }
   function ordersHtml() {
-    if (!user()) return '<div class="ba-auth-empty"><h2>আমার অর্ডার</h2><p>অর্ডারের হিসাব দেখতে লগইন করুন। গেস্ট অর্ডারের নিশ্চিতকরণ ইমেইলে যাবে।</p><button type="button" class="ba-shop-btn ba-drawer-wide" data-go-profile>লগইন বা অ্যাকাউন্ট খুলুন</button></div>';
+    if (!user()) return lookupHtml() + '<div class="ba-auth-empty"><h2>আমার অর্ডার</h2><p>সব অর্ডারের হিসাব একসাথে দেখতে লগইন করুন।</p><button type="button" class="ba-shop-btn ba-drawer-wide" data-go-profile>লগইন বা অ্যাকাউন্ট খুলুন</button></div>';
     var tabs=[["all","সব"],["pending","অপেক্ষমাণ"],["confirmed","নিশ্চিত"],["delivered","পৌঁছেছে"],["cancelled","বাতিল"]];
-    var head='<h2 class="ba-section-title">আমার অর্ডার</h2><label class="ba-order-search">অর্ডার খুঁজুন<input id="baOrderSearch" type="search" placeholder="অর্ডার নম্বর" value="'+esc(state.orderQuery)+'"></label><div class="ba-order-tabs">'+tabs.map(function(x){return '<button type="button" data-order-filter="'+x[0]+'" class="'+(state.orderFilter===x[0]?'is-active':'')+'">'+x[1]+'</button>';}).join("")+'</div>';
+    var head=lookupHtml()+'<h2 class="ba-section-title">আমার অর্ডার</h2><label class="ba-order-search">অর্ডার খুঁজুন<input id="baOrderSearch" type="search" placeholder="অর্ডার নম্বর" value="'+esc(state.orderQuery)+'"></label><div class="ba-order-tabs">'+tabs.map(function(x){return '<button type="button" data-order-filter="'+x[0]+'" class="'+(state.orderFilter===x[0]?'is-active':'')+'">'+x[1]+'</button>';}).join("")+'</div>';
     if (state.ordersState==="loading"||state.ordersState==="idle") return head+'<p class="ba-drawer-note">অর্ডার লোড হচ্ছে…</p>';
     if (state.ordersState==="error") return head+'<p class="ba-drawer-note">অর্ডার এখন দেখা যাচ্ছে না।</p><button type="button" class="ba-shop-btn secondary ba-drawer-wide" id="baOrdersRetry">আবার দেখুন</button>';
     var rows=(state.orders||[]).filter(function(o){ var st=orderStatus(o), code=String(o.order_code||o.code||o.id||""); return (state.orderFilter==="all"||st.indexOf(state.orderFilter)>=0)&&(!state.orderQuery||code.toLowerCase().indexOf(state.orderQuery.toLowerCase())>=0); });
@@ -1316,6 +1493,26 @@ var BaProfileCartCore = (function () {
       return '<article class="ba-order-card"><div><strong>'+esc(code)+'</strong>'+(when?'<small>'+esc(when)+'</small>':'')+'</div><span class="ba-shop-badge">'+esc(orderStatus(o))+'</span>'+(total!=null?'<strong>'+bn(total)+'</strong>':'')+'</article>';}).join("");
   }
   function bindOrders(body) {
+    var lf=body.querySelector("#baLookupForm");
+    if(lf)lf.addEventListener("submit",function(e){e.preventDefault();
+      var fd=new FormData(lf);
+      state.lookup.number=String(fd.get("order_number")||"").trim();
+      state.lookup.phone=String(fd.get("phone")||"").trim();
+      state.lookup.state="loading";state.lookup.error="";state.lookup.result=null;paintDrawer();
+      BaOrderLookup.lookup(state.lookup.number,state.lookup.phone)
+        .then(function(o){state.lookup.state="done";state.lookup.result=o;paintDrawer();})
+        .catch(function(err){state.lookup.state="error";state.lookup.error=err.message;paintDrawer();});
+    });
+    body.querySelectorAll("[data-ba-copy-tracking]").forEach(function(b){
+      b.addEventListener("click",function(){
+        var id=b.dataset.baCopyTracking;
+        function done(){b.textContent="কপি হয়েছে ✓";}
+        if(navigator.clipboard&&navigator.clipboard.writeText)
+          navigator.clipboard.writeText(id).then(done).catch(function(){});
+        else{var t=document.createElement("textarea");t.value=id;document.body.appendChild(t);
+          t.select();try{document.execCommand("copy");done();}catch(e){}t.remove();}
+      });
+    });
     var gp=body.querySelector("[data-go-profile]"); if(gp)gp.addEventListener("click",function(){state.tab="profile";paintDrawer();});
     var rt=body.querySelector("#baOrdersRetry"); if(rt)rt.addEventListener("click",function(){state.ordersState="idle";loadOrders();paintDrawer();});
     body.querySelectorAll("[data-order-filter]").forEach(function(b){b.addEventListener("click",function(){state.orderFilter=b.dataset.orderFilter;paintDrawer();});});
