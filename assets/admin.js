@@ -308,3 +308,41 @@
       .catch(function (e) { msg.textContent = "নতুন বই যোগ হয়নি: " + e.message; });
   });
 })();
+/* Admin cover upload: merges cover file + extra book fields into the existing new-book form, preserving login/orders/settings/stock wiring. */
+(function(){
+"use strict";
+var form=document.getElementById("baNewBookForm");
+if(!form||document.getElementById("baCoverFile"))return;
+var box=document.createElement("div");
+box.innerHTML='<input type="hidden" id="baBookId" name="id">'
++'<label>Subtitle <input id="baNewSubtitle" name="subtitle" type="text"></label>'
++'<label>Translator <input id="baNewTranslator" name="translator" type="text"></label>'
++'<label>Publisher <input id="baNewPublisher" name="publisher" type="text"></label>'
++'<label>ISBN <input id="baNewIsbn" name="isbn" type="text"></label>'
++'<label>Cover image <input id="baCoverFile" name="cover_file" type="file" accept="image/jpeg,image/png,image/webp"></label>'
++'<img id="baCoverPreview" class="ba-cover-preview" alt="Cover preview" hidden>'
++'<p id="baBookMsg" aria-live="polite"></p>';
+var submitBtn=form.querySelector('button[type="submit"]')||form.querySelector("button");
+form.insertBefore(box,submitBtn);
+var file=document.getElementById("baCoverFile"),preview=document.getElementById("baCoverPreview"),msg=document.getElementById("baBookMsg"),coverUrl=document.getElementById("baNewCover");
+if(coverUrl){coverUrl.name="cover_url";coverUrl.addEventListener("input",function(){if(coverUrl.value){preview.src=coverUrl.value;preview.hidden=false;}else if(!file.files.length){preview.hidden=true;}});}
+if(window.BaAdminCover&&window.BaAdminCover.bindCoverInput)window.BaAdminCover.bindCoverInput(file,preview,msg);
+function v(id){var e=document.getElementById(id);return e?String(e.value||"").trim():"";}
+function num(id){return v(id)===""?null:Number(v(id));}
+function slug(s){return s.toLowerCase().trim().replace(/[^a-z0-9\u0980-\u09FF]+/g,"-").replace(/^-+|-+$/g,"");}
+window.baEditBook=function(b){b=b||{};var map={baBookId:b.id,baNewTitle:b.title,baNewSubtitle:b.subtitle,baNewAuthor:b.author,baNewTranslator:b.translator,baNewPublisher:b.publisher,baNewIsbn:b.isbn,baNewSlug:b.slug,baNewListPrice:(b.list_price!=null?b.list_price:b.price),baNewStock:b.stock,baNewCopyType:b.copy_type,baNewStatus:b.status,baNewCover:b.cover_url};Object.keys(map).forEach(function(k){var e=document.getElementById(k);if(e&&map[k]!=null)e.value=map[k];});if(b.list_price&&b.discount_price){var d=document.getElementById("baNewDiscount");if(d)d.value=Math.max(0,Math.round((1-Number(b.discount_price)/Number(b.list_price))*100));}if(b.cover_url){preview.src=b.cover_url;preview.hidden=false;}var tab=document.querySelector('[data-tab="books"]');if(tab)tab.click();form.scrollIntoView({behavior:"smooth"});};
+document.addEventListener("submit",function(ev){
+if(ev.target!==form)return;
+var f=file.files&&file.files[0];
+var extra=v("baBookId")||v("baNewSubtitle")||v("baNewTranslator")||v("baNewPublisher")||v("baNewIsbn");
+if(!f&&!extra)return;
+if(!window.BaAdminCover||!window.BaAdminCover.uploadAndSave)return;
+ev.preventDefault();ev.stopPropagation();
+var list=num("baNewListPrice"),sale=num("baNewSalePrice");
+var data={title:v("baNewTitle"),subtitle:v("baNewSubtitle")||null,author:v("baNewAuthor"),translator:v("baNewTranslator")||null,publisher:v("baNewPublisher")||null,isbn:v("baNewIsbn")||null,slug:v("baNewSlug")||slug(v("baNewTitle")),price:list,list_price:list,discount_price:sale,stock:num("baNewStock")||0,copy_type:v("baNewCopyType")||"new",status:v("baNewStatus")||"available",cover_url:v("baNewCover")||null};
+if(v("baBookId"))data.id=v("baBookId");
+if(submitBtn)submitBtn.disabled=true;
+msg.textContent="Saving book...";
+window.BaAdminCover.uploadAndSave(f||null,data).then(function(r){var book=(r&&r.book)||r||{};if(book.id)document.getElementById("baBookId").value=book.id;if(book.cover_url&&coverUrl){coverUrl.value=book.cover_url;preview.src=book.cover_url;preview.hidden=false;}msg.textContent="Book saved."+((r&&r.warning)?" "+r.warning:"");}).catch(function(e){msg.textContent="Save failed: "+((e&&e.message)||e);}).finally(function(){if(submitBtn)submitBtn.disabled=false;});
+},true);
+})();
