@@ -1217,6 +1217,23 @@ var BaProfileCartCore = (function () {
   /* ---------- header profile button + badges ---------- */
   var AVATAR_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>';
   var CART_SVG = '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.6"/><circle cx="17" cy="20" r="1.6"/><path d="M2 3h3l2.6 12.5a1.5 1.5 0 0 0 1.5 1.2h7.9a1.5 1.5 0 0 0 1.5-1.2L20.5 7H6"/></svg>';
+
+  var BULB_SVG = '<svg viewBox="0 0 28 42" width="20" height="30" aria-hidden="true"><circle class="ba-bulb-glow" cx="14" cy="27" r="13"/><rect class="ba-bulb-socket" x="9" y="0" width="10" height="8" rx="2"/><path class="ba-bulb-glass" d="M10 8h8c0 3.2 5 5.2 5 11a9 9 0 1 1-18 0c0-5.8 5-7.8 5-11z"/><path class="ba-bulb-filament" fill="none" d="M11.6 25l1.2-3.2 1.2 3.2 1.2-3.2 1.2 3.2"/></svg>';
+  function nightOn() { return document.documentElement.getAttribute("data-night") === "1"; }
+  function paintBulb() { var b = document.getElementById("baBulbBtn"); if (b) { b.setAttribute("aria-pressed", nightOn() ? "true" : "false"); b.title = nightOn() ? "দিনের মোড" : "রাতের মোড"; } }
+  function bindBulb() {
+    var b = document.getElementById("baBulbBtn");
+    if (!b || b.dataset.baBound) { paintBulb(); return; }
+    b.dataset.baBound = "1";
+    b.addEventListener("click", function () {
+      var on = !nightOn();
+      if (on) document.documentElement.setAttribute("data-night", "1"); else document.documentElement.removeAttribute("data-night");
+      try { localStorage.setItem("boiAranyaNight", on ? "1" : "0"); } catch (e) {}
+      paintBulb();
+    });
+    paintBulb();
+  }
+  if (!window.__baNightSync) { window.__baNightSync = true; window.addEventListener("storage", function (e) { if (e.key === "boiAranyaNight") { if (e.newValue === "1") document.documentElement.setAttribute("data-night", "1"); else document.documentElement.removeAttribute("data-night"); paintBulb(); } }); }
   function ensureHeader() {
     var top = document.querySelector(".ba-shop-top");
     if (!top) return;
@@ -1230,13 +1247,14 @@ var BaProfileCartCore = (function () {
         var hc = document.getElementById("baHeaderCart");
         if (hc) hc.addEventListener("click", function () { openDrawer("cart"); });
       }
-      paintBadges(); return;
+      bindBulb(); paintBadges(); return;
     }
     var label = top.querySelector(".ba-shop-top-label");
     if (label) label.remove();
     var box = document.createElement("span");
     box.className = "ba-shop-top-actions";
     box.innerHTML =
+      '<button type="button" class="ba-bulb-btn" id="baBulbBtn" aria-label="দিন/রাত বদলান" aria-pressed="false" title="দিন/রাত বদলান">' + BULB_SVG + '</button>' +
       '<button type="button" class="ba-shop-cart-btn" id="baHeaderCart" aria-label="কার্ট">' + CART_SVG +
       '<span class="ba-shop-count" id="baCartCount" hidden></span></button>' +
       '<button type="button" class="ba-shop-profile-btn" id="baProfileBtn" aria-label="আমার প্রোফাইল">' +
@@ -1245,7 +1263,7 @@ var BaProfileCartCore = (function () {
     top.appendChild(box);
     document.getElementById("baProfileBtn").addEventListener("click", function () { openDrawer("profile"); });
     document.getElementById("baHeaderCart").addEventListener("click", function () { openDrawer("cart"); });
-    paintBadges();
+    bindBulb(); paintBadges();
   }
   function paintBadges() {
     var t = core.totals(state.items, state.area);
