@@ -778,6 +778,10 @@ BEGIN
   ) IS NULL THEN
     RAISE EXCEPTION 'Expected deployed create_shop_order_items signature was not found';
   END IF;
+  IF to_regprocedure('public.create_shop_order(jsonb)') IS NOT NULL
+     OR to_regprocedure('public.create_shop_order_items(jsonb)') IS NOT NULL THEN
+    RAISE EXCEPTION 'Unexpected JSONB RPC overload already exists';
+  END IF;
   IF to_regprocedure(
     'public.ba_create_shop_order_unvalidated_20261227(text,text,text,text,text,text,text,text,jsonb,numeric,numeric,text,text)'
   ) IS NOT NULL OR to_regprocedure(
@@ -906,18 +910,188 @@ BEGIN
 END;
 $$;
 
+-- The Pages Functions call PostgREST with {"payload": ...}. Keep that public
+-- wire contract while validating IDs and resolving slugs inside PostgreSQL.
+CREATE FUNCTION public.create_shop_order(payload jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_customer jsonb := coalesce(payload->'customer', payload);
+  v_division_id integer;
+  v_district_id integer;
+  v_thana_id integer;
+  v_quantity integer;
+  v_book_id uuid;
+  v_location record;
+  v_shipping_address text;
+BEGIN
+  IF payload IS NULL OR jsonb_typeof(payload) <> 'object' THEN
+    RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'invalid_order_payload';
+  END IF;
+  IF coalesce(payload->>'option_type', payload->>'copy_type', 'new') <> 'new'
+     OR nullif(payload->>'used_copy_id', '') IS NOT NULL THEN
+    RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'unsupported_used_copy';
+  END IF;
+
+  v_division_id := coalesce(nullif(v_customer->>'division_id', '')::integer,
+    nullif(payload->>'division_id', '')::integer);
+  v_district_id := coalesce(nullif(v_customer->>'district_id', '')::integer,
+    nullif(payload->>'district_id', '')::integer);
+  v_thana_id := coalesce(nullif(v_customer->>'thana_id', '')::integer,
+    nullif(payload->>'thana_id', '')::integer);
+  SELECT * INTO v_location
+  FROM public.ba_resolve_delivery_location(v_division_id, v_district_id, v_thana_id);
+  v_shipping_address := concat_ws(', ',
+    nullif(btrim(coalesce(v_customer->>'address', payload->>'address')), ''),
+    nullif(btrim(coalesce(v_customer->>'address_detail', payload->>'address_detail')), '')
+  );
+
+  SELECT b.id INTO v_book_id
+  FROM public.books b
+  WHERE b.slug = nullif(payload->>'slug', '');
+  IF NOT FOUND THEN
+    RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'order_book_not_found';
+  END IF;
+
+  v_quantity := coalesce(nullif(payload->>'quantity', '')::integer, 1);
+  IF v_quantity < 1 OR v_quantity > 99 THEN
+    RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'invalid_order_quantity';
+  END IF;
+
+  RETURN public.create_shop_order(
+    coalesce(v_customer->>'name', payload->>'name'),
+    coalesce(v_customer->>'phone', payload->>'phone'),
+    nullif(coalesce(v_customer->>'email', payload->>'email'), ''),
+    v_shipping_address,
+    v_location.district_name,
+    nullif(coalesce(v_customer->>'postal_code', payload->>'postal_code'), ''),
+    coalesce(payload->>'payment_method', ''),
+    nullif(coalesce(payload->>'payment_reference', payload->>'transaction_id'), ''),
+    jsonb_build_array(jsonb_build_object('book_id', v_book_id, 'quantity', v_quantity)),
+    0,
+    v_division_id,
+    v_district_id,
+    v_thana_id,
+    0,
+    'inside_dhaka',
+    nullif(payload->>'notes', '')
+  );
+END;
+$$;
+
+CREATE FUNCTION public.create_shop_order_items(payload jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_customer jsonb := coalesce(payload->'customer', payload);
+  v_input_items jsonb := payload->'items';
+  v_items jsonb := '[]'::jsonb;
+  v_item jsonb;
+  v_slug text;
+  v_copy_type text;
+  v_quantity integer;
+  v_book_id uuid;
+  v_count integer := 0;
+  v_division_id integer;
+  v_district_id integer;
+  v_thana_id integer;
+  v_location record;
+  v_shipping_address text;
+BEGIN
+  IF payload IS NULL OR jsonb_typeof(payload) <> 'object'
+     OR jsonb_typeof(v_input_items) <> 'array' THEN
+    RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'invalid_order_payload';
+  END IF;
+  IF jsonb_array_length(v_input_items) < 1 OR jsonb_array_length(v_input_items) > 50 THEN
+    RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'invalid_order_items';
+  END IF;
+
+  v_division_id := coalesce(nullif(v_customer->>'division_id', '')::integer,
+    nullif(payload->>'division_id', '')::integer);
+  v_district_id := coalesce(nullif(v_customer->>'district_id', '')::integer,
+    nullif(payload->>'district_id', '')::integer);
+  v_thana_id := coalesce(nullif(v_customer->>'thana_id', '')::integer,
+    nullif(payload->>'thana_id', '')::integer);
+  SELECT * INTO v_location
+  FROM public.ba_resolve_delivery_location(v_division_id, v_district_id, v_thana_id);
+  v_shipping_address := concat_ws(', ',
+    nullif(btrim(coalesce(v_customer->>'address', payload->>'address')), ''),
+    nullif(btrim(coalesce(v_customer->>'address_detail', payload->>'address_detail')), '')
+  );
+
+  FOR v_item IN SELECT value FROM jsonb_array_elements(v_input_items) AS items(value)
+  LOOP
+    v_copy_type := coalesce(v_item->>'copy_type', v_item->>'option_type', 'new');
+    IF v_copy_type <> 'new' OR nullif(v_item->>'used_copy_id', '') IS NOT NULL THEN
+      RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'unsupported_used_copy';
+    END IF;
+
+    v_slug := nullif(v_item->>'slug', '');
+    v_quantity := coalesce(nullif(v_item->>'quantity', '')::integer, 1);
+    IF v_slug IS NULL OR v_quantity < 1 OR v_quantity > 99 THEN
+      RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'invalid_order_item';
+    END IF;
+
+    SELECT b.id INTO v_book_id
+    FROM public.books b
+    WHERE b.slug = v_slug;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'order_book_not_found';
+    END IF;
+
+    v_items := v_items || jsonb_build_array(
+      jsonb_build_object('book_id', v_book_id, 'quantity', v_quantity)
+    );
+    v_count := v_count + 1;
+  END LOOP;
+
+  IF v_count <> jsonb_array_length(v_input_items) THEN
+    RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'invalid_order_items';
+  END IF;
+
+  RETURN public.create_shop_order_items(
+    coalesce(v_customer->>'name', payload->>'name'),
+    coalesce(v_customer->>'phone', payload->>'phone'),
+    nullif(coalesce(v_customer->>'email', payload->>'email'), ''),
+    v_shipping_address,
+    v_location.district_name,
+    nullif(coalesce(v_customer->>'postal_code', payload->>'postal_code'), ''),
+    coalesce(payload->>'payment_method', ''),
+    nullif(coalesce(payload->>'payment_reference', payload->>'transaction_id'), ''),
+    v_items,
+    0,
+    v_division_id,
+    v_district_id,
+    v_thana_id,
+    nullif(payload->>'notes', '')
+  );
+END;
+$$;
+
 REVOKE ALL ON FUNCTION public.create_shop_order(
   text,text,text,text,text,text,text,text,jsonb,numeric,integer,integer,integer,numeric,text,text
 ) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.create_shop_order_items(
   text,text,text,text,text,text,text,text,jsonb,numeric,integer,integer,integer,text
 ) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.create_shop_order(jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.create_shop_order_items(jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.create_shop_order(
   text,text,text,text,text,text,text,text,jsonb,numeric,integer,integer,integer,numeric,text,text
 ) TO anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.create_shop_order_items(
   text,text,text,text,text,text,text,text,jsonb,numeric,integer,integer,integer,text
 ) TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.create_shop_order(jsonb)
+  TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.create_shop_order_items(jsonb)
+  TO anon, authenticated, service_role;
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;
@@ -934,36 +1108,41 @@ COMMIT;
 -- SELECT * FROM public.ba_resolve_delivery_location(1, 55, 437);
 -- Expected: invalid_delivery_location (valid IDs, invalid division cascade).
 --
--- Rollback smoke test: use a real in-stock book UUID and a unique phone.
+-- Rollback smoke test: use a real in-stock book slug and unique phone numbers.
 -- BEGIN;
--- SELECT public.create_shop_order(
---   p_customer_name => 'Rollback Test', p_customer_phone => '01700000000',
---   p_customer_email => NULL, p_shipping_address => 'Test address',
---   p_city => 'Dhaka', p_postal_code => NULL, p_payment_method => 'cod',
---   p_transaction_id => NULL,
---   p_items => jsonb_build_array(jsonb_build_object(
---     'book_id', 'REPLACE_WITH_BOOK_UUID', 'quantity', 1)),
---   p_subtotal => 0, p_division_id => 6, p_district_id => 55, p_thana_id => 437,
---   p_delivery_charge => 99999, p_delivery_zone => 'outside_dhaka'
--- );
+-- SELECT public.create_shop_order(payload => jsonb_build_object(
+--   'slug', 'REPLACE_WITH_AVAILABLE_BOOK_SLUG', 'option_type', 'new',
+--   'name', 'Rollback Test', 'phone', '01700000000',
+--   'email', 'rollback-test@example.test', 'address', 'Test address',
+--   'address_detail', 'Unit 4B, test building',
+--   'division_id', 6, 'district_id', 55, 'thana_id', 437,
+--   'quantity', 1, 'payment_method', 'cod', 'payment_reference', NULL,
+--   'delivery_charge', 99999, 'delivery_zone', 'outside_dhaka'
+-- ));
 -- Verify the created order has server-priced subtotal, delivery_charge=60,
--- delivery_zone='inside_dhaka', and canonical location IDs/names; then ROLLBACK.
+-- delivery_zone='inside_dhaka', canonical location IDs/names, and shipping
+-- address 'Test address, Unit 4B, test building'; then ROLLBACK.
 -- The test intentionally submits a false client fee/zone.
--- In the same transaction, also exercise the legacy total-amount RPC wrapper:
--- SELECT public.create_shop_order_items(
---   p_customer_name => 'Rollback Test', p_customer_phone => '01700000001',
---   p_customer_email => NULL, p_shipping_address => 'Test address',
---   p_city => 'Dhaka', p_postal_code => NULL, p_payment_method => 'cod',
---   p_transaction_id => NULL,
---   p_items => jsonb_build_array(jsonb_build_object(
---     'book_id', 'REPLACE_WITH_BOOK_UUID', 'quantity', 1)),
---   p_total_amount => 0, p_division_id => 6, p_district_id => 55, p_thana_id => 437
--- );
--- Verify its persisted total_amount is also server-derived, then ROLLBACK.
+-- SELECT public.create_shop_order_items(payload => jsonb_build_object(
+--   'customer', jsonb_build_object(
+--     'name', 'Rollback Test', 'phone', '01700000001',
+--     'email', 'rollback-test@example.test', 'address', 'Test address',
+--     'address_detail', 'Unit 4B, test building',
+--     'division_id', 6, 'district_id', 55, 'thana_id', 437
+--   ),
+--   'items', jsonb_build_array(jsonb_build_object(
+--     'slug', 'REPLACE_WITH_AVAILABLE_BOOK_SLUG', 'quantity', 1, 'copy_type', 'new'
+--   )),
+--   'payment_method', 'cod', 'payment_reference', NULL,
+--   'total_amount', 0, 'delivery_zone', 'outside_dhaka'
+-- ));
+-- Verify its persisted total_amount is server-derived, then ROLLBACK.
 --
 -- Functional rollback (preserves the new ID columns and reference rows so any
 -- orders created after deployment retain their location data):
 -- BEGIN;
+-- DROP FUNCTION IF EXISTS public.create_shop_order(jsonb);
+-- DROP FUNCTION IF EXISTS public.create_shop_order_items(jsonb);
 -- DROP TRIGGER IF EXISTS ba_shop_delivery_guard ON public.orders;
 -- DROP FUNCTION IF EXISTS public.create_shop_order(
 --   text,text,text,text,text,text,text,text,jsonb,numeric,integer,integer,integer,numeric,text,text
