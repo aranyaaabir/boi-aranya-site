@@ -153,7 +153,7 @@
      by title+author and by title alone for static fill. Always
      returns up to MAX_CARDS when static set is intact. */
   function mergeCards(primary, fill) {
-    var seen = {}, seenTitle = {}, out = [], fillCovers = [];
+    var seen = {}, seenTitle = {}, seenCover = {}, out = [], fillCovers = [];
     (fill || []).forEach(function (c) {
       if (c && c.row && c.cover) {
         var parsed = parseTitleAuthor(c.row.name, c.row.author);
@@ -181,8 +181,8 @@
       var t = norm(parseTitleAuthor(card.row.name, card.row.author).title);
       var k = t + "|" + norm(cleanAuthor(card.row.author || ""));
       if (!t || seen[k]) return;
-      if (card.isStatic && seenTitle[t]) return;
-      seen[k] = 1; seenTitle[t] = 1; out.push(card);
+      if (seenTitle[t] && (card.isStatic || seenCover[card.cover])) return;
+      seen[k] = 1; seenTitle[t] = 1; if (card.cover) seenCover[card.cover] = 1; out.push(card);
     });
     return out;
   }
