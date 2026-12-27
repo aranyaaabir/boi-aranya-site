@@ -256,7 +256,7 @@ body.ba-drawer-open{overflow:hidden}
 .ba-wish-btn:hover{transform:scale(1.06)}
 .ba-wish-btn:focus-visible{outline:3px solid var(--ba-green);outline-offset:2px}
 .ba-wish-btn.is-active{background:#fff0f0;border-color:#f2b8b8}
-.ba-wish-btn-detail{position:static;width:auto;height:auto;min-height:44px;padding:9px 16px;gap:8px;border-radius:999px;font-weight:800;color:var(--ba-ink);box-shadow:none}
+.ba-wish-btn-detail{position:static;width:auto;height:auto;min-height:44px;padding:9px 16px;gap:8px;border-radius:999px;font-weight:800;color:#22301f;background:#fff7e8;border-color:#e8cfa8;box-shadow:none}
 .ba-wish-card{align-items:flex-start}
 .ba-wish-info{min-width:0;display:grid;gap:2px}
 .ba-wish-title{color:var(--ba-ink);text-decoration:none}
@@ -267,3 +267,29 @@ body.ba-drawer-open{overflow:hidden}
 
 .ba-shop-card-link{cursor:pointer}
 .ba-shop-card-link:focus-visible{outline:3px solid var(--ba-green);outline-offset:3px}
+
+/* Book interest counts (social proof) */
+.ba-shop-interest{margin:2px 0 10px;font-size:.86rem;font-weight:700;color:var(--ba-muted);line-height:1.45}
+.ba-shop-interest[hidden]{display:none}
+.ba-shop-detail .ba-shop-interest{font-size:.95rem;margin:4px 0 12px}
+
+.ba-shop-author-about{margin:0 0 14px;border:1px solid var(--ba-border);border-radius:12px;padding:10px 14px;background:var(--ba-card,#fff)}
+.ba-shop-author-about summary{cursor:pointer;font-weight:800;color:var(--ba-green-dark);list-style-position:outside}
+.ba-shop-author-about p{margin:8px 0 2px;line-height:1.7;color:var(--ba-ink)}
+
+/* Reader reviews */
+.ba-reader-reviews{margin:0 0 14px}
+.ba-reader-reviews h2{font-size:1.05rem;margin:0 0 6px}
+.ba-reader-reviews-summary{font-weight:800;color:var(--ba-muted);margin:0 0 10px}
+.ba-reader-review{border-top:1px solid var(--ba-border);padding:10px 0}
+.ba-reader-review-head{margin:0 0 4px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ba-verified-badge{background:#e3f2e4;color:#1e5c2a;border:1px solid #b7dcbc;border-radius:999px;padding:1px 8px;font-size:.78rem;font-weight:800;white-space:nowrap}
+.ba-reader-review-stars{color:#e8a100;letter-spacing:2px}
+.ba-reader-review-body{margin:0;line-height:1.7;color:var(--ba-ink)}
+.ba-reader-review-form{display:grid;gap:10px;margin-top:12px}
+.ba-reader-review-form textarea{width:100%;box-sizing:border-box;border:1px solid var(--ba-border);border-radius:10px;padding:10px;font:inherit;background:var(--ba-card,#fff);color:var(--ba-ink)}
+.ba-rr-stars{display:flex;gap:4px}
+.ba-rr-star{background:none;border:0;cursor:pointer;font-size:1.7rem;line-height:1;color:#c9c9c9;padding:2px}
+.ba-rr-star.is-on{color:#e8a100}
+.ba-rr-msg{margin:0;font-weight:700;color:var(--ba-muted)}
+.ba-reader-review-login{margin-top:12px;display:grid;gap:8px;justify-items:start}

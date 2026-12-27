@@ -9,6 +9,256 @@ window.__baStableIdemKey = window.__baStableIdemKey || function (sig) {
   }
   return store[sig];
 };
+/* ===== Book interest counts (social proof) =====
+   Card/detail: 🛒 X জন কার্টে রেখেছেন · ❤️ Y জন পছন্দে রেখেছেন,
+   shown only when a count is above zero. Counts people, not copies:
+   this browser sends one +1 per book per kind (tracked in
+   baShopInterestV1) and -1 when the book leaves cart/wishlist, so
+   quantity changes never inflate the numbers. Backend:
+   backend/supabase/20261227_05_book_interest_counts.sql */
+var BaInterest = (function () {
+  "use strict";
+  var URL = "https://abupzbefkpcwziiponql.supabase.co";
+  var KEY = "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS";
+  var STORE = "baShopInterestV1";
+  var counts = {};      /* slug -> {cart, wish} */
+  var loaded = false;
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function bnum(n) { return String(Math.max(0, Math.round(Number(n) || 0)))
+    .replace(/[0-9]/g, function (d) { return "০১২৩৪৫৬৭৮৯"[d]; }); }
+  function tracked() {
+    try {
+      var v = JSON.parse(localStorage.getItem(STORE) || "{}");
+      return { cart: Array.isArray(v.cart) ? v.cart : [],
+               wish: Array.isArray(v.wish) ? v.wish : [] };
+    } catch (e) { return { cart: [], wish: [] }; }
+  }
+  function saveTracked(t) {
+    try { localStorage.setItem(STORE, JSON.stringify(t)); } catch (e) {}
+  }
+  function text(slug) {
+    var c = counts[slug] || { cart: 0, wish: 0 };
+    var parts = [];
+    if (c.cart > 0) parts.push("🛒 " + bnum(c.cart) + " জন কার্টে রেখেছেন");
+    if (c.wish > 0) parts.push("❤️ " + bnum(c.wish) + " জন পছন্দে রেখেছেন");
+    return parts.join(" · ");
+  }
+  function html(slug) {
+    var t = text(slug);
+    return '<p class="ba-shop-interest" data-ba-interest="' + esc(slug) + '"' +
+      (t ? "" : " hidden") + ">" + esc(t) + "</p>";
+  }
+  function paint() {
+    if (typeof document === "undefined") return;
+    document.querySelectorAll("[data-ba-interest]").forEach(function (el) {
+      var t = text(el.dataset.baInterest);
+      if (el.textContent !== t) el.textContent = t;
+      el.hidden = !t;
+    });
+  }
+  function headers() {
+    return { apikey: KEY, Authorization: "Bearer " + KEY,
+             "Content-Type": "application/json" };
+  }
+  function load() {
+    if (loaded || typeof fetch === "undefined") return;
+    loaded = true;
+    fetch(URL + "/rest/v1/book_interest?select=slug,cart_count,wish_count",
+      { headers: headers(), cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (rows) {
+        (rows || []).forEach(function (r) {
+          if (r && r.slug) counts[r.slug] = {
+            cart: Math.max(0, Number(r.cart_count) || 0),
+            wish: Math.max(0, Number(r.wish_count) || 0) };
+        });
+        paint();
+      }).catch(function () {});
+  }
+  /* present=true: book entered cart/wishlist in this browser.
+     present=false: book left. Delta sent once per book per browser. */
+  function bump(slug, kind, present) {
+    if (!slug || (kind !== "cart" && kind !== "wish")) return;
+    var t = tracked(), list = t[kind], idx = list.indexOf(slug);
+    if (present && idx >= 0) return;
+    if (!present && idx < 0) return;
+    if (present) list.push(slug); else list.splice(idx, 1);
+    saveTracked(t);
+    var delta = present ? 1 : -1;
+    var c = counts[slug] || (counts[slug] = { cart: 0, wish: 0 });
+    c[kind] = Math.max(0, c[kind] + delta);
+    paint();
+    if (typeof fetch === "undefined") return;
+    fetch(URL + "/rest/v1/rpc/ba_book_interest", {
+      method: "POST", headers: headers(),
+      body: JSON.stringify({ p_slug: slug, p_kind: kind, p_delta: delta })
+    }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (rows) {
+        var row = Array.isArray(rows) ? rows[0] : rows;
+        if (row && row.slug) {
+          counts[row.slug] = {
+            cart: Math.max(0, Number(row.cart_count) || 0),
+            wish: Math.max(0, Number(row.wish_count) || 0) };
+          paint();
+        }
+      }).catch(function () {});
+  }
+  /* Seed people who already had the book before this feature, and
+     reconcile after account-cart merge. Only ever adds. */
+  function syncPresent(kind, slugs) {
+    (slugs || []).forEach(function (slug) { bump(slug, kind, true); });
+  }
+  return { html: html, paint: paint, load: load, bump: bump,
+           syncPresent: syncPresent, text: text };
+})();
+if (typeof window !== "undefined") window.BaInterest = BaInterest;
+/* ===== Reader reviews (logged-in, verified badge) =====
+   Detail page: star 1-5 + text from logged-in readers, name +
+   ✓ যাচাইকৃত পাঠক badge, average/count list. Guest sees login
+   prompt. Backend: backend/supabase/20261227_06_book_reviews.sql
+   One review per reader per book (upsert on slug+user_id). */
+var BaReaderReviews = (function () {
+  "use strict";
+  var URL = "https://abupzbefkpcwziiponql.supabase.co";
+  var KEY = "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS";
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function bnum(n) { return String(n).replace(/[0-9]/g, function (d) { return "০১২৩৪৫৬৭৮৯"[d]; }); }
+  function stars(n) {
+    n = Math.max(0, Math.min(5, Math.round(Number(n) || 0)));
+    return "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 - n);
+  }
+  function summary(rows) {
+    rows = rows || [];
+    if (!rows.length) return { count: 0, avg: 0, text: "এখনো কোনো পাঠক রিভিউ দেননি" };
+    var sum = rows.reduce(function (a, r) { return a + (Number(r.rating) || 0); }, 0);
+    var avg = sum / rows.length;
+    return { count: rows.length, avg: avg,
+      text: stars(avg) + " " + bnum(avg.toFixed(1)) + " · " + bnum(rows.length) + " জন পাঠকের রিভিউ" };
+  }
+  function auth() {
+    if (typeof window !== "undefined" && window.BaProfileCart && window.BaProfileCart.auth)
+      return window.BaProfileCart.auth();
+    try { return JSON.parse(localStorage.getItem("baShopAuthV1") || "null"); }
+    catch (e) { return null; }
+  }
+  function displayName(a) {
+    var name = "";
+    try { name = (JSON.parse(localStorage.getItem("baShopProfileV1") || "{}") || {}).name || ""; }
+    catch (e) {}
+    return name || (a && a.user && a.user.name) || "পাঠক";
+  }
+  function headers(a, extra) {
+    var h = { apikey: KEY, "Content-Type": "application/json" };
+    h.Authorization = "Bearer " + ((a && a.access_token) || KEY);
+    Object.keys(extra || {}).forEach(function (k) { h[k] = extra[k]; });
+    return h;
+  }
+  function html(slug) {
+    return '<section class="ba-reader-reviews" data-ba-reader-reviews="' + esc(slug) +
+      '" aria-label="পাঠকদের রিভিউ"><h2>পাঠকদের রিভিউ</h2>' +
+      '<p class="ba-reader-reviews-summary" data-ba-rr-summary>রিভিউ লোড হচ্ছে…</p>' +
+      '<div data-ba-rr-list></div><div data-ba-rr-form></div></section>';
+  }
+  function reviewHtml(r) {
+    return '<article class="ba-reader-review"><p class="ba-reader-review-head">' +
+      '<strong>' + esc(r.display_name || "পাঠক") + '</strong> ' +
+      '<span class="ba-verified-badge">✓ যাচাইকৃত পাঠক</span> ' +
+      '<span class="ba-reader-review-stars" aria-label="' + bnum(r.rating) + ' স্টার">' +
+      stars(r.rating) + '</span></p>' +
+      '<p class="ba-reader-review-body">' + esc(r.body) + '</p></article>';
+  }
+  function formHtml(a, own) {
+    if (!a || !a.access_token || !a.user || !a.user.id)
+      return '<div class="ba-reader-review-login"><p>রিভিউ দিতে লগইন করুন। লগইন করা পাঠকের নামের পাশে যাচাইকৃত ব্যাজ দেখাবে।</p>' +
+        '<button class="ba-shop-btn secondary" type="button" data-ba-rr-login>লগইন করুন</button></div>';
+    var rating = own ? Number(own.rating) || 0 : 0;
+    var btns = [1, 2, 3, 4, 5].map(function (n) {
+      return '<button type="button" class="ba-rr-star' + (n <= rating ? " is-on" : "") +
+        '" data-ba-rr-star="' + n + '" aria-label="' + bnum(n) + ' স্টার" aria-pressed="' +
+        (n <= rating) + '">' + (n <= rating ? "★" : "☆") + '</button>';
+    }).join("");
+    return '<form class="ba-reader-review-form" data-ba-rr-form-el>' +
+      '<p class="ba-reader-review-head"><strong>' + esc(displayName(a)) + '</strong> ' +
+      '<span class="ba-verified-badge">✓ যাচাইকৃত পাঠক</span></p>' +
+      '<div class="ba-rr-stars" role="group" aria-label="স্টার দিন">' + btns + '</div>' +
+      '<input type="hidden" name="rating" value="' + rating + '">' +
+      '<label>আপনার মতামত<textarea name="body" rows="3" maxlength="1000" required ' +
+      'placeholder="বইটা পড়ে কেমন লাগলো লিখুন…">' + esc(own ? own.body : "") + '</textarea></label>' +
+      '<p class="ba-rr-msg" role="status"></p>' +
+      '<button class="ba-shop-btn" type="submit">' + (own ? "রিভিউ আপডেট করুন" : "রিভিউ দিন") + '</button></form>';
+  }
+  function mount(slug) {
+    if (typeof document === "undefined") return;
+    var root = document.querySelector('[data-ba-reader-reviews="' + slug + '"]');
+    if (!root) return;
+    var a = auth();
+    fetch(URL + "/rest/v1/book_reviews?select=display_name,rating,body,created_at,user_id" +
+      "&slug=eq." + encodeURIComponent(slug) + "&order=created_at.desc&limit=50",
+      { headers: headers(a), cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (rows) {
+        rows = Array.isArray(rows) ? rows : [];
+        root.querySelector("[data-ba-rr-summary]").textContent = summary(rows).text;
+        root.querySelector("[data-ba-rr-list]").innerHTML = rows.map(reviewHtml).join("");
+        var own = a && a.user ? rows.filter(function (r) { return r.user_id === a.user.id; })[0] : null;
+        root.querySelector("[data-ba-rr-form]").innerHTML = formHtml(a, own);
+        bind(root, slug, a);
+      })
+      .catch(function () {
+        root.querySelector("[data-ba-rr-summary]").textContent = "রিভিউ লোড হয়নি।";
+        root.querySelector("[data-ba-rr-form]").innerHTML = formHtml(a, null);
+        bind(root, slug, a);
+      });
+  }
+  function bind(root, slug, a) {
+    var login = root.querySelector("[data-ba-rr-login]");
+    if (login) login.addEventListener("click", function () {
+      if (window.BaProfileCart && window.BaProfileCart.open) window.BaProfileCart.open("profile");
+      else { var b = document.getElementById("baProfileBtn"); if (b) b.click(); }
+    });
+    var form = root.querySelector("[data-ba-rr-form-el]");
+    if (!form) return;
+    form.querySelectorAll("[data-ba-rr-star]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var n = Number(btn.dataset.baRrStar);
+        form.elements.rating.value = n;
+        form.querySelectorAll("[data-ba-rr-star]").forEach(function (b) {
+          var on = Number(b.dataset.baRrStar) <= n;
+          b.classList.toggle("is-on", on);
+          b.textContent = on ? "★" : "☆";
+          b.setAttribute("aria-pressed", on ? "true" : "false");
+        });
+      });
+    });
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var msg = form.querySelector(".ba-rr-msg");
+      var rating = Number(form.elements.rating.value);
+      var body = String(form.elements.body.value || "").trim();
+      if (!rating) { msg.textContent = "আগে স্টার দিন।"; return; }
+      if (!body) { msg.textContent = "কিছু লিখুন।"; return; }
+      var btn = form.querySelector('button[type="submit"]');
+      btn.disabled = true; msg.textContent = "রিভিউ পাঠানো হচ্ছে…";
+      fetch(URL + "/rest/v1/book_reviews?on_conflict=slug,user_id", {
+        method: "POST",
+        headers: headers(a, { Prefer: "resolution=merge-duplicates,return=representation" }),
+        body: JSON.stringify({ slug: slug, user_id: a.user.id,
+          display_name: displayName(a), rating: rating, body: body, updated_at: new Date().toISOString() })
+      }).then(function (r) {
+        if (!r.ok) throw new Error("review " + r.status);
+        mount(slug);
+      }).catch(function () {
+        btn.disabled = false;
+        msg.textContent = "রিভিউ দেওয়া যায়নি। আবার চেষ্টা করুন।";
+      });
+    });
+  }
+  return { html: html, mount: mount, stars: stars, summary: summary,
+    reviewHtml: reviewHtml, formHtml: formHtml };
+})();
+if (typeof window !== "undefined") window.BaReaderReviews = BaReaderReviews;
 /* ===== Bangladesh delivery location cascade =====
    বিভাগ -> জেলা -> থানা/উপজেলা -> বিস্তারিত ঠিকানা.
    Delivery is derived from district only: Dhaka district 60, every
@@ -327,6 +577,22 @@ var BaLocationCore = (function () {
       '<a href="https://www.facebook.com/profile.php?id=61597190281410" target="_blank" rel="noopener">Facebook Page</a></div>';
   }
   var BOOK_REVIEWS = {"rich dad poor dad": "টাকা নিয়ে আমাদের শেখা ধারণাগুলোকে প্রশ্ন করে এই বই। দুই বাবার দুই রকম ভাবনার ভেতর দিয়ে লেখক বোঝাতে চেয়েছেন সম্পদ, ঋণ আর আয়ের পার্থক্য। সব পরামর্শ সবার জীবনে খাটবে না, কিছু জায়গায় বাড়াবাড়িও মনে হতে পারে, তবু টাকা নিয়ে নতুন করে ভাবতে শেখায় বইটা। যারা ব্যবসা বা বিনিয়োগে আগ্রহী, তাদের জন্য শুরু হিসেবে ভালো। পড়ার পর খরচ আর সঞ্চয় নিয়ে নিজের অভ্যাসগুলো যাচাই করতে ইচ্ছে হবে। তরুণ পাঠকের জন্য ভাষাটা সহজ রাখা হয়েছে, তাই অর্থনীতির ভারী শব্দে আটকে যেতে হয় না।", "tuesdays with morrie": "মৃত্যুশয্যায় থাকা পুরনো শিক্ষক মরির সঙ্গে প্রতি মঙ্গলবার দেখা করতে যান তাঁর ছাত্র মিচ। সেই দেখাগুলোতেই উঠে আসে ভালোবাসা, পরিবার, কাজ, ক্ষমা আর মৃত্যু নিয়ে সহজ কিন্তু গভীর কথা। বইটা বড় নয়, ভাষাও কঠিন নয়, তবু অনেক জায়গায় থেমে নিজের জীবনের দিকে তাকাতে হয়। যারা ব্যস্ততার ভেতরে সম্পর্ক আর সময়ের মূল্য ভুলে যাচ্ছেন, তাদের জন্য এটা শান্ত একটা পড়া। আবেগ আছে, কিন্তু বাড়াবাড়ি নেই। শেষ করার পর প্রিয় মানুষকে ফোন করতে ইচ্ছে হতে পারে।", "অপেক্ষা": "অপেক্ষা হুমায়ূন আহমেদের সেই বই, যেখানে একটা পরিবারের প্রতীক্ষা আর না ফেরার কষ্ট ধীরে ধীরে গভীর হয়ে ওঠে। চরিত্রগুলো খুব সাধারণ, অথচ তাদের আশা আর ভাঙন পড়তে গিয়ে বুক ভারী হয়ে আসে। হুমায়ূন আহমেদের সহজ ভাষা আর ছোট ছোট দৃশ্য গল্পটাকে আরও জীবন্ত করেছে। বড় কোনো ঘটনা ছাড়াই যে এতটা টান তৈরি করা যায়, এই বই তার প্রমাণ। যারা পারিবারিক আর আবেগের উপন্যাস পছন্দ করেন, তাদের সংগ্রহে থাকার মতো বই।", "আজি হতে হাজার বছর আগে": "আরিফ আজাদ এই বইয়ে ইতিহাসের গল্পকে সহজ আর প্রাণবন্ত ভাষায় বলেছেন। হাজার বছর আগের মানুষ, তাদের বিশ্বাস, সংগ্রাম আর সভ্যতার কথা পড়তে গিয়ে মনে হয় অতীতটা খুব দূরের নয়। তথ্যের সঙ্গে গল্পের টান আছে, তাই শুকনো ইতিহাস বই মনে হয় না। কিছু জায়গায় আরও বিস্তারিত জানতে ইচ্ছে হতে পারে, সেটা বরং আগ্রহ বাড়ায়। যারা ইতিহাস জানতে চান কিন্তু ভারী বইয়ে ভয় পান, তাদের জন্য এটা ভালো শুরু হতে পারে। বইটা শেষ করে আরও ইতিহাস পড়ার আগ্রহ তৈরি হওয়ার সম্ভাবনাই বেশি।", "ঘ্যাচাং সমগ্র": "ঘ্যাচাং সমগ্র হাসি আর অদ্ভুত সব ঘটনার মজার সংকলন। ছোট ছোট লেখায় এমন সব পরিস্থিতি তৈরি হয় যে পড়তে পড়তে হেসে ফেলতে হয়। ভাষা সহজ, গতি দ্রুত, তাই ক্লান্ত দিনের শেষে হালকা পড়া হিসেবে ভালো মানায়। সব লেখা সমান জমে না, কিছু জায়গায় হাসিটা কমও লাগতে পারে, তবু সামগ্রিক মজা থাকে। যারা হিউমার আর হালকা গল্প পছন্দ করেন, তাদের জন্য এই সমগ্রটা আনন্দের হতে পারে। বন্ধুদের সঙ্গে বসে দুই একটা লেখা পড়ে শোনানোর মতো মজাও এতে আছে।", "ডিসেম্বরের শহরে": "ডিসেম্বরের শহরে শীতের শহর, পুরনো স্মৃতি আর হারিয়ে যাওয়া মানুষের গল্প একসঙ্গে মিশেছে। লেখকের বর্ণনায় শহরের রাস্তা, কুয়াশা আর সন্ধ্যার আলো চোখের সামনে ভেসে ওঠে। গল্পটা তাড়াহুড়োর নয়, ধীরে ধীরে চরিত্রদের ভেতরে ঢুকতে হয়। মাঝে মাঝে গতি কম মনে হলেও আবহটা ধরে রাখে। যারা নস্টালজিয়া আর নীরব ভালোবাসার গল্প পছন্দ করেন, তাদের ভালো লাগবে। পড়া শেষে শীতের সন্ধ্যায় এক কাপ চা' টা নিয়ে বসতে ইচ্ছে করবে। ছোট বই বলে এক সন্ধ্যাতেই শেষ করা যায়, কিন্তু রেশটা থেকে যায়।", "নীলকন্ঠী": "নীলকন্ঠীতে সাদাত হোসাইন মানুষের ভেতরের না বলা কষ্ট আর সম্পর্কের টানাপোড়েন তুলে ধরেছেন। চরিত্রগুলো খুব চেনা, তাদের সিদ্ধান্ত আর দ্বিধা পড়তে গিয়ে নিজের চারপাশের মানুষের কথা মনে পড়ে। ভাষা সহজ, বর্ণনায় আবেগ বেশি, তাই এক বসায় অনেকটা পড়ে ফেলা যায়। কোথাও কোথাও আবেগ একটু বেশি মনে হতে পারে, তবু গল্পের টান কমে না। যারা মন খারাপের দিনে অনুভূতির গল্প পড়তে চান, তাদের জন্য এই বইটা মানানসই। প্রচ্ছদ আর নামের মতোই ভেতরের আবহটা নীরব আর গভীর।", "পরীজান": "পরীজান এমন এক মেয়ের গল্প, যার জীবনে ভালোবাসা, পরিবার আর সমাজের চাপ একসঙ্গে এসে দাঁড়ায়। লেখিকা আবেগের জায়গাগুলো সহজ ভাষায় ধরেছেন, তাই পড়তে পড়তে চরিত্রের কষ্টটা নিজের মতো লাগে। গল্পের গতি মাঝখানে কোথাও কোথাও ধীর হলেও টানটা থাকে, পরের পৃষ্ঠায় কী হবে জানতে ইচ্ছে করে। যারা রোমান্টিক আর পারিবারিক গল্প পছন্দ করেন, তাদের ভালো লাগার কথা। হালকা পড়া মনে হলেও কিছু দৃশ্য মনে থেকে যায় অনেকক্ষণ। শেষটা জানার পরও চরিত্রগুলো মাথা থেকে সহজে নামে না।", "প্যারাডক্সিক্যাল সাজিদ": "সাজিদের প্রশ্ন আর যুক্তির ভেতর দিয়ে ধর্ম, বিজ্ঞান আর বিশ্বাস নিয়ে প্রচলিত কিছু প্রশ্নের উত্তর খোঁজা হয়েছে এই বইয়ে। লেখার ধরন গল্পের মতো, তাই কঠিন বিষয়ও পড়তে ভারী লাগে না। সব যুক্তির সঙ্গে সবাই একমত নাও হতে পারেন, তবু ভাবার মতো অনেক জায়গা আছে। যারা প্রশ্ন করতে ভালোবাসেন আর সহজ ভাষায় উত্তর খোঁজেন, তাদের জন্য বইটা কাজের। পড়ার সময় নিজের মনেও নতুন প্রশ্ন জাগবে, এটাই এই বইয়ের সবচেয়ে বড় শক্তি।", "মাইন ক্যাম্ফ": "এটি একটি ঐতিহাসিক দলিল হিসেবে পড়ার বই। দ্বিতীয় বিশ্বযুদ্ধের আগের জার্মানির রাজনীতি আর একটি ধ্বংসাত্মক মতাদর্শ কীভাবে গড়ে উঠেছিল, তা বুঝতে গবেষকরা এই বইয়ের দিকে তাকান। লেখার ভেতরে ঘৃণা আর ভুল ধারণা আছে, তাই পড়তে হবে সতর্ক আর সমালোচনামূলক মন নিয়ে। ইতিহাসের ছাত্র বা গবেষণায় আগ্রহী পাঠকের জন্য এটি প্রাসঙ্গিক হতে পারে। সাধারণ পাঠকের জন্য সহজ বা আনন্দের পড়া এটি নয়। প্রসঙ্গ না বুঝে পড়লে ভুল ধারণা তৈরি হতে পারে, তাই পাশাপাশি নির্ভরযোগ্য ইতিহাস পড়া জরুরি।", "মিথ-পুরাণ ও জ্যোতিষ বিজ্ঞান": "পুরাণের গল্প আর জ্যোতিষের ধারণা কীভাবে মানুষের বিশ্বাসে জায়গা করে নিয়েছে, এই বইয়ে তার খোঁজ করা হয়েছে। নানা মিথ আর প্রতীকের ব্যাখ্যা পড়তে গিয়ে বোঝা যায়, গল্পগুলো শুধু গল্প নয়, মানুষের ভয় আর আশারও ছবি। বিষয়টা বিতর্কিত, সব মতের সঙ্গে একমত হওয়া জরুরি নয়, জানার আগ্রহ থাকলেই পড়া যায়। যারা পুরাণ, প্রতীক আর প্রাচীন বিশ্বাস নিয়ে কৌতূহলী, তাদের জন্য বইটা ভাবনার খোরাক দেবে। এক বসায় না পড়ে অংশ ধরে ধরে পড়লেই বেশি ভালো লাগবে।", "সাতকাহন": "দীপাবলির জীবনসংগ্রামই সাতকাহনের প্রাণ। ছোটবেলা থেকে নানা বাধা পেরিয়ে নিজের জায়গা তৈরি করার এই গল্প পড়তে গিয়ে বারবার থামতে হয়, ভাবতে হয়। সমরেশ মজুমদার চরিত্রটাকে এমনভাবে গড়েছেন যে তার রাগ, জেদ আর কষ্ট সবই বিশ্বাসযোগ্য লাগে। বইটা বড়, সময় নিয়ে পড়তে হবে, কিন্তু প্রতিটা অংশই টানে। যারা শক্তিশালী নারী চরিত্র আর জীবনঘনিষ্ঠ উপন্যাস পছন্দ করেন, তাদের জন্য সাতকাহন অবশ্যই পড়ার মতো একটা বই। দীপাবলির লড়াই অনেক পাঠকের নিজের জীবনের সঙ্গেও মিলে যেতে পারে।", "সালাত": "নামাজকে শুধু অভ্যাস নয়, জীবনের কেন্দ্র হিসেবে দেখার কথা বলা হয়েছে এই বইয়ে। সালাতের গুরুত্ব, মনোযোগ আর আন্তরিকতা নিয়ে আলোচনা সহজ ভাষায় করা হয়েছে, তাই সাধারণ পাঠকের বুঝতে অসুবিধা হয় না। বইটা ছোট, কিন্তু পড়ার পর নিজের নামাজের দিকে নতুন করে তাকাতে হয়। যারা নামাজে মন বসাতে চান বা সালাতের তাৎপর্য গভীরভাবে বুঝতে চান, তাদের জন্য এটি উপকারী হতে পারে। ধীরে পড়ে ভাবার মতো বই। পরিবারের সবাই মিলে পড়ে আলোচনা করার মতো বিষয়ও এতে আছে।"};
+  var AUTHOR_BIOS = {"mitch albom": "মার্কিন লেখক ও সাংবাদিক মিচ অ্যালবম জীবন, সম্পর্ক আর মৃত্যু নিয়ে সহজ ভাষায় লেখার জন্য পরিচিত। Tuesdays with Morrie তাঁর পুরনো শিক্ষক মরি শোয়ার্টজের সঙ্গে কাটানো মঙ্গলবারগুলোর স্মৃতি থেকে লেখা।", "সমরেশ মজুমদার": "পশ্চিমবঙ্গের ঔপন্যাসিক সমরেশ মজুমদার (১৯৪৪-২০২৩) উত্তরবঙ্গের জীবন আর রাজনৈতিক সময়কে উপন্যাসে ধরেছেন। সাতকাহন, কালবেলা ও উত্তরাধিকার তাঁর পরিচিত কাজ।", "আরিফ আজাদ": "বাংলাদেশি লেখক আরিফ আজাদ ধর্ম, ইতিহাস আর বিশ্বাসের প্রশ্ন সহজ গল্পের ভাষায় তুলে ধরেন। প্যারাডক্সিক্যাল সাজিদ তাঁকে তরুণ পাঠকের কাছে ব্যাপক পরিচিতি দেয়।", "সাদাত হোসাইন": "বাংলাদেশি কথাসাহিত্যিক সাদাত হোসাইন সম্পর্ক, একাকীত্ব আর মানুষের না বলা কষ্ট নিয়ে লেখেন। তাঁর উপন্যাসে আবেগ আর চেনা জীবনের টানাপোড়েন বড় জায়গা পায়।", "ঈশিতা রহমান সানজিদা": "ঈশিতা রহমান সানজিদা সমকালীন বাংলা কথাসাহিত্যের লেখক। পরীজানে তিনি পরিবার, ভালোবাসা আর সমাজের চাপের ভেতরে এক মেয়ের জীবনসংগ্রাম তুলে ধরেছেন।", "সবুজ আহম্মদ মুরসালিন": "সবুজ আহম্মদ মুরসালিন সমকালীন বাংলা উপন্যাসের লেখক। ডিসেম্বরের শহরে শীতের শহর, স্মৃতি আর হারিয়ে যাওয়া মানুষের গল্প তিনি ধীর আবহে বুনেছেন।", "হুমায়ূন আহমেদ": "বাংলাদেশি ঔপন্যাসিক ও চলচ্চিত্রকার হুমায়ূন আহমেদ (১৯৪৮-২০১২) সহজ ভাষা আর জীবন্ত সংলাপে বাংলা কথাসাহিত্যে আলাদা জায়গা করেছেন। হিমু, মিসির আলি আর শুভ্র তাঁর সৃষ্ট পরিচিত চরিত্র।", "রমাপদ চৌধুরী": "ভারতীয় বাঙালি কথাসাহিত্যিক রমাপদ চৌধুরী (১৯২২-২০১৮) মধ্যবিত্ত জীবন আর মানবসম্পর্কের সূক্ষ্ম টান নিয়ে লিখেছেন। খারিজ ও বনপলাশীর পদাবলী তাঁর পরিচিত কাজ।", "তপন বন্দ্যোপাধ্যায়": "পশ্চিমবঙ্গের লেখক তপন বন্দ্যোপাধ্যায় গোয়েন্দা গার্গী সিরিজের স্রষ্টা। গার্গী একজন তরুণ গোয়েন্দা, যার রহস্য সমাধানে যুক্তি আর পর্যবেক্ষণই প্রধান শক্তি।", "হার্জে": "বেলজিয়ান কার্টুনিস্ট হার্জে (জর্জ রেমি, ১৯০৭-১৯৮৩) দুঃসাহসী টিনটিন কমিকসের স্রষ্টা। টিনটিন আর কুকুর কুট্টুসের অভিযান বিশ্বজুড়ে নানা ভাষায় অনূদিত হয়েছে।", "পরিমল ভট্টাচার্য": "পরিমল ভট্টাচার্য বাংলা গদ্যের লেখক ও গবেষক, প্রান্তিক মানুষ আর হারিয়ে যাওয়া পেশা নিয়ে লেখেন। সাতগাঁর হাওয়াতাঁতিরা তাঁতশিল্পী সম্প্রদায়ের জীবন নিয়ে তাঁর পরিচিত কাজ।", "মফিজ ইমাম মিলন": "মফিজ ইমাম মিলন এই স্মারকগ্রন্থের সম্পাদক। বইটিতে হুমায়ূন আহমেদের জীবন ও সাহিত্য নিয়ে নানা লেখা সংকলিত হয়েছে।", "gill hasson": "ব্রিটিশ লেখক জিল হ্যাসন ব্যক্তিগত উন্নয়ন আর যোগাযোগ দক্ষতা নিয়ে ব্যবহারিক বই লেখেন। কঠিন মানুষের সঙ্গে আচরণ ও আত্মবিশ্বাস তাঁর লেখার পরিচিত বিষয়।", "robert t. kiyosaki": "মার্কিন উদ্যোক্তা ও লেখক রবার্ট টি. কিয়োসাকি ব্যক্তিগত অর্থ ব্যবস্থাপনা নিয়ে লেখেন। Rich Dad Poor Dad বইয়ে সম্পদ, ঋণ আর আর্থিক শিক্ষা নিয়ে তাঁর ধারণা তুলে ধরা হয়েছে।", "অ্যাডলফ হিটলার": "অ্যাডলফ হিটলার (১৮৮৯-১৯৪৫) ছিলেন জার্মানির নাৎসি নেতা। মাইন ক্যাম্ফ তাঁর লেখা রাজনৈতিক বই, যা ইতিহাস বোঝার জন্য সমালোচনামূলকভাবে পড়া হয়।", "আর কে ভূঁইয়া": "আর কে ভূঁইয়া মিথ-পুরাণ ও জ্যোতিষ বিজ্ঞান বইয়ের লেখক। বইটিতে পুরাণের গল্প, প্রতীক আর জ্যোতিষের ধারণা নিয়ে আলোচনা করা হয়েছে।", "আদিল মোর্শেদ": "আদিল মোর্শেদ হাস্যরসাত্মক লেখার জন্য পরিচিত লেখক। ঘ্যাচাং সমগ্রে তাঁর ছোট ছোট মজার লেখা সংকলিত হয়েছে।", "আহমাদ মূসা জিবরীল": "শাইখ আহমাদ মূসা জিবরীল ইসলামি বিষয়ে লেখা ও বক্তৃতার জন্য পরিচিত। সালাত বইয়ে নামাজের গুরুত্ব ও মনোযোগ নিয়ে আলোচনা করা হয়েছে।"};
+  function authorBio(book) {
+    var name = normTitle(book.author);
+    if (AUTHOR_BIOS[name]) return AUTHOR_BIOS[name];
+    var keys = Object.keys(AUTHOR_BIOS);
+    for (var i = 0; i < keys.length; i++) {
+      if (name.indexOf(keys[i]) > -1) return AUTHOR_BIOS[keys[i]];
+    }
+    return "";
+  }
+  function authorHtml(book) {
+    var bio = authorBio(book);
+    if (!book.author) return "";
+    return '<details class="ba-shop-author-about"><summary>লেখক সম্পর্কে · ' + esc(book.author) + '</summary>' +
+      '<p>' + esc(bio || (book.author + " এই বইয়ের লেখক।")) + '</p></details>';
+  }
   function normTitle(t) { return String(t || "").toLowerCase().replace(/\s+/g, " ").trim(); }
   function reviewText(book) {
     if (book.description && String(book.description).trim()) return String(book.description).trim();
@@ -353,6 +619,7 @@ var BaLocationCore = (function () {
       '<p class="ba-shop-author">' + esc(b.author) + '</p>' +
       (b.copy_type === "used" && b.condition ? '<p class="ba-shop-condition">অবস্থা: ' + esc(b.condition) + '</p>' : '') +
       '<p class="ba-shop-price">' + (Number(b.list_price) > sale(b) ? '<s>' + bn(b.list_price) + '</s>' : '') + '<strong>' + bn(sale(b)) + '</strong></p>' +
+      BaInterest.html(b.slug) +
       '<div class="ba-shop-actions">' + buy +
       (b.stock > 0 ? '<button class="ba-shop-btn secondary ba-shop-add-cart" type="button" data-ba-add="' + esc(b.slug) + '" data-copy-type="' + esc(b.copy_type || "new") + '" data-title="' + esc(b.title) + '" data-author="' + esc(b.author) + '" data-cover="' + esc(coverFor(b)) + '" data-price="' + sale(b) + '" data-stock="' + b.stock + '" data-source-type="' + esc(b.source_type || "own_stock") + '">কার্টে যোগ করুন</button>' : '') +
       (preview ? '<a class="ba-shop-btn secondary ba-shop-preview" href="' + esc(preview) + '">একটু পড়ে দেখুন</a>' : '') +
@@ -369,7 +636,7 @@ window.addEventListener('pagehide',saveShopState);function bookCat(b){return b.c
 +'<span class="ba-shop-filter-sep" aria-hidden="true"></span><button type="button" class="ba-shop-chip'+(shopType==='new'?' is-active':'')+'" data-type="new" aria-pressed="'+(shopType==='new')+'">নতুন</button><button type="button" class="ba-shop-chip'+(shopType==='used'?' is-active':'')+'" data-type="used" aria-pressed="'+(shopType==='used')+'">পুরান</button>'
 +'<label class="ba-shop-sort"><span class="ba-shop-visually-hidden">সাজান</span><select id="baShopSort" aria-label="বই সাজান"><option value="latest"'+(shopSort==='latest'?' selected':'')+'>নতুন আগে</option><option value="price-low"'+(shopSort==='price-low'?' selected':'')+'>দাম কম → বেশি</option><option value="price-high"'+(shopSort==='price-high'?' selected':'')+'>দাম বেশি → কম</option></select></label></div>'
 +'<div class="ba-shop-chips" id="baShopChips">'+(shopTab==='cat'?chips(cats,shopCat,'cat'):shopTab==='author'?chips(authors,shopAuthor,'author'):'')+'</div></div>'
-+'<div class="ba-shop-grid" id="baShopGrid"></div><section class="ba-shop-trust-foot" aria-label="অর্ডারের তথ্য">'+trustHtml()+'</section>';function paint(){var q=shopQ.trim().toLowerCase();var list=BOOKS.filter(function(b){var hay=(b.title+' '+b.author+' '+bookCat(b)+' '+(SEARCH_ALIASES[b.slug]||'')+' '+(b.aliases||'')).toLowerCase();return (!q||hay.indexOf(q)>-1)&&(shopType==='all'||(b.copy_type||'new')===shopType)&&(!shopAuthor||b.author===shopAuthor)&&(!shopCat||bookCat(b)===shopCat);});list=list.slice();if(shopSort==='price-low')list.sort(function(a,b){return sale(a)-sale(b);});else if(shopSort==='price-high')list.sort(function(a,b){return sale(b)-sale(a);});else list.sort(function(a,b){return String(b.created_at||'').localeCompare(String(a.created_at||''));});saveShopState();document.getElementById('baShopGrid').innerHTML=list.length?list.map(cardHtml).join(''):'<p class="ba-shop-note">কোনো বই পাওয়া যায়নি।</p>';}var input=document.getElementById('baShopSearch');input.addEventListener('input',function(){shopQ=input.value;saveShopState();paint();});document.getElementById('baShopSearchBtn').addEventListener('click',paint);app.querySelectorAll('[data-tab]').forEach(function(btn){btn.addEventListener('click',function(){shopTab=btn.dataset.tab;if(shopTab==='all'){shopAuthor='';shopCat='';}catalogue();});});app.querySelectorAll('[data-author]').forEach(function(btn){btn.addEventListener('click',function(){shopAuthor=shopAuthor===btn.dataset.author?'':btn.dataset.author;catalogue();});});app.querySelectorAll('[data-cat]').forEach(function(btn){btn.addEventListener('click',function(){shopCat=shopCat===btn.dataset.cat?'':btn.dataset.cat;catalogue();});});app.querySelectorAll('[data-type]').forEach(function(btn){btn.addEventListener('click',function(){shopType=(shopType===btn.dataset.type?'all':btn.dataset.type);saveShopState();catalogue();});});var stickyCart=document.getElementById('baStickyCart');if(stickyCart)stickyCart.addEventListener('click',function(){if(window.BaProfileCart)window.BaProfileCart.open('cart');});var sortEl=document.getElementById('baShopSort');if(sortEl)sortEl.addEventListener('change',function(){shopSort=sortEl.value;saveShopState();paint();});paint();if(shopScroll>0){window.scrollTo(0,shopScroll);shopScroll=0;}}function catalogueOld() {
++'<div class="ba-shop-grid" id="baShopGrid"></div><section class="ba-shop-trust-foot" aria-label="অর্ডারের তথ্য">'+trustHtml()+'</section>';function paint(){var q=shopQ.trim().toLowerCase();var list=BOOKS.filter(function(b){var hay=(b.title+' '+b.author+' '+bookCat(b)+' '+(SEARCH_ALIASES[b.slug]||'')+' '+(b.aliases||'')).toLowerCase();return (!q||hay.indexOf(q)>-1)&&(shopType==='all'||(b.copy_type||'new')===shopType)&&(!shopAuthor||b.author===shopAuthor)&&(!shopCat||bookCat(b)===shopCat);});list=list.slice();if(shopSort==='price-low')list.sort(function(a,b){return sale(a)-sale(b);});else if(shopSort==='price-high')list.sort(function(a,b){return sale(b)-sale(a);});else list.sort(function(a,b){return String(b.created_at||'').localeCompare(String(a.created_at||''));});saveShopState();document.getElementById('baShopGrid').innerHTML=list.length?list.map(cardHtml).join(''):'<p class="ba-shop-note">কোনো বই পাওয়া যায়নি।</p>';BaInterest.paint();}var input=document.getElementById('baShopSearch');input.addEventListener('input',function(){shopQ=input.value;saveShopState();paint();});document.getElementById('baShopSearchBtn').addEventListener('click',paint);app.querySelectorAll('[data-tab]').forEach(function(btn){btn.addEventListener('click',function(){shopTab=btn.dataset.tab;if(shopTab==='all'){shopAuthor='';shopCat='';}catalogue();});});app.querySelectorAll('[data-author]').forEach(function(btn){btn.addEventListener('click',function(){shopAuthor=shopAuthor===btn.dataset.author?'':btn.dataset.author;catalogue();});});app.querySelectorAll('[data-cat]').forEach(function(btn){btn.addEventListener('click',function(){shopCat=shopCat===btn.dataset.cat?'':btn.dataset.cat;catalogue();});});app.querySelectorAll('[data-type]').forEach(function(btn){btn.addEventListener('click',function(){shopType=(shopType===btn.dataset.type?'all':btn.dataset.type);saveShopState();catalogue();});});var stickyCart=document.getElementById('baStickyCart');if(stickyCart)stickyCart.addEventListener('click',function(){if(window.BaProfileCart)window.BaProfileCart.open('cart');});var sortEl=document.getElementById('baShopSort');if(sortEl)sortEl.addEventListener('change',function(){shopSort=sortEl.value;saveShopState();paint();});paint();if(shopScroll>0){window.scrollTo(0,shopScroll);shopScroll=0;}}function catalogueOld() {
     app.innerHTML = '<h1>ছাপা বই</h1><p class="ba-shop-muted">নতুন বইয়ের পাশাপাশি পুরান বই থাকলে একই বইয়ের পেজে দুটো অপশন পাবেন। ডেলিভারি ঢাকায় ৬০৳, ঢাকার বাইরে ১২০৳।</p>' +
       '<div class="ba-shop-grid">' + BOOKS.map(function (b) {
         return '<article class="ba-shop-card"><img src="' + esc(b.cover) + '" alt="">' +
@@ -433,7 +700,10 @@ window.addEventListener('pagehide',saveShopState);function bookCat(b){return b.c
       (book.meta ? '<p class="ba-shop-muted">' + esc(book.meta) + '</p>' : '') +
       (book.note ? '<p class="ba-shop-muted">' + esc(book.note) + '</p>' : '') +
       '<p class="ba-shop-price">' + (Number(book.list_price) > sale(book) ? '<s>' + bn(book.list_price) + '</s>' : '') + '<strong>' + bn(sale(book)) + '</strong></p>' +
+      BaInterest.html(book.slug) +
       reviewHtml(book) +
+      authorHtml(book) +
+      BaReaderReviews.html(book.slug) +
       '<div class="ba-shop-detail-actions">' +
       wishBtnHtml(book, true) +
       (book.stock > 0 ? '<button class="ba-shop-btn secondary" type="button" data-ba-add="' + esc(book.slug) + '" data-copy-type="' + esc(book.copy_type || "new") + '" data-title="' + esc(book.title) + '" data-author="' + esc(book.author) + '" data-cover="' + esc(coverFor(book)) + '" data-price="' + sale(book) + '" data-stock="' + book.stock + '" data-source-type="' + esc(book.source_type || "own_stock") + '">কার্টে যোগ করুন</button>' : '') +
@@ -442,6 +712,7 @@ window.addEventListener('pagehide',saveShopState);function bookCat(b){return b.c
       (saleEnabled?'':'<p class="ba-shop-noorder" role="status">প্রিভিউ মোড। অর্ডার এখন বন্ধ, কেনার বোতাম নিষ্ক্রিয়।</p>')+'<div class="ba-shop-options" id="baShopOptions">' + options + '</div><div id="baCheckoutWrap"></div>' +
       (book.stock > 0 && saleEnabled ? '<div class="ba-shop-sticky-order"><span class="ba-shop-sticky-price">' + bn(sale(book)) + '</span><button class="ba-shop-btn" type="button" id="baStickyOrder">অর্ডার করুন</button></div>' : book.stock <= 0 ? '<div class="ba-shop-sticky-order"><span class="ba-shop-sticky-price">' + bn(sale(book)) + '</span><button class="ba-shop-btn" type="button" disabled aria-disabled="true">স্টক শেষ</button></div>' : '') + '<div class="ba-shop-sticky-spacer" aria-hidden="true"></div>';
 
+    BaReaderReviews.mount(book.slug);
     var reviewToggle = document.getElementById("baReviewToggle");
     if (reviewToggle) reviewToggle.addEventListener("click", function () {
       var expanded = reviewToggle.getAttribute("aria-expanded") === "true";
@@ -551,6 +822,7 @@ window.addEventListener('pagehide',saveShopState);function bookCat(b){return b.c
   }
 
   function render() {
+    BaInterest.load();
     if (status) status.innerHTML = "";
     if (catalogueState === "loading") {
       app.innerHTML = '<p class="ba-shop-note" role="status">ছাপা বই লোড হচ্ছে…</p>';
@@ -735,6 +1007,7 @@ var BaProfileCartCore = (function () {
             stock_snapshot: local.stock_snapshot == null ? r.quantity : local.stock_snapshot });
         });
         state.items = core.merge(state.items, account);
+        BaInterest.syncPresent("cart", state.items.map(function (x) { return x.slug; }));
         persist();
       }).catch(function () {});
   }
@@ -1075,10 +1348,11 @@ var BaProfileCartCore = (function () {
     if(idx>=0) state.wishlist.splice(idx,1);
     else state.wishlist.push({ slug: slug, title: btn.dataset.title||"", author: btn.dataset.author||"", cover: btn.dataset.cover||"", price: Number(btn.dataset.price)||0, stock: Number(btn.dataset.stock)||0, copy_type: btn.dataset.copyType||"new" });
     save("baShopWishlistV1", state.wishlist);
+    BaInterest.bump(slug, "wish", idx < 0);
     paintWishButtons();
     if(state.tab==="wishlist" && document.getElementById("baDrawerBody")) paintDrawer();
   }
-  function bindWishlist(body){ body.querySelectorAll("[data-wish-remove]").forEach(function(b){b.addEventListener("click",function(){state.wishlist.splice(Number(b.dataset.wishRemove),1);save("baShopWishlistV1",state.wishlist);paintWishButtons();paintDrawer();});}); }
+  function bindWishlist(body){ body.querySelectorAll("[data-wish-remove]").forEach(function(b){b.addEventListener("click",function(){var gone=state.wishlist.splice(Number(b.dataset.wishRemove),1)[0];save("baShopWishlistV1",state.wishlist);if(gone)BaInterest.bump(gone.slug,"wish",false);paintWishButtons();paintDrawer();});}); }
 
   /* ---------- info form ---------- */
 
@@ -1203,12 +1477,14 @@ var BaProfileCartCore = (function () {
     body.querySelectorAll("[data-dec]").forEach(function (b) {
       b.addEventListener("click", function () {
         var it = state.items.filter(function (x) { return core.key(x) === b.dataset.dec; })[0];
-        if (it) { state.items = core.setQty(state.items, b.dataset.dec, it.qty - 1); persist(); paintDrawer(); }
+        if (it) { state.items = core.setQty(state.items, b.dataset.dec, it.qty - 1); cartInterestSync(it.slug); persist(); paintDrawer(); }
       });
     });
     body.querySelectorAll("[data-remove]").forEach(function (b) {
       b.addEventListener("click", function () {
+        var gone = state.items.filter(function (x) { return core.key(x) === b.dataset.remove; })[0];
         state.items = state.items.filter(function (x) { return core.key(x) !== b.dataset.remove; });
+        if (gone) cartInterestSync(gone.slug);
         persist(); paintDrawer();
       });
     });
@@ -1284,7 +1560,10 @@ var BaProfileCartCore = (function () {
         if (x.ok) {
           saveProfileFromForm(fd);
           var o = (x.d && x.d.order) || {};
-          state.items = []; persist();
+          var orderedSlugs = state.items.map(function (it) { return it.slug; });
+          state.items = [];
+          orderedSlugs.forEach(function (slug) { cartInterestSync(slug); });
+          persist();
           state.orders = null; state.ordersState = "idle";
           body.innerHTML = '<p class="ba-drawer-note"><strong>অর্ডার নেওয়া হয়েছে।</strong>' +
             ((o.order_code || o.code) ? ' অর্ডার নম্বর: ' + esc(o.order_code || o.code) : "") +
@@ -1316,15 +1595,23 @@ var BaProfileCartCore = (function () {
   }
 
   /* ---------- add to cart from cards/detail ---------- */
+  function cartInterestSync(slug) {
+    /* People, not copies: present while any copy type of the book
+       is in cart; qty changes alone send no delta. */
+    BaInterest.bump(slug, "cart",
+      state.items.some(function (x) { return x.slug === slug; }));
+  }
   function addToCart(raw) {
     if (window.BaCart && window.BaCart.add && window.BaCart !== window.BaProfileCart) {
       var r0 = window.BaCart.add(raw);
       state.items = (load(CART_KEY, []) || []).map(core.normalize).filter(Boolean);
+      if (raw && raw.slug) cartInterestSync(raw.slug);
       paintBadges();
       return r0;
     }
     var r = core.add(state.items, raw);
     state.items = r.items;
+    if (raw && raw.slug) cartInterestSync(raw.slug);
     persist();
     openDrawer("cart");
     if (!r.added) {
@@ -1393,7 +1680,9 @@ var BaProfileCartCore = (function () {
     auth: function () { return state.auth; }, core: core };
   if (!window.BaCart) window.BaCart = window.BaProfileCart;
 
-  function init() { ensureHeader(); ensureDrawer(); paintBadges(); adoptHashSession(); }
+  function init() { ensureHeader(); ensureDrawer(); paintBadges(); adoptHashSession();
+    BaInterest.syncPresent("cart", state.items.map(function (x) { return x.slug; }));
+    BaInterest.syncPresent("wish", state.wishlist.map(function (w) { return w && w.slug; })); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 })();
