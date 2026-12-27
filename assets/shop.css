@@ -683,3 +683,63 @@ body.ba-menu-open{overflow:hidden}
 :root[data-night="1"] .ba-bulb-btn::before{background:repeating-linear-gradient(180deg,rgba(230,240,225,.6) 0 3px,rgba(230,240,225,.3) 3px 6px)}
 @media(max-width:760px){.ba-bulb-btn{margin-top:-8px;width:30px;height:54px}}
 @media(prefers-reduced-motion:reduce){.ba-bulb-btn{animation:none;transition:none}}
+
+/* sajano24: real pull cord like main site. Compact 36px slot in
+   header flow; canvas (180 wide, anchor centre) and 28x42 knob
+   overlay below header, pointer-events only on knob, so search,
+   cart and profile never shift. Cord hangs from header top. */
+.ba-cord-wrap{position:relative;flex:0 0 36px;width:36px;height:44px;align-self:center;pointer-events:none;z-index:5}
+#baCordCanvas{position:absolute;left:50%;top:-18px;transform:translateX(-50%);pointer-events:none}
+.ba-cord-wrap .ba-bulb-btn{position:absolute;left:0;top:0;width:28px;height:42px;margin:0;padding:0;border:none;border-radius:0;background:none;cursor:grab;pointer-events:auto;touch-action:none;animation:none;transform-origin:50% 0;filter:drop-shadow(0 0 10px rgba(255,190,60,.75));transition:filter .18s ease}
+.ba-cord-wrap .ba-bulb-btn::before{display:none}
+.ba-cord-wrap .ba-bulb-btn svg{width:28px;height:42px;margin:0;display:block;overflow:visible;pointer-events:none}
+.ba-cord-wrap .ba-bulb-btn:hover{filter:drop-shadow(0 0 12px rgba(255,190,60,.9)) brightness(1.08)}
+.ba-cord-wrap .ba-bulb-btn:active{cursor:grabbing}
+:root[data-night="1"] .ba-cord-wrap .ba-bulb-btn{filter:none}
+:root[data-night="1"] .ba-cord-wrap .ba-bulb-btn:hover{filter:brightness(1.15)}
+@media(max-width:760px){.ba-cord-wrap{flex-basis:34px;width:34px;height:42px}}
+@media(prefers-reduced-motion:reduce){.ba-cord-wrap .ba-bulb-btn{transition:none;animation:none}}
+
+/* sajano25: mobile header fix. Screenshot: tagline wrapped into
+   many lines making a huge header, duplicate cart (header + search
+   row), wide Md. profile pill, sort cut off. At <=760: one compact
+   header line (menu, logo, বই অরণ্য, pull bulb, one cart, avatar
+   only), tagline hidden, search full width, filters one horizontal
+   scroll row with every control reachable, no page overflow.
+   Sajano24 render/paint-first, pull cord and /shop/ brand kept. */
+@media(max-width:760px){
+  html,body{overflow-x:clip;max-width:100%}
+  .ba-shop-top{position:static;min-height:56px;padding:6px 10px;gap:6px;flex-wrap:nowrap;max-width:100%;box-sizing:border-box}
+  .ba-shop-top .ba-menu-btn{flex:0 0 38px;width:38px;height:38px;border-radius:10px}
+  .ba-shop-brand{flex:1 1 auto;min-width:0;gap:7px;overflow:hidden}
+  .ba-shop-logo{flex:0 0 36px;width:36px;height:36px;border-radius:10px}
+  .ba-shop-brand-text{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:1.12rem;line-height:1.15}
+  .ba-shop-brand small{display:none!important}
+  .ba-shop-head-search{display:none!important}
+  .ba-shop-top-actions{flex:0 0 auto;margin-left:auto;display:flex;align-items:center;gap:5px;min-width:0}
+  .ba-cord-wrap{flex:0 0 36px;width:36px;height:42px}
+  .ba-shop-top-actions .ba-shop-cart-btn{flex:0 0 38px;width:38px;height:38px}
+  .ba-shop-profile-btn{flex:0 0 38px;width:38px;height:38px;min-height:38px;padding:3px;justify-content:center;border-radius:50%}
+  .ba-shop-profile-name{display:none!important}
+  .ba-shop-avatar{width:30px;height:30px}
+  .ba-shop-wrap{max-width:100%;box-sizing:border-box}
+  .ba-shop-tools{position:sticky;top:0;z-index:25;display:grid;gap:6px;width:100%;max-width:100%;min-width:0;box-sizing:border-box;padding:6px 0 8px;margin:0 0 10px;background:var(--ba-bg);border-bottom:1px solid var(--ba-border)}
+  .ba-shop-stickybar{position:static;display:flex;width:100%;max-width:100%;min-width:0;min-height:0;padding:0;background:transparent}
+  .ba-shop-stickybar .ba-shop-search{flex:1 1 auto;width:100%;min-width:0;display:flex;gap:6px}
+  .ba-shop-search input{flex:1 1 auto;min-width:0;height:42px;padding:0 13px;border-radius:11px;font-size:16px;box-sizing:border-box}
+  .ba-shop-search button{flex:0 0 auto;height:42px;padding:0 15px;border-radius:11px;white-space:nowrap}
+  .ba-shop-sticky-cart{display:none!important}
+  .ba-shop-filterbar{display:flex;flex-wrap:nowrap;width:100%;max-width:100%;min-width:0;box-sizing:border-box;gap:6px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scroll-padding-inline:8px}
+  .ba-shop-filterbar::-webkit-scrollbar{display:none}
+  .ba-shop-filterbar>*{flex:0 0 auto}
+  .ba-dd{flex:0 0 auto}
+  .ba-dd-all,.ba-dd-btn{height:36px;padding:6px 11px;font-size:.9rem;white-space:nowrap}
+  .ba-dd-panel{position:fixed;left:10px;right:10px;top:auto;width:auto;min-width:0;max-width:none;box-sizing:border-box}
+}
+@media(max-width:380px){
+  .ba-shop-top{padding-inline:8px;gap:5px}
+  .ba-shop-logo{flex-basis:34px;width:34px;height:34px}
+  .ba-shop-brand-text{font-size:1.05rem}
+  .ba-shop-top-actions{gap:4px}
+  .ba-cord-wrap{flex-basis:34px;width:34px}
+}
