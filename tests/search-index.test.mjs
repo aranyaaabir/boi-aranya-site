@@ -117,7 +117,7 @@ test("full generator with 50,013-book fixture emits bounded assets and keeps dyn
     assert.equal(new Set(all.map(row=>row[0])).size,50013);
     const urls = artifacts.filter(f=>/^sitemap-\d+\.xml$/.test(f)).flatMap(f=>
       Array.from(readFileSync(join(temp,f),"utf8").matchAll(/<loc>(.+?)<\/loc>/g),m=>m[1]));
-    assert.equal(new Set(urls).size,50014);
+    assert.equal(new Set(urls).size,50015);
     const origin = "https://preview.invalid";
     const searchContext = {...deployment,request:new Request(origin+"/api/search")};
     assert.equal((await (await serveIndexedSearch(searchContext,"author",false)).json()).results.length,SEARCH_LIMIT);

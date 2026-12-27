@@ -12,7 +12,7 @@
 // Homepage is not modified or loaded with anything extra.
 import { BOOK_BUCKETS, bookBucket } from "../functions/_lib/book-index.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { buildSearchShards, MAX_SHARD_BYTES, SEARCH_INDEX_VERSION } from "../functions/_lib/search-index.mjs";
+import { SEARCH_SHARDS, buildSearchShards, MAX_SHARD_BYTES, SEARCH_INDEX_VERSION } from "../functions/_lib/search-index.mjs";
 
 const SITE = "https://boi-aranya.pages.dev";
 const CHUNK = 1000;
@@ -386,7 +386,7 @@ try {
   }));
 
   // Sitemap index + chunks (homepage first in chunk 1).
-  const urls = [`${SITE}/`, ...list.map(b => `${SITE}/book/${encodeURIComponent(b.slug)}/`)];
+  const urls = [`${SITE}/`, `${SITE}/shop/`, ...list.map(b => `${SITE}/book/${encodeURIComponent(b.slug)}/`)];
   const chunks = [];
   for (let i = 0; i < urls.length; i += CHUNK) chunks.push(urls.slice(i, i + CHUNK));
   chunks.forEach((c, i) => {
@@ -413,6 +413,22 @@ try {
       writeFileSync("book-index/" + i + ".json", await r.text());
     }
     writeFileSync("book-index.json", JSON.stringify(meta));
+    // Keep fast search and suggestions working on a fallback deploy.
+    mkdirSync("search-index", { recursive: true });
+    const copyShard = async (name) => {
+      const r = await fetch(`${SITE}/search-index/${name}.json`);
+      if (!r.ok) throw new Error(`live search shard ${name} HTTP ${r.status}`);
+      const text = await r.text();
+      const data = JSON.parse(text); // the SPA fallback answers HTML for a missing file
+      writeFileSync(`search-index/${name}.json`, text);
+      return Number(data.parts) || 1;
+    };
+    try {
+      for (let b = 0; b < SEARCH_SHARDS; b++) {
+        const parts = await copyShard(b);
+        for (let p = 1; p < parts; p++) await copyShard(`${b}-${p}`);
+      }
+    } catch (e3) { console.error("Search shards not reused:", e3.message); }
     const sm = await fetch(`${SITE}/sitemap.xml`);
     if (sm.ok) writeFileSync("sitemap.xml", await sm.text());
     console.log(`Fallback: reused live book index (${meta.count || "?"} books), deploy continues`);

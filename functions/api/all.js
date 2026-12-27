@@ -16,15 +16,21 @@ export async function onRequestGet(context) {
     "Access-Control-Allow-Origin": "*",
     "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400"
   };
+  // Failures must never be cached: a cached empty catalogue outlives the fix.
+  const fail = (error) => new Response(JSON.stringify({ ok: false, error, results: [] }),
+    { status: 503, headers: { ...headers, "Cache-Control": "no-store" } });
   const EXEC = execUrl(context.env);
-  if (!EXEC) return new Response(JSON.stringify({ ok: false, error: "backend not configured" }), { status: 503, headers });
+  if (!EXEC) return fail("backend not configured");
+  if (String(context.env.BOI_TOKEN_KEY || "").length < 16) return fail("token key not configured");
   const cache = caches.default;
-  const cacheKey = new Request("https://boi-aranya.pages.dev/api/all", { method: "GET" });
+  const cacheKey = new Request("https://boi-aranya.pages.dev/api/all?v=2", { method: "GET" });
   try { const hit = await cache.match(cacheKey); if (hit) return hit; } catch (e) {}
   try {
     const up = await fetch(EXEC + "?all=1", { redirect: "follow" });
+    if (!up.ok) return fail("catalogue unavailable");
     const data = await up.json();
-    if (data && Array.isArray(data.results)) {
+    if (!data || data.ok === false || !Array.isArray(data.results) || !data.results.length) return fail("catalogue unavailable");
+    {
       const rows = data.results;
       for (let i = 0; i < rows.length; i += 100) {
         await Promise.all(rows.slice(i, i + 100).map(async (r) => {
@@ -43,6 +49,6 @@ export async function onRequestGet(context) {
     try { context.waitUntil(cache.put(cacheKey, res.clone())); } catch (e) {}
     return res;
   } catch (e) {
-    return new Response(JSON.stringify({ ok: false, results: [] }), { status: 200, headers });
+    return fail("catalogue unavailable");
   }
 }

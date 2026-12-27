@@ -85,7 +85,9 @@ export async function onRequestGet(context) {
   try {
     if (url.searchParams.get("popular")) {
       const up = await fetch(EXEC + "?popular=1", { redirect: "follow" });
+      if (!up.ok) throw new Error("popular failed");
       const data = await up.json();
+      if (!data || data.ok === false) throw new Error("popular failed");
       const res = new Response(JSON.stringify(data), { status: 200, headers });
       try { context.waitUntil(cache.put(cacheKey, res.clone())); } catch (e) {}
       return res;
