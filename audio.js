@@ -1082,6 +1082,25 @@
     }
     return best;
   }
+  /* Registry title "Robert Kiyosaki Rich Dad Poor Dad" never equals
+     or prefixes the card title, so it used to inject a second card.
+     Match on BoiGroup titleKey (leading author stripped) + author. */
+  function findForCard(card) {
+    if (!registry || !window.BoiGroup) return null;
+    var title = card.getAttribute("data-ba-title") || "";
+    var author = card.getAttribute("data-ba-author") || "";
+    var want = window.BoiGroup.titleKey(title, author);
+    if (!want) return null;
+    var best = null;
+    registry.forEach(function (entry) {
+      if (entry.matched_name) return;
+      var auth = audioCleanAuthor(entry);
+      if (window.BoiGroup.titleKey(audioCleanTitle(entry.title), auth) !== want) return;
+      if (window.BoiGroup.sameAuthor(author, auth) === false) return;
+      if (!best || (entry.parts && entry.parts.length > 1)) best = entry;
+    });
+    return best;
+  }
   function listenButton(entry, token) {
     var btn = document.createElement("button");
     btn.type = "button";
@@ -1106,6 +1125,7 @@
       var nameEl = card.querySelector(".name");
       if (!nameEl) return;
       var entry = findForBookName((nameEl.querySelector(".card-desktop-name") || nameEl).textContent);
+      if (!entry) entry = findForCard(card);
       if (!entry) return;
       var actions = card.querySelector(".actions");
       if (!actions) {
@@ -1180,17 +1200,13 @@
         // channel variants of one book must merge.
         var auth = audioCleanAuthor(entry);
         key = window.BoiGroup.titleKey(audioCleanTitle(entry.title), auth) + "|" +
-          window.BoiGroup.normalizeText(auth) + "|lang=" +
-          window.BoiGroup.languageKey(entry.title, "", entry.language || entry.lang) +
+          window.BoiGroup.normalizeText(auth) +
           "|ed=" + window.BoiGroup.editionKey(entry.title);
         // Same title, author unknown on one side: merge into it,
         // whichever side arrived first.
         var tk = window.BoiGroup.titleKey(audioCleanTitle(entry.title), "");
         for (var i = 0; i < groups.length; i++) {
           if (window.BoiGroup.titleKey(audioCleanTitle(groups[i].best.title), "") !== tk) continue;
-          var gLang = window.BoiGroup.languageKey(groups[i].best.title, "", groups[i].best.language || groups[i].best.lang);
-          var eLang = window.BoiGroup.languageKey(entry.title, "", entry.language || entry.lang);
-          if (gLang && eLang && gLang !== eLang) continue;
           if (window.BoiGroup.editionKey(groups[i].best.title) !==
               window.BoiGroup.editionKey(entry.title)) continue;
           var gAuth = audioCleanAuthor(groups[i].best);
@@ -1227,12 +1243,25 @@
           if (!nameEl) return;
           var titleEl = nameEl.querySelector(".card-mobile-name") ||
                         nameEl.querySelector(".card-desktop-name") || nameEl;
-          if (window.BoiGroup.titleKey(titleEl.textContent, "") !==
-              window.BoiGroup.titleKey(audioCleanTitle(entry.title), "")) return;
           var authorEl = cardEl.querySelector(".author-link");
-          var cardAuthor = authorEl ? authorEl.textContent.trim() : "";
+          var cardAuthor = cardEl.getAttribute("data-ba-author") ||
+            (authorEl ? authorEl.textContent.trim() : "");
+          var cardTitle = cardEl.getAttribute("data-ba-title") || titleEl.textContent;
+          if (window.BoiGroup.titleKey(cardTitle, cardAuthor) !==
+              window.BoiGroup.titleKey(audioCleanTitle(entry.title), audioCleanAuthor(entry))) return;
           if (!cardAuthor || !audioCleanAuthor(entry) ||
-              window.BoiGroup.sameAuthor(cardAuthor, audioCleanAuthor(entry)) !== false) dupCard = true;
+              window.BoiGroup.sameAuthor(cardAuthor, audioCleanAuthor(entry)) !== false) {
+            dupCard = true;
+            if (!cardEl.querySelector(".ba-listen-btn")) {
+              var acts = cardEl.querySelector(".actions");
+              if (!acts) {
+                acts = document.createElement("div");
+                acts.className = "actions";
+                cardEl.appendChild(acts);
+              }
+              acts.appendChild(listenButton(entry));
+            }
+          }
         });
         if (dupCard) return;
       }

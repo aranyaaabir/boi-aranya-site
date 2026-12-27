@@ -320,7 +320,6 @@ function olGroupBooks(books) {
     for (var i = 0; i < seen.length; i++) {
       // Unknown language joins a known-language twin; two known
       // different languages (Bangla vs English) stay separate.
-      if (lang && seen[i].lang && lang !== seen[i].lang) continue;
       if (olSameBook(key, book.author, seen[i].key, seen[i].author)) { at = i; break; }
     }
     if (at === -1) {
@@ -399,6 +398,7 @@ function olGroupExternal(books, localBooks) {
       },
       cover: function (b) { return b.cover || ""; },
       missingAuthor: "title",
+      mergeLanguages: true,
       language: function (b) { return olLangKey(b); }
     }).map(function (entry) {
       var best = entry.best;
@@ -430,9 +430,10 @@ function olGroupExternal(books, localBooks) {
     var key = olTitleKey(book.title, book.author);
     var lang = olLangKey(book);
     return !local.some(function (l) {
-      // A Bangla local card must not suppress the English external
-      // edition (or the reverse): language is part of identity.
-      if (lang && l.lang && lang !== l.lang) return false;
+      /* One book, one result: a Bangla local card already carries
+         the English edition as a variant, so the external twin is
+         a duplicate whatever its language. Volume/summary stay in
+         the title key, so they are not suppressed. */
       return olSameBook(key, book.author, l.key, l.author);
     });
   });
