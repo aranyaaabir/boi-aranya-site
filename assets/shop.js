@@ -346,7 +346,7 @@ var BaLocationCore = (function () {
     var buy = b.stock > 0
       ? (saleEnabled ? '<a class="ba-shop-btn" href="/shop/' + esc(b.slug) + '/">কিনুন</a>' : '<p class="ba-shop-noorder">অর্ডার এখন বন্ধ</p>')
       : '<button class="ba-shop-btn" type="button" disabled aria-disabled="true">স্টক শেষ</button>';
-    return '<article class="ba-shop-card">' + coverHtml(b) + wishBtnHtml(b) +
+    return '<article class="ba-shop-card ba-shop-card-link" data-ba-card="' + esc(b.slug) + '" tabindex="0" role="link" aria-label="' + esc(b.title) + ' বিস্তারিত দেখুন">' + coverHtml(b) + wishBtnHtml(b) +
       '<div class="ba-shop-meta-row"><span class="ba-shop-badge">' + (b.copy_type === "used" ? "পুরান" : "নতুন") + '</span>' +
       '<span class="ba-shop-badge">' + (b.stock > 0 ? "স্টক " + bn(b.stock).replace("৳","") + " কপি" : "স্টক শেষ") + '</span></div>' +
       '<h2 class="ba-shop-title">' + esc(b.title) + '</h2>' +
@@ -1339,16 +1339,27 @@ var BaProfileCartCore = (function () {
   }
   document.addEventListener("click", function (e) {
     var wishBtn = e.target.closest && e.target.closest("[data-ba-wish]");
-    if (wishBtn) { e.preventDefault(); toggleWishlist(wishBtn); return; }
+    if (wishBtn) { e.preventDefault(); e.stopPropagation(); toggleWishlist(wishBtn); return; }
     var btn = e.target.closest && e.target.closest("[data-ba-add]");
-    if (!btn) return;
-    e.preventDefault();
+    if (!btn) {
+      if (e.target.closest && e.target.closest("a,button")) return;
+      var card = e.target.closest && e.target.closest("[data-ba-card]");
+      if (card) location.href = "/shop/" + encodeURIComponent(card.dataset.baCard) + "/";
+      return;
+    }
+    e.preventDefault(); e.stopPropagation();
     addToCart({ slug: btn.dataset.baAdd, copy_type: btn.dataset.copyType || "new",
       used_copy_id: btn.dataset.usedCopyId || null, title: btn.dataset.title || "",
       author: btn.dataset.author || "", cover: btn.dataset.cover || "",
       price_snapshot: Number(btn.dataset.price) || 0,
       stock_snapshot: Number(btn.dataset.stock) || 0,
       source_type: btn.dataset.sourceType || "own_stock", qty: 1 });
+  });
+
+  document.addEventListener("keydown", function (e) {
+    var card = e.target.closest && e.target.closest("[data-ba-card]");
+    if (!card || e.target !== card) return;
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); location.href = "/shop/" + encodeURIComponent(card.dataset.baCard) + "/"; }
   });
 
   /* Prefill single-book checkout from saved profile. */

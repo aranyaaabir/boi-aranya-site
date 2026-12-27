@@ -264,3 +264,6 @@ body.ba-drawer-open{overflow:hidden}
 .ba-wish-actions{display:grid;gap:6px;justify-items:end;flex:0 0 auto}
 .ba-wish-cart{padding:8px 12px;font-size:.9rem;white-space:nowrap}
 @media(max-width:560px){.ba-wish-btn{top:6px;right:6px;width:38px;height:38px}.ba-wish-btn-detail{width:auto;height:auto}}
+
+.ba-shop-card-link{cursor:pointer}
+.ba-shop-card-link:focus-visible{outline:3px solid var(--ba-green);outline-offset:3px}
