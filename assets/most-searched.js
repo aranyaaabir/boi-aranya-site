@@ -124,7 +124,7 @@
   /* 10 instant cards: exact title/author/verified cover each.
      Read/cover opens the exact one-book search (chipSearch term),
      where পড়ুন/শুনুন/কিনুন already live; shop-buy also decorates
-     in-stock ones (Tuesdays/ঘ্যাচাং/সালাত) from data-ba-*. */
+     in-stock ones from data-ba-*. */
   var STATIC_CARDS = [
     { title: "সাতকাহন", author: "সমরেশ মজুমদার", term: "সাতকাহন সমরেশ মজুমদার", cover: "/assets/covers/cover-satkahon.jpg" },
     { title: "Tuesdays with Morrie", author: "Mitch Albom", term: "Tuesdays with Morrie", cover: "/assets/covers/cover-tuesdays-with-morrie.jpg" },
@@ -542,19 +542,35 @@
       });
       actions.appendChild(rb);
     }
+    if (typeof window.baAppendDlChips === "function") {
+      var downloadable = { variants: card.rows.map(function (downloadRow) {
+        return { best: downloadRow, lang: downloadRow.lang || "" };
+      }) };
+      window.baAppendDlChips(actions, downloadable, row);
+    }
     div.appendChild(actions);
     div._baMsCard = card;
     return div;
   }
 
-  function addListenButtons(section) {
-    var regSet = window.__baAudioRegSet;
+  function addListenButtons(section, cards) {
+    var known = [
+      { title: "সাতকাহন", author: "সমরেশ মজুমদার" },
+      { title: "Tuesdays with Morrie", author: "Mitch Albom" },
+      { title: "সাতগাঁর হাওয়াতাঁতিরা", author: "পরিমল ভট্টাচার্য" }
+    ];
     section.querySelectorAll(".ba-ms-card").forEach(function (el) {
       var card = el._baMsCard;
       if (!card || el.querySelector(".ba-ms-listen")) return;
-      var titles = card.rows.map(function (r) { return r.name; });
-      titles.push(displayTitle(card.row));
-      if (!hasAudioTitle(titles, regSet)) return;
+      var matches = card.rows.some(function (row) {
+        var title = displayTitle(row);
+        var author = cleanAuthor(authorOfRow(row));
+        return known.some(function (item) {
+          return norm(title) === norm(item.title) &&
+            authorMatches(item.author, author);
+        });
+      });
+      if (!matches) return;
       var b = document.createElement("button");
       b.type = "button";
       b.className = "ba-ms-listen";

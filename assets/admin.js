@@ -101,12 +101,27 @@
     }).then(function (s) { saveSession(s); return s; });
   }
   // Access tokens last about an hour; the other panels read the stored one.
-  setInterval(function () {
+  var tokenRefreshTimer = 0;
+  function refreshStoredSession() {
     var s = loadSession();
     if (s && s.refresh_token && s.expires_at < Math.floor(Date.now() / 1000) + 300) {
       s.expires_at = 0; refresh(s).catch(function () {});
     }
-  }, 60000);
+  }
+  function scheduleTokenRefresh() {
+    clearTimeout(tokenRefreshTimer);
+    tokenRefreshTimer = 0;
+    if (!document.hidden) tokenRefreshTimer = setTimeout(function () {
+      refreshStoredSession();
+      scheduleTokenRefresh();
+    }, 60000);
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) clearTimeout(tokenRefreshTimer);
+    else refreshStoredSession();
+    scheduleTokenRefresh();
+  });
+  scheduleTokenRefresh();
   function restore() {
     var hash = parseHash(location.hash);
     if (hash.access_token) {
