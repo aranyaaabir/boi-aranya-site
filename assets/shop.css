@@ -448,3 +448,16 @@ body.ba-menu-open{overflow:hidden}
 .ba-shop-brand{min-width:0;flex:1}.ba-shop-brand small{font-size:.85rem}
 .ba-shop-top-actions{flex:0 0 auto}
 @media(max-width:760px){.ba-shop-top{gap:8px}.ba-shop-top .ba-menu-btn{width:38px;height:38px;border-radius:10px}.ba-shop-brand small{display:block;font-size:.7rem;line-height:1.35;font-weight:600}}
+
+
+/* sajano11: toolbar hide on scroll down, show on scroll up.
+   Transform only (sticky space stays, no layout jump), header stays. */
+.ba-shop-tools{transition:transform .28s ease,opacity .28s ease,visibility 0s}
+.ba-shop-tools.is-scroll-hidden{transform:translateY(calc(-100% - 72px));opacity:0;visibility:hidden;pointer-events:none;transition:transform .28s ease,opacity .28s ease,visibility 0s linear .28s}
+@media(max-width:640px){
+  /* Whole search+filter toolbar sticks (was only slim search bar),
+     so it can slide away together; header scrolls off as before. */
+  .ba-shop-tools{position:sticky;top:0;z-index:25;background:var(--ba-bg);padding:8px 0;border-bottom:1px solid var(--ba-border);margin:0 0 10px}
+  .ba-shop-stickybar{position:static;min-height:0;padding:0;background:transparent}
+}
+@media(prefers-reduced-motion:reduce){.ba-shop-tools,.ba-shop-tools.is-scroll-hidden{transition:none}}
