@@ -62,3 +62,88 @@ button,input,textarea,select{font-family:inherit}
 @keyframes ba-shop-shimmer{to{background-position:-220% 0}}
 @media(prefers-reduced-motion:reduce){.ba-shop-skel{animation:none}}
 #baShopStatus{display:block!important;background:transparent;border:0;padding:0;margin:0}
+
+/* Mobile-pro redesign (27 Dec screenshot fix).
+   Problem: sticky header + sticky tools (search, 3 tab pills, type
+   pills, full-width sort) froze ~half the phone screen; hero trust
+   pills pushed books below the fold; cards had desktop padding.
+   Fix: header scrolls away on mobile, ONLY a slim search bar sticks
+   (52px), filters are one horizontal-scroll chip row that scrolls
+   away, trust moves below the grid, cards are compact. */
+.ba-shop-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ba-shop-stickybar{display:flex;gap:8px;align-items:center}
+.ba-shop-stickybar .ba-shop-search{flex:1;min-width:0}
+.ba-shop-icon-btn{flex:0 0 auto;min-height:40px;padding:0 12px;border:1.5px solid var(--ba-border);border-radius:10px;background:var(--ba-card);color:var(--ba-ink);font:inherit;font-weight:700;cursor:pointer}
+.ba-shop-filterbar{display:flex;gap:6px;align-items:center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px 0}
+.ba-shop-filterbar::-webkit-scrollbar{display:none}
+.ba-shop-filterbar .ba-shop-tabs{flex:0 0 auto;flex-wrap:nowrap;gap:6px}
+.ba-shop-filter-sep{flex:0 0 auto;width:1px;height:22px;background:var(--ba-border)}
+.ba-shop-filterbar .ba-shop-chip,.ba-shop-filterbar .ba-shop-tabs button{flex:0 0 auto}
+.ba-shop-filterbar .ba-shop-sort{flex:0 0 auto;margin-left:auto}
+.ba-shop-trust-foot{margin-top:20px}
+.ba-shop-meta-row{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+.ba-shop-meta-row .ba-shop-badge{margin:0}
+@media(max-width:640px){
+  /* Header: one compact line, scrolls away (not frozen). */
+  .ba-shop-top{position:static;padding:8px 12px;min-height:48px;gap:8px}
+  .ba-shop-brand{font-size:1.05rem;line-height:1.1}
+  .ba-shop-brand small{display:none}
+  .ba-shop-top-label{margin-left:auto;font-size:.9rem;font-weight:700;color:var(--ba-muted);white-space:nowrap}
+  .ba-shop-wrap{padding:8px 10px calc(28px + env(safe-area-inset-bottom))}
+  /* Hero: title only, no trust pills above the books. */
+  .ba-shop-hero{padding:2px 2px 8px;display:flex;align-items:baseline;gap:8px}
+  .ba-shop-hero h1{font-size:1.25rem}
+  .ba-shop-hero p{margin:0;font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* Tools block itself is NOT sticky; only the slim search bar is. */
+  .ba-shop-tools{position:static;top:auto;gap:6px;margin:0 0 10px;padding:0;border-bottom:0;background:transparent;backdrop-filter:none}
+  .ba-shop-stickybar{position:sticky;top:0;z-index:25;min-height:52px;padding:6px 0;background:color-mix(in srgb,var(--ba-bg) 94%,transparent);backdrop-filter:blur(10px)}
+  .ba-shop-search{gap:6px}
+  .ba-shop-search input{height:40px;padding:0 12px;border-radius:10px;font-size:.95rem}
+  .ba-shop-search button{height:40px;padding:0 14px;border-radius:10px;font-size:.95rem}
+  .ba-shop-icon-btn{min-height:40px;padding:0 10px;font-size:.9rem}
+  /* One scrollable chip row; small chips, no huge pills. */
+  .ba-shop-filterbar{gap:6px}
+  .ba-shop-filterbar .ba-shop-tabs button,.ba-shop-filterbar .ba-shop-chip{padding:6px 12px;font-size:.9rem;border-radius:999px;line-height:1.25}
+  .ba-shop-sort{width:auto;margin-left:auto}
+  .ba-shop-sort select{flex:none;width:118px;height:34px;padding:0 8px;border-radius:999px;font-size:.88rem}
+  .ba-shop-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:2px 0}
+  .ba-shop-chips::-webkit-scrollbar{display:none}
+  .ba-shop-chips .ba-shop-chip{flex:0 0 auto;padding:6px 12px;font-size:.9rem}
+  /* Grid + compact professional cards. */
+  .ba-shop-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .ba-shop-card{padding:8px;border-radius:12px;box-shadow:0 4px 14px rgba(34,48,31,.06)}
+  .ba-shop-cover{border-radius:9px}
+  .ba-shop-cover img,.ba-shop-card>img{border-radius:9px}
+  .ba-shop-discount{top:6px;left:6px;padding:2px 7px;font-size:.72rem}
+  .ba-shop-meta-row{margin-top:7px}
+  .ba-shop-badge{padding:2px 7px;font-size:.72rem}
+  .ba-shop-card h2,.ba-shop-title{font-size:.95rem;line-height:1.3;margin:6px 0 2px;min-height:2.6em}
+  .ba-shop-author{font-size:.82rem;white-space:nowrap;text-overflow:ellipsis}
+  .ba-shop-condition{font-size:.8rem;margin-top:3px}
+  .ba-shop-price{margin:6px 0 8px;font-size:1rem}
+  .ba-shop-price strong{font-size:1.05rem}
+  .ba-shop-price s{font-size:.85rem;margin-right:5px}
+  .ba-shop-actions{gap:6px}
+  .ba-shop-actions .ba-shop-btn{min-height:40px;padding:8px 10px;border-radius:9px;font-size:.95rem}
+  .ba-shop-actions .ba-shop-preview,.ba-shop-actions .ba-shop-add-cart{min-height:32px;padding:5px 8px;font-size:.85rem}
+  .ba-shop-noorder{margin:0;text-align:center;font-size:.9rem}
+  /* Skeleton matches compact cards so first paint is books-shaped. */
+  .ba-shop-skeleton-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .ba-shop-skeleton{padding:8px;border-radius:12px}
+  .ba-shop-skel.line{height:13px;margin-top:9px}
+  .ba-shop-skel.btn{height:40px;margin-top:10px}
+  /* Detail: cover not full-bleed tall; options compact. */
+  .ba-shop-detail{gap:14px}
+  .ba-shop-detail .ba-shop-cover{max-width:240px}
+  .ba-shop-options{grid-template-columns:1fr;gap:10px;margin:12px 0}
+  .ba-shop-options .ba-shop-card{padding:12px}
+  .ba-shop-form input,.ba-shop-form textarea,.ba-shop-form select{padding:11px}
+  .ba-shop-trust{gap:6px;margin:10px 0}
+  .ba-shop-trust span,.ba-shop-trust a{padding:5px 9px;font-size:.82rem}
+}
+@media(min-width:641px){
+  .ba-shop-top-label{font-weight:700;color:var(--ba-muted)}
+  .ba-shop-tools{top:63px}
+  .ba-shop-filterbar .ba-shop-tabs button,.ba-shop-filterbar .ba-shop-chip{padding:7px 14px}
+  .ba-shop-sort select{height:38px}
+}
