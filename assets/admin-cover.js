@@ -71,7 +71,7 @@
     opts = opts || {};
     var token = opts.accessToken || sessionToken(opts.storage);
     if (!token) throw new Error("আগে অ্যাডমিন লগইন করুন।");
-    var fetchFn = opts.fetch || fetch;
+    var fetchFn = opts.fetch || fetch.bind(window);
     var base = opts.supabaseUrl || SUPABASE_URL;
     var user = await jsonOrThrow(await fetchFn(base + "/auth/v1/user", {
       headers: headers(token)
