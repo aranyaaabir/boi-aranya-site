@@ -416,3 +416,16 @@ body.ba-menu-open{overflow:hidden}
 .ba-shop-foot{text-align:center;color:var(--ba-muted);font-size:.9rem;padding:42px 0 26px;margin-top:24px;border-top:1px solid var(--ba-border)}
 .ba-deals{background:transparent;border:0;padding:0;border-radius:0}
 @media(max-width:760px){.ba-shop-section{margin:28px 0 4px}.ba-shop-card{padding:9px}.ba-shop-hero{padding:10px 2px 4px}}
+/* sajano6: side menu dropdowns with search */
+.ba-menu-drop{margin-top:10px;border:1px solid var(--ba-border);border-radius:12px;overflow:hidden}
+.ba-menu-drop-head{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:12px;border:0;background:var(--ba-green-soft);color:var(--ba-green-dark);font:inherit;font-weight:800;cursor:pointer;text-align:left}
+.ba-menu-drop-meta{display:inline-flex;align-items:center;gap:8px}
+.ba-menu-chev{transition:transform .25s ease;font-size:.9rem}
+.ba-menu-drop.is-open .ba-menu-chev{transform:rotate(180deg)}
+.ba-menu-drop-body{padding:10px;animation:baMenuDrop .25s ease}
+@keyframes baMenuDrop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.ba-menu-search{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid var(--ba-border);border-radius:10px;background:var(--ba-card);color:var(--ba-ink);font:inherit;margin-bottom:8px}
+.ba-menu-search:focus{outline:2px solid var(--ba-green);outline-offset:1px}
+.ba-menu-list{max-height:240px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.ba-menu-none{margin:8px 6px;color:var(--ba-muted);font-weight:600}
+@media(prefers-reduced-motion:reduce){.ba-menu-drop-body{animation:none}.ba-menu-chev{transition:none}}
