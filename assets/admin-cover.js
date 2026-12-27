@@ -130,7 +130,7 @@
     if (!res.ok) {
       var cloneText = "";
       try { cloneText = await res.clone().text(); } catch (e) {}
-      if (/subtitle|publisher|translator|isbn|PGRST204|column/i.test(cloneText)) {
+      if (/duplicate key|books_slug_key/i.test(cloneText)) { url = staff.base + "/rest/v1/books?slug=eq." + encodeURIComponent(bookPayload(input, coverUrl, true).slug); isEdit = true; res = await send(true); } else if (/subtitle|publisher|translator|isbn|PGRST204|column/i.test(cloneText)) {
         var retry = await send(false);
         var rows = await jsonOrThrow(retry, "বই সেভ");
         return { book: rows && rows[0], metaSaved: false,
