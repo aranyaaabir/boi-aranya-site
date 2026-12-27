@@ -1122,6 +1122,39 @@
       .replace(/([bcdfgjklmnpqrstvwxz])y(?=[bcdfgjklmnpqrstvwxz]|$)/g, "$1");
     return skel ? skel + "|v=" + vol : "";
   }
+
+  /* Registry author typo: "Rober t kiyosaki" for Robert T. Kiyosaki
+     (live Telugu row 2p8D8llfLO8). sameAuthor=false rejected the
+     exact-title audio, so it injected beside the main card. Near
+     author = same surname token + first name within edit distance 2
+     (initials ignored); a clearly different author still rejects. */
+  function audioAuthorNear(a, b) {
+    function toks(x) {
+      return norm(x).split(" ").filter(function (w) { return w.length > 1; });
+    }
+    var A = toks(a), B = toks(b);
+    if (A.length < 2 || B.length < 2) return false;
+    if (A[A.length - 1] !== B[B.length - 1]) return false;
+    var x = A[0], y = B[0];
+    if (x === y) return true;
+    if (Math.abs(x.length - y.length) > 2) return false;
+    var prev = [], i, j;
+    for (j = 0; j <= y.length; j++) prev[j] = j;
+    for (i = 1; i <= x.length; i++) {
+      var cur = [i];
+      for (j = 1; j <= y.length; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1,
+          prev[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1));
+      }
+      prev = cur;
+    }
+    return prev[y.length] <= 2;
+  }
+  function audioAuthorCompatible(a, b) {
+    return !a || !b || !window.BoiGroup ||
+      window.BoiGroup.sameAuthor(a, b) !== false ||
+      audioAuthorNear(a, b);
+  }
   function audioMatchesIdentity(entry, title, author) {
     if (!window.BoiGroup || !title) return false;
     if (window.BoiGroup.editionKey(entry.title) !==
@@ -1151,8 +1184,7 @@
       });
       if (carried) return true;
     }
-    if (author && auth &&
-        window.BoiGroup.sameAuthor(author, auth) === false) return false;
+    if (!audioAuthorCompatible(author, auth)) return false;
     /* Audio author may be blank/channel junk while the title carries
        the author prefix, so also key it with the card author. */
     if ([auth, author, ""].some(function (a) {
@@ -1415,13 +1447,45 @@
     if (window.BoiGroup.editionKey(a.title) !==
         window.BoiGroup.editionKey(b.title)) return false;
     var authA = audioEffectiveAuthor(a), authB = audioEffectiveAuthor(b);
-    if (authA && authB &&
-        window.BoiGroup.sameAuthor(authA, authB) === false) return false;
     /* Hint authors let a bare author-prefix title
        ("Robert Kiyosaki Rich Dad Poor Dad", junk registry author)
-       key to the same book as its by-tail twin. */
+       key to the same book as its by-tail twin. Exact live rows:
+       author fields "Financial Literacy For Kids" / "Master Your
+       Money" are channel junk, titles carry Robert Kiyosaki. */
     var hints = [authA, authB, audioTitleAuthor(a),
                  audioTitleAuthor(b), ""];
+    var titleHint = audioTitleAuthor(a) || audioTitleAuthor(b);
+    var hintCarried = titleHint && [a, b].every(function (e) {
+      var clean = audioCleanTitle(e.title);
+      var esc = titleHint.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+        .replace(/\s+/g, "\\s+");
+      return new RegExp("^" + esc + "\\b", "i").test(clean) ||
+        new RegExp("\\bby\\s+" + esc + "$", "i").test(clean) ||
+        audioAuthorCompatible(audioEffectiveAuthor(e), titleHint);
+    });
+    if (titleHint && hintCarried &&
+        window.BoiGroup.titleKey(audioCleanTitle(a.title), titleHint) &&
+        window.BoiGroup.titleKey(audioCleanTitle(a.title), titleHint) ===
+        window.BoiGroup.titleKey(audioCleanTitle(b.title), titleHint))
+      return true;
+    /* Bare author-prefix twin vs exact-title row whose author is a
+       typo/near form: "Robert Kiyosaki Rich Dad Poor Dad" vs
+       "Rich dad poor dad book in telugu" / "Rober t kiyosaki". */
+    var cleanA = audioCleanTitle(a.title), cleanB = audioCleanTitle(b.title);
+    var prefixTwin = [[cleanA, cleanB, authB], [cleanB, cleanA, authA]]
+      .some(function (pair) {
+        var long = pair[0], short = pair[1], otherAuth = pair[2];
+        if (!short || long.length <= short.length) return false;
+        if (long.slice(-short.length).toLowerCase() !== short.toLowerCase())
+          return false;
+        var prefix = long.slice(0, long.length - short.length).trim();
+        var words = prefix.split(/\s+/).filter(Boolean);
+        return words.length >= 2 && words.length <= 3 &&
+          (!otherAuth || audioAuthorNear(prefix, otherAuth) ||
+           (window.BoiGroup.sameAuthor(prefix, otherAuth) !== false));
+      });
+    if (prefixTwin) return true;
+    if (!audioAuthorCompatible(authA, authB)) return false;
     var keysA = hints.map(function (x) {
       return window.BoiGroup.titleKey(audioCleanTitle(a.title), x);
     });
@@ -1452,7 +1516,8 @@
           groups[i].rows.every(function (r) {
             var ra = audioEffectiveAuthor(r);
             return !ra ||
-              window.BoiGroup.sameAuthor(entryAuth, ra) !== false;
+              audioAuthorCompatible(entryAuth, ra) ||
+              audioSameBook(entry, r);
           });
         if (authorOk && groups[i].rows.some(function (r) {
           return audioSameBook(r, entry);
@@ -1617,7 +1682,10 @@
        title, and never a bare trailing "book". */
     for (var round = 0; round < 4; round++) {
       var before = t;
-      t = t.replace(/[\s\-–—|,:]+(episode|ep|chapter|পর্ব)\s*[-#:]?\s*[0-9০-৯]+\s*$/i, "")
+      t = t.replace(/,\s*with\b[^,]*\b(voice|audio|hd|clear)\b.*$/i, "")
+           .replace(/[\s\-–—|,:]+(with\s+)?(crystal\s+clear\s+)?(hd\s+|clear\s+|human\s+|ai\s+)?voice\b.*$/i, "")
+           .replace(/[\s\-–—|,:]+no\s+ads!?\s*$/i, "")
+           .replace(/[\s\-–—|,:]+(episode|ep|chapter|পর্ব)\s*[-#:]?\s*[0-9০-৯]+\s*$/i, "")
            .replace(/[\s\-–—|,:]+(full\s+)?(bangla|bengali|english|বাংলা|ইংরেজি)?\s*(audio\s*book|audiobook|অডিওবুক|অডিও)(\s+(full|bangla|bengali|english|বাংলা|ইংরেজি))?\s*$/i, "")
            /* "… Full Audiobook In English", "… Audiobook in",
               "… book in telugu": language/format tail with "in",
@@ -1795,7 +1863,8 @@
       compareAudio: compareAudio,
       bestAudioPerLanguage: bestAudioPerLanguage,
       limitAudioVariants: limitAudioVariants,
-      audioSameBook: audioSameBook };
+      audioSameBook: audioSameBook,
+      audioAuthorNear: audioAuthorNear };
   } catch (e) {}
 
   function openFromDeepLink() {
