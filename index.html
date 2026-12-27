@@ -145,7 +145,15 @@
   .search-editions summary{cursor:pointer;font-weight:700;padding:6px;}
   #searchRetry{margin-inline-start:.55em;}
   #status{text-align:center; color:var(--muted); margin:26px 0 6px; min-height:1.4em;}
+  body.searchx-on #status{margin-top:14px;}
+  #searchFmtRow[hidden]{display:none;}
   #results{max-width:720px; margin:0 auto; display:flex; flex-direction:column; gap:12px;}
+  /* Empty/timeout search must not keep the mobile bottom-clearance
+     padding (110px) as a blank gap above the request cards. Reserve
+     a bounded space only while loading so results do not jump. */
+  #results:empty{padding-bottom:0;}
+  #results[data-search-state="empty"]{min-height:0; padding-bottom:0;}
+  #results[data-search-state="loading"]{min-height:180px; box-sizing:border-box;}
   .book{
     background:var(--card); border:1px solid var(--border); border-radius:14px;
     padding:16px 18px; display:flex; justify-content:space-between; align-items:center; gap:14px;
@@ -3638,9 +3646,11 @@ function baReaderCopies(entry, fallback){
     searchFmt = "all"; searchLastResults = null;
     var sfr0 = document.getElementById("searchFmtRow"); if (sfr0) sfr0.hidden = true;
     if (!query || query.length < 3){
+      results.dataset.searchState = "empty";
       setSearchMessage("অন্তত ৩ অক্ষর লিখুন।", "Please type at least 3 characters.");
       return;
     }
+    results.dataset.searchState = "loading";
     setSearchMessage("খুঁজছি…", "Searching…");
     searchxOn();
     track("search", { search_term: query });
@@ -3658,7 +3668,7 @@ function baReaderCopies(entry, fallback){
     var provisional = null, finalRows = null, liveDone = false, liveVisible = false;
     searchRequest = controller;
     if (fastController) controller.signal.addEventListener("abort",function(){ fastController.abort(); },{once:true});
-    var timer = setTimeout(function(){ controller.abort(); }, comics ? 45000 : 12000);
+    var timer = setTimeout(function(){ controller.abort(); }, comics ? 45000 : 8000);
     var fastTimer = fastController && setTimeout(function(){ fastController.abort(); },3500);
     var slow = setTimeout(function(){
       if (mySearchSeq === searchSeq && !provisional && !liveVisible) setSearchMessage("এখনও খুঁজছি, একটু সময় লাগছে…","Still searching. This is taking a little longer…");
@@ -3737,11 +3747,17 @@ function baReaderCopies(entry, fallback){
         return fastLoad.then(function(){
           if (mySearchSeq !== searchSeq) return;
           if (provisional) {
+            results.dataset.searchState = "results";
             renderResultStatus(searchLastResults || provisional, "unavailable");
-          } else if (e.name === "AbortError") setSearchMessage("খুঁজতে সময় বেশি লাগছে।","The search took too long.",null,true);
-          else setSearchMessage("এখন বই খোঁজা যাচ্ছে না।","Search is temporarily unavailable.",null,true);
+          } else {
+            results.dataset.searchState = "empty";
+            if (e.name === "AbortError") setSearchMessage("খুঁজতে সময় বেশি লাগছে।","The search took too long.",null,true);
+            else setSearchMessage("এখন বই খোঁজা যাচ্ছে না।","Search is temporarily unavailable.",null,true);
+          }
         });
       }).finally(function(){
+        if (mySearchSeq === searchSeq && results.dataset.searchState === "loading")
+          results.dataset.searchState = results.children.length ? "results" : "empty";
         liveDone = true;
         if (fastController) fastController.abort();
         clearTimeout(timer); clearTimeout(slow); clearTimeout(fastTimer);
@@ -3805,6 +3821,7 @@ function baReaderCopies(entry, fallback){
       });
       // External merged results read these to keep the combined
       // status in books (cards) + files, not cards-as-files.
+      results.dataset.searchState = entries.length ? "results" : "empty";
       results.dataset.cardCount = String(entries.length);
       results.dataset.fileCount = String(shownRows.length);
       // Audio suggestions must follow the submitted query, even on an
@@ -4026,6 +4043,7 @@ function baReaderCopies(entry, fallback){
     var resultList = document.getElementById("results");
     if (resultList.baClearSearchFocus) resultList.baClearSearchFocus();
     delete resultList.dataset.bookQuery;
+    delete resultList.dataset.searchState;
     resultList.innerHTML = "";
     searchMessage = null;
     updateSearchMessage();
