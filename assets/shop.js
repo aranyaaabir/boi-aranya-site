@@ -44,7 +44,7 @@
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 140">' +
     '<rect width="100" height="140" fill="#e3edde"/>' +
     '<text x="50" y="78" font-size="42" text-anchor="middle">🌳</text></svg>');
-  function coverFor(book) { if (book.cover) return book.cover; var local = {"book-my5a2aqu":"/assets/covers/cover-ghyachang-samagra.jpg","book-my5a5j6s":"/assets/covers/cover-salat.jpg"}; if (local[book.slug]) return local[book.slug]; if (book.title === "ঘ্যাচাং সমগ্র") return "/assets/covers/cover-ghyachang-samagra.jpg"; if (book.title === "সালাত") return "/assets/covers/cover-salat.jpg"; return COVER_FALLBACK; }
+  function coverFor(book) { if (book.cover) return book.cover; var local = {"book-my5a2aqu":"/assets/covers/cover-ghyachang-samagra.jpg","book-my5a5j6s":"/assets/covers/cover-salat.jpg","tuesdays-with-morrie":"/assets/covers/cover-tuesdays-with-morrie.png"}; if (local[book.slug]) return local[book.slug]; if (book.title === "ঘ্যাচাং সমগ্র") return "/assets/covers/cover-ghyachang-samagra.jpg"; if (book.title === "সালাত") return "/assets/covers/cover-salat.jpg"; return COVER_FALLBACK; }
   function delivery(area) { return area === "outside_dhaka" ? 120 : 60; }
   var PREVIEW_SLUGS = { "rich-dad-poor-dad": true };
   var SEARCH_ALIASES = {
