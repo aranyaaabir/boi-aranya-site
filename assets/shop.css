@@ -383,3 +383,13 @@ body.ba-drawer-open{overflow:hidden}
 .ba-menu-count{flex:0 0 auto;font-size:.8rem;font-weight:800;color:var(--ba-green-dark);background:var(--ba-green-soft);border-radius:999px;padding:1px 8px}
 body.ba-menu-open{overflow:hidden}
 @media(prefers-reduced-motion:reduce){.ba-menu-panel{transition:none}}
+
+/* Card height fix 27 Dec: no stretch, no empty space before buttons */
+.ba-deals-track{align-items:flex-start}
+.ba-deals-track .ba-shop-card{align-self:flex-start;height:auto}
+.ba-shop-grid{align-items:start}
+.ba-shop-grid .ba-shop-card{height:auto;align-self:start}
+.ba-shop-card .ba-shop-actions{margin-top:12px}
+.ba-shop-card .ba-shop-cover{flex:0 0 auto}
+.ba-shop-card .ba-shop-cover img{aspect-ratio:2/3;height:auto;max-height:none}
+@media(max-width:760px){.ba-deals-track .ba-shop-card{flex-basis:46%}}
