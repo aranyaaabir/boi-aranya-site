@@ -46,8 +46,56 @@
     '<text x="50" y="78" font-size="42" text-anchor="middle">🌳</text></svg>');
   function coverFor(book) { if (book.cover) return book.cover; var local = {"book-my5a2aqu":"/assets/covers/cover-ghyachang-samagra.jpg","book-my5a5j6s":"/assets/covers/cover-salat.jpg"}; if (local[book.slug]) return local[book.slug]; if (book.title === "ঘ্যাচাং সমগ্র") return "/assets/covers/cover-ghyachang-samagra.jpg"; if (book.title === "সালাত") return "/assets/covers/cover-salat.jpg"; return COVER_FALLBACK; }
   function delivery(area) { return area === "outside_dhaka" ? 120 : 60; }
+  var PREVIEW_SLUGS = { "rich-dad-poor-dad": true };
+  var SEARCH_ALIASES = {
+    "rich-dad-poor-dad": "rich dad poor dad robert kiyosaki finance business taka",
+    "mith-puran-o-jyotish-bijnan": "mith puran jyotish biggan mythology astrology",
+    "mein-kampf-bangla": "mein kampf main kampf hitler history itihas",
+    "book-my5a2aqu": "ghyachang samagra ghachang somogro adil morshed",
+    "book-my5a5j6s": "salat namaz nabijir shesh adesh ahmad musa jibril islamic"
+  };
+  function previewUrl(book) {
+    if (!PREVIEW_SLUGS[book.slug]) return "";
+    return "/?q=" + encodeURIComponent(book.title) + "&utm_source=shop&utm_medium=organic&utm_campaign=book_preview&utm_content=" + encodeURIComponent(book.slug);
+  }
+  function discountPct(book) {
+    var pct = Math.round(Number(book.discount_percent) || 0);
+    if (!pct && Number(book.list_price) > sale(book)) pct = Math.round((1 - sale(book) / Number(book.list_price)) * 100);
+    return pct;
+  }
+  function coverHtml(book) {
+    var pct = discountPct(book);
+    return '<span class="ba-shop-cover">' + (pct > 0 ? '<span class="ba-shop-discount">-' + String(pct).replace(/[0-9]/g, function(d){return "০১২৩৪৫৬৭৮৯"[d];}) + '%</span>' : '') +
+      '<img src="' + esc(coverFor(book)) + '" alt="' + esc(book.title) + '" loading="lazy"></span>';
+  }
+  function trustHtml() {
+    return '<div class="ba-shop-trust" aria-label="অর্ডারের তথ্য">' +
+      '<span>ক্যাশ অন ডেলিভারি (COD)</span><span>Bangla QR পেমেন্ট</span>' +
+      '<span>ডেলিভারি ঢাকায় ৬০৳ · বাইরে ১২০৳</span>' +
+      '<a href="https://t.me/BoiAranyaChannel" target="_blank" rel="noopener">প্রশ্ন থাকলে Telegram</a>' +
+      '<a href="https://www.facebook.com/profile.php?id=61597190281410" target="_blank" rel="noopener">Facebook Page</a></div>';
+  }
+  function cardHtml(b) {
+    var preview = previewUrl(b);
+    var buy = b.stock > 0
+      ? (saleEnabled ? '<a class="ba-shop-btn" href="/shop/' + esc(b.slug) + '/">কিনুন</a>' : '<p class="ba-shop-noorder">অর্ডার এখন বন্ধ</p>')
+      : '<button class="ba-shop-btn" type="button" disabled aria-disabled="true">স্টক শেষ</button>';
+    return '<article class="ba-shop-card">' + coverHtml(b) +
+      '<div><span class="ba-shop-badge">' + (b.copy_type === "used" ? "পুরান" : "নতুন") + '</span>' +
+      '<span class="ba-shop-badge">' + (b.stock > 0 ? "স্টক " + bn(b.stock).replace("৳","") + " কপি" : "স্টক শেষ") + '</span></div>' +
+      '<h2 class="ba-shop-title">' + esc(b.title) + '</h2>' +
+      '<p class="ba-shop-author">' + esc(b.author) + '</p>' +
+      (b.copy_type === "used" && b.condition ? '<p class="ba-shop-condition">অবস্থা: ' + esc(b.condition) + '</p>' : '') +
+      '<p class="ba-shop-price">' + (Number(b.list_price) > sale(b) ? '<s>' + bn(b.list_price) + '</s>' : '') + '<strong>' + bn(sale(b)) + '</strong></p>' +
+      '<div class="ba-shop-actions">' + buy +
+      (preview ? '<a class="ba-shop-btn secondary" href="' + esc(preview) + '">একটু পড়ে দেখুন</a>' : '') +
+      '</div></article>';
+  }
 
-  var shopQ='',shopTab='all',shopAuthor='',shopCat='';function bookCat(b){return b.category||({'rich-dad-poor-dad':'ব্যবসা ও অর্থনীতি','mein-kampf-bangla':'ইতিহাস','mith-puran-o-jyotish-bijnan':'পুরাণ ও জ্যোতিষ'}[b.slug]||'অন্যান্য');}function uniq(a){return a.filter(function(v,i){return v&&a.indexOf(v)===i;});}function catalogue(){if(status)status.textContent='';var authors=uniq(BOOKS.map(function(b){return b.author;}));var cats=uniq(BOOKS.map(bookCat));function chips(list,val,attr){return list.map(function(v){return '<button type="button" class="ba-shop-chip'+(val===v?' is-active':'')+'" data-'+attr+'="'+esc(v)+'">'+esc(v)+'</button>';}).join('');}app.innerHTML='<div class="ba-shop-tools"><div class="ba-shop-search"><input id="baShopSearch" type="search" placeholder="বই বা লেখকের নাম খুঁজুন…" value="'+esc(shopQ)+'" aria-label="বই বা লেখক খুঁজুন"><button type="button" id="baShopSearchBtn">খুঁজুন</button></div><div class="ba-shop-tabs" role="tablist"><button type="button" data-tab="all" class="'+(shopTab==='all'?'is-active':'')+'">সব বই</button><button type="button" data-tab="cat" class="'+(shopTab==='cat'?'is-active':'')+'">বিষয়</button><button type="button" data-tab="author" class="'+(shopTab==='author'?'is-active':'')+'">লেখক</button></div><div class="ba-shop-chips" id="baShopChips">'+(shopTab==='cat'?chips(cats,shopCat,'cat'):shopTab==='author'?chips(authors,shopAuthor,'author'):'')+'</div></div><div class="ba-shop-grid" id="baShopGrid"></div>';function paint(){var q=shopQ.trim().toLowerCase();var list=BOOKS.filter(function(b){return (!q||(b.title+' '+b.author+' '+bookCat(b)).toLowerCase().indexOf(q)>-1)&&(!shopAuthor||b.author===shopAuthor)&&(!shopCat||bookCat(b)===shopCat);});document.getElementById('baShopGrid').innerHTML=list.length?list.map(function(b){return '<article class="ba-shop-card"><img src="'+esc(coverFor(b))+'" alt="'+esc(b.title)+'"><div><span class="ba-shop-badge">'+esc(bookCat(b))+'</span><span class="ba-shop-badge">'+(b.copy_type==='used'?'পুরান':'নতুন')+'</span><span class="ba-shop-badge">'+(b.stock>0?'স্টক '+bn(b.stock).replace('৳','')+' কপি':'স্টক শেষ')+'</span><span class="ba-shop-badge">'+bn(Math.round(b.discount_percent)).replace('৳','')+'% ছাড়</span></div><h2>'+esc(b.title)+'</h2><p class="ba-shop-muted">'+esc(b.author)+'<br>'+esc(b.meta||'')+'</p>'+(b.note?'<p class="ba-shop-muted">'+esc(b.note)+'</p>':'')+'<p class="ba-shop-price"><s>'+bn(b.list_price)+'</s>'+bn(sale(b))+'</p>'+(saleEnabled?'<a class="ba-shop-btn" href="/shop/'+esc(b.slug)+'/">কিনুন</a>':'<p class="ba-shop-noorder">অর্ডার এখন বন্ধ</p>')+'</article>';}).join(''):'<p class="ba-shop-note">কোনো বই পাওয়া যায়নি।</p>';}var input=document.getElementById('baShopSearch');input.addEventListener('input',function(){shopQ=input.value;paint();});document.getElementById('baShopSearchBtn').addEventListener('click',paint);app.querySelectorAll('[data-tab]').forEach(function(btn){btn.addEventListener('click',function(){shopTab=btn.dataset.tab;if(shopTab==='all'){shopAuthor='';shopCat='';}catalogue();});});app.querySelectorAll('[data-author]').forEach(function(btn){btn.addEventListener('click',function(){shopAuthor=shopAuthor===btn.dataset.author?'':btn.dataset.author;catalogue();});});app.querySelectorAll('[data-cat]').forEach(function(btn){btn.addEventListener('click',function(){shopCat=shopCat===btn.dataset.cat?'':btn.dataset.cat;catalogue();});});paint();}function catalogueOld() {
+  var shopQ='',shopTab='all',shopAuthor='',shopCat='',shopSort='latest',shopType='all',shopScroll=0;
+try{var savedShopState=JSON.parse(sessionStorage.getItem('baShopState')||'null');if(savedShopState){shopQ=savedShopState.q||'';shopTab=savedShopState.tab||'all';shopAuthor=savedShopState.author||'';shopCat=savedShopState.cat||'';shopSort=savedShopState.sort||'latest';shopType=savedShopState.type||'all';shopScroll=Number(savedShopState.scroll)||0;}}catch(e){}
+function saveShopState(){try{sessionStorage.setItem('baShopState',JSON.stringify({q:shopQ,tab:shopTab,author:shopAuthor,cat:shopCat,sort:shopSort,type:shopType,scroll:window.scrollY||0}));}catch(e){}}
+window.addEventListener('pagehide',saveShopState);function bookCat(b){return b.category||({'rich-dad-poor-dad':'ব্যবসা ও অর্থনীতি','mein-kampf-bangla':'ইতিহাস','mith-puran-o-jyotish-bijnan':'পুরাণ ও জ্যোতিষ'}[b.slug]||'অন্যান্য');}function uniq(a){return a.filter(function(v,i){return v&&a.indexOf(v)===i;});}function catalogue(){if(status)status.innerHTML='';var authors=uniq(BOOKS.map(function(b){return b.author;}));var cats=uniq(BOOKS.map(bookCat));function chips(list,val,attr){return list.map(function(v){return '<button type="button" class="ba-shop-chip'+(val===v?' is-active':'')+'" data-'+attr+'="'+esc(v)+'">'+esc(v)+'</button>';}).join('');}app.innerHTML='<section class="ba-shop-hero"><h1>ছাপা বই</h1><p>বইয়ের এক সবুজ বন থেকে আপনার পছন্দের ছাপা বই।</p>'+trustHtml()+'</section><div class="ba-shop-tools"><div class="ba-shop-search"><input id="baShopSearch" type="search" placeholder="বই বা লেখকের নাম খুঁজুন…" value="'+esc(shopQ)+'" aria-label="বই বা লেখক খুঁজুন"><button type="button" id="baShopSearchBtn">খুঁজুন</button></div><div class="ba-shop-tabs" role="tablist"><button type="button" data-tab="all" class="'+(shopTab==='all'?'is-active':'')+'">সব বই</button><button type="button" data-tab="cat" class="'+(shopTab==='cat'?'is-active':'')+'">বিষয়</button><button type="button" data-tab="author" class="'+(shopTab==='author'?'is-active':'')+'">লেখক</button></div><div class="ba-shop-chips" id="baShopChips">'+(shopTab==='cat'?chips(cats,shopCat,'cat'):shopTab==='author'?chips(authors,shopAuthor,'author'):'')+'</div><div class="ba-shop-filter-row" aria-label="বইয়ের ধরন"><button type="button" class="ba-shop-chip'+(shopType==='all'?' is-active':'')+'" data-type="all">সব ধরন</button><button type="button" class="ba-shop-chip'+(shopType==='new'?' is-active':'')+'" data-type="new">নতুন</button><button type="button" class="ba-shop-chip'+(shopType==='used'?' is-active':'')+'" data-type="used">পুরান</button><label class="ba-shop-sort">সাজান <select id="baShopSort" aria-label="বই সাজান"><option value="latest"'+(shopSort==='latest'?' selected':'')+'>নতুন আগে</option><option value="price-low"'+(shopSort==='price-low'?' selected':'')+'>দাম কম থেকে বেশি</option><option value="price-high"'+(shopSort==='price-high'?' selected':'')+'>দাম বেশি থেকে কম</option></select></label></div></div><div class="ba-shop-grid" id="baShopGrid"></div>';function paint(){var q=shopQ.trim().toLowerCase();var list=BOOKS.filter(function(b){var hay=(b.title+' '+b.author+' '+bookCat(b)+' '+(SEARCH_ALIASES[b.slug]||'')+' '+(b.aliases||'')).toLowerCase();return (!q||hay.indexOf(q)>-1)&&(shopType==='all'||(b.copy_type||'new')===shopType)&&(!shopAuthor||b.author===shopAuthor)&&(!shopCat||bookCat(b)===shopCat);});list=list.slice();if(shopSort==='price-low')list.sort(function(a,b){return sale(a)-sale(b);});else if(shopSort==='price-high')list.sort(function(a,b){return sale(b)-sale(a);});else list.sort(function(a,b){return String(b.created_at||'').localeCompare(String(a.created_at||''));});saveShopState();document.getElementById('baShopGrid').innerHTML=list.length?list.map(cardHtml).join(''):'<p class="ba-shop-note">কোনো বই পাওয়া যায়নি।</p>';}var input=document.getElementById('baShopSearch');input.addEventListener('input',function(){shopQ=input.value;saveShopState();paint();});document.getElementById('baShopSearchBtn').addEventListener('click',paint);app.querySelectorAll('[data-tab]').forEach(function(btn){btn.addEventListener('click',function(){shopTab=btn.dataset.tab;if(shopTab==='all'){shopAuthor='';shopCat='';}catalogue();});});app.querySelectorAll('[data-author]').forEach(function(btn){btn.addEventListener('click',function(){shopAuthor=shopAuthor===btn.dataset.author?'':btn.dataset.author;catalogue();});});app.querySelectorAll('[data-cat]').forEach(function(btn){btn.addEventListener('click',function(){shopCat=shopCat===btn.dataset.cat?'':btn.dataset.cat;catalogue();});});app.querySelectorAll('[data-type]').forEach(function(btn){btn.addEventListener('click',function(){shopType=btn.dataset.type;saveShopState();catalogue();});});var sortEl=document.getElementById('baShopSort');if(sortEl)sortEl.addEventListener('change',function(){shopSort=sortEl.value;saveShopState();paint();});paint();if(shopScroll>0){window.scrollTo(0,shopScroll);shopScroll=0;}}function catalogueOld() {
     app.innerHTML = '<h1>ছাপা বই</h1><p class="ba-shop-muted">নতুন বইয়ের পাশাপাশি পুরান বই থাকলে একই বইয়ের পেজে দুটো অপশন পাবেন। ডেলিভারি ঢাকায় ৬০৳, ঢাকার বাইরে ১২০৳।</p>' +
       '<div class="ba-shop-grid">' + BOOKS.map(function (b) {
         return '<article class="ba-shop-card"><img src="' + esc(b.cover) + '" alt="">' +
@@ -63,7 +111,7 @@
   function checkout(book) {
     if (!selected) return "";
     var price = selected.price;
-    return '<section class="ba-shop-card"><h2>অর্ডার করুন</h2>' +
+    return '<section class="ba-shop-card"><h2>অর্ডার করুন</h2>' + trustHtml() +
       '<p class="ba-shop-muted">নির্বাচিত: <strong>' + esc(selected.label) + '</strong> · ' + bn(price) +
       ' · মাত্র ১ কপি</p><form class="ba-shop-form" id="baCheckout">' +
       '<label>নাম<input name="name" required autocomplete="name"></label>' +
@@ -80,7 +128,7 @@
       '<div class="ba-shop-qr" id="baQrBox" hidden><img src="/assets/donation-qr.png" alt="Bangla QR পেমেন্ট" width="220">' +
       '<p class="ba-shop-muted">QR স্ক্যান করে মোট টাকা পাঠান, তারপর Transaction ID দিন।</p></div>' +
       '<label id="baTrxField" hidden>Transaction ID (QR পেমেন্ট হলে লাগবে)<input name="payment_reference"></label>' +
-      '<p class="ba-shop-total" id="baTotal"></p><p id="baOrderMsg" role="status"></p>' +
+      '<p class="ba-shop-muted">অর্ডার নিশ্চিত করার আগেই ডেলিভারি চার্জসহ মোট দেখতে পাবেন।</p><p class="ba-shop-total" id="baTotal"></p><p id="baOrderMsg" role="status"></p>' +
       '<button class="ba-shop-btn" type="submit" ' + (saleEnabled ? "" : "disabled") + '>' +
       (saleEnabled ? "অর্ডার নিশ্চিত করুন" : "বিক্রি এখনো চালু হয়নি") + '</button></form></section>';
   }
@@ -107,11 +155,18 @@
         '<button class="ba-shop-btn" data-select="used"'+(saleEnabled?'':' disabled aria-disabled="true"')+' data-index="' + i + '">পুরান বইটি নিন</button></article>';
     });
     if (!options) options = '<p class="ba-shop-note">এই বইয়ের ছাপা কপি এখন নেই।</p>';
-    app.innerHTML = '<p><a href="/shop/">← সব বই</a></p><article class="ba-shop-card">' +
-      '<img src="' + esc(coverFor(book)) + '" alt="' + esc(book.title) + '"><h1>' + esc(book.title) + '</h1>' +
-      '<p class="ba-shop-muted">' + esc(book.author) + '<br>' + esc(book.meta) + '</p>' +
-      (book.note ? '<p class="ba-shop-muted">' + esc(book.note) + '</p>' : '') + '</article>' +
-      '<h2>নতুন নাকি পুরান?</h2>'+(saleEnabled?'':'<p class="ba-shop-noorder" role="status">প্রিভিউ মোড। অর্ডার এখন বন্ধ, কেনার বোতাম নিষ্ক্রিয়।</p>')+'<div class="ba-shop-options">' + options + '</div><div id="baCheckoutWrap"></div>';
+    var preview = previewUrl(book);
+    app.innerHTML = '<p><a href="/shop/">← সব বই</a></p><article class="ba-shop-card ba-shop-detail">' + coverHtml(book) +
+      '<div><h1>' + esc(book.title) + '</h1>' +
+      '<p class="ba-shop-author">' + esc(book.author) + '</p>' +
+      (book.meta ? '<p class="ba-shop-muted">' + esc(book.meta) + '</p>' : '') +
+      (book.note ? '<p class="ba-shop-muted">' + esc(book.note) + '</p>' : '') +
+      '<p class="ba-shop-price">' + (Number(book.list_price) > sale(book) ? '<s>' + bn(book.list_price) + '</s>' : '') + '<strong>' + bn(sale(book)) + '</strong></p>' +
+      trustHtml() +
+      (preview ? '<p><a class="ba-shop-btn secondary" href="' + esc(preview) + '">একটু পড়ে দেখুন</a></p>' : '') +
+      '</div></article>' +
+      '<h2>নতুন নাকি পুরান?</h2>'+(saleEnabled?'':'<p class="ba-shop-noorder" role="status">প্রিভিউ মোড। অর্ডার এখন বন্ধ, কেনার বোতাম নিষ্ক্রিয়।</p>')+'<div class="ba-shop-options" id="baShopOptions">' + options + '</div><div id="baCheckoutWrap"></div>' +
+      (book.stock > 0 && saleEnabled ? '<div class="ba-shop-sticky-order"><span class="ba-shop-sticky-price">' + bn(sale(book)) + '</span><button class="ba-shop-btn" type="button" id="baStickyOrder">অর্ডার করুন</button></div>' : book.stock <= 0 ? '<div class="ba-shop-sticky-order"><span class="ba-shop-sticky-price">' + bn(sale(book)) + '</span><button class="ba-shop-btn" type="button" disabled aria-disabled="true">স্টক শেষ</button></div>' : '');
 
     app.querySelectorAll("[data-select]").forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -126,6 +181,14 @@
         bindCheckout(book);
         document.getElementById("baCheckoutWrap").scrollIntoView({ behavior: "smooth" });
       });
+    });
+    var sticky = document.getElementById("baStickyOrder");
+    if (sticky) sticky.addEventListener("click", function () {
+      var wrap = document.getElementById("baCheckoutWrap");
+      if (wrap && wrap.innerHTML) { wrap.scrollIntoView({ behavior: "smooth" }); return; }
+      var first = app.querySelector('[data-select="new"]') || app.querySelector('[data-select]');
+      if (first) first.click();
+      else { var opts = document.getElementById("baShopOptions"); if (opts) opts.scrollIntoView({ behavior: "smooth" }); }
     });
   }
 
@@ -181,16 +244,17 @@
   }
 
   function render() {
+    if (status) status.innerHTML = "";
     if (!slug) { catalogue(); return; }
     var book = BOOKS.filter(function (b) { return b.slug === slug; })[0];
     if (!book) { app.innerHTML = '<p class="ba-shop-note">এই বইয়ের শপ পেজ পাওয়া যায়নি। <a href="/shop/">সব ছাপা বই দেখুন</a></p>'; return; }
     titlePage(book);
   }
 
-  render(); Promise.all([fetch("/api/shop/availability", { credentials: "same-origin" }).then(function(r){return r.ok?r.json():{enabled:false};}).catch(function(){return {enabled:false};}), fetch("https://abupzbefkpcwziiponql.supabase.co/rest/v1/books?select=slug,title,author,cover_url,price,discount_price,list_price,discount_percent,stock,status,copy_type&status=eq.available&order=title.asc", { headers: { apikey: "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS", Authorization: "Bearer sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS" }, cache: "no-store" }).then(function(r){return r.ok?r.json():[];}).catch(function(){return [];})])
+  render(); Promise.all([fetch("/api/shop/availability", { credentials: "same-origin" }).then(function(r){return r.ok?r.json():{enabled:false};}).catch(function(){return {enabled:false};}), fetch("https://abupzbefkpcwziiponql.supabase.co/rest/v1/books?select=slug,title,author,cover_url,price,discount_price,list_price,discount_percent,stock,status,copy_type,created_at&status=eq.available&order=title.asc", { headers: { apikey: "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS", Authorization: "Bearer sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS" }, cache: "no-store" }).then(function(r){return r.ok?r.json():[];}).catch(function(){return [];})])
     
     .then(function (d) {
-      var rows = d[1]; d = d[0]; if (rows && rows.length) { var old = {}; BOOKS.forEach(function(b){old[b.slug]=b;}); BOOKS.length = 0; rows.forEach(function(r){ var o = old[r.slug] || {}; BOOKS.push({ slug: r.slug, title: r.title, author: r.author || o.author || "", meta: o.meta || "", note: o.note || "", category: r.category || o.category || "", list_price: Number(r.list_price || r.price), sale_price: Number(r.discount_price || 0), discount_percent: Number(r.discount_percent || 0), stock: Number(r.stock || 0), copy_type: r.copy_type || "new", cover: r.cover_url || o.cover || "" }); }); } saleEnabled = !!(d && d.enabled === true);
+      var rows = d[1]; d = d[0]; if (rows && rows.length) { var old = {}; BOOKS.forEach(function(b){old[b.slug]=b;}); BOOKS.length = 0; rows.forEach(function(r){ var o = old[r.slug] || {}; BOOKS.push({ slug: r.slug, title: r.title, author: r.author || o.author || "", meta: o.meta || "", note: o.note || "", category: r.category || o.category || "", list_price: Number(r.list_price || r.price), sale_price: Number(r.discount_price || 0), discount_percent: Number(r.discount_percent || 0), stock: Number(r.stock || 0), copy_type: r.copy_type || "new", condition: r.condition || r.condition_grade || o.condition || "", created_at: r.created_at || o.created_at || "", aliases: o.aliases || "", cover: r.cover_url || o.cover || "" }); }); } saleEnabled = !!(d && d.enabled === true);
       status.textContent = '' && saleEnabled
         ? "ছাপা বইয়ের অর্ডার চালু আছে। স্টক মাত্র ১ কপি করে, আগে অর্ডার করলে আগে পাবেন।"
         : "প্রিভিউ: বিক্রি এখনো চালু হয়নি। দাম ও অপশন দেখা যাবে, অর্ডার নেওয়া হবে না।";

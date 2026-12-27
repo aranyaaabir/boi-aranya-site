@@ -115,16 +115,67 @@
     }
     return null;
   }
+  /* Audio registry titles carry format metadata the book card does
+     not: "... | বাংলা অডিওবুক", "... | Full Bangla Audio Book",
+     "... Bangla Audiobook | Episode 1", or the Bangla-script
+     transliteration রিচ ড্যাড পুওর ড্যাড. Strip the metadata and
+     compare consonant skeletons (volume included) so a duplicate
+     audio card never gets its own কিনুন beside the book card. */
+  function cleanAudioTitle(title) {
+    var t = String(title || "").replace(/\s+/g, " ").trim();
+    if (t.indexOf("|") !== -1) {
+      var META = { full: 1, bangla: 1, bengali: 1, english: 1,
+        audio: 1, book: 1, audiobook: 1, episode: 1, ep: 1,
+        chapter: 1, "বাংলা": 1, "ইংরেজি": 1, "অডিওবুক": 1,
+        "অডিও": 1, "পর্ব": 1 };
+      var kept = t.split("|").map(function (x) { return x.trim(); })
+        .filter(Boolean).filter(function (seg) {
+          var ws = seg.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+          return !(ws.length && ws.every(function (w) {
+            return META[w] || /^[0-9০-৯]+$/.test(w);
+          }) && ws.some(function (w) {
+            return ["audio","audiobook","অডিওবুক","অডিও","episode",
+                    "ep","chapter","পর্ব"].indexOf(w) !== -1;
+          }));
+        });
+      if (kept.length) t = kept.join(" - ");
+    }
+    for (var i = 0; i < 4; i++) {
+      var before = t;
+      t = t.replace(/[\s\-–—|,:]+(episode|ep|chapter|পর্ব)\s*[-#:]?\s*[0-9০-৯]+\s*$/i, "")
+           .replace(/[\s\-–—|,:]+(full\s+)?(bangla|bengali|english|বাংলা|ইংরেজি)?\s*(audio\s*book|audiobook|অডিওবুক|অডিও)(\s+(full|bangla|bengali|english|বাংলা|ইংরেজি))?\s*$/i, "")
+           .trim();
+      if (t === before || !t) { t = before; break; }
+    }
+    return t;
+  }
+  function skeletonOf(title, author) {
+    var G = typeof window !== "undefined" && window.BoiGroup;
+    if (!G || !G.titleKey || !G.titleSkeleton) return "";
+    var k = G.titleKey(cleanAudioTitle(title), author);
+    if (!k) return "";
+    var vol = (k.match(/\|v=(\d+)$/) || [])[1] || "";
+    var skel = G.titleSkeleton(k)
+      .replace(/chh/g, "ch").replace(/bh/g, "b").replace(/dh/g, "d")
+      .replace(/th/g, "t").replace(/ph/g, "f").replace(/sh/g, "s")
+      .replace(/([bcdfgjklmnpqrstvwxz])y(?=[bcdfgjklmnpqrstvwxz]|$)/g, "$1");
+    return skel ? skel + "|v=" + vol : "";
+  }
   function identitiesMatch(a, b) {
     var G = typeof window !== "undefined" && window.BoiGroup;
     if (!G || !G.titleKey) return key(a.title, a.author) &&
       key(a.title, a.author) === key(b.title, b.author);
     if (G.editionKey && G.editionKey(a.title) !== G.editionKey(b.title)) return false;
     if (a.author && b.author && G.sameAuthor(a.author, b.author) === false) return false;
-    var ka = G.titleKey(a.title, a.author);
-    return !!ka && (ka === G.titleKey(b.title, b.author) ||
-                    ka === G.titleKey(b.title, a.author) ||
-                    ka === G.titleKey(b.title, ""));
+    var ka = G.titleKey(cleanAudioTitle(a.title), a.author);
+    if (ka && (ka === G.titleKey(cleanAudioTitle(b.title), b.author) ||
+               ka === G.titleKey(cleanAudioTitle(b.title), a.author) ||
+               ka === G.titleKey(cleanAudioTitle(b.title), ""))) return true;
+    var sa = skeletonOf(a.title, a.author);
+    return !!sa && sa.length >= 5 &&
+      (sa === skeletonOf(b.title, b.author) ||
+       sa === skeletonOf(b.title, a.author) ||
+       sa === skeletonOf(b.title, ""));
   }
   /* An injected audio card duplicating a book card must not get its
      own কিনুন (live Rich Dad: main card + audio card both had one).
@@ -197,6 +248,6 @@
   else start();
   window.BAShopBuy = { decorate: decorate, _normalize: normalize, _key: key,
     _matchItem: matchItem, _indexItems: indexItems,
-    _identitiesMatch: identitiesMatch,
+    _identitiesMatch: identitiesMatch, _cleanAudioTitle: cleanAudioTitle,
     _isDuplicateAudioCard: isDuplicateAudioCard };
 })();
