@@ -250,8 +250,8 @@
   fetch("https://abupzbefkpcwziiponql.supabase.co/rest/v1/books?select=slug,title,author,cover_url,price,discount_price,list_price,discount_percent,stock,status,copy_type&status=eq.available&order=title.asc", { headers: { apikey: KEY, Authorization: "Bearer " + KEY }, cache: "no-store" })
     .then(function (r) { return r.ok ? r.json() : []; })
     .then(function (rows) {
-      if (!rows || !rows.length || document.getElementById("baHomePrintBooks")) return;
-      var sec = document.createElement("section"); sec.id = "baHomePrintBooks";
+      if (!rows || !rows.length || document.getElementById("baHomePrintBooksRemoved")) return;
+      var sec = document.createElement("section"); sec.id = "baHomePrintBooksRemoved";
       sec.innerHTML = '<h2>ছাপা বই</h2><div style="display:flex;gap:16px;flex-wrap:wrap">' + rows.map(function (b) {
         var sale = Number(b.discount_price || b.price), list = Number(b.list_price || b.price), stock = Number(b.stock || 0);
         return '<article style="max-width:220px">' + (b.cover_url ? '<img src="' + esc(b.cover_url) + '" alt="" style="width:100%;height:280px;object-fit:cover">' : '') +
@@ -261,6 +261,6 @@
           (stock > 0 ? '<p><a href="/shop/' + esc(b.slug) + '/">কিনুন</a></p>' : '<p><button disabled>স্টক শেষ</button></p>') + '</article>';
       }).join("") + '</div><p><a href="/shop/">সব ছাপা বই দেখুন</a></p>';
       var main = document.querySelector("main") || document.body;
-      main.appendChild(sec);
+      var tries=0,iv=setInterval(function(){tries++;if(document.getElementById('baShopTile')){clearInterval(iv);return;}var w=document.getElementById('stWriters');if(!w||!w.parentElement){if(tries>40)clearInterval(iv);return;}clearInterval(iv);var row=w.parentElement;row.style.flexWrap='wrap';Array.prototype.forEach.call(row.children,function(c){c.style.flex='1 1 96px';c.style.minWidth='96px';});var a=w.cloneNode(true);a.id='baShopTile';a.removeAttribute('title');a.setAttribute('aria-label','Shop');a.innerHTML='<strong>Shop</strong><span>ছাপা বই কিনুন</span>';a.style.flex='1 1 96px';a.style.minWidth='96px';a.style.cursor='pointer';a.onclick=function(){location.href='/shop';};w.after(a);},250);
     }).catch(function () {});
 })();
