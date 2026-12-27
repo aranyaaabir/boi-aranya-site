@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <title>বই অরণ্য অ্যাডমিন</title>
-<link rel="stylesheet" href="/assets/admin.css?v=20261227-sajano31">
+<link rel="stylesheet" href="/assets/admin.css?v=20261227-sajano32">
 </head>
 <body>
 <header class="ba-admin-top"><strong>বই অরণ্য অ্যাডমিন</strong><span>প্রাইভেট · পাবলিক ওয়েবসাইট থেকে লিংক নেই</span></header>
@@ -166,16 +166,25 @@
   <section class="ba-admin-card ba-admin-panel" data-panel="settings" hidden>
     <button type="button" class="ba-admin-back" data-back-home>← ড্যাশবোর্ড</button>
     <h2>সেটিংস ও দৈনিক বিক্রি</h2>
+    <p class="ba-admin-muted">ডেলিভারি চার্জ আর পেমেন্ট অপশন এখান থেকে বদলালে শপে সঙ্গে সঙ্গে চলবে।</p>
     <form class="ba-admin-form" id="baSettingsForm">
-      <label>ঢাকার ভিতরে ডেলিভারি<input name="inside_dhaka" type="number" value="60" min="0"></label>
-      <label>ঢাকার বাইরে ডেলিভারি<input name="outside_dhaka" type="number" value="120" min="0"></label>
-      <label>bKash receiving number (private)<input name="bkash_number" inputmode="tel" placeholder="মালিক যাচাই করে বসাবেন" autocomplete="off"></label>
-      <label>Nagad receiving number (private)<input name="nagad_number" inputmode="tel" placeholder="মালিক যাচাই করে বসাবেন" autocomplete="off"></label>
-      <label><input name="manual_payment_enabled" type="checkbox"> Manual payment চালু (verified number বসানোর পরই)</label>
+      <div class="ba-grid3">
+      <label>ঢাকার ভিতরে ডেলিভারি (টাকা)<input name="delivery_inside" type="number" value="60" min="0" required></label>
+      <label>ঢাকার বাইরে ডেলিভারি (টাকা)<input name="delivery_outside" type="number" value="120" min="0" required></label>
+      <label>কত টাকার উপরে ডেলিভারি ফ্রি (০ = বন্ধ)<input name="free_delivery_threshold" type="number" value="0" min="0"></label>
+      </div>
+      <label><input name="cod_enabled" type="checkbox" checked> ক্যাশ অন ডেলিভারি (COD) চালু</label>
+      <label><input name="qr_enabled" type="checkbox" checked> Bangla QR পেমেন্ট চালু</label>
+      <p class="ba-admin-muted">QR পেমেন্টে শপের বসানো Bangla QR ছবিটাই ক্রেতা দেখবেন। এখানে কোনো মোবাইল নম্বর বসাতে হয় না, নম্বর এই পেজে রাখা হয় না।</p>
+      <label>শপের উপরে নোটিশ (খালি রাখলে দেখাবে না)<input name="shop_notice" placeholder="যেমন: ঈদের অফার চলছে"></label>
       <button class="ba-admin-btn" type="submit">সেটিংস সেভ করুন</button>
       <p id="baSettingsMsg" role="status"></p>
     </form>
-    <p class="ba-admin-muted">Daily sales: Asia/Dhaka তারিখে COD delivered আর prepaid verified আলাদা করে দেখাবে।</p>
+    <div class="ba-sales-tools">
+      <label>বিক্রির তারিখ<input id="baSalesDate" type="date"></label>
+      <button type="button" id="baSalesRefresh">বিক্রি আবার হিসাব করুন</button>
+    </div>
+    <div id="baDailySales" aria-live="polite"></div>
   </section>
   <section class="ba-admin-card ba-admin-panel" data-panel="sections" hidden>
     <button type="button" class="ba-admin-back" data-back-home>← ড্যাশবোর্ড</button>
@@ -183,7 +192,7 @@
     <p class="ba-admin-muted">নিজের কালেকশন সেকশন বানান, বই বেছে on/off করুন। বিশেষ বইয়ের ব্যানার আর তারিখসহ কুপন অফারও এখান থেকে চলবে।</p>
   </section>
 </div></main>
-<script src="/assets/admin-cover.js?v=20261227-author1" defer></script><script src="/assets/admin.js?v=20261227-sajano31" defer></script>
-<script src="/assets/admin-orders.js?v=20261227-courier1" defer></script><script src="/assets/admin-bulk-import.js?v=20261227-bulk1" defer></script><script src="/assets/admin-sections.js?v=20261227-sections1" defer></script></body>
+<script src="/assets/admin-cover.js?v=20261227-author1" defer></script><script src="/assets/admin.js?v=20261227-sajano32" defer></script>
+<script src="/assets/admin-orders.js?v=20261227-courier1" defer></script><script src="/assets/admin-bulk-import.js?v=20261227-bulk1" defer></script><script src="/assets/admin-sections.js?v=20261227-sections1" defer></script><script src="/assets/admin-settings.js?v=20261227-sajano32" defer></script></body>
 </html>
 
