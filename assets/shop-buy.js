@@ -115,9 +115,38 @@
     }
     return null;
   }
+  function identitiesMatch(a, b) {
+    var G = typeof window !== "undefined" && window.BoiGroup;
+    if (!G || !G.titleKey) return key(a.title, a.author) &&
+      key(a.title, a.author) === key(b.title, b.author);
+    if (G.editionKey && G.editionKey(a.title) !== G.editionKey(b.title)) return false;
+    if (a.author && b.author && G.sameAuthor(a.author, b.author) === false) return false;
+    var ka = G.titleKey(a.title, a.author);
+    return !!ka && (ka === G.titleKey(b.title, b.author) ||
+                    ka === G.titleKey(b.title, a.author) ||
+                    ka === G.titleKey(b.title, ""));
+  }
+  /* An injected audio card duplicating a book card must not get its
+     own কিনুন (live Rich Dad: main card + audio card both had one).
+     A lone audio-only card keeps কিনুন. */
+  function isDuplicateAudioCard(card, root) {
+    if (!card.getAttribute || !card.getAttribute("data-ba-audio")) return false;
+    var mine = cardIdentities(card);
+    var others = (root || document)
+      .querySelectorAll(".book:not([data-ba-audio]),.all-row:not([data-ba-audio])");
+    for (var i = 0; i < others.length; i++) {
+      if (others[i] === card) continue;
+      var theirs = cardIdentities(others[i]);
+      for (var j = 0; j < mine.length; j++)
+        for (var k = 0; k < theirs.length; k++)
+          if (identitiesMatch(mine[j], theirs[k])) return true;
+    }
+    return false;
+  }
   function decorate(root) {
     (root || document).querySelectorAll(".book,.all-row").forEach(function (card) {
       if (card.querySelector(":scope .actions > .ba-buy-btn")) return;
+      if (isDuplicateAudioCard(card, root || document)) return;
       var item = findItem(card);
       if (!item) return;
       var actions = card.querySelector(":scope .actions") || card.querySelector(".actions");
@@ -167,5 +196,7 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
   window.BAShopBuy = { decorate: decorate, _normalize: normalize, _key: key,
-    _matchItem: matchItem, _indexItems: indexItems };
+    _matchItem: matchItem, _indexItems: indexItems,
+    _identitiesMatch: identitiesMatch,
+    _isDuplicateAudioCard: isDuplicateAudioCard };
 })();
