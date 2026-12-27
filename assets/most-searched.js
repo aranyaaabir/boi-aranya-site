@@ -27,8 +27,8 @@
 })(typeof window !== "undefined" ? window : null, function () {
   "use strict";
   var MAX_CARDS = 6;
-  var MAX_TERMS = 8;
-  var CACHE_KEY = "baMostSearchedV1";
+  var MAX_TERMS = 6;
+  var CACHE_KEY = "baMostSearchedV2";
   var CACHE_TTL = 30 * 60 * 1000;
   var CURATED = ["সাতকাহন", "টিনটিন", "ফেলুদা", "শার্লক হোমস",
     "হুমায়ূন আহমেদ", "Rich Dad Poor Dad"];
@@ -97,16 +97,36 @@
     });
   }
   function fetchJson(url) {
-    return fetch(url, { credentials: "same-origin" }).then(function (r) {
+    var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var kill = ctl ? setTimeout(function () { ctl.abort(); }, 5000) : null;
+    return fetch(url, { credentials: "same-origin",
+      signal: ctl ? ctl.signal : undefined }).then(function (r) {
+      if (kill) clearTimeout(kill);
       if (!r.ok) throw new Error(url + " " + r.status);
       return r.json();
-    });
+    }).catch(function (e) { if (kill) clearTimeout(kill); throw e; });
+  }
+  /* Cap parallel popular resolves: 6 terms x full search+grouping
+     at once can saturate a low-end phone's main thread. */
+  function mapLimit(list, limit, fn) {
+    var out = new Array(list.length), next = 0;
+    function worker() {
+      if (next >= list.length) return Promise.resolve();
+      var i = next++;
+      return Promise.resolve(fn(list[i])).then(function (v) {
+        out[i] = v; return worker();
+      });
+    }
+    var workers = [];
+    for (var w = 0; w < Math.min(limit, list.length); w++)
+      workers.push(worker());
+    return Promise.all(workers).then(function () { return out; });
   }
   function resolveTerm(term) {
     /* nocount=1: resolving a popular term must not bump its counter. */
     return fetchJson("/api/search?q=" + encodeURIComponent(term) +
       "&nocount=1").then(function (d) {
-      var rows = (d && Array.isArray(d.results)) ? d.results : [];
+      var rows = (d && Array.isArray(d.results)) ? d.results.slice(0, 60) : [];
       if (!rows.length) return null;
       if (typeof window.searchRank === "function") {
         try { rows = window.searchRank(rows, term); } catch (e) {}
@@ -130,7 +150,8 @@
           return { format: v.format, lang: v.lang || "" };
         }),
         cover: (entry.coverRow && entry.coverRow.cover) ||
-          entry.best.cover || ""
+          entry.best.cover ||
+          ((entry.rows || []).filter(function (r) { return r.cover; })[0] || {}).cover || ""
       };
     }).catch(function () { return null; });
   }
@@ -167,11 +188,12 @@
     coverBox.className = "cover ba-ms-cover";
     coverBox.setAttribute("aria-label", displayTitle(row));
     var ph = document.createElement("span");
-    ph.className = "ph"; ph.textContent = "🌳";
+    ph.className = "ph ba-ms-ph";
+    ph.textContent = "🌳 " + (displayTitle(row) || card.term || "").slice(0, 18);
     if (card.cover) {
       var img = document.createElement("img");
       img.src = card.cover; img.alt = "";
-      img.loading = "lazy"; img.decoding = "async";
+      img.loading = "lazy"; img.decoding = "async"; img.referrerPolicy = "no-referrer";
       img.onerror = function () { img.replaceWith(ph); };
       coverBox.appendChild(img);
     } else coverBox.appendChild(ph);
@@ -186,15 +208,17 @@
     info.className = "info";
     var nm = document.createElement("div");
     nm.className = "name ba-ms-name";
-    nm.textContent = displayTitle(row);
+    nm.textContent = displayTitle(row) || card.term;
     nm.title = nm.textContent;
     info.appendChild(nm);
-    if (author) {
-      var line = document.createElement("div");
-      line.className = "author-line ba-ms-author";
-      line.textContent = author;
-      line.title = author;
-      info.appendChild(line);
+    var line = document.createElement("div");
+    line.className = "author-line ba-ms-author";
+    line.textContent = author || L("লেখক জানা নেই", "Unknown author");
+    line.title = line.textContent;
+    info.appendChild(line);
+    if (!card.variants.length) {
+      var ext = String(row.name || "").match(/\.(pdf|epub|mobi)$/i);
+      if (ext) card.variants = [{ format: ext[1].toUpperCase(), lang: "" }];
     }
     if (card.variants.length) {
       var fmts = document.createElement("div");
@@ -213,7 +237,7 @@
 
     var actions = document.createElement("div");
     actions.className = "actions ba-ms-actions";
-    if (row.read || row.dl) {
+    {
       var rb = document.createElement("button");
       rb.type = "button"; rb.className = "read";
       rb.textContent = L("পড়ুন", "Read");
@@ -236,7 +260,7 @@
     /* audio.json is big: only after cards render, force-cache, exact
        title hits only. শুনুন opens the one-book search card so the
        Bangla/English choice and player stay in one place. */
-    fetch("audio.json?v=20261218a", { cache: "force-cache" })
+    fetchJson("audio.json?v=20261218a")
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
         var registry = (d && d.books) || [];
@@ -285,7 +309,7 @@
       if (terms.length) return { source: "recent", terms: terms };
       return { source: "curated", terms: cleanTerms(CURATED) };
     }).then(function (picked) {
-      return Promise.all(picked.terms.map(resolveTerm))
+      return mapLimit(picked.terms, 3, resolveTerm)
         .then(function (resolved) {
           var seen = {}, cards = [];
           resolved.forEach(function (card) {

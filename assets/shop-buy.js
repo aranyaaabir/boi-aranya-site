@@ -245,9 +245,18 @@
     }
     return false;
   }
+  var decorateBusy = false;
   function decorate(root) {
+    if (decorateBusy) return;
+    decorateBusy = true;
+    try {
     (root || document).querySelectorAll(".book,.all-row").forEach(function (card) {
       if (card.querySelector(":scope .actions > .ba-buy-btn")) return;
+      /* Hang guard: a non-matching card was rescanned (duplicate
+         check O(cards^2) + fuzzy findItem) on EVERY body mutation,
+         forever. Check each card once per availability load. */
+      if (card.dataset && card.dataset.baBuyChecked === "1") return;
+      if (card.dataset) card.dataset.baBuyChecked = "1";
       if (isDuplicateAudioCard(card, root || document)) return;
       var item = findItem(card);
       if (!item) return;
@@ -269,13 +278,18 @@
       else if (before) actions.insertBefore(a, before);
       else actions.appendChild(a);
     });
+    } finally { decorateBusy = false; }
   }
   function start() {
     if (started) return;
     started = true;
-    fetch("/api/shop/availability", { credentials: "same-origin" })
+    var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var kill = ctl ? setTimeout(function () { ctl.abort(); }, 6000) : null;
+    fetch("/api/shop/availability", { credentials: "same-origin",
+      signal: ctl ? ctl.signal : undefined })
       .then(function (r) { if (!r.ok) throw new Error("availability"); return r.json(); })
       .then(function (data) {
+        if (kill) clearTimeout(kill);
         if (!data || data.enabled !== true || !Array.isArray(data.items) || !data.items.length) return;
         indexItems(data.items);
         if (!document.querySelector(".ba-shop-nav-link")) {
@@ -287,10 +301,32 @@
           var nav = document.querySelector("header nav") || document.querySelector("nav") || document.querySelector("header"); if (nav) nav.appendChild(link);
         }
         decorate(document);
-        var timer = null;
-        new MutationObserver(function () {
-          clearTimeout(timer);
-          timer = setTimeout(function () { decorate(document); }, 80);
+        var timer = null, queued = false;
+        function queueDecorate() {
+          if (queued) return;
+          queued = true;
+          requestAnimationFrame(function () {
+            queued = false;
+            clearTimeout(timer);
+            timer = setTimeout(function () { decorate(document); }, 80);
+          });
+        }
+        /* Only new book cards can need কিনুন. Ignoring every other
+           mutation (counts, ticker, shelf, reader) stops the
+           observer -> decorate -> mutation feedback loop. */
+        new MutationObserver(function (muts) {
+          for (var i = 0; i < muts.length; i++) {
+            var added = muts[i].addedNodes;
+            for (var j = 0; j < added.length; j++) {
+              var n = added[j];
+              if (n.nodeType !== 1) continue;
+              if ((n.classList && (n.classList.contains("book") ||
+                    n.classList.contains("all-row"))) ||
+                  (n.querySelector && n.querySelector(".book,.all-row"))) {
+                queueDecorate(); return;
+              }
+            }
+          }
         }).observe(document.body, { childList: true, subtree: true });
       })
       .catch(function () { /* fail closed */ });
