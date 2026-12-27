@@ -239,3 +239,6 @@ body.ba-drawer-open{overflow:hidden}
 .ba-location-field select,.ba-location-field textarea{width:100%;max-width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--ba-border);border-radius:10px;font:inherit;background:var(--ba-card);color:var(--ba-ink)}
 .ba-location-note,.ba-location-loading{margin:0;color:var(--ba-muted);font-size:.92rem;line-height:1.55}
 @media(max-width:640px){.ba-location{padding:12px}.ba-location-field select,.ba-location-field textarea{padding:11px;font-size:16px}}
+.ba-shop-review{margin:14px 0}.ba-shop-review h2{font-size:1.15rem;margin:0 0 8px}.ba-shop-review-text{line-height:1.75;margin:0;color:var(--ba-ink)}.ba-shop-review-toggle{margin-top:8px;background:none;border:0;padding:4px 0;color:var(--ba-green-dark);font:inherit;font-weight:800;cursor:pointer}
+.ba-shop-sticky-spacer{display:none}
+@media(max-width:760px){.ba-shop-sticky-spacer{display:block;height:calc(92px + env(safe-area-inset-bottom))}.ba-shop-options,.ba-shop-detail-actions{scroll-margin-bottom:calc(96px + env(safe-area-inset-bottom))}}

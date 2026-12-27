@@ -268,7 +268,7 @@
     '<label>বইয়ের নাম<input id="baNewTitle" required></label>' +
     '<label>লেখক<input id="baNewAuthor"></label>' +
     '<label>আসল দাম (টাকা)<input id="baNewListPrice" type="number" min="0" step="1" required></label>' +
-    '<label>ছাড় / discount (%)<input id="baNewDiscount" type="number" min="0" max="100" step="1" value="0" required></label>' +
+    '<label>ছাড় / discount (%)<input id="baNewDiscount" type="number" min="0" max="100" step="any" value="0" required></label>' +
     '<label>বিক্রির দাম (টাকা)<input id="baNewSalePrice" type="number" readonly></label>' +
     '<label>স্টক<input id="baNewStock" type="number" min="0" step="1" value="1" required></label>' +
     '<label>বইয়ের ধরন<select id="baNewCopyType"><option value="new">নতুন বই</option><option value="used">পুরাতন বই</option></select></label>' +
