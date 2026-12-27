@@ -138,3 +138,5 @@ th,td{padding:10px;border-bottom:1px solid var(--ba-border);text-align:left}th{b
 }
 
 .ba-books-more{width:min(420px,100%)}
+
+.ba-sales-tools{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:22px 0 6px}.ba-sales-tools label{display:grid;gap:6px;font-weight:700}.ba-sales-tools input{padding:10px;border:1px solid var(--ba-border);border-radius:10px;font:inherit}.ba-sales-tools button{padding:11px 14px;border:1px solid var(--ba-border);border-radius:10px;background:#fff;font:inherit;font-weight:700;cursor:pointer}.ba-sales-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:760px}.ba-sales-card{display:grid;gap:4px;padding:14px;border:1px solid var(--ba-border);border-radius:14px;background:#fff}.ba-sales-card span{color:var(--ba-muted);font-weight:700}.ba-sales-card strong{font-size:1.45rem}.ba-sales-card small{color:var(--ba-muted)}@media(max-width:640px){.ba-sales-grid{grid-template-columns:1fr}}

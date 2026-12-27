@@ -226,7 +226,7 @@
   }
   if (copyType) { copyType.addEventListener("change", syncGroups); syncGroups(); }
   /* baUsedForm wired below: existing-book stock update. */
-  gate("baSettingsForm", "baSettingsMsg", "এই অংশ এখনো চালু হয়নি।");
+  /* Settings form is wired in assets/admin-settings.js (shop_settings). */
   if (location.hash && /error|otp_expired/.test(location.hash)) {
     setMsg("baResendMsg", "Confirm link er meyad sesh ba link thik nei. Signup email likhe Confirm mail abar pathan button e click korun.");
     var rb = document.getElementById("baResend");
