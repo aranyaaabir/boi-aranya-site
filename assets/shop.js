@@ -1,3 +1,234 @@
+/* ===== Bangladesh delivery location cascade =====
+   বিভাগ -> জেলা -> থানা/উপজেলা -> বিস্তারিত ঠিকানা.
+   Delivery is derived from district only: Dhaka district 60, every
+   other district 120. There is no customer area selector to tamper.
+   Dataset: /assets/bd-locations.json (lazy, MIT, see LICENSE file). */
+/* BA_LOCATION_CORE_START */
+var BaLocationCore = (function () {
+  "use strict";
+  var DHAKA_DISTRICT_ID = 55;
+  function rows(list, keys) {
+    return (list || []).map(function (r) {
+      var o = {}; keys.forEach(function (k, i) { o[k] = r[i]; }); return o;
+    });
+  }
+  function normalize(data) {
+    data = data || {};
+    return {
+      divisions: rows(data.divisions, ["id", "name", "bn_name"]),
+      districts: rows(data.districts, ["id", "division_id", "name", "bn_name"]),
+      thanas: rows(data.thanas, ["id", "district_id", "name", "bn_name", "type"])
+    };
+  }
+  function byId(list, id) {
+    id = Number(id);
+    return (list || []).filter(function (x) { return Number(x.id) === id; })[0] || null;
+  }
+  function districtsFor(data, divisionId) {
+    return data.districts.filter(function (d) { return Number(d.division_id) === Number(divisionId); });
+  }
+  function thanasFor(data, districtId) {
+    return data.thanas.filter(function (t) { return Number(t.district_id) === Number(districtId); });
+  }
+  function zoneForDistrict(districtId) {
+    if (!districtId) return "";
+    return Number(districtId) === DHAKA_DISTRICT_ID ? "inside_dhaka" : "outside_dhaka";
+  }
+  function chargeForDistrict(districtId) {
+    var z = zoneForDistrict(districtId);
+    return z === "inside_dhaka" ? 60 : z === "outside_dhaka" ? 120 : 0;
+  }
+  function selection(data, ids) {
+    ids = ids || {};
+    var division = byId(data.divisions, ids.division_id);
+    var district = byId(data.districts, ids.district_id);
+    var thana = byId(data.thanas, ids.thana_id);
+    if (district && (!division || Number(district.division_id) !== Number(division.id))) district = null;
+    if (thana && (!district || Number(thana.district_id) !== Number(district.id))) thana = null;
+    return { division: division, district: district, thana: thana,
+      zone: district ? zoneForDistrict(district.id) : "",
+      delivery_charge: district ? chargeForDistrict(district.id) : 0 };
+  }
+  function validate(data, ids, detail) {
+    var s = selection(data, ids), errors = {};
+    if (!s.division) errors.division = "বিভাগ সিলেক্ট করুন।";
+    else if (!s.district) errors.district = "জেলা সিলেক্ট করুন।";
+    else if (!s.thana) errors.thana = "থানা/উপজেলা সিলেক্ট করুন।";
+    if (!String(detail || "").trim()) errors.address_detail = "বাসা/রোডসহ বিস্তারিত ঠিকানা লিখুন।";
+    return { ok: !Object.keys(errors).length, errors: errors, selection: s };
+  }
+  function formatAddress(sel, detail) {
+    return [String(detail || "").trim(),
+      sel.thana && (sel.thana.bn_name || sel.thana.name),
+      sel.district && (sel.district.bn_name || sel.district.name),
+      sel.division && (sel.division.bn_name || sel.division.name)]
+      .filter(Boolean).join(", ");
+  }
+  /* Client area/delivery fields are deliberately not read here. */
+  function payload(data, ids, detail) {
+    var v = validate(data, ids, detail), s = v.selection;
+    return { ok: v.ok, errors: v.errors,
+      division_id: s.division ? Number(s.division.id) : null,
+      division: s.division ? s.division.name : "",
+      district_id: s.district ? Number(s.district.id) : null,
+      district: s.district ? s.district.name : "",
+      thana_id: s.thana ? Number(s.thana.id) : null,
+      thana: s.thana ? s.thana.name : "",
+      address_detail: String(detail || "").trim(),
+      address: formatAddress(s, detail),
+      area: s.zone, delivery_zone: s.zone,
+      delivery_charge: s.delivery_charge };
+  }
+  return { DHAKA_DISTRICT_ID: DHAKA_DISTRICT_ID, normalize: normalize, byId: byId,
+    districtsFor: districtsFor, thanasFor: thanasFor, zoneForDistrict: zoneForDistrict,
+    chargeForDistrict: chargeForDistrict, selection: selection, validate: validate,
+    formatAddress: formatAddress, payload: payload };
+})();
+/* BA_LOCATION_CORE_END */
+(function () {
+  "use strict";
+  if (typeof document === "undefined") return;
+  var cache = null, uid = 0;
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function bn(n) { return String(n).replace(/[0-9]/g, function (d) { return "০১২৩৪৫৬৭৮৯"[d]; }) + "৳"; }
+  function load() {
+    if (cache) return cache;
+    var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function () { ctl.abort(); }, 6000) : null;
+    cache = fetch("/assets/bd-locations.json", ctl ? { signal: ctl.signal } : {})
+      .then(function (r) { if (!r.ok) throw new Error("locations"); return r.json(); })
+      .then(function (d) { if (timer) clearTimeout(timer); return BaLocationCore.normalize(d); })
+      .catch(function (e) { cache = null; throw e; });
+    return cache;
+  }
+  function savedLocation() {
+    try {
+      var p = JSON.parse(localStorage.getItem("baShopProfileV1") || "{}");
+      var a = JSON.parse(localStorage.getItem("baShopAddressesV1") || "[]");
+      var loc = JSON.parse(localStorage.getItem("baShopLocationV1") || "null");
+      if (loc && loc.district_id) return loc;
+      if (p.location && p.location.district_id) return p.location;
+      if (a[0] && a[0].location) return a[0].location;
+      return { address_detail: p.address || (a[0] && a[0].address_detail) || "" };
+    } catch (e) { return {}; }
+  }
+  function field(level, label, placeholder) {
+    return '<label class="ba-location-field" data-ba-loc-wrap="' + level + '"' +
+      (level === "division" ? "" : " hidden") + '>' + label +
+      '<select data-ba-loc="' + level + '" aria-label="' + label + '">' +
+      '<option value="">' + placeholder + '</option></select>' +
+      '<small class="ba-field-error" data-ba-loc-error="' + level + '"></small></label>';
+  }
+  function html(saved) {
+    saved = saved || savedLocation();
+    var id = "baLoc" + (++uid);
+    return '<fieldset class="ba-location" data-ba-location id="' + id + '">' +
+      '<legend>ডেলিভারির ঠিকানা</legend>' +
+      field("division", "বিভাগ", "বিভাগ সিলেক্ট করুন") +
+      field("district", "জেলা", "জেলা সিলেক্ট করুন") +
+      field("thana", "থানা/উপজেলা", "থানা/উপজেলা সিলেক্ট করুন") +
+      '<label class="ba-location-field" data-ba-loc-wrap="address_detail" hidden>বিস্তারিত ঠিকানা' +
+      '<textarea data-ba-loc="address_detail" rows="2" placeholder="বাসা/হোল্ডিং, রোড, এলাকা">' +
+      esc(saved.address_detail || "") + '</textarea>' +
+      '<small class="ba-field-error" data-ba-loc-error="address_detail"></small></label>' +
+      '<p class="ba-location-note" data-ba-loc-note>বিভাগ সিলেক্ট করলেই জেলা আসবে। ডেলিভারি চার্জ জেলা থেকে অটো বসবে।</p>' +
+      '<p class="ba-location-loading" data-ba-loc-loading>ঠিকানার তালিকা লোড হচ্ছে…</p></fieldset>';
+  }
+  function options(list, selected) {
+    return list.map(function (x) {
+      return '<option value="' + x.id + '"' + (Number(selected) === Number(x.id) ? " selected" : "") + '>' +
+        esc(x.bn_name || x.name) + (x.bn_name && x.name ? " (" + esc(x.name) + ")" : "") + '</option>';
+    }).join("");
+  }
+  function bind(root, opts) {
+    opts = opts || {};
+    var box = root && (root.matches && root.matches("[data-ba-location]") ? root : root.querySelector("[data-ba-location]"));
+    if (!box) return Promise.resolve(null);
+    if (box.dataset.baLocBound) return box._baLocReady || Promise.resolve(box);
+    box.dataset.baLocBound = "1";
+    var saved = opts.saved || savedLocation();
+    var sel = { division: box.querySelector('[data-ba-loc="division"]'),
+      district: box.querySelector('[data-ba-loc="district"]'),
+      thana: box.querySelector('[data-ba-loc="thana"]'),
+      detail: box.querySelector('[data-ba-loc="address_detail"]') };
+    var data = null;
+    function wrap(level) { return box.querySelector('[data-ba-loc-wrap="' + level + '"]'); }
+    function ids() { return { division_id: sel.division.value, district_id: sel.district.value, thana_id: sel.thana.value }; }
+    function current() {
+      if (!data) return { ok: false, errors: { division: "ঠিকানার তালিকা লোড হচ্ছে।" },
+        division_id: null, district_id: null, thana_id: null, address_detail: sel.detail.value.trim(),
+        address: sel.detail.value.trim(), area: "", delivery_zone: "", delivery_charge: 0 };
+      return BaLocationCore.payload(data, ids(), sel.detail.value);
+    }
+    function paint(notify) {
+      var p = current(), note = box.querySelector("[data-ba-loc-note]");
+      wrap("district").hidden = !sel.division.value;
+      wrap("thana").hidden = !sel.district.value;
+      wrap("address_detail").hidden = !sel.thana.value && !sel.detail.value;
+      if (note) note.textContent = p.district_id
+        ? (p.delivery_zone === "inside_dhaka" ? "ঢাকা জেলা: ডেলিভারি " : "ঢাকার বাইরে: ডেলিভারি ") + bn(p.delivery_charge) + " অটো বসেছে।"
+        : "বিভাগ সিলেক্ট করলেই জেলা আসবে। ডেলিভারি চার্জ জেলা থেকে অটো বসবে।";
+      box._baLocation = p;
+      if (notify && opts.onChange) opts.onChange(p);
+      return p;
+    }
+    function fill(level, list, selected, placeholder) {
+      sel[level].innerHTML = '<option value="">' + placeholder + '</option>' + options(list, selected);
+      if (selected) sel[level].value = String(selected);
+    }
+    sel.division.addEventListener("change", function () {
+      sel.district.value = ""; sel.thana.value = "";
+      if (data) fill("district", BaLocationCore.districtsFor(data, sel.division.value), "", "জেলা সিলেক্ট করুন");
+      fill("thana", [], "", "থানা/উপজেলা সিলেক্ট করুন"); paint(true);
+    });
+    sel.district.addEventListener("change", function () {
+      sel.thana.value = "";
+      if (data) fill("thana", BaLocationCore.thanasFor(data, sel.district.value), "", "থানা/উপজেলা সিলেক্ট করুন");
+      paint(true);
+    });
+    sel.thana.addEventListener("change", function () { paint(true); });
+    sel.detail.addEventListener("input", function () { paint(true); });
+    box._baLocReady = load().then(function (d) {
+      data = d;
+      var loading = box.querySelector("[data-ba-loc-loading]"); if (loading) loading.remove();
+      fill("division", d.divisions, saved.division_id, "বিভাগ সিলেক্ট করুন");
+      if (saved.division_id) fill("district", BaLocationCore.districtsFor(d, saved.division_id), saved.district_id, "জেলা সিলেক্ট করুন");
+      if (saved.district_id) fill("thana", BaLocationCore.thanasFor(d, saved.district_id), saved.thana_id, "থানা/উপজেলা সিলেক্ট করুন");
+      if (saved.address_detail) sel.detail.value = saved.address_detail;
+      paint(true);
+      return box;
+    }).catch(function () {
+      var loading = box.querySelector("[data-ba-loc-loading]");
+      if (loading) loading.textContent = "ঠিকানার তালিকা লোড হয়নি। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।";
+      paint(false); return box;
+    });
+    box._baLocationRead = current;
+    box._baLocationValidate = function () {
+      var p = current(), first = null;
+      ["division", "district", "thana", "address_detail"].forEach(function (k) {
+        var e = box.querySelector('[data-ba-loc-error="' + k + '"]');
+        if (e) e.textContent = p.errors[k] || "";
+        if (p.errors[k] && !first) first = k === "address_detail" ? sel.detail : sel[k];
+      });
+      if (first) { var w = wrap(first === sel.detail ? "address_detail" : first.dataset.baLoc); if (w) w.hidden = false; first.focus(); }
+      return p;
+    };
+    paint(false);
+    return box._baLocReady;
+  }
+  function read(root) {
+    var box = root && (root.matches && root.matches("[data-ba-location]") ? root : root.querySelector("[data-ba-location]"));
+    return box && box._baLocationRead ? box._baLocationRead() : null;
+  }
+  function validate(root) {
+    var box = root && (root.matches && root.matches("[data-ba-location]") ? root : root.querySelector("[data-ba-location]"));
+    return box && box._baLocationValidate ? box._baLocationValidate() : { ok: false, errors: { division: "ঠিকানা দিন।" } };
+  }
+  window.BaLocation = { core: BaLocationCore, load: load, html: html, bind: bind,
+    read: read, validate: validate, saved: savedLocation };
+})();
+
 /* Shop preview/live shell.
    Seed catalogue is shown for preview. Real availability, stock and order
    creation must come from Supabase through server APIs before sale opens.
@@ -45,7 +276,7 @@
     '<rect width="100" height="140" fill="#e3edde"/>' +
     '<text x="50" y="78" font-size="42" text-anchor="middle">🌳</text></svg>');
   function coverFor(book) { if (book.cover) return book.cover; var local = {"book-my5a2aqu":"/assets/covers/cover-ghyachang-samagra.jpg","book-my5a5j6s":"/assets/covers/cover-salat.jpg","tuesdays-with-morrie":"/assets/covers/cover-tuesdays-with-morrie.png"}; if (local[book.slug]) return local[book.slug]; if (book.title === "ঘ্যাচাং সমগ্র") return "/assets/covers/cover-ghyachang-samagra.jpg"; if (book.title === "সালাত") return "/assets/covers/cover-salat.jpg"; return COVER_FALLBACK; }
-  function delivery(area) { return area === "outside_dhaka" ? 120 : 60; }
+  function delivery(area) { return area === "outside_dhaka" ? 120 : area === "inside_dhaka" ? 60 : 0; }
   var PREVIEW_SLUGS = { "rich-dad-poor-dad": true };
   var SEARCH_ALIASES = {
     "rich-dad-poor-dad": "rich dad poor dad robert kiyosaki finance business taka",
@@ -125,9 +356,7 @@ window.addEventListener('pagehide',saveShopState);function bookCat(b){return b.c
       '<label>নাম<input name="name" required autocomplete="name"></label>' +
       '<label>মোবাইল<input name="phone" required inputmode="tel" placeholder="01XXXXXXXXX"></label>' +
       '<label>ইমেইল (গেস্ট অর্ডারে লাগবে)<input name="email" type="email" autocomplete="email"></label>' +
-      '<label>ঠিকানা<textarea name="address" required rows="3"></textarea></label>' +
-      '<label>ডেলিভারি এলাকা<select name="area"><option value="inside_dhaka">ঢাকার ভিতরে · ৬০৳</option>' +
-      '<option value="outside_dhaka">ঢাকার বাইরে · ১২০৳</option></select></label>' +
+      window.BaLocation.html() +
       '<label>পেমেন্ট<select name="payment_method">' +
       (selected.source_type === "broker"
         ?  '<option value="bkash">Bangla QR স্ক্যান করে পেমেন্ট</option>'
@@ -205,12 +434,14 @@ window.addEventListener('pagehide',saveShopState);function bookCat(b){return b.c
   function bindCheckout(book) {
     var form = document.getElementById("baCheckout");
     if (!form) return;
-    var area = form.elements.area, total = document.getElementById("baTotal");
-    function paint() {
-      var d = delivery(area.value);
-      total.textContent = "বই " + bn(selected.price) + " + ডেলিভারি " + bn(d) + " = মোট " + bn(selected.price + d);
+    var total = document.getElementById("baTotal"), loc = null;
+    function paint(p) {
+      loc = p || loc;
+      var d = loc ? loc.delivery_charge : 0;
+      total.textContent = d ? "বই " + bn(selected.price) + " + ডেলিভারি " + bn(d) + " = মোট " + bn(selected.price + d)
+        : "বই " + bn(selected.price) + " + ডেলিভারি (জেলা সিলেক্ট করলে বসবে)";
     }
-    area.addEventListener("change", paint); paint();
+    window.BaLocation.bind(form, { onChange: paint }); paint();
     var pay = form.elements.payment_method, qrBox = document.getElementById("baQrBox");
     function paintQr() { var hide = !pay || pay.value === "cod"; if (qrBox) { qrBox.hidden = hide; qrBox.style.display = hide ? "none" : ""; } var trx = document.getElementById("baTrxField"); if (trx) { trx.hidden = hide; trx.style.display = hide ? "none" : ""; } }
     if (pay) pay.addEventListener("change", paintQr);
@@ -219,10 +450,16 @@ window.addEventListener('pagehide',saveShopState);function bookCat(b){return b.c
       e.preventDefault();
       if (!saleEnabled) return;
       var fd = new FormData(form);
+      var locPayload = window.BaLocation.validate(form);
+      if (!locPayload.ok) return;
       var payload = {
         slug: book.slug, option_type: selected.option_type, used_copy_id: selected.used_copy_id || null,
         source_type: selected.source_type, mode: "guest", name: fd.get("name"), phone: fd.get("phone"),
-        email: fd.get("email"), address: fd.get("address"), area: fd.get("area"), quantity: 1,
+        email: fd.get("email"), address: locPayload.address, address_detail: locPayload.address_detail,
+        division_id: locPayload.division_id, division: locPayload.division,
+        district_id: locPayload.district_id, district: locPayload.district,
+        thana_id: locPayload.thana_id, thana: locPayload.thana,
+        area: locPayload.delivery_zone, delivery_zone: locPayload.delivery_zone, quantity: 1,
         payment_method: fd.get("payment_method"), payment_reference: fd.get("payment_reference") || null,
         idempotency_key: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()), website: ""
       };
@@ -345,7 +582,7 @@ var BaProfileCartCore = (function () {
       subtotal += it.price_snapshot * it.qty; count += it.qty;
       if (it.source_type === "broker") broker = true;
     });
-    var delivery = count ? (DELIVERY[area] || 60) : 0;
+    var delivery = count && DELIVERY[area] ? DELIVERY[area] : 0;
     return { count: count, subtotal: subtotal, delivery: delivery,
       total: subtotal + delivery, has_broker: broker, cod_allowed: !broker };
   }
@@ -371,9 +608,11 @@ var BaProfileCartCore = (function () {
     items: (load(CART_KEY, []) || []).map(core.normalize).filter(Boolean),
     auth: load(AUTH_KEY, null),
     profile: load(PROFILE_KEY, {}) || {},
-    area: load("baShopAreaV1", "inside_dhaka"),
-    tab: "profile", orders: null, ordersState: "idle"
+    location: load("baShopLocationV1", null) || (load(PROFILE_KEY, {}) || {}).location || null,
+    area: "",
+    tab: "profile", orders: null, ordersState: "idle", authMethod: "email", otpEmail: "", otpSentAt: 0, orderFilter: "all", orderQuery: "", addresses: load("baShopAddressesV1", []) || [], wishlist: load("baShopWishlistV1", []) || [], editingInfo: false
   };
+  state.area = state.location ? BaLocationCore.zoneForDistrict(state.location.district_id) : "";
   if (window.BaCart && window.BaCart.auth && window.BaCart.auth()) state.auth = window.BaCart.auth();
   function user() { return state.auth && state.auth.user ? state.auth.user : null; }
   function legacyUser() {
@@ -392,7 +631,7 @@ var BaProfileCartCore = (function () {
   }
   var syncTimer = null;
   function persist() {
-    save(CART_KEY, state.items); save("baShopAreaV1", state.area);
+    save(CART_KEY, state.items); save("baShopLocationV1", state.location);
     paintBadges();
     if (user()) { clearTimeout(syncTimer); syncTimer = setTimeout(syncAccountCart, 800); }
   }
@@ -460,7 +699,7 @@ var BaProfileCartCore = (function () {
       if (el) { var h=t.count===0, tx=bnum(t.count); if(el.hidden!==h)el.hidden=h; if(el.textContent!==tx)el.textContent=tx; }
     });
     var name = document.getElementById("baProfileName");
-    if (name) { var nt=displayName() ? displayName().split(" ")[0] : (user() ? "আমার অ্যাকাউন্ট" : "প্রোফাইল"); if(name.textContent!==nt)name.textContent=nt; }
+    if (name) { var nt=displayName() ? displayName().split(" ")[0] : (user() ? "আমার অ্যাকাউন্ট" : "লগইন"); if(name.textContent!==nt)name.textContent=nt; }
     var av = document.getElementById("baAvatar");
     if (av) {
       var n = displayName();
@@ -484,6 +723,7 @@ var BaProfileCartCore = (function () {
       '<button type="button" data-ba-tab="profile">প্রোফাইল</button>' +
       '<button type="button" data-ba-tab="orders">আমার অর্ডার</button>' +
       '<button type="button" data-ba-tab="cart">কার্ট <span class="ba-shop-count inline" id="baDrawerCartCount" hidden></span></button>' +
+      '<button type="button" data-ba-tab="wishlist">পছন্দের বই</button>' +
       '<button type="button" data-ba-tab="info">তথ্য ও ঠিকানা</button></nav>' +
       '<div class="ba-drawer-body" id="baDrawerBody"></div></aside>';
     document.body.appendChild(wrap);
@@ -531,64 +771,76 @@ var BaProfileCartCore = (function () {
     if (state.tab === "cart") body.innerHTML = cartHtml(), bindCart(body);
     else if (state.tab === "orders") body.innerHTML = ordersHtml(), bindOrders(body);
     else if (state.tab === "info") body.innerHTML = infoHtml(), bindInfo(body);
+    else if (state.tab === "wishlist") body.innerHTML = wishlistHtml(), bindWishlist(body);
     else body.innerHTML = profileHtml(), bindProfile(body);
     paintBadges();
   }
 
+
   function profileHtml() {
-    var u = user(), legacy = legacyUser(), t = core.totals(state.items, state.area);
-    var html = "";
+    var u = user(), legacy = legacyUser(), t = core.totals(state.items, state.area), html = "";
     if (!u) {
-      html += '<p class="ba-drawer-note">' + (legacy
-        ? 'আপনার ওয়েবসাইট অ্যাকাউন্ট (' + esc(legacy.email) + ') পেয়েছি। একই Google দিয়ে ঢুকলেই শপেও একই অ্যাকাউন্ট চলবে।'
-        : 'অ্যাকাউন্ট খুললে কার্ট, অর্ডারের হিসাব আর ঠিকানা সব ফোনে থাকবে। গেস্ট হিসেবেও অর্ডার করা যাবে।') + '</p>' +
-        '<button type="button" class="ba-shop-btn ba-drawer-wide" id="baGoogleBtn">Google দিয়ে সাইন ইন</button>' +
-        '<form class="ba-drawer-form" id="baAuthForm">' +
-        '<label>নাম (নতুন অ্যাকাউন্টে)<input name="name" autocomplete="name" value="' + esc(state.profile.name || (legacy && legacy.name) || "") + '"></label>' +
-        '<label>ইমেইল<input name="email" type="email" required autocomplete="email" value="' + esc(state.profile.email || (legacy && legacy.email) || "") + '"></label>' +
-        '<label>পাসওয়ার্ড<input name="password" type="password" required minlength="8" autocomplete="current-password"></label>' +
-        '<div class="ba-drawer-row"><button type="submit" class="ba-shop-btn" data-mode="login">সাইন ইন</button>' +
-        '<button type="submit" class="ba-shop-btn secondary" data-mode="signup">অ্যাকাউন্ট খুলুন</button></div>' +
-        '<button type="button" class="ba-drawer-link" id="baResetBtn">পাসওয়ার্ড ভুলে গেছেন?</button>' +
-        '<p id="baAuthMsg" role="status"></p></form>';
-    } else {
-      html += '<p class="ba-drawer-note">' + esc(u.email) + ' হিসেবে সাইন ইন করা আছে।</p>';
-    }
-    html += '<div class="ba-drawer-menu">' +
-      '<button type="button" data-go="orders">আমার অর্ডার</button>' +
-      '<button type="button" data-go="cart">কার্ট' + (t.count ? " · " + bnum(t.count) + "টি বই · " + bn(t.subtotal) : " খালি") + '</button>' +
-      '<button type="button" data-go="info">নাম, মোবাইল, ইমেইল, ঠিকানা বদলান</button>' +
-      '<a href="/">আমার তাক ও পছন্দের বই</a>' +
-      '<a href="/shop/">সব ছাপা বই</a>' +
-      (u ? '<button type="button" id="baSignOut">সাইন আউট</button>' : "") +
-      '</div>';
+      html += '<section class="ba-auth-sheet" aria-label="লগইন বা অ্যাকাউন্ট খুলুন"><h2>লগইন বা অ্যাকাউন্ট খুলুন</h2>' +
+        '<p class="ba-drawer-note">' + (legacy ? 'আপনার ওয়েবসাইট অ্যাকাউন্ট (' + esc(legacy.email) + ') পেয়েছি। একই ইমেইল বা Google দিয়ে ঢুকুন।' : 'আগে অ্যাকাউন্ট না থাকলে কোড যাচাইয়ের পর নিজে থেকে তৈরি হয়ে যাবে।') + '</p>' +
+        '<div class="ba-segmented" role="tablist" aria-label="লগইনের মাধ্যম"><button type="button" data-auth-method="mobile" class="' + (state.authMethod==="mobile"?"is-active":"") + '">মোবাইল</button><button type="button" data-auth-method="email" class="' + (state.authMethod==="email"?"is-active":"") + '">ইমেইল</button></div>';
+      if (state.authMethod === "mobile") {
+        html += '<div class="ba-auth-empty"><strong>মোবাইল কোড শিগগির আসছে</strong><p>এখন ইমেইল কোড বা Google দিয়ে ঢুকুন। মোবাইল নম্বর প্রোফাইলে সেভ করে রাখতে পারবেন।</p><button type="button" class="ba-shop-btn ba-drawer-wide" id="baUseEmail">ইমেইল দিয়ে এগোন</button></div>';
+      } else if (state.otpEmail) {
+        var left = Math.max(0, 60 - Math.floor((Date.now() - state.otpSentAt) / 1000));
+        html += '<form id="baOtpForm" class="ba-drawer-form"><p class="ba-drawer-note"><strong>' + esc(state.otpEmail) + '</strong> ঠিকানায় ৬ সংখ্যার কোড পাঠানো হয়েছে। <button type="button" class="ba-drawer-link" id="baChangeEmail">ইমেইল বদলান</button></p>' +
+          '<div class="ba-otp-boxes" aria-label="যাচাই কোড">' + [0,1,2,3,4,5].map(function(i){return '<input name="otp'+i+'" inputmode="numeric" autocomplete="'+(i===0?'one-time-code':'off')+'" maxlength="1" aria-label="কোডের সংখ্যা '+(i+1)+'">';}).join("") + '</div>' +
+          '<p class="ba-field-help">কোড না পেলে Spam বা Promotions ফোল্ডার দেখুন। কোডের মেয়াদ সীমিত, মেয়াদ শেষ হলে নতুন কোড নিন।</p>' +
+          '<button type="submit" class="ba-shop-btn ba-drawer-wide">কোড যাচাই করুন</button>' +
+          '<button type="button" class="ba-drawer-link" id="baResendOtp" ' + (left ? "disabled" : "") + '>' + (left ? "আবার কোড পাঠান (" + bnum(left) + " সেকেন্ড)" : "আবার কোড পাঠান") + '</button><p id="baAuthMsg" role="status"></p></form>';
+      } else {
+        html += '<form id="baOtpStartForm" class="ba-drawer-form"><label>ইমেইল<input name="email" type="email" required autocomplete="email" placeholder="you@example.com" value="' + esc(state.profile.email || (legacy && legacy.email) || "") + '"></label>' +
+          '<button type="submit" class="ba-shop-btn ba-drawer-wide">ইমেইলে কোড পাঠান</button><p id="baAuthMsg" role="status"></p></form>' +
+          '<div class="ba-auth-divider"><span>অথবা</span></div><button type="button" class="ba-shop-btn secondary ba-drawer-wide" id="baGoogleBtn">Google দিয়ে এগোন</button>' +
+          '<details class="ba-password-auth"><summary>পাসওয়ার্ড দিয়ে ঢুকতে চাই</summary><form class="ba-drawer-form" id="baAuthForm"><label>নাম (নতুন অ্যাকাউন্টে)<input name="name" autocomplete="name" value="' + esc(state.profile.name || (legacy && legacy.name) || "") + '"></label><label>ইমেইল<input name="email" type="email" required autocomplete="email"></label><label>পাসওয়ার্ড<input name="password" type="password" required minlength="8" autocomplete="current-password"></label><div class="ba-drawer-row"><button type="submit" class="ba-shop-btn" data-mode="login">সাইন ইন</button><button type="submit" class="ba-shop-btn secondary" data-mode="signup">অ্যাকাউন্ট খুলুন</button></div><button type="button" class="ba-drawer-link" id="baResetBtn">পাসওয়ার্ড ভুলে গেছেন?</button></form></details>';
+      }
+      html += '</section>';
+    } else html += '<p class="ba-drawer-note">' + esc(u.email) + ' হিসেবে সাইন ইন করা আছে।</p>';
+    html += '<div class="ba-account-groups">' +
+      '<section><h3>কেনাকাটা</h3><div class="ba-drawer-menu"><button type="button" data-go="orders">আমার অর্ডার</button><button type="button" data-go="cart">কার্ট' + (t.count ? " · " + bnum(t.count) + "টি বই · " + bn(t.subtotal) : " খালি") + '</button><button type="button" data-go="wishlist">পছন্দের বই</button></div></section>' +
+      '<section><h3>অ্যাকাউন্ট</h3><div class="ba-drawer-menu"><button type="button" data-go="info">প্রোফাইল ও ঠিকানা</button><a href="/">আমার তাক</a><a href="/shop/">সব ছাপা বই</a></div></section>' +
+      '<section><h3>সাহায্য</h3><div class="ba-drawer-menu"><a href="mailto:boiaranyabd@gmail.com">ইমেইলে যোগাযোগ</a>' + (u ? '<button type="button" id="baSignOut">সাইন আউট</button>' : '') + '</div></section></div>';
     return html;
   }
   function bindProfile(body) {
-    body.querySelectorAll("[data-go]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        state.tab = b.dataset.go; paintDrawer();
-        if (state.tab === "orders") loadOrders();
-      });
-    });
-    var gb = body.querySelector("#baGoogleBtn");
-    if (gb) gb.addEventListener("click", function () {
-      location.href = SUPABASE_URL + "/auth/v1/authorize?provider=google&redirect_to=" +
-        encodeURIComponent(location.origin + "/shop/");
-    });
-    var form = body.querySelector("#baAuthForm");
-    if (form) form.addEventListener("submit", function (e) {
-      e.preventDefault();
-      emailAuth((e.submitter && e.submitter.dataset.mode) || "login", new FormData(form));
-    });
-    var rb = body.querySelector("#baResetBtn");
-    if (rb) rb.addEventListener("click", function () {
-      var email = form && form.elements.email.value;
-      if (email) passwordReset(email);
-    });
-    var so = body.querySelector("#baSignOut");
-    if (so) so.addEventListener("click", signOut);
+    body.querySelectorAll("[data-go]").forEach(function (b) { b.addEventListener("click", function () { state.tab=b.dataset.go; paintDrawer(); if(state.tab==="orders") loadOrders(); }); });
+    body.querySelectorAll("[data-auth-method]").forEach(function(b){ b.addEventListener("click",function(){ state.authMethod=b.dataset.authMethod; paintDrawer(); }); });
+    var ue=body.querySelector("#baUseEmail"); if(ue) ue.addEventListener("click",function(){state.authMethod="email";paintDrawer();});
+    var gb=body.querySelector("#baGoogleBtn"); if(gb) gb.addEventListener("click",function(){ location.href=SUPABASE_URL+"/auth/v1/authorize?provider=google&redirect_to="+encodeURIComponent(location.origin+"/shop/"); });
+    var start=body.querySelector("#baOtpStartForm"); if(start) start.addEventListener("submit",function(e){e.preventDefault(); sendEmailOtp(String(new FormData(start).get("email")||"").trim());});
+    var otp=body.querySelector("#baOtpForm");
+    if(otp){
+      var boxes=[].slice.call(otp.querySelectorAll(".ba-otp-boxes input"));
+      boxes.forEach(function(box,i){ box.addEventListener("input",function(){ box.value=box.value.replace(/\D/g,"").slice(-1); if(box.value&&boxes[i+1])boxes[i+1].focus(); }); box.addEventListener("paste",function(e){ var txt=(e.clipboardData.getData("text")||"").replace(/\D/g,"").slice(0,6); if(txt){e.preventDefault(); boxes.forEach(function(b,j){b.value=txt[j]||"";}); boxes[Math.min(txt.length,5)].focus();}}); });
+      otp.addEventListener("submit",function(e){e.preventDefault(); verifyEmailOtp(boxes.map(function(b){return b.value;}).join(""));});
+      var ch=body.querySelector("#baChangeEmail"); if(ch)ch.addEventListener("click",function(){state.otpEmail="";paintDrawer();});
+      var rs=body.querySelector("#baResendOtp"); if(rs&&!rs.disabled)rs.addEventListener("click",function(){sendEmailOtp(state.otpEmail);});
+      if(state.otpSentAt) setTimeout(function(){ if(state.tab==="profile"&&state.otpEmail)paintDrawer(); },1000);
+    }
+    var form=body.querySelector("#baAuthForm"); if(form)form.addEventListener("submit",function(e){e.preventDefault();emailAuth((e.submitter&&e.submitter.dataset.mode)||"login",new FormData(form));});
+    var rb=body.querySelector("#baResetBtn"); if(rb)rb.addEventListener("click",function(){var email=form&&form.elements.email.value;if(email)passwordReset(email);});
+    var so=body.querySelector("#baSignOut"); if(so)so.addEventListener("click",signOut);
   }
+  function sendEmailOtp(email) {
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){authMsg("সঠিক ইমেইল দিন।");return;}
+    authMsg("কোড পাঠানো হচ্ছে…");
+    fetch(SUPABASE_URL+"/auth/v1/otp",{method:"POST",headers:authHeaders(),body:JSON.stringify({email:email,create_user:true})})
+      .then(function(r){ if(!r.ok)throw new Error("otp"); state.otpEmail=email; state.otpSentAt=Date.now(); paintDrawer(); })
+      .catch(function(){authMsg("কোড পাঠানো যায়নি। ইমেইল যাচাই করে আবার চেষ্টা করুন।");});
+  }
+  function verifyEmailOtp(token) {
+    if(!/^\d{6}$/.test(token)){authMsg("৬ সংখ্যার কোডটি পুরো দিন।");return;}
+    authMsg("যাচাই হচ্ছে…");
+    fetch(SUPABASE_URL+"/auth/v1/verify",{method:"POST",headers:authHeaders(),body:JSON.stringify({type:"email",email:state.otpEmail,token:token})})
+      .then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d};});})
+      .then(function(x){ if(x.ok&&adoptSession(x.d)){state.otpEmail="";return;} authMsg("কোড মেলেনি বা মেয়াদ শেষ। নতুন কোড নিন।"); })
+      .catch(function(){authMsg("নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।");});
+  }
+
   function authMsg(text) { var el = document.getElementById("baAuthMsg"); if (el) el.textContent = text; }
   function adoptSession(data) {
     if (!data || !data.access_token) return false;
@@ -671,80 +923,86 @@ var BaProfileCartCore = (function () {
         if (state.tab === "orders") paintDrawer();
       });
   }
+
+  function orderStatus(o){ return String(o.order_status||o.status||"pending").toLowerCase(); }
   function ordersHtml() {
-    if (!user()) return '<p class="ba-drawer-note">অর্ডারের হিসাব দেখতে সাইন ইন করুন। গেস্ট অর্ডারের নিশ্চিতকরণ ইমেইলে যাবে।</p>' +
-      '<button type="button" class="ba-shop-btn ba-drawer-wide" data-go-profile>সাইন ইন / অ্যাকাউন্ট খুলুন</button>';
-    if (state.ordersState === "loading" || state.ordersState === "idle")
-      return '<p class="ba-drawer-note">অর্ডার লোড হচ্ছে…</p>';
-    if (state.ordersState === "error")
-      return '<p class="ba-drawer-note">অর্ডার এখন দেখা যাচ্ছে না। একটু পরে আবার দেখুন।</p>' +
-        '<button type="button" class="ba-shop-btn secondary ba-drawer-wide" id="baOrdersRetry">আবার দেখুন</button>';
-    if (!state.orders || !state.orders.length)
-      return '<p class="ba-drawer-note">এখনো কোনো অর্ডার নেই। পছন্দের বই কিনলে এখানে হিসাব থাকবে।</p>' +
-        '<a class="ba-shop-btn ba-drawer-wide" href="/shop/">বই দেখুন</a>';
-    return state.orders.map(function (o) {
-      var code = o.order_code || o.code || o.id || "";
-      var total = o.total != null ? o.total : (o.grand_total != null ? o.grand_total : o.total_amount);
-      var when = o.created_at ? new Date(o.created_at).toLocaleDateString("bn-BD") : "";
-      var status = o.status || o.order_status || "";
-      return '<article class="ba-order-card"><div><strong>' + esc(code) + '</strong>' +
-        (when ? '<small>' + esc(when) + '</small>' : "") + '</div>' +
-        (status ? '<span class="ba-shop-badge">' + esc(status) + '</span>' : "") +
-        (total != null ? '<strong>' + bn(total) + '</strong>' : "") + '</article>';
-    }).join("");
+    if (!user()) return '<div class="ba-auth-empty"><h2>আমার অর্ডার</h2><p>অর্ডারের হিসাব দেখতে লগইন করুন। গেস্ট অর্ডারের নিশ্চিতকরণ ইমেইলে যাবে।</p><button type="button" class="ba-shop-btn ba-drawer-wide" data-go-profile>লগইন বা অ্যাকাউন্ট খুলুন</button></div>';
+    var tabs=[["all","সব"],["pending","অপেক্ষমাণ"],["confirmed","নিশ্চিত"],["delivered","পৌঁছেছে"],["cancelled","বাতিল"]];
+    var head='<h2 class="ba-section-title">আমার অর্ডার</h2><label class="ba-order-search">অর্ডার খুঁজুন<input id="baOrderSearch" type="search" placeholder="অর্ডার নম্বর" value="'+esc(state.orderQuery)+'"></label><div class="ba-order-tabs">'+tabs.map(function(x){return '<button type="button" data-order-filter="'+x[0]+'" class="'+(state.orderFilter===x[0]?'is-active':'')+'">'+x[1]+'</button>';}).join("")+'</div>';
+    if (state.ordersState==="loading"||state.ordersState==="idle") return head+'<p class="ba-drawer-note">অর্ডার লোড হচ্ছে…</p>';
+    if (state.ordersState==="error") return head+'<p class="ba-drawer-note">অর্ডার এখন দেখা যাচ্ছে না।</p><button type="button" class="ba-shop-btn secondary ba-drawer-wide" id="baOrdersRetry">আবার দেখুন</button>';
+    var rows=(state.orders||[]).filter(function(o){ var st=orderStatus(o), code=String(o.order_code||o.code||o.id||""); return (state.orderFilter==="all"||st.indexOf(state.orderFilter)>=0)&&(!state.orderQuery||code.toLowerCase().indexOf(state.orderQuery.toLowerCase())>=0); });
+    if(!rows.length) return head+'<div class="ba-auth-empty"><strong>এই অবস্থায় কোনো অর্ডার নেই</strong><p>পছন্দের বই কিনলে অর্ডারের হিসাব এখানে থাকবে।</p><a class="ba-shop-btn ba-drawer-wide" href="/shop/">বই দেখুন</a></div>';
+    return head+rows.map(function(o){ var code=o.order_code||o.code||o.id||"", total=o.total!=null?o.total:(o.grand_total!=null?o.grand_total:o.total_amount), when=o.created_at?new Date(o.created_at).toLocaleDateString("bn-BD"):"";
+      return '<article class="ba-order-card"><div><strong>'+esc(code)+'</strong>'+(when?'<small>'+esc(when)+'</small>':'')+'</div><span class="ba-shop-badge">'+esc(orderStatus(o))+'</span>'+(total!=null?'<strong>'+bn(total)+'</strong>':'')+'</article>';}).join("");
   }
   function bindOrders(body) {
-    var gp = body.querySelector("[data-go-profile]");
-    if (gp) gp.addEventListener("click", function () { state.tab = "profile"; paintDrawer(); });
-    var rt = body.querySelector("#baOrdersRetry");
-    if (rt) rt.addEventListener("click", function () { state.ordersState = "idle"; loadOrders(); paintDrawer(); });
+    var gp=body.querySelector("[data-go-profile]"); if(gp)gp.addEventListener("click",function(){state.tab="profile";paintDrawer();});
+    var rt=body.querySelector("#baOrdersRetry"); if(rt)rt.addEventListener("click",function(){state.ordersState="idle";loadOrders();paintDrawer();});
+    body.querySelectorAll("[data-order-filter]").forEach(function(b){b.addEventListener("click",function(){state.orderFilter=b.dataset.orderFilter;paintDrawer();});});
+    var q=body.querySelector("#baOrderSearch"); if(q)q.addEventListener("input",function(){state.orderQuery=q.value; var pos=q.selectionStart; paintDrawer(); var n=document.getElementById("baOrderSearch"); if(n){n.focus();n.setSelectionRange(pos,pos);}});
   }
+  function wishlistHtml(){
+    if(!state.wishlist.length) return '<div class="ba-auth-empty"><h2>পছন্দের বই</h2><strong>এখনো কোনো বই রাখা হয়নি</strong><p>পছন্দের বই এখানে রাখলে পরে সহজে খুঁজে পাবেন।</p><a class="ba-shop-btn ba-drawer-wide" href="/shop/">বই দেখুন</a></div>';
+    return '<h2 class="ba-section-title">পছন্দের বই</h2>'+state.wishlist.map(function(w,i){return '<article class="ba-order-card"><div><strong>'+esc(w.title||w.slug)+'</strong><small>'+esc(w.author||"")+'</small></div><button type="button" class="ba-drawer-link" data-wish-remove="'+i+'">সরান</button></article>';}).join("");
+  }
+  function bindWishlist(body){ body.querySelectorAll("[data-wish-remove]").forEach(function(b){b.addEventListener("click",function(){state.wishlist.splice(Number(b.dataset.wishRemove),1);save("baShopWishlistV1",state.wishlist);paintDrawer();});}); }
 
   /* ---------- info form ---------- */
+
+  function addressCardsHtml(){
+    var list=state.addresses.length?state.addresses:(state.profile.address?[{id:"default",label:"বাসা",name:state.profile.name||"",phone:state.profile.phone||"",address:state.profile.address,location:state.location}]:[]);
+    if(!list.length) return '<div class="ba-auth-empty"><strong>কোনো ঠিকানা সেভ নেই</strong><p>বাসা বা অফিসের ঠিকানা রাখলে অর্ডারের সময় দ্রুত বসবে।</p></div>';
+    return list.map(function(a,i){return '<article class="ba-address-card"><div><span class="ba-shop-badge">'+esc(a.label||"বাসা")+'</span><strong>'+esc(a.name||"")+'</strong><small>'+esc(a.phone||"")+'</small><p>'+esc(a.address||"")+'</p></div><button type="button" class="ba-drawer-link" data-address-edit="'+i+'">বদলান</button></article>';}).join("");
+  }
   function infoHtml() {
-    var p = state.profile, u = user(), legacy = legacyUser();
-    return '<form class="ba-drawer-form" id="baInfoForm">' +
-      '<label>নাম<input name="name" autocomplete="name" value="' + esc(p.name || displayName() || "") + '"></label>' +
-      '<label>মোবাইল<input name="phone" inputmode="tel" autocomplete="tel" placeholder="01XXXXXXXXX" value="' + esc(p.phone || "") + '"></label>' +
-      '<label>ইমেইল<input name="email" type="email" autocomplete="email" value="' +
-        esc(p.email || (u && u.email) || (legacy && legacy.email) || "") + '"' + (u ? " readonly" : "") + '></label>' +
-      (u ? '<p class="ba-drawer-note">সাইন ইন ইমেইল এখান থেকে বদলানো যাবে না।</p>' : "") +
-      '<label>ঠিকানা<textarea name="address" rows="3" autocomplete="street-address">' + esc(p.address || "") + '</textarea></label>' +
-      '<label>ডেলিভারি এলাকা<select name="area">' +
-      '<option value="inside_dhaka"' + (state.area === "inside_dhaka" ? " selected" : "") + '>ঢাকার ভিতরে · ৬০৳</option>' +
-      '<option value="outside_dhaka"' + (state.area === "outside_dhaka" ? " selected" : "") + '>ঢাকার বাইরে · ১২০৳</option></select></label>' +
-      '<button type="submit" class="ba-shop-btn ba-drawer-wide">তথ্য সেভ করুন</button>' +
-      '<p id="baInfoMsg" role="status"></p></form>' +
-      '<p class="ba-drawer-note">তথ্য এই ফোনে সেভ থাকবে, অর্ডারের সময় নিজে থেকে বসবে।' +
-      (u ? " অ্যাকাউন্টেও সেভ হবে।" : " সাইন ইন করলে অ্যাকাউন্টেও সেভ হবে।") + '</p>';
+    var p=state.profile,u=user(),legacy=legacyUser(),dis=state.editingInfo?"":" disabled";
+    return '<h2 class="ba-section-title">প্রোফাইল</h2><form class="ba-drawer-form" id="baInfoForm">' +
+      '<section class="ba-profile-section"><div class="ba-section-head"><h3>ব্যক্তিগত তথ্য</h3>'+(state.editingInfo?'':'<button type="button" class="ba-drawer-link" id="baInfoChange">বদলান</button>')+'</div>' +
+      '<label>নাম<input name="name" autocomplete="name" value="'+esc(p.name||displayName()||"")+'"'+dis+'></label></section>' +
+      '<section class="ba-profile-section"><h3>যোগাযোগ</h3><label>মোবাইল<input name="phone" inputmode="tel" autocomplete="tel" placeholder="01XXXXXXXXX" value="'+esc(p.phone||"")+'"'+dis+'><small class="ba-field-error" data-error-for="phone"></small></label>' +
+      '<label>ইমেইল<input name="email" type="email" autocomplete="email" value="'+esc(p.email||(u&&u.email)||(legacy&&legacy.email)||"")+'"'+(u?" readonly":dis)+'></label>'+(u?'<p class="ba-field-help">সাইন ইন ইমেইল এখান থেকে বদলানো যাবে না।</p>':'')+'</section>' +
+      (state.editingInfo?'<div class="ba-drawer-row"><button type="button" class="ba-shop-btn secondary" id="baInfoCancel">বাতিল</button><button type="submit" class="ba-shop-btn">সেভ করুন</button></div>':'')+'<p id="baInfoMsg" role="status"></p></form>' +
+      '<section class="ba-profile-section"><div class="ba-section-head"><h3>ঠিকানার বই</h3><button type="button" class="ba-drawer-link" id="baAddressAdd">নতুন ঠিকানা</button></div><div id="baAddressList">'+addressCardsHtml()+'</div><div id="baAddressEditor"></div></section>' +
+      '<p class="ba-drawer-note">তথ্য এই ফোনে সেভ থাকবে'+(u?' এবং অ্যাকাউন্টেও সেভ হবে।':'। সাইন ইন করলে অ্যাকাউন্টেও সেভ হবে।')+'</p>';
+  }
+  function addressEditorHtml(a){
+    a=a||{label:"বাসা",name:state.profile.name||"",phone:state.profile.phone||"",address:"",location:state.location};
+    return '<form class="ba-address-sheet" id="baAddressForm"><h3>'+(a.id?'ঠিকানা বদলান':'নতুন ঠিকানা')+'</h3><input type="hidden" name="id" value="'+esc(a.id||"")+'">' +
+      '<div class="ba-segmented"><label><input type="radio" name="label" value="বাসা"'+(a.label!=="অফিস"?" checked":"")+'> বাসা</label><label><input type="radio" name="label" value="অফিস"'+(a.label==="অফিস"?" checked":"")+'> অফিস</label></div>' +
+      '<label>নাম<input name="name" required value="'+esc(a.name||"")+'"><small class="ba-field-error" data-error-for="name"></small></label>' +
+      '<label>মোবাইল<input name="phone" inputmode="tel" required placeholder="01XXXXXXXXX" value="'+esc(a.phone||"")+'"><small class="ba-field-error" data-error-for="phone"></small></label>' +
+      window.BaLocation.html(Object.assign({}, a.location || {}, {address_detail:(a.location&&a.location.address_detail)||a.address_detail||""})) +
+      '<div class="ba-drawer-row"><button type="button" class="ba-shop-btn secondary" id="baAddressCancel">বাতিল</button><button type="submit" class="ba-shop-btn">ঠিকানা সেভ করুন</button></div></form>';
   }
   function bindInfo(body) {
-    var form = body.querySelector("#baInfoForm");
-    if (!form) return;
-    form.addEventListener("submit", function (e) {
-      e.preventDefault();
-      var fd = new FormData(form);
-      state.profile = { name: String(fd.get("name") || "").trim(),
-        phone: String(fd.get("phone") || "").trim(),
-        email: String(fd.get("email") || "").trim(),
-        address: String(fd.get("address") || "").trim() };
-      state.area = String(fd.get("area") || "inside_dhaka");
-      save(PROFILE_KEY, state.profile); persist();
-      var msg = body.querySelector("#baInfoMsg");
-      msg.textContent = "সেভ হয়েছে।";
-      paintBadges();
-      if (user()) {
-        fetch(SUPABASE_URL + "/rest/v1/profiles?id=eq." + encodeURIComponent(user().id), {
-          method: "PATCH", headers: authHeaders({ Prefer: "return=minimal" }),
-          body: JSON.stringify({ full_name: state.profile.name, phone: state.profile.phone,
-            address: state.profile.address })
-        }).then(function (r) {
-          msg.textContent = r.ok ? "তথ্য অ্যাকাউন্টে সেভ হয়েছে।"
-            : "এই ফোনে সেভ হয়েছে। অ্যাকাউন্টে সেভ হয়নি, পরে আবার চেষ্টা করুন।";
-        }).catch(function () {
-          msg.textContent = "এই ফোনে সেভ হয়েছে। অ্যাকাউন্টে সেভ হয়নি, পরে আবার চেষ্টা করুন।";
-        });
-      }
+    var form=body.querySelector("#baInfoForm");
+    var ch=body.querySelector("#baInfoChange"); if(ch)ch.addEventListener("click",function(){state.editingInfo=true;paintDrawer();});
+    var ca=body.querySelector("#baInfoCancel"); if(ca)ca.addEventListener("click",function(){state.editingInfo=false;paintDrawer();});
+    if(form)form.addEventListener("submit",function(e){e.preventDefault();var fd=new FormData(form),phone=String(fd.get("phone")||"").trim();
+      var err=body.querySelector('[data-error-for="phone"]'); if(phone&&!/^01[3-9]\d{8}$/.test(phone.replace(/[\s-]/g,""))){err.textContent="সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।";return;} err.textContent="";
+      state.profile=Object.assign({},state.profile,{name:String(fd.get("name")||"").trim(),phone:phone,email:String(fd.get("email")||"").trim()});
+      save(PROFILE_KEY,state.profile);state.editingInfo=false;persist();paintDrawer();
+      if(user())fetch(SUPABASE_URL+"/rest/v1/profiles?id=eq."+encodeURIComponent(user().id),{method:"PATCH",headers:authHeaders({Prefer:"return=minimal"}),body:JSON.stringify({full_name:state.profile.name,phone:state.profile.phone,address:state.profile.address||""})}).catch(function(){});
+    });
+    function openEditor(a){ var ed=body.querySelector("#baAddressEditor"); ed.innerHTML=addressEditorHtml(a); bindAddressEditor(body,ed); ed.scrollIntoView({behavior:"smooth",block:"nearest"}); }
+    var add=body.querySelector("#baAddressAdd"); if(add)add.addEventListener("click",function(){openEditor(null);});
+    body.querySelectorAll("[data-address-edit]").forEach(function(b){b.addEventListener("click",function(){openEditor(state.addresses[Number(b.dataset.addressEdit)]||{id:"default",label:"বাসা",name:state.profile.name,phone:state.profile.phone,address:state.profile.address,location:state.location});});});
+  }
+  function bindAddressEditor(body,ed){
+    var form=ed.querySelector("#baAddressForm"); if(!form)return;
+    ed.querySelector("#baAddressCancel").addEventListener("click",function(){ed.innerHTML="";}); window.BaLocation.bind(form);
+    form.addEventListener("submit",function(e){e.preventDefault();var fd=new FormData(form);
+      var loc=window.BaLocation.validate(form);
+      var a={id:String(fd.get("id")||"")||("addr-"+Date.now()),label:String(fd.get("label")||"বাসা"),name:String(fd.get("name")||"").trim(),phone:String(fd.get("phone")||"").trim(),address:loc.address,address_detail:loc.address_detail,location:loc,area:loc.delivery_zone};
+      var bad=!loc.ok; [["name",a.name,"নাম দিন।"]].forEach(function(x){var el=form.querySelector('[data-error-for="'+x[0]+'"]');el.textContent=x[1]?"":x[2];if(!x[1])bad=true;});
+      var pe=form.querySelector('[data-error-for="phone"]'); if(!/^01[3-9]\d{8}$/.test(a.phone.replace(/[\s-]/g,""))){pe.textContent="সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।";bad=true;}else pe.textContent="";
+      if(bad)return;
+      var ix=state.addresses.findIndex(function(x){return x.id===a.id;}); if(ix>=0)state.addresses[ix]=a;else state.addresses.push(a);
+      save("baShopAddressesV1",state.addresses);
+      state.profile=Object.assign({},state.profile,{name:a.name,phone:a.phone,address:a.address,location:loc}); state.location=loc; state.area=loc.delivery_zone; save(PROFILE_KEY,state.profile);persist();
+      if(user())fetch(SUPABASE_URL+"/rest/v1/profiles?id=eq."+encodeURIComponent(user().id),{method:"PATCH",headers:authHeaders({Prefer:"return=minimal"}),body:JSON.stringify({full_name:a.name,phone:a.phone,address:a.address})}).catch(function(){});
+      paintDrawer();
     });
   }
 
@@ -770,10 +1028,7 @@ var BaProfileCartCore = (function () {
     var p = state.profile, legacy = legacyUser();
     return items +
       '<div class="ba-cart-foot">' +
-      '<label>ডেলিভারি এলাকা<select id="baCartArea">' +
-      '<option value="inside_dhaka"' + (state.area === "inside_dhaka" ? " selected" : "") + '>ঢাকার ভিতরে · ৬০৳</option>' +
-      '<option value="outside_dhaka"' + (state.area === "outside_dhaka" ? " selected" : "") + '>ঢাকার বাইরে · ১২০৳</option></select></label>' +
-      '<p class="ba-cart-lines">বই ' + bn(t.subtotal) + '<br>ডেলিভারি ' + bn(t.delivery) +
+      '<p class="ba-cart-lines" id="baCartLines">বই ' + bn(t.subtotal) + '<br>ডেলিভারি ' + (t.delivery ? bn(t.delivery) : "জেলা সিলেক্ট করলে বসবে") +
       '<br><strong>মোট ' + bn(t.total) + '</strong></p>' +
       '<p class="ba-drawer-note">কার্টে রাখলে স্টক আটকে থাকে না, অর্ডার করলেই নিশ্চিত।' +
       (t.cod_allowed ? "" : " এই কার্টে পুরান বই আছে, টাকা আগে Bangla QR এ পাঠাতে হবে, COD হবে না।") + '</p>' +
@@ -782,7 +1037,7 @@ var BaProfileCartCore = (function () {
       '<label>মোবাইল<input name="phone" required inputmode="tel" placeholder="01XXXXXXXXX" value="' + esc(p.phone || "") + '"></label>' +
       '<label>ইমেইল<input name="email" type="email" autocomplete="email" value="' +
         esc(p.email || (user() && user().email) || (legacy && legacy.email) || "") + '"></label>' +
-      '<label>ঠিকানা<textarea name="address" required rows="2">' + esc(p.address || "") + '</textarea></label>' +
+      window.BaLocation.html(state.location || undefined) +
       '<label>পেমেন্ট<select name="payment_method">' +
       (t.cod_allowed ? '<option value="cod">ক্যাশ অন ডেলিভারি (COD)</option>' : "") +
       '<option value="bkash">Bangla QR স্ক্যান করে পেমেন্ট</option></select></label>' +
@@ -811,10 +1066,14 @@ var BaProfileCartCore = (function () {
         persist(); paintDrawer();
       });
     });
-    var area = body.querySelector("#baCartArea");
-    if (area) area.addEventListener("change", function () {
-      state.area = area.value; persist(); paintDrawer();
-    });
+    window.BaLocation.bind(body, { saved: state.location || undefined, onChange: function (loc) {
+      state.location = loc.district_id ? loc : state.location;
+      state.area = loc.delivery_zone || "";
+      persist();
+      var t = core.totals(state.items, state.area), lines = body.querySelector("#baCartLines"), btn = body.querySelector("#baCartOrderBtn");
+      if (lines) lines.innerHTML = "বই " + bn(t.subtotal) + "<br>ডেলিভারি " + (t.delivery ? bn(t.delivery) : "জেলা সিলেক্ট করলে বসবে") + "<br><strong>মোট " + bn(t.total) + "</strong>";
+      if (btn) btn.textContent = "অর্ডার করুন · " + bn(t.total);
+    } });
     var form = body.querySelector("#baCartCheckoutForm");
     if (!form) return;
     var pay = form.elements.payment_method;
@@ -835,6 +1094,9 @@ var BaProfileCartCore = (function () {
     var fd = new FormData(form);
     var msg = body.querySelector("#baCartMsg");
     var btn = body.querySelector("#baCartOrderBtn");
+    var loc = window.BaLocation.validate(form);
+    if (!loc.ok) return;
+    state.location = loc; state.area = loc.delivery_zone; persist();
     /* Single book: existing proven order flow on the book page. */
     if (state.items.length === 1 && state.items[0].qty === 1) {
       saveProfileFromForm(fd);
@@ -843,7 +1105,11 @@ var BaProfileCartCore = (function () {
     }
     var payload = {
       customer: { name: fd.get("name"), phone: fd.get("phone"), email: fd.get("email"),
-        address: fd.get("address"), area: state.area },
+        address: loc.address, address_detail: loc.address_detail,
+        division_id: loc.division_id, division: loc.division,
+        district_id: loc.district_id, district: loc.district,
+        thana_id: loc.thana_id, thana: loc.thana,
+        area: loc.delivery_zone, delivery_zone: loc.delivery_zone },
       items: state.items.map(function (it) {
         return { slug: it.slug, copy_type: it.copy_type, used_copy_id: it.used_copy_id,
           quantity: it.qty, source_type: it.source_type };
@@ -887,7 +1153,8 @@ var BaProfileCartCore = (function () {
     state.profile = { name: String(fd.get("name") || "").trim(),
       phone: String(fd.get("phone") || "").trim(),
       email: String(fd.get("email") || "").trim(),
-      address: String(fd.get("address") || "").trim() };
+      address: state.location ? state.location.address : "",
+      location: state.location };
     save(PROFILE_KEY, state.profile);
   }
 
@@ -933,14 +1200,11 @@ var BaProfileCartCore = (function () {
     var p = state.profile, legacy = legacyUser();
     var vals = { name: p.name || displayName(), phone: p.phone,
       email: p.email || (user() && user().email) || (legacy && legacy.email),
-      address: p.address };
+      };
     Object.keys(vals).forEach(function (k) {
       if (form.elements[k] && vals[k] && !form.elements[k].value) form.elements[k].value = vals[k];
     });
-    if (form.elements.area && state.area) {
-      form.elements.area.value = state.area;
-      form.elements.area.dispatchEvent(new Event("change"));
-    }
+    /* Location cascade reads saved profile/address itself. */
   }
   var moQueued=false;
   new MutationObserver(function () {
