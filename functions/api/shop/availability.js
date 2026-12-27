@@ -18,6 +18,7 @@ async function supabaseItems(env) {
   const res = await fetch(url, {
     headers: { apikey: key, Authorization: "Bearer " + key },
     cf: { cacheTtl: 60, cacheEverything: true },
+    signal: AbortSignal.timeout(6000),
   });
   if (!res.ok) throw new Error("supabase availability " + res.status);
   const rows = await res.json();

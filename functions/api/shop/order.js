@@ -22,10 +22,12 @@ export async function onRequestPost({ request, env }) {
   const check = validateOrder(input, { manualConfigured });
   if (!check.ok) return json({ ok: false, error: "validation", fields: check.errors }, 422);
 
-  const rpcUrl = env.SHOP_ORDER_RPC_URL ||
-    "https://abupzbefkpcwziiponql.supabase.co/rest/v1/rpc/create_shop_order";
-  const publishableKey = env.SHOP_SUPABASE_PUBLISHABLE_KEY ||
-    "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS";
+  const rpcUrl = env.SHOP_ORDER_RPC_URL || "";
+  const publishableKey = env.SHOP_SUPABASE_PUBLISHABLE_KEY || "";
+  if (!rpcUrl || !publishableKey) {
+    return json({ ok: false, error: "order_backend_not_ready" }, 503);
+  }
+  const userToken = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
 
   // Forward only allowlisted fields. Price, delivery, stock, seller payout
   // and margin must be recalculated inside the RPC from database rows.
@@ -36,9 +38,13 @@ export async function onRequestPost({ request, env }) {
     mode: input.mode === "account" ? "account" : "guest",
     name: String(input.name).trim(),
     phone: asciiDigits(input.phone).replace(/[\s-]/g, ""),
-    email: input.mode === "guest" ? String(input.email).trim() : null,
+    email: input.email ? String(input.email).trim() : null,
     address: String(input.address).trim(),
-    area: input.area,
+    address_detail: input.address_detail ? String(input.address_detail).trim().slice(0, 400) : null,
+    division_id: Number(input.division_id),
+    district_id: Number(input.district_id),
+    thana_id: Number(input.thana_id),
+    area: check.delivery_zone,
     quantity: 1,
     payment_method: input.payment_method,
     payment_reference: input.payment_method !== "cod" && input.payment_reference ? String(input.payment_reference).trim().slice(0, 80) : null,
@@ -52,9 +58,10 @@ export async function onRequestPost({ request, env }) {
       headers: {
         "Content-Type": "application/json",
         apikey: publishableKey,
-        Authorization: `Bearer ${publishableKey}`,
+        Authorization: `Bearer ${input.mode === "account" && userToken ? userToken : publishableKey}`,
       },
       body: JSON.stringify({ payload }),
+      signal: AbortSignal.timeout(10000),
     });
     const data = await res.json().catch(() => null);
     // The RPC reports business failures (out of stock, disabled payment) as
