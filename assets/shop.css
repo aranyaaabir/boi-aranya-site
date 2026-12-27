@@ -670,3 +670,16 @@ body.ba-menu-open{overflow:hidden}
 @media(max-width:760px){.ba-shop-logo{width:38px;height:38px;border-radius:10px}.ba-shop-brand{gap:8px}}
 
 /* sajano22: all/filtered books start at two rows; see-more adds two rows */
+
+/* sajano23: bulb hangs by a cord like the main site pull cord
+   (index.html #cordWrap/#cordKnob): no circle button, cord from
+   the top of the header down to the socket, gentle sway, day
+   glow, night dim. Shared boiAranyaNight key unchanged. */
+.ba-bulb-btn{align-self:flex-start;margin-top:-10px;width:32px;height:58px;border:none;border-radius:0;background:none;position:relative;transform-origin:50% 0;animation:baBulbSway 4.5s ease-in-out infinite alternate}
+.ba-bulb-btn::before{content:"";position:absolute;left:50%;top:0;width:2px;height:20px;margin-left:-1px;background:repeating-linear-gradient(180deg,rgba(46,93,51,.65) 0 3px,rgba(46,93,51,.35) 3px 6px);border-radius:1px}
+.ba-bulb-btn svg{margin-top:18px}
+.ba-bulb-btn:active{transform:translateY(3px)}
+@keyframes baBulbSway{from{transform:rotate(1.6deg)}to{transform:rotate(-1.6deg)}}
+:root[data-night="1"] .ba-bulb-btn::before{background:repeating-linear-gradient(180deg,rgba(230,240,225,.6) 0 3px,rgba(230,240,225,.3) 3px 6px)}
+@media(max-width:760px){.ba-bulb-btn{margin-top:-8px;width:30px;height:54px}}
+@media(prefers-reduced-motion:reduce){.ba-bulb-btn{animation:none;transition:none}}

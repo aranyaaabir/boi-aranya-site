@@ -881,31 +881,72 @@ var menuHtml='<div class="ba-menu-overlay" id="baMenuOverlay" hidden></div><asid
   }
 
   render();
-  Promise.all([
-    fetch("/api/shop/availability", { credentials: "same-origin" })
-      .then(function (r) { if (!r.ok) throw new Error("availability " + r.status); return r.json(); }),
-    (function () {
-      var base = "https://abupzbefkpcwziiponql.supabase.co/rest/v1/books?select=";
-      var tail = ",description,cover_url,price,discount_price,list_price,discount_percent,stock,status,copy_type,created_at&status=eq.available&order=title.asc";
-      var head = { headers: { apikey: "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS", Authorization: "Bearer sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS" } };
-      function get(sel) { return fetch(base + sel + tail, head).then(function (r) { if (!r.ok) throw new Error("books " + r.status); return r.json(); }); }
-      // author_id/authors embed after the authors migration; plain
-      // select keeps the shop working before it runs.
-      return get("slug,title,author,author_id,authors(name,bio,photo_url)")
-        .catch(function () { return get("slug,title,author"); });
-    })()
-  ]).then(function (d) {
-      var rows = Array.isArray(d[1]) ? d[1] : [];
+  /* sajano23: catalogue must not die on one failed request.
+     Root cause of the live error screen: Promise.all coupled the
+     availability gate with the books query, so ANY rejection (one
+     transient network failure, a 400 from a renamed/missing column
+     in the long select, or the availability endpoint) threw away
+     the whole catalogue. Now: availability failure only closes
+     ordering, books retry with timeout, select falls back to a
+     minimal column set, and the last good catalogue is cached. */
+  var BOOKS_CACHE_KEY = "baShopBooksV1";
+  function fetchJsonTimeout(url, opts, ms) {
+    var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var kill = ctl ? setTimeout(function () { ctl.abort(); }, ms || 8000) : null;
+    var o = Object.assign({}, opts || {}, ctl ? { signal: ctl.signal } : {});
+    return fetch(url, o).then(function (r) {
+      if (kill) clearTimeout(kill);
+      if (!r.ok) throw new Error("http " + r.status);
+      return r.json();
+    }, function (e) { if (kill) clearTimeout(kill); throw e; });
+  }
+  function loadAvailability() {
+    return fetchJsonTimeout("/api/shop/availability", { credentials: "same-origin" }, 6000)
+      .catch(function () { return fetchJsonTimeout("/api/shop/availability", { credentials: "same-origin" }, 6000); })
+      .catch(function () { return { enabled: false, items: [] }; });
+  }
+  function loadBooks() {
+    var base = "https://abupzbefkpcwziiponql.supabase.co/rest/v1/books?select=";
+    var head = { headers: { apikey: "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS", Authorization: "Bearer sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS" } };
+    var tail = "&status=eq.available&order=title.asc";
+    var selects = [
+      "slug,title,author,author_id,authors(name,bio,photo_url),description,cover_url,price,discount_price,list_price,discount_percent,stock,status,copy_type,created_at",
+      "slug,title,author,description,cover_url,price,discount_price,list_price,discount_percent,stock,status,copy_type,created_at",
+      "slug,title,author,cover_url,price,list_price,discount_percent,stock,status"
+    ];
+    function attempt(i, tries) {
+      return fetchJsonTimeout(base + selects[i] + tail, head, 8000).catch(function (e) {
+        if (i + 1 < selects.length) return attempt(i + 1, 0);
+        if (tries < 2) return new Promise(function (res) { setTimeout(res, 700 * (tries + 1)); })
+          .then(function () { return attempt(0, tries + 1); });
+        throw e;
+      });
+    }
+    return attempt(0, 0);
+  }
+  function applyRows(rows) {
       var old = {}; BOOKS.forEach(function(b){old[b.slug]=b;}); BOOKS.length = 0;
       rows.forEach(function(r){ var o = old[r.slug] || {}; BOOKS.push({ slug: r.slug, title: r.title, author: (r.authors && r.authors.name) || r.author || o.author || "", author_id: r.author_id || o.author_id || null, author_bio: (r.authors && r.authors.bio) || o.author_bio || "", author_photo: (r.authors && r.authors.photo_url) || o.author_photo || "", meta: o.meta || "", note: o.note || "", category: r.category || o.category || "", list_price: Number(r.list_price || r.price), sale_price: Number(r.discount_price || 0), discount_percent: Number(r.discount_percent || 0), stock: Number(r.stock || 0), copy_type: r.copy_type || "new", condition: r.condition || r.condition_grade || o.condition || "", created_at: r.created_at || o.created_at || "", description: r.description || o.description || "", aliases: o.aliases || "", cover: r.cover_url || o.cover || "" }); });
+  }
+  Promise.all([loadAvailability(), loadBooks()]).then(function (d) {
+      var rows = Array.isArray(d[1]) ? d[1] : [];
+      applyRows(rows);
+      try { localStorage.setItem(BOOKS_CACHE_KEY, JSON.stringify(rows)); } catch (e) {}
       saleEnabled = !!(d[0] && d[0].enabled === true);
       catalogueState = "ready";
       if (status) status.textContent = "";
       render();
     })
     .catch(function () {
+      var cached = null;
+      try { cached = JSON.parse(localStorage.getItem(BOOKS_CACHE_KEY) || "null"); } catch (e) {}
       saleEnabled = false;
-      catalogueState = "error";
+      if (Array.isArray(cached) && cached.length) {
+        applyRows(cached);
+        catalogueState = "ready";
+      } else {
+        catalogueState = "error";
+      }
       if (status) status.textContent = "";
       render();
     });
