@@ -6,7 +6,7 @@
 // pages/complete/clarity, set verified YES only for proven worse/partial/
 // same-edition extra copies. Trash is recoverable (setTrashed), never
 // permanent delete. Ledger is a Drive text/CSV file, appended each run.
-var DRY_RUN = false;
+var DRY_RUN = true;
 var BOOKS_ID = "1ESLTxznDkDevdIgXH9JCEJX0qmPeStxZ";
 var CANDIDATES_NAME = "duplicate-candidates-2026-12-23.csv";
 var LEDGER_NAME = "duplicate-cleanup-ledger.csv";
