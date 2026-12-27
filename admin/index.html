@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <title>বই অরণ্য অ্যাডমিন</title>
-<link rel="stylesheet" href="/assets/admin.css?v=20261227-sajano29">
+<link rel="stylesheet" href="/assets/admin.css?v=20261227-sajano30">
 </head>
 <body>
 <header class="ba-admin-top"><strong>বই অরণ্য অ্যাডমিন</strong><span>প্রাইভেট · পাবলিক ওয়েবসাইট থেকে লিংক নেই</span></header>
@@ -35,15 +35,67 @@
   </section>
 
   <div id="baAdminInternal" hidden>
-  <button class="ba-admin-btn" id="baLogout" type="button" hidden>লগআউট</button><nav class="ba-admin-tabs" aria-label="অ্যাডমিন বিভাগ">
-    <button data-tab="books" class="on">বই ও স্টক</button>
+  <button class="ba-admin-btn" id="baLogout" type="button" hidden>লগআউট</button>
+  <nav class="ba-admin-tabs" aria-label="অ্যাডমিন বিভাগ" hidden>
+    <button data-tab="books">বই ও স্টক</button>
+    <button data-tab="add-stock">স্টক যোগ করুন</button>
     <button data-tab="orders">অর্ডার ও পেমেন্ট</button>
     <button data-tab="broker">ব্রোকার ডিল</button>
     <button data-tab="settings">সেটিংস ও বিক্রি</button>
     <button data-tab="sections">সেকশন, ব্যানার ও কুপন</button>
   </nav>
 
-  <section class="ba-admin-card ba-admin-panel" data-panel="books">
+  <section id="baAdminHome" aria-label="অ্যাডমিন ড্যাশবোর্ড">
+    <h1 class="ba-home-title">কী করতে চান?</h1>
+    <p class="ba-home-sub">নিচের কার্ডে চাপ দিন।</p>
+    <div id="baHomeAlerts" class="ba-home-alerts" aria-live="polite">
+      <button type="button" class="ba-home-alert" data-open-panel="orders">🧾 <span data-alert-orders>নতুন অর্ডার দেখুন</span></button>
+      <button type="button" class="ba-home-alert warn" data-open-panel="books">⚠️ <span data-alert-lowstock>কম স্টকের বই দেখুন</span></button>
+    </div>
+    <label class="ba-home-search">কাজ খুঁজুন<input id="baHomeSearch" type="search" placeholder="যেমন: অর্ডার, কুপন, স্টক" autocomplete="off"></label>
+    <div class="ba-home-grid" id="baHomeGrid">
+      <button type="button" class="ba-home-card" data-open-panel="books" data-keywords="বই স্টক ডিসকাউন্ট ছাড় দাম তালিকা books stock discount">
+        <span class="ba-home-icon" aria-hidden="true">📚</span>
+        <span class="ba-home-label">বই, স্টক ও ডিসকাউন্ট</span>
+        <span class="ba-home-desc">সব বই দেখুন, দাম ও স্টক বদলান</span>
+        <span class="ba-home-badge" data-home-count="books">বই লোড হচ্ছে…</span>
+      </button>
+      <button type="button" class="ba-home-card" data-open-panel="add-stock" data-keywords="স্টক যোগ নতুন বই যোগ পুরাতন কপি add book stock">
+        <span class="ba-home-icon" aria-hidden="true">➕</span>
+        <span class="ba-home-label">স্টক যোগ করুন</span>
+        <span class="ba-home-desc">নতুন বই বা আগের বইয়ের কপি যোগ করুন</span>
+        <span class="ba-home-badge">নতুন বই যোগ করুন</span>
+      </button>
+      <button type="button" class="ba-home-card" data-open-panel="orders" data-keywords="অর্ডার পেমেন্ট টাকা কুরিয়ার ডেলিভারি orders payment">
+        <span class="ba-home-icon" aria-hidden="true">🧾</span>
+        <span class="ba-home-label">অর্ডার ও পেমেন্ট</span>
+        <span class="ba-home-desc">নতুন অর্ডার দেখুন, টাকা যাচাই করুন</span>
+        <span class="ba-home-badge" data-home-count="orders">অর্ডার দেখুন</span>
+      </button>
+      <button type="button" class="ba-home-card" data-open-panel="sections" data-keywords="সেকশন ব্যানার কুপন অফার কালেকশন banner coupon offer">
+        <span class="ba-home-icon" aria-hidden="true">🎁</span>
+        <span class="ba-home-label">সেকশন, ব্যানার ও কুপন</span>
+        <span class="ba-home-desc">অফার চালু বা বন্ধ করুন</span>
+        <span class="ba-home-badge">অফার সাজান</span>
+      </button>
+      <button type="button" class="ba-home-card" data-open-panel="settings" data-keywords="সেটিংস ডেলিভারি খরচ বিক্রি settings delivery">
+        <span class="ba-home-icon" aria-hidden="true">⚙️</span>
+        <span class="ba-home-label">সেটিংস ও বিক্রি</span>
+        <span class="ba-home-desc">ডেলিভারি খরচ ও দোকানের নিয়ম</span>
+        <span class="ba-home-badge">দোকানের নিয়ম</span>
+      </button>
+      <button type="button" class="ba-home-card" data-open-panel="broker" data-keywords="ব্রোকার পুরান বই ডিল broker used">
+        <span class="ba-home-icon" aria-hidden="true">🤝</span>
+        <span class="ba-home-label">পুরান বইয়ের ডিল</span>
+        <span class="ba-home-desc">ব্রোকারের পুরান বইয়ের হিসাব</span>
+        <span class="ba-home-badge">ডিল দেখুন</span>
+      </button>
+    </div>
+    <p id="baHomeNoResult" class="ba-admin-muted" hidden>এই নামে কোনো কাজ পাওয়া যায়নি। অন্য শব্দ লিখুন।</p>
+  </section>
+
+  <section class="ba-admin-card ba-admin-panel" data-panel="books" hidden>
+    <button type="button" class="ba-admin-back" data-back-home>← ড্যাশবোর্ড</button>
     <h2>বই, স্টক ও ডিসকাউন্ট</h2>
     <div class="ba-admin-tablewrap"><table>
       <thead><tr><th>বই</th><th>তালিকা দাম</th><th>ছাড়</th><th>বিক্রির দাম</th><th>স্টক</th><th>অবস্থা</th></tr></thead>
@@ -53,8 +105,13 @@
         <tr><td>মাইন ক্যাম্ফ</td><td>৩৫০৳ থেকে ২৮০৳</td><td>২০%</td><td><strong>২৮০৳</strong></td><td>১</td><td>ড্রাফট · নিরপেক্ষ ঐতিহাসিক প্রসঙ্গ</td></tr>
       </tbody>
     </table></div>
-    <p class="ba-admin-muted">Discount admin বসাবেন, ক্রেতা বেছে নিতে পারবেন না। Stock বদল ledger-এ থাকবে।</p>
-    <h3>স্টক যোগ করুন</h3>
+    <p class="ba-admin-muted">ছাড় আপনিই বসাবেন, ক্রেতা বেছে নিতে পারবেন না।</p>
+  </section>
+
+  <section class="ba-admin-card ba-admin-panel" data-panel="add-stock" hidden>
+    <button type="button" class="ba-admin-back" data-back-home>← ড্যাশবোর্ড</button>
+    <h2>স্টক যোগ করুন</h2>
+    <p class="ba-admin-muted">নতুন বই যোগ করুন, অথবা আগের বইয়ের স্টক বাড়ান।</p>
     <form class="ba-admin-form" id="baUsedForm">
       <label>বইয়ের ধরন<select name="copy_type" id="baCopyType"><option value="new">নতুন বই</option><option value="used">পুরাতন বই</option></select></label>
       <div id="baNewFields">
@@ -84,6 +141,7 @@
 
 
   <section class="ba-admin-card ba-admin-panel" data-panel="orders" hidden>
+    <button type="button" class="ba-admin-back" data-back-home>← ড্যাশবোর্ড</button>
     <h2>অর্ডার ও পেমেন্ট যাচাই</h2>
     <p class="ba-admin-muted">Guest order-এ email বাধ্যতামূলক। Anon order তৈরি করতে পারলেও অন্যের order পড়তে পারবে না। Payment verify শুধু admin, salesman নয়। COD বিক্রি delivery হলে, prepaid বিক্রি payment verify হলে ধরা হবে।</p>
     <div class="ba-admin-tablewrap"><table>
@@ -93,6 +151,7 @@
   </section>
 
   <section class="ba-admin-card ba-admin-panel" data-panel="broker" hidden>
+    <button type="button" class="ba-admin-back" data-back-home>← ড্যাশবোর্ড</button>
     <h2>পুরান বই ব্রোকার ডিল</h2>
     <p class="ba-admin-muted">ধাপ: lead → negotiating → agreed → buyer_paid (hold) → shipped → received → payout_done। Returned/cancelled আলাদা। Dispute হলে payout freeze।</p>
     <ul>
@@ -105,6 +164,7 @@
   </section>
 
   <section class="ba-admin-card ba-admin-panel" data-panel="settings" hidden>
+    <button type="button" class="ba-admin-back" data-back-home>← ড্যাশবোর্ড</button>
     <h2>সেটিংস ও দৈনিক বিক্রি</h2>
     <form class="ba-admin-form" id="baSettingsForm">
       <label>ঢাকার ভিতরে ডেলিভারি<input name="inside_dhaka" type="number" value="60" min="0"></label>
@@ -118,11 +178,12 @@
     <p class="ba-admin-muted">Daily sales: Asia/Dhaka তারিখে COD delivered আর prepaid verified আলাদা করে দেখাবে।</p>
   </section>
   <section class="ba-admin-card ba-admin-panel" data-panel="sections" hidden>
+    <button type="button" class="ba-admin-back" data-back-home>← ড্যাশবোর্ড</button>
     <h2>সেকশন, ব্যানার ও কুপন</h2>
     <p class="ba-admin-muted">নিজের কালেকশন সেকশন বানান, বই বেছে on/off করুন। বিশেষ বইয়ের ব্যানার আর তারিখসহ কুপন অফারও এখান থেকে চলবে।</p>
   </section>
 </div></main>
-<script src="/assets/admin-cover.js?v=20261227-author1" defer></script><script src="/assets/admin.js?v=20261227-sajano29" defer></script>
+<script src="/assets/admin-cover.js?v=20261227-author1" defer></script><script src="/assets/admin.js?v=20261227-sajano30" defer></script>
 <script src="/assets/admin-orders.js?v=20261227-courier1" defer></script><script src="/assets/admin-bulk-import.js?v=20261227-bulk1" defer></script><script src="/assets/admin-sections.js?v=20261227-sections1" defer></script></body>
 </html>
 
