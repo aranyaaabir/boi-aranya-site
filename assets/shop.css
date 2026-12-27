@@ -612,3 +612,59 @@ body.ba-menu-open{overflow:hidden}
   .ba-dd-all,.ba-dd-btn{height:34px;padding:5px 10px;font-size:.88rem}
   .ba-dd-panel{position:fixed;left:12px;right:12px;top:auto;max-width:none}
 }
+
+/* sajano21: day/night bulb in shop header, inherits main site
+   boiAranyaNight. Dark surfaces readable everywhere: cards,
+   dropdowns, drawer, menu, footer, forms. */
+.ba-bulb-btn{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border:1.5px solid var(--ba-border);border-radius:50%;background:var(--ba-card);cursor:pointer;filter:drop-shadow(0 0 8px rgba(255,190,60,.55));transition:filter .18s ease,border-color .18s ease}
+.ba-bulb-btn:hover{border-color:var(--ba-green);filter:drop-shadow(0 0 12px rgba(255,190,60,.85)) brightness(1.05)}
+.ba-bulb-btn:focus-visible{outline:3px solid var(--ba-green);outline-offset:2px}
+.ba-bulb-btn svg{display:block;overflow:visible;pointer-events:none}
+.ba-bulb-glow{fill:#ffcf5e;opacity:.55}
+.ba-bulb-glass{fill:#fff3b0;stroke:#d99a26;stroke-width:1.4}
+.ba-bulb-filament{stroke:#f59e0b;stroke-width:1.6;stroke-linecap:round}
+.ba-bulb-socket{fill:#5d6a5a}
+:root[data-night="1"] .ba-bulb-btn{filter:none}
+:root[data-night="1"] .ba-bulb-btn:hover{filter:brightness(1.15)}
+:root[data-night="1"] .ba-bulb-glow{opacity:0}
+:root[data-night="1"] .ba-bulb-glass{fill:rgba(178,196,206,.30);stroke:#7d8a91}
+:root[data-night="1"] .ba-bulb-filament{stroke:#7d8a91}
+@media(max-width:640px){.ba-bulb-btn{width:38px;height:38px}}
+@media(prefers-reduced-motion:reduce){.ba-bulb-btn{transition:none}}
+/* dropdowns were hardcoded white */
+.ba-dd-all,.ba-dd-btn{background:var(--ba-card);color:var(--ba-ink)}
+.ba-dd-panel{background:var(--ba-card);color:var(--ba-ink)}
+.ba-dd-item{color:var(--ba-ink)}
+.ba-dd-item:hover,.ba-dd-item.is-active{background:var(--ba-green-soft)}
+.ba-dd-search{background:var(--ba-bg);color:var(--ba-ink)}
+.ba-dd-all.is-active,.ba-dd-btn.is-active{color:#fff}
+:root[data-night="1"] .ba-dd-all.is-active,:root[data-night="1"] .ba-dd-btn.is-active,
+:root[data-night="1"] .ba-shop-tabs button.is-active,:root[data-night="1"] .ba-shop-chip.is-active,
+:root[data-night="1"] .ba-drawer-tabs button.is-active,:root[data-night="1"] .ba-drawer-menu-pop button.is-active,
+:root[data-night="1"] .ba-order-tabs button.is-active,:root[data-night="1"] .ba-shop-search button,
+:root[data-night="1"] .ba-shop-more:hover,:root[data-night="1"] .ba-deals-arrow:hover,
+:root[data-night="1"] .ba-avatar.is-user,:root[data-night="1"] .ba-shop-avatar.is-user{color:#10160f}
+/* wishlist, badges, notes, back pill */
+:root[data-night="1"] .ba-wish-btn{background:rgba(26,35,26,.94);border-color:var(--ba-border)}
+:root[data-night="1"] .ba-wish-btn.is-active{background:#3a2323;border-color:#7a3b3b}
+:root[data-night="1"] .ba-wish-btn-detail{background:#2b2417;border-color:#6b5426;color:var(--ba-ink)}
+:root[data-night="1"] .ba-verified-badge{background:#1e3a24;color:#9fd8a8;border-color:#2f5c39}
+:root[data-night="1"] .ba-shop-note{background:#2b2417;border-color:#6b5426;color:var(--ba-ink)}
+:root[data-night="1"] .ba-back-pill{background:var(--ba-card);color:var(--ba-ink);border-color:var(--ba-border)}
+:root[data-night="1"] .ba-back-pill:hover{background:var(--ba-green-soft);color:var(--ba-ink)}
+:root[data-night="1"] .ba-field-error,:root[data-night="1"] .ba-shop-error,:root[data-night="1"] .ba-lookup-cancelled{color:#ff9d8a}
+/* forms, search, selects, placeholders */
+:root[data-night="1"] input,:root[data-night="1"] textarea,:root[data-night="1"] select{color-scheme:dark}
+:root[data-night="1"] ::placeholder{color:var(--ba-muted);opacity:1}
+:root[data-night="1"] .ba-shop-card{box-shadow:0 8px 24px rgba(0,0,0,.35)}
+:root[data-night="1"] .ba-shop-card:hover{box-shadow:0 10px 26px rgba(0,0,0,.45)}
+:root[data-night="1"] .ba-menu-panel,:root[data-night="1"] .ba-drawer{box-shadow:8px 0 30px rgba(0,0,0,.5)}
+:root[data-night="1"] .ba-drawer{box-shadow:-12px 0 34px rgba(0,0,0,.5)}
+:root[data-night="1"] .ba-dd-panel{box-shadow:0 18px 44px rgba(0,0,0,.5)}
+:root[data-night="1"] .ba-shop-foot{color:var(--ba-muted)}
+:root[data-night="1"] .ba-shop-cover img{filter:brightness(.92)}
+/* sajano21 logo beside brand name */
+.ba-shop-brand{display:flex;align-items:center;gap:10px}
+.ba-shop-logo{width:44px;height:44px;border-radius:12px;object-fit:cover;flex:0 0 auto;display:block}
+.ba-shop-brand-text{display:grid;line-height:1.15;min-width:0}
+@media(max-width:760px){.ba-shop-logo{width:38px;height:38px;border-radius:10px}.ba-shop-brand{gap:8px}}
