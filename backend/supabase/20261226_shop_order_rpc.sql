@@ -1,3 +1,7 @@
+-- DO NOT RUN. Out of date: the live tables use reference / order_status /
+-- stock_reserved. Running this can overwrite the live create_shop_order.
+do $$ begin raise exception 'outdated migration, do not run'; end $$;
+
 -- Boi Aranya shop order RPC. Owner applies in Supabase SQL editor.
 -- Sale stays off in the app (SHOP_ENABLED=false) until owners enable it.
 -- Assumptions: tables may already exist. This migration only creates

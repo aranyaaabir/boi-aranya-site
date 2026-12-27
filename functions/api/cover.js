@@ -13,7 +13,7 @@ function sniff(bytes) {
 
 export async function onRequestGet(context) {
   const url = new URL(context.request.url);
-  let id = url.searchParams.get("id") || "";
+  let id = ""; // only sealed tokens; never accept a raw Drive id
   const token = url.searchParams.get("t");
   if (token) {
     try { id = await unseal(token, context.env); } catch (e) { id = ""; }

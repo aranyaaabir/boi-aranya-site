@@ -14,6 +14,8 @@ export async function onRequestPost(context) {
     const contact = oneLine(b.contact, 150);
     const note = multiLine(b.note, 2000);
     if (!title) return { error: "title required" };
+    // These fields are echoed in the acknowledgement mail: refuse links.
+    if (/(https?:|www\.)/i.test(title + " " + author + " " + name)) return { error: "links not allowed" };
     return { payload: { action: "request", title, author, name, contact, note } };
   });
 }

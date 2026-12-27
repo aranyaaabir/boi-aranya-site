@@ -11,7 +11,7 @@
 // real bytes from boi-aranya.pages.dev. The fallback runs whenever
 // the Drive secret is absent or the Drive call fails, so deploying
 // this file before the secret lands changes nothing.
-import { execUrl, unseal, seal, decodeBase64 } from "../_shared.js";
+import { execUrl, unseal, decodeBase64 } from "../_shared.js";
 import { driveConfigured, fetchDriveFile } from "../_drive.js";
 import { isDownloadBlocked } from "../_blocked.js";
 
@@ -122,7 +122,7 @@ export async function onRequestOptions() { return new Response(null, { status: 2
   const url = new URL(context.request.url);
   const name = url.searchParams.get("name") || "book.pdf";
   const dl = url.searchParams.get("dl");
-  let id = url.searchParams.get("id") || "";
+  let id = ""; // only sealed tokens; never accept a raw Drive id
   const token = url.searchParams.get("t");
   if (token) {
     try { id = await unseal(token, context.env); } catch (e) { id = ""; }
@@ -150,7 +150,7 @@ export async function onRequestOptions() { return new Response(null, { status: 2
   // requests and reassemble, or screenshot pages; this raises the
   // effort from one click to real work, it cannot make copying
   // impossible while reading stays smooth.
-  let blocked = false; const isPdfEarly = (name || "").toLowerCase().endsWith(".pdf"); if (isPdfEarly && !dl && context.request.headers.get("Sec-Fetch-Dest") !== "document") { blocked = true; } else { try { const tk = token || await seal(id, context.env); blocked = await isDownloadBlocked({ token: tk, name, origin: url.origin }); } catch (e) { blocked = false; } }
+  let blocked = false; const isPdfEarly = (name || "").toLowerCase().endsWith(".pdf"); if (isPdfEarly && !dl && context.request.headers.get("Sec-Fetch-Dest") !== "document") { blocked = true; } else { try { const tk = token; blocked = await isDownloadBlocked({ token: tk, name, origin: url.origin }); } catch (e) { blocked = false; } }
   if (blocked) {
     const deny = () => new Response("ডাউনলোড বন্ধ আছে", {
       status: 403,
