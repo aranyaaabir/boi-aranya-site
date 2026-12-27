@@ -14,6 +14,11 @@ export async function onRequestGet({ params }) {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Shop | বই অরণ্য</title>
 <meta name="description" content="বই অরণ্য Shop">
+<link rel="canonical" href="https://boi-aranya.pages.dev/shop/${slug ? slug + "/" : ""}">
+<meta property="og:title" content="Shop | বই অরণ্য">
+<meta property="og:description" content="বই অরণ্য থেকে ছাপা বই অর্ডার করুন।">
+<meta property="og:url" content="https://boi-aranya.pages.dev/shop/${slug ? slug + "/" : ""}">
+<meta property="og:image" content="https://boi-aranya.pages.dev/icon-512.png">
 <link rel="stylesheet" href="/assets/shop.css?v=20261227-live4">
 </head>
 <body>
@@ -22,7 +27,7 @@ export async function onRequestGet({ params }) {
   <p class="ba-shop-note" id="baShopStatus">লোড হচ্ছে…</p>
   <div id="baShopApp"></div>
 </main>
-<script src="/assets/shop.js?v=20261227-live4" defer></script>
+<script src="/assets/shop.js?v=20261227-r1" defer></script>
 </body>
 </html>`;
   return new Response(html, { headers: {

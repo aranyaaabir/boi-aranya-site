@@ -243,7 +243,7 @@
 /* Homepage ছাপা বই section: live from Supabase books (available only). */
 (function () {
   "use strict";
-  if (location.pathname !== "/" && location.pathname !== "/index.html") return;
+  if (typeof location === "undefined" || (location.pathname !== "/" && location.pathname !== "/index.html")) return;
   var KEY = "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS";
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
   function bn(n) { return String(n).replace(/[0-9]/g, function (d) { return "০১২৩৪৫৬৭৮৯"[d]; }); }
