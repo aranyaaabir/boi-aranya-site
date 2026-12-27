@@ -181,7 +181,7 @@
       var t = norm(parseTitleAuthor(card.row.name, card.row.author).title);
       var k = t + "|" + norm(cleanAuthor(card.row.author || ""));
       if (!t || seen[k]) return;
-      if (seenTitle[t] && (card.isStatic || seenCover[card.cover])) return;
+      if (seenTitle[t]) return;
       seen[k] = 1; seenTitle[t] = 1; if (card.cover) seenCover[card.cover] = 1; out.push(card);
     });
     return out;
