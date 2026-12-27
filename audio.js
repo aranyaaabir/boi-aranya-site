@@ -41,10 +41,26 @@
   function loadRegistry() {
     if (registry) return Promise.resolve(registry);
     if (!loading) {
-      loading = fetch("audio.json?v=20261218a", { cache: "force-cache" })
-        .then(function (r) { if (!r.ok) throw new Error("audio.json " + r.status); return r.json(); })
-        .then(function (d) { registry = (d && d.books) || []; return registry; })
-        .catch(function () { loading = null; return []; });
+      var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      var kill = ctl ? setTimeout(function () { ctl.abort(); }, 10000) : null;
+      loading = fetch("audio.json?v=20261218a", { cache: "force-cache",
+        signal: ctl ? ctl.signal : undefined })
+        .then(function (r) { if (kill) clearTimeout(kill); if (!r.ok) throw new Error("audio.json " + r.status); return r.json(); })
+        .then(function (d) {
+          registry = (d && d.books) || [];
+          if (typeof window !== "undefined" && !window.__baAudioRegSet && registry.length) {
+            var regSet = Object.create(null);
+            for (var ri = 0; ri < registry.length; ri++) {
+              var re = registry[ri];
+              if (!re) continue;
+              if (re.matched_name) regSet[norm(re.matched_name)] = 1;
+              if (re.title) regSet[norm(re.title)] = 1;
+            }
+            window.__baAudioRegSet = regSet;
+          }
+          return registry;
+        })
+        .catch(function () { if (kill) clearTimeout(kill); loading = null; return []; });
     }
     return loading;
   }
@@ -1801,7 +1817,9 @@
         });
         if (dupCard) return;
       }
-      if (results.querySelector('[data-ba-audio="' + entryKey(entry).replace(/"/g,'') + '"]')) return;
+      var ek = entryKey(entry);
+      if (Array.prototype.some.call(results.querySelectorAll("[data-ba-audio]"),
+          function (el) { return el.getAttribute("data-ba-audio") === ek; })) return;
       var div = document.createElement("div");
       div.className = "book";
       div.setAttribute("data-ba-audio", entryKey(entry));
@@ -2568,7 +2586,8 @@ function audioReadEntry(entry) {
           var relevant = muts.some(function (m) {
             return Array.prototype.some.call(m.addedNodes, function (n) {
               return n.nodeType === 1 && n.classList &&
-                n.classList.contains("book");
+                n.classList.contains("book") &&
+                !(n.hasAttribute && n.hasAttribute("data-ba-audio"));
             });
           });
           if (!relevant || queued) return;

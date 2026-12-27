@@ -1014,17 +1014,21 @@ function olGroupExternal(books, localBooks) {
       stWriters: (+localStats.writers || 0) + olStats.authors
     };
   }
-  var LAST_GOOD_KEY = "boiMergedTilesLastGoodV1"; /* Fallback snapshot: trusted recent merged tiles, used only when endpoint data is invalid/partial and no last-good cache exists. */ var FALLBACK_TILES = { stTotal: 2363409, stPdf: 2358179, stEpub: 4839, stMobi: 391, stWriters: 309359, stAudio: 11068 }; function validMergedTiles(t) { return !!(t && t.stTotal >= 2000000 && t.stTotal <= 5000000 && t.stPdf > 0 && t.stEpub >= 1000 && t.stEpub <= 30000 && t.stMobi >= 100 && t.stMobi <= 5000 && t.stWriters >= 200000 && t.stWriters <= 1000000 && t.stPdf + t.stEpub + t.stMobi === t.stTotal); } function saveLastGoodTiles(t) { try { if (validMergedTiles(t)) localStorage.setItem(LAST_GOOD_KEY, JSON.stringify({ ts: Date.now(), tiles: t })); } catch (e) {} } function loadLastGoodTiles() { try { var o = JSON.parse(localStorage.getItem(LAST_GOOD_KEY) || "null"); if (o && validMergedTiles(o.tiles)) return o.tiles; } catch (e) {} return null; } function paintFallbackTiles() { mergedTiles = loadLastGoodTiles() || FALLBACK_TILES; applyTiles(); var a = document.getElementById("stAudio"); if (a && !(parseInt(a.textContent.replace(/[^0-9]/g, ""), 10) >= 1000)) a.textContent = fmt(FALLBACK_TILES.stAudio); } function applyTiles() {
+  var LAST_GOOD_KEY = "boiMergedTilesLastGoodV1"; /* Fallback snapshot: trusted recent merged tiles, used only when endpoint data is invalid/partial and no last-good cache exists. */ var FALLBACK_TILES = { stTotal: 2363409, stPdf: 2358179, stEpub: 4839, stMobi: 391, stWriters: 309359, stAudio: 11068 }; function validMergedTiles(t) { return !!(t && t.stTotal >= 2000000 && t.stTotal <= 5000000 && t.stPdf > 0 && t.stEpub >= 1000 && t.stEpub <= 30000 && t.stMobi >= 100 && t.stMobi <= 5000 && t.stWriters >= 200000 && t.stWriters <= 1000000 && t.stPdf + t.stEpub + t.stMobi === t.stTotal); } function saveLastGoodTiles(t) { try { if (validMergedTiles(t)) localStorage.setItem(LAST_GOOD_KEY, JSON.stringify({ ts: Date.now(), tiles: t })); } catch (e) {} } function loadLastGoodTiles() { try { var o = JSON.parse(localStorage.getItem(LAST_GOOD_KEY) || "null"); if (o && validMergedTiles(o.tiles)) return o.tiles; } catch (e) {} return null; }   var writingTiles = false;
+  function paintFallbackTiles() { mergedTiles = loadLastGoodTiles() || FALLBACK_TILES; applyTiles(); var a = document.getElementById("stAudio"); if (a && !(parseInt(a.textContent.replace(/[^0-9]/g, ""), 10) >= 1000)) a.textContent = fmt(FALLBACK_TILES.stAudio); } function applyTiles() {
     if (!mergedTiles) mergedTiles = computeMergedTiles();
     if (!mergedTiles) return;
-    TILE_IDS.forEach(function (id) {
-      var node = document.getElementById(id);
-      if (!node) return;
-      var text = fmt(mergedTiles[id]);
-      if (node.textContent.trim() !== text) node.textContent = text;
-      var title = isEn() ? "Verified count" : "যাচাই করা হিসাব";
-      if (node.title !== title) node.title = title;
-    });
+    writingTiles = true;
+    try {
+      TILE_IDS.forEach(function (id) {
+        var node = document.getElementById(id);
+        if (!node) return;
+        var text = fmt(mergedTiles[id]);
+        if (node.textContent.trim() !== text) node.textContent = text;
+        var title = isEn() ? "Verified count" : "যাচাই করা হিসাব";
+        if (node.title !== title) node.title = title;
+      });
+    } finally { writingTiles = false; }
   }
   function fetchJson(url) {
     var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
@@ -1043,7 +1047,7 @@ function olGroupExternal(books, localBooks) {
       if (typeof MutationObserver !== "undefined") {
         var tileQueued = false;
         new MutationObserver(function () {
-          if (tileQueued) return;
+          if (writingTiles || tileQueued) return;
           tileQueued = true;
           requestAnimationFrame(function () {
             tileQueued = false; applyTiles();
@@ -1148,8 +1152,11 @@ function olGroupExternal(books, localBooks) {
       if (authorSuggestCache[q]) { render(authorSuggestCache[q]); return; }
       var token = ++authorSuggestToken;
       authorSuggestTimer = setTimeout(function () {
-        fetch("/api/openlibrary?v=20261223-11&authors=" + encodeURIComponent(q))
-          .then(function (r) { return r.json(); })
+        var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        var kill = ctl ? setTimeout(function () { ctl.abort(); }, 8000) : null;
+        fetch("/api/openlibrary?v=20261223-11&authors=" + encodeURIComponent(q),
+          ctl ? { signal: ctl.signal } : undefined)
+          .then(function (r) { if (kill) clearTimeout(kill); return r.json(); })
           .then(function (d) {
             if (token !== authorSuggestToken) return;
             if (input.value.trim() !== q) return;
@@ -1157,7 +1164,7 @@ function olGroupExternal(books, localBooks) {
             authorSuggestCache[q] = authors;
             render(authors);
           })
-          .catch(function () { /* local writer list unaffected */ });
+          .catch(function () { if (kill) clearTimeout(kill); /* local writer list unaffected */ });
       }, 600);
     });
   }
@@ -1165,8 +1172,11 @@ function olGroupExternal(books, localBooks) {
   function loadSubjectChips(box) {
     if (subjectsLoaded) return;
     subjectsLoaded = true;
-    fetch("/api/openlibrary?subjects=1&v=20261223-11")
-      .then(function (r) { return r.json(); })
+    var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var kill = ctl ? setTimeout(function () { ctl.abort(); }, 8000) : null;
+    fetch("/api/openlibrary?subjects=1&v=20261223-11",
+      ctl ? { signal: ctl.signal } : undefined)
+      .then(function (r) { if (kill) clearTimeout(kill); return r.json(); })
       .then(function (d) {
         var subjects = (d && d.ok && d.subjects) || [];
         subjects.forEach(function (sub) {
@@ -1182,7 +1192,7 @@ function olGroupExternal(books, localBooks) {
         box.hidden = !box.children.length;
         if (!subjects.length) subjectsLoaded = false; // retry next open
       })
-      .catch(function () { subjectsLoaded = false; });
+      .catch(function () { if (kill) clearTimeout(kill); subjectsLoaded = false; });
   }
   function initSubjectChips() {
     var panel = document.getElementById("panelCat");
