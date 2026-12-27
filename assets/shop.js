@@ -311,6 +311,14 @@ var BaLocationCore = (function () {
     return '<span class="ba-shop-cover">' + (pct > 0 ? '<span class="ba-shop-discount">-' + String(pct).replace(/[0-9]/g, function(d){return "০১২৩৪৫৬৭৮৯"[d];}) + '%</span>' : '') +
       '<img src="' + esc(coverFor(book)) + '" alt="' + esc(book.title) + '" loading="lazy"></span>';
   }
+
+  function wishList(){ try{ var v=JSON.parse(localStorage.getItem("baShopWishlistV1")||"[]"); return Array.isArray(v)?v:[]; }catch(e){ return []; } }
+  function wishHas(slug){ return wishList().some(function(w){ return w && w.slug===slug; }); }
+  function wishBtnHtml(b, detail){
+    var on = wishHas(b.slug);
+    var label = on ? "পছন্দের বই থেকে সরান" : "পছন্দের বইয়ে রাখুন";
+    return '<button type="button" class="ba-wish-btn'+(detail?' ba-wish-btn-detail':'')+(on?' is-active':'')+'" data-ba-wish="'+esc(b.slug)+'" data-title="'+esc(b.title)+'" data-author="'+esc(b.author)+'" data-cover="'+esc(coverFor(b))+'" data-price="'+sale(b)+'" data-stock="'+(Number(b.stock)||0)+'" data-copy-type="'+esc(b.copy_type||"new")+'" aria-pressed="'+on+'" aria-label="'+label+'" title="'+label+'"><span class="ba-wish-heart" aria-hidden="true">'+(on?"❤️":"🤍")+'</span>'+(detail?'<span class="ba-wish-text">'+(on?"পছন্দের বইয়ে আছে":"পছন্দের বইয়ে রাখুন")+'</span>':'')+'</button>';
+  }
   function trustHtml() {
     return '<div class="ba-shop-trust" aria-label="অর্ডারের তথ্য">' +
       '<span>ক্যাশ অন ডেলিভারি (COD)</span><span>Bangla QR পেমেন্ট</span>' +
@@ -338,7 +346,7 @@ var BaLocationCore = (function () {
     var buy = b.stock > 0
       ? (saleEnabled ? '<a class="ba-shop-btn" href="/shop/' + esc(b.slug) + '/">কিনুন</a>' : '<p class="ba-shop-noorder">অর্ডার এখন বন্ধ</p>')
       : '<button class="ba-shop-btn" type="button" disabled aria-disabled="true">স্টক শেষ</button>';
-    return '<article class="ba-shop-card">' + coverHtml(b) +
+    return '<article class="ba-shop-card">' + coverHtml(b) + wishBtnHtml(b) +
       '<div class="ba-shop-meta-row"><span class="ba-shop-badge">' + (b.copy_type === "used" ? "পুরান" : "নতুন") + '</span>' +
       '<span class="ba-shop-badge">' + (b.stock > 0 ? "স্টক " + bn(b.stock).replace("৳","") + " কপি" : "স্টক শেষ") + '</span></div>' +
       '<h2 class="ba-shop-title">' + esc(b.title) + '</h2>' +
@@ -427,6 +435,7 @@ window.addEventListener('pagehide',saveShopState);function bookCat(b){return b.c
       '<p class="ba-shop-price">' + (Number(book.list_price) > sale(book) ? '<s>' + bn(book.list_price) + '</s>' : '') + '<strong>' + bn(sale(book)) + '</strong></p>' +
       reviewHtml(book) +
       '<div class="ba-shop-detail-actions">' +
+      wishBtnHtml(book, true) +
       (book.stock > 0 ? '<button class="ba-shop-btn secondary" type="button" data-ba-add="' + esc(book.slug) + '" data-copy-type="' + esc(book.copy_type || "new") + '" data-title="' + esc(book.title) + '" data-author="' + esc(book.author) + '" data-cover="' + esc(coverFor(book)) + '" data-price="' + sale(book) + '" data-stock="' + book.stock + '" data-source-type="' + esc(book.source_type || "own_stock") + '">কার্টে যোগ করুন</button>' : '') +
       (preview ? '<a class="ba-shop-btn secondary" href="' + esc(preview) + '">একটু পড়ে দেখুন</a>' : '') + '</div>' +
       '</div></article>' +
@@ -792,17 +801,34 @@ var BaProfileCartCore = (function () {
       '<button type="button" data-ba-tab="profile">প্রোফাইল</button>' +
       '<button type="button" data-ba-tab="orders">আমার অর্ডার</button>' +
       '<button type="button" data-ba-tab="cart">কার্ট <span class="ba-shop-count inline" id="baDrawerCartCount" hidden></span></button>' +
-      '<button type="button" data-ba-tab="wishlist">পছন্দের বই</button>' +
-      '<button type="button" data-ba-tab="info">তথ্য ও ঠিকানা</button></nav>' +
+      '<span class="ba-drawer-more" id="baDrawerMore"><button type="button" id="baDrawerMoreBtn" aria-haspopup="menu" aria-expanded="false">আরো ▾</button>' +
+      '<span class="ba-drawer-menu-pop" id="baDrawerMoreMenu" role="menu" hidden>' +
+      '<button type="button" role="menuitem" data-ba-tab="wishlist">পছন্দের বই</button>' +
+      '<button type="button" role="menuitem" data-ba-tab="info">তথ্য ও ঠিকানা</button></span></span></nav>' +
       '<div class="ba-drawer-body" id="baDrawerBody"></div></aside>';
     document.body.appendChild(wrap);
     document.getElementById("baDrawerClose").addEventListener("click", closeDrawer);
     document.getElementById("baDrawerOverlay").addEventListener("click", closeDrawer);
     wrap.querySelectorAll("[data-ba-tab]").forEach(function (b) {
-      b.addEventListener("click", function () { state.tab = b.dataset.baTab; paintDrawer(); });
+      b.addEventListener("click", function () { state.tab = b.dataset.baTab; closeMoreMenu(); paintDrawer(); if (state.tab === "orders") loadOrders(); });
+    });
+    document.getElementById("baDrawerMoreBtn").addEventListener("click", function (e) {
+      e.stopPropagation();
+      var m = document.getElementById("baDrawerMoreMenu");
+      setMoreMenu(m.hidden);
+    });
+    document.addEventListener("click", function (e) {
+      var w = document.getElementById("baDrawerMore");
+      if (w && !w.contains(e.target)) closeMoreMenu();
     });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeDrawer(); });
   }
+  function setMoreMenu(open) {
+    var m = document.getElementById("baDrawerMoreMenu"), b = document.getElementById("baDrawerMoreBtn");
+    if (!m || !b) return;
+    m.hidden = !open; b.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  function closeMoreMenu() { setMoreMenu(false); }
   function openDrawer(tab) {
     ensureDrawer(); ensureHeader();
     if (tab) state.tab = tab;
@@ -815,6 +841,7 @@ var BaProfileCartCore = (function () {
   function closeDrawer() {
     var d = document.getElementById("baProfileDrawer");
     if (!d) return;
+    closeMoreMenu();
     d.hidden = true;
     document.getElementById("baDrawerOverlay").hidden = true;
     document.body.classList.remove("ba-drawer-open");
@@ -836,6 +863,8 @@ var BaProfileCartCore = (function () {
     document.querySelectorAll("[data-ba-tab]").forEach(function (b) {
       b.classList.toggle("is-active", b.dataset.baTab === state.tab);
     });
+    var mb = document.getElementById("baDrawerMoreBtn");
+    if (mb) mb.classList.toggle("is-active", state.tab === "wishlist" || state.tab === "info");
     var body = document.getElementById("baDrawerBody");
     if (state.tab === "cart") body.innerHTML = cartHtml(), bindCart(body);
     else if (state.tab === "orders") body.innerHTML = ordersHtml(), bindOrders(body);
@@ -1022,10 +1051,34 @@ var BaProfileCartCore = (function () {
     var q=body.querySelector("#baOrderSearch"); if(q)q.addEventListener("input",function(){state.orderQuery=q.value; var pos=q.selectionStart; paintDrawer(); var n=document.getElementById("baOrderSearch"); if(n){n.focus();n.setSelectionRange(pos,pos);}});
   }
   function wishlistHtml(){
-    if(!state.wishlist.length) return '<div class="ba-auth-empty"><h2>পছন্দের বই</h2><strong>এখনো কোনো বই রাখা হয়নি</strong><p>পছন্দের বই এখানে রাখলে পরে সহজে খুঁজে পাবেন।</p><a class="ba-shop-btn ba-drawer-wide" href="/shop/">বই দেখুন</a></div>';
-    return '<h2 class="ba-section-title">পছন্দের বই</h2>'+state.wishlist.map(function(w,i){return '<article class="ba-order-card"><div><strong>'+esc(w.title||w.slug)+'</strong><small>'+esc(w.author||"")+'</small></div><button type="button" class="ba-drawer-link" data-wish-remove="'+i+'">সরান</button></article>';}).join("");
+    if(!state.wishlist.length) return '<div class="ba-auth-empty"><h2>পছন্দের বই</h2><strong>এখনো কোনো বই রাখা হয়নি</strong><p>বইয়ের কার্ডে 🤍 বোতামে চাপ দিলে বইটা এখানে থাকবে, পরে সহজে খুঁজে পাবেন।</p><a class="ba-shop-btn ba-drawer-wide" href="/shop/">বই দেখুন</a></div>';
+    return '<h2 class="ba-section-title">পছন্দের বই</h2>'+state.wishlist.map(function(w,i){
+      var canCart = Number(w.price)>0 && Number(w.stock)>0;
+      return '<article class="ba-order-card ba-wish-card"><div class="ba-wish-info"><a class="ba-wish-title" href="/shop/'+esc(w.slug)+'/"><strong>'+esc(w.title||w.slug)+'</strong></a><small>'+esc(w.author||"")+'</small>'+(Number(w.price)>0?'<small>'+bn(w.price)+'</small>':'')+'</div><div class="ba-wish-actions">'+(canCart?'<button type="button" class="ba-shop-btn secondary ba-wish-cart" data-ba-add="'+esc(w.slug)+'" data-copy-type="'+esc(w.copy_type||"new")+'" data-title="'+esc(w.title||"")+'" data-author="'+esc(w.author||"")+'" data-cover="'+esc(w.cover||"")+'" data-price="'+Number(w.price)+'" data-stock="'+Number(w.stock)+'">কার্টে যোগ করুন</button>':'<a class="ba-shop-btn secondary ba-wish-cart" href="/shop/'+esc(w.slug)+'/">বইটি দেখুন</a>')+'<button type="button" class="ba-drawer-link" data-wish-remove="'+i+'" aria-label="পছন্দের বই থেকে সরান">সরান</button></div></article>';
+    }).join("");
   }
-  function bindWishlist(body){ body.querySelectorAll("[data-wish-remove]").forEach(function(b){b.addEventListener("click",function(){state.wishlist.splice(Number(b.dataset.wishRemove),1);save("baShopWishlistV1",state.wishlist);paintDrawer();});}); }
+  function paintWishButtons(){
+    document.querySelectorAll("[data-ba-wish]").forEach(function(btn){
+      var on = state.wishlist.some(function(w){ return w && w.slug===btn.dataset.baWish; });
+      btn.classList.toggle("is-active", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+      var label = on ? "পছন্দের বই থেকে সরান" : "পছন্দের বইয়ে রাখুন";
+      btn.setAttribute("aria-label", label); btn.title = label;
+      var heart = btn.querySelector(".ba-wish-heart"); if(heart) heart.textContent = on ? "❤️" : "🤍";
+      var text = btn.querySelector(".ba-wish-text"); if(text) text.textContent = on ? "পছন্দের বইয়ে আছে" : "পছন্দের বইয়ে রাখুন";
+    });
+  }
+  function toggleWishlist(btn){
+    var slug = btn.dataset.baWish;
+    var idx = -1;
+    state.wishlist.forEach(function(w,i){ if(w && w.slug===slug) idx=i; });
+    if(idx>=0) state.wishlist.splice(idx,1);
+    else state.wishlist.push({ slug: slug, title: btn.dataset.title||"", author: btn.dataset.author||"", cover: btn.dataset.cover||"", price: Number(btn.dataset.price)||0, stock: Number(btn.dataset.stock)||0, copy_type: btn.dataset.copyType||"new" });
+    save("baShopWishlistV1", state.wishlist);
+    paintWishButtons();
+    if(state.tab==="wishlist" && document.getElementById("baDrawerBody")) paintDrawer();
+  }
+  function bindWishlist(body){ body.querySelectorAll("[data-wish-remove]").forEach(function(b){b.addEventListener("click",function(){state.wishlist.splice(Number(b.dataset.wishRemove),1);save("baShopWishlistV1",state.wishlist);paintWishButtons();paintDrawer();});}); }
 
   /* ---------- info form ---------- */
 
@@ -1285,6 +1338,8 @@ var BaProfileCartCore = (function () {
     return r;
   }
   document.addEventListener("click", function (e) {
+    var wishBtn = e.target.closest && e.target.closest("[data-ba-wish]");
+    if (wishBtn) { e.preventDefault(); toggleWishlist(wishBtn); return; }
     var btn = e.target.closest && e.target.closest("[data-ba-add]");
     if (!btn) return;
     e.preventDefault();
