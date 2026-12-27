@@ -457,15 +457,16 @@ var BaProfileCartCore = (function () {
     var t = core.totals(state.items, state.area);
     ["baCartCount", "baStickyCartCount"].forEach(function (id) {
       var el = document.getElementById(id);
-      if (el) { el.hidden = t.count === 0; el.textContent = bnum(t.count); }
+      if (el) { var h=t.count===0, tx=bnum(t.count); if(el.hidden!==h)el.hidden=h; if(el.textContent!==tx)el.textContent=tx; }
     });
     var name = document.getElementById("baProfileName");
-    if (name) name.textContent = displayName() ? displayName().split(" ")[0] : (user() ? "আমার অ্যাকাউন্ট" : "প্রোফাইল");
+    if (name) { var nt=displayName() ? displayName().split(" ")[0] : (user() ? "আমার অ্যাকাউন্ট" : "প্রোফাইল"); if(name.textContent!==nt)name.textContent=nt; }
     var av = document.getElementById("baAvatar");
     if (av) {
       var n = displayName();
-      av.innerHTML = (user() && n) ? esc(n.trim().charAt(0).toUpperCase()) : AVATAR_SVG;
-      av.classList.toggle("is-user", !!user());
+      var ah=(user() && n) ? esc(n.trim().charAt(0).toUpperCase()) : AVATAR_SVG;
+      if(av.innerHTML!==ah)av.innerHTML=ah;
+      if(av.classList.contains("is-user")!==!!user())av.classList.toggle("is-user", !!user());
     }
   }
 
@@ -941,8 +942,11 @@ var BaProfileCartCore = (function () {
       form.elements.area.dispatchEvent(new Event("change"));
     }
   }
-  new MutationObserver(function () { ensureHeader(); prefillCheckout(); })
-    .observe(document.documentElement, { childList: true, subtree: true });
+  var moQueued=false;
+  new MutationObserver(function () {
+    if(moQueued)return; moQueued=true;
+    requestAnimationFrame(function(){moQueued=false;ensureHeader();prefillCheckout();});
+  }).observe(document.body||document.documentElement, { childList: true, subtree: true });
 
   window.BaProfileCart = { add: addToCart, open: openDrawer,
     items: function () { return state.items.slice(); },
