@@ -308,8 +308,7 @@
     started = true;
     var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
     var kill = ctl ? setTimeout(function () { ctl.abort(); }, 6000) : null;
-    fetch("/api/shop/availability", { credentials: "same-origin",
-      signal: ctl ? ctl.signal : undefined })
+    (window.__baAvailP || (window.__baAvailP = fetch("/api/shop/availability", { credentials: "same-origin" }).then(function(r){return r.json();}))).then(function(data){return {ok:true,json:function(){return Promise.resolve(data);}};})
       .then(function (r) { if (!r.ok) throw new Error("availability"); return r.json(); })
       .then(function (data) {
         if (kill) clearTimeout(kill);

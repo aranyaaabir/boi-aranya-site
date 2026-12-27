@@ -623,7 +623,7 @@
     render(section, cached ? "cache" : "curated", shown);
     if (cached && !cacheNeedsRefresh(cached, Date.now())) return;
     var startedAt = Date.now();
-    var shopP = fetchJson("/api/shop/availability", 3000)
+    var shopP = (window.__baAvailP ? window.__baAvailP : fetchJson("/api/shop/availability", 3000))
       .then(function (d) { return (d && d.items) || []; })
       .catch(function () { return []; });
     fetchJson("/api/search?popular=1", POPULAR_TIMEOUT).then(function (d) {

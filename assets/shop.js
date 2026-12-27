@@ -65,7 +65,7 @@ var BaInterest = (function () {
     if (loaded || typeof fetch === "undefined") return;
     loaded = true;
     fetch(URL + "/rest/v1/book_interest?select=slug,cart_count,wish_count",
-      { headers: headers(), cache: "no-store" })
+      { headers: headers() })
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (rows) {
         (rows || []).forEach(function (r) {
@@ -196,7 +196,7 @@ var BaReaderReviews = (function () {
     var a = auth();
     fetch(URL + "/rest/v1/book_reviews?select=display_name,rating,body,created_at,user_id" +
       "&slug=eq." + encodeURIComponent(slug) + "&order=created_at.desc&limit=50",
-      { headers: headers(a), cache: "no-store" })
+      { headers: headers(a), })
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (rows) {
         rows = Array.isArray(rows) ? rows : [];
@@ -845,7 +845,7 @@ window.addEventListener('pagehide',saveShopState);function bookCat(b){return b.c
   Promise.all([
     fetch("/api/shop/availability", { credentials: "same-origin" })
       .then(function (r) { if (!r.ok) throw new Error("availability " + r.status); return r.json(); }),
-    fetch("https://abupzbefkpcwziiponql.supabase.co/rest/v1/books?select=slug,title,author,description,cover_url,price,discount_price,list_price,discount_percent,stock,status,copy_type,created_at&status=eq.available&order=title.asc", { headers: { apikey: "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS", Authorization: "Bearer sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS" }, cache: "no-store" })
+    fetch("https://abupzbefkpcwziiponql.supabase.co/rest/v1/books?select=slug,title,author,description,cover_url,price,discount_price,list_price,discount_percent,stock,status,copy_type,created_at&status=eq.available&order=title.asc", { headers: { apikey: "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS", Authorization: "Bearer sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS" }, })
       .then(function (r) { if (!r.ok) throw new Error("books " + r.status); return r.json(); })
   ]).then(function (d) {
       var rows = Array.isArray(d[1]) ? d[1] : [];
@@ -1150,7 +1150,7 @@ var BaProfileCartCore = (function () {
   function fetchAccountCartMerge() {
     if (!user()) return Promise.resolve();
     return fetch(SUPABASE_URL + "/rest/v1/cart_items?select=slug,copy_type,used_copy_id,quantity",
-      { headers: authHeaders(), cache: "no-store" })
+      { headers: authHeaders(), })
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (rows) {
         var account = (rows || []).map(function (r) {
@@ -1454,7 +1454,7 @@ var BaProfileCartCore = (function () {
     if (state.ordersState === "loading" || state.ordersState === "done") return;
     state.ordersState = "loading";
     fetch(SUPABASE_URL + "/rest/v1/orders?select=*&order=created_at.desc&limit=30",
-      { headers: authHeaders(), cache: "no-store" })
+      { headers: authHeaders(), })
       .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error("orders " + r.status)); })
       .then(function (rows) {
         state.orders = Array.isArray(rows) ? rows : [];
