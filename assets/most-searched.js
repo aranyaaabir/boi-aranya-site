@@ -28,7 +28,7 @@
   "use strict";
   var MAX_CARDS = 10;
   var MAX_TERMS = 22; /* candidates: resolve until 6 unique cards */
-  var CACHE_KEY = "baMostSearchedV5";
+  var CACHE_KEY = "baMostSearchedV6";
   var CACHE_TTL = 30 * 60 * 1000;
   var CURATED = ["সাতকাহন","টিনটিন","ফেলুদা","শার্লক হোমস","হুমায়ূন আহমেদ","Rich Dad Poor Dad","Tuesdays with Morrie","দেবদাস","শেষের কবিতা","পথের পাঁচালী","চাঁদের পাহাড়","আরণ্যক","নৌকাডুবি","হাজার বছর ধরে","মাসুদ রানা","তিন গোয়েন্দা"];
 
@@ -53,10 +53,72 @@
     return norm(title) + "|" + norm(author);
   }
   var LOCAL_COVERS = {
-    "tuesdays-with-morrie": "/assets/covers/cover-tuesdays-with-morrie.png",
+    "tuesdays-with-morrie": "/assets/covers/cover-tuesdays-with-morrie.jpg",
     "book-my5a2aqu": "/assets/covers/cover-ghyachang-samagra.jpg",
     "book-my5a5j6s": "/assets/covers/cover-salat.jpg"
   };
+  /* Verified real covers for most-searched titles whose search rows
+     carry no cover. Every entry is author-guarded: a same-title book
+     by another author/editor never gets this cover. Sources and
+     edition evidence: most-searched-covers README (27 Dec 2026). */
+  var TITLE_COVERS = [
+    { titles: ["উপন্যাস সমগ্র ৬", "উপন্যাস সমগ্র ৬ষ্ঠ খণ্ড",
+               "উপন্যাস সমগ্র ষষ্ঠ খণ্ড", "উপন্যাস সমগ্র 6"],
+      authors: ["হুমায়ূন আহমেদ", "হুমায়ুন আহমেদ"],
+      cover: "/assets/covers/cover-upanyas-samagra-6-humayun-ahmed.jpg" },
+    { titles: ["Tuesdays with Morrie"],
+      authors: ["Mitch Albom", "মিচ অ্যালবম"],
+      cover: "/assets/covers/cover-tuesdays-with-morrie.jpg" },
+    { titles: ["গোয়েন্দা গার্গী সমগ্র ৫", "গোয়েন্দা গার্গী সমগ্র পঞ্চম খণ্ড",
+               "গোয়েন্দা গার্গী সমগ্র 5"],
+      authors: ["তপন বন্দ্যোপাধ্যায়", "তপন বন্দোপাধ্যায়"],
+      cover: "/assets/covers/cover-goyenda-gargi-samagra-5.jpg" },
+    { titles: ["বর্ণশিল্প রহস্য", "বর্ণশিল্প রহস্য টিনটিন",
+               "দুঃসাহসী টিনটিন বর্ণশিল্প রহস্য"],
+      authors: ["অ্যার্জে", "হার্জ", "Hergé", "Herge"],
+      cover: "/assets/covers/cover-bornoshilpo-rohossho-tintin.jpg" },
+    { titles: ["সাতকাহন"],
+      authors: ["সমরেশ মজুমদার"],
+      cover: "/assets/covers/cover-satkahon.jpg" },
+    { titles: ["সাতগাঁর হাওয়াতাঁতিরা", "সাতগাঁর হাওয়াতাতিরা"],
+      authors: ["পরিমল ভট্টাচার্য"],
+      cover: "/assets/covers/cover-satgar-hawatatira.jpg" },
+    { titles: ["হুমায়ূন আহমেদ স্মারকগ্রন্থ", "হুমায়ুন আহমেদ স্মারকগ্রন্থ"],
+      authors: ["মফিজ ইমাম মিলন"],
+      cover: "/assets/covers/cover-humayun-ahmed-smarokgrontho-mofiz-imam-milon.jpg" }
+  ];
+  function authorMatches(want, got) {
+    var w = norm(cleanAuthor(want)), g = norm(cleanAuthor(got));
+    if (!w || !g) return false;
+    if (w === g) return true;
+    var wt = w.split(" "), gt = g.split(" ");
+    return wt.length > 1 && gt.length > 1 &&
+      wt[wt.length - 1] === gt[gt.length - 1] &&
+      wt[0] === gt[0];
+  }
+  /* Exact normalized title + author guard. Titles/authors are the
+     card's variant lists; any pair may match, ambiguity (two
+     different covers) fails closed to the placeholder. */
+  function localTitleCover(titles, authors) {
+    var found = "";
+    TITLE_COVERS.forEach(function (entry) {
+      var hit = (titles || []).some(function (t, i) {
+        var a = (authors || [])[i] || (authors || [])[0] || "";
+        var bt = norm(baseTitle(t, a));
+        if (!entry.titles.some(function (et) { return norm(et) === bt; }))
+          return false;
+        if (!entry.authors || !entry.authors.length) return true;
+        return entry.authors.some(function (ea) {
+          return authorMatches(ea, a) ||
+            (authors || []).some(function (ga) {
+              return authorMatches(ea, ga);
+            });
+        });
+      });
+      if (hit) found = found && found !== entry.cover ? "ambiguous" : entry.cover;
+    });
+    return found === "ambiguous" ? "" : found;
+  }
   function cleanAuthor(a) {
     return String(a || "").replace(/\s*\((contributor|contributed by).*$/i, "")
       .replace(/\s*\(সম্পাদক.*$/i, "").trim();
@@ -234,6 +296,14 @@
     var ph = document.createElement("span");
     ph.className = "ph ba-ms-ph";
     ph.textContent = "🌳"; ph.setAttribute("aria-hidden", "true");
+    if (!card.cover) {
+      /* Verified local cover by exact title + author guard; also
+         heals cards cached before the cover existed. */
+      card.cover = localTitleCover(
+        card.rows.map(function (r) { return r.name || ""; })
+          .concat([displayTitle(row), card.term]),
+        card.rows.map(function (r) { return authorOfRow(r); }));
+    }
     if (card.cover) {
       var img = document.createElement("img");
       img.src = card.cover; img.alt = "";
@@ -425,6 +495,7 @@
   return {
     norm: norm, cleanTerms: cleanTerms, cardKey: cardKey,
     audioHit: audioHit, validCache: validCache, matchShopCover: matchShopCover, mergeCandidates: mergeCandidates, baseTitle: baseTitle, cleanAuthor: cleanAuthor,
+    localTitleCover: localTitleCover, TITLE_COVERS: TITLE_COVERS,
     MAX_CARDS: MAX_CARDS, CACHE_TTL: CACHE_TTL, init: init
   };
 });
