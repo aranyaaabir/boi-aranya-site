@@ -1563,8 +1563,13 @@
     }
     var results = document.getElementById("results");
     if (!results) return;
+    var querySig = norm(results.dataset.bookQuery || "");
     results.querySelectorAll(".book").forEach(function (card) {
       if (card.querySelector(".ba-listen-btn")) return;
+      /* Hang guard: without this, every #results mutation rescanned
+         the 11k registry for every card with no audio, forever. */
+      if (card.dataset && card.dataset.baAudioChecked === querySig) return;
+      if (card.dataset) card.dataset.baAudioChecked = querySig;
       var nameEl = card.querySelector(".name");
       if (!nameEl) return;
       /* Every audio variant of this book, then one kept entry per
@@ -2558,7 +2563,20 @@ function audioReadEntry(entry) {
       loadRegistry().then(function () {
         decorateResults();
         openFromDeepLink();
-        var obs = new MutationObserver(function () { decorateResults(); });
+        var queued = false;
+        var obs = new MutationObserver(function (muts) {
+          var relevant = muts.some(function (m) {
+            return Array.prototype.some.call(m.addedNodes, function (n) {
+              return n.nodeType === 1 && n.classList &&
+                n.classList.contains("book");
+            });
+          });
+          if (!relevant || queued) return;
+          queued = true;
+          requestAnimationFrame(function () {
+            queued = false; decorateResults();
+          });
+        });
         obs.observe(results, { childList: true });
         /* Perf: MutationObserver above is enough; a 1s interval rescanned 10k entries forever. */
       });

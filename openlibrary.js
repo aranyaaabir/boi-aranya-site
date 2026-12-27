@@ -320,6 +320,7 @@ function olGroupBooks(books) {
     for (var i = 0; i < seen.length; i++) {
       // Unknown language joins a known-language twin; two known
       // different languages (Bangla vs English) stay separate.
+      if (lang && seen[i].lang && lang !== seen[i].lang) continue;
       if (olSameBook(key, book.author, seen[i].key, seen[i].author)) { at = i; break; }
     }
     if (at === -1) {
@@ -398,7 +399,6 @@ function olGroupExternal(books, localBooks) {
       },
       cover: function (b) { return b.cover || ""; },
       missingAuthor: "title",
-      mergeLanguages: true,
       language: function (b) { return olLangKey(b); }
     }).map(function (entry) {
       var best = entry.best;
@@ -430,10 +430,9 @@ function olGroupExternal(books, localBooks) {
     var key = olTitleKey(book.title, book.author);
     var lang = olLangKey(book);
     return !local.some(function (l) {
-      /* One book, one result: a Bangla local card already carries
-         the English edition as a variant, so the external twin is
-         a duplicate whatever its language. Volume/summary stay in
-         the title key, so they are not suppressed. */
+      // A Bangla local card must not suppress the English external
+      // edition (or the reverse): language is part of identity.
+      if (lang && l.lang && lang !== l.lang) return false;
       return olSameBook(key, book.author, l.key, l.author);
     });
   });
@@ -1023,11 +1022,16 @@ function olGroupExternal(books, localBooks) {
       if (!node) return;
       var text = fmt(mergedTiles[id]);
       if (node.textContent.trim() !== text) node.textContent = text;
-      node.title = isEn() ? "Verified count" : "যাচাই করা হিসাব";
+      var title = isEn() ? "Verified count" : "যাচাই করা হিসাব";
+      if (node.title !== title) node.title = title;
     });
   }
   function fetchJson(url) {
-    return fetch(url).then(function (r) { return r.json(); });
+    var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var kill = ctl ? setTimeout(function () { ctl.abort(); }, 8000) : null;
+    return fetch(url, ctl ? { signal: ctl.signal } : undefined)
+      .then(function (r) { if (kill) clearTimeout(kill); return r.json(); })
+      .catch(function (e) { if (kill) clearTimeout(kill); throw e; });
   }
   function initMergedTiles() {
     var any = false;
@@ -1037,7 +1041,14 @@ function olGroupExternal(books, localBooks) {
       any = true;
       node.dataset.olCountHook = "1";
       if (typeof MutationObserver !== "undefined") {
-        new MutationObserver(function () { applyTiles(); }).observe(node, {
+        var tileQueued = false;
+        new MutationObserver(function () {
+          if (tileQueued) return;
+          tileQueued = true;
+          requestAnimationFrame(function () {
+            tileQueued = false; applyTiles();
+          });
+        }).observe(node, {
           childList: true, characterData: true, subtree: true
         });
       }
