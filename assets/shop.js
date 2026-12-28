@@ -1817,7 +1817,7 @@ var BaProfileCartCore = (function () {
       .catch(function () { authMsg("নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।"); });
   }
   function signOut() {
-    state.auth = null; save(AUTH_KEY, null);
+    state.auth = null; save(AUTH_KEY, null); try{localStorage.removeItem("boiAranyaAcct")}catch(e){}
     state.orders = null; state.ordersState = "idle";
     paintDrawer(); paintBadges();
   }
