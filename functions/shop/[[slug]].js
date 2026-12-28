@@ -55,7 +55,7 @@ export async function onRequestGet({ params }) {
   <div id="baShopStatus" role="status" aria-label="বই আসছে"><div class="ba-shop-skeleton-grid">${skeletonCard.repeat(5)}</div></div>
   <div id="baShopApp"></div>
 </main>
-<script src="/assets/shop.js?v=20261228-admincard1" defer></script>
+<script src="/assets/shop.js?v=20261228-businessnum1" defer></script>
 </body>
 </html>`;
   return new Response(html, { headers: {
