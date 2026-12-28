@@ -891,6 +891,15 @@ html{scrollbar-color:#3f5a3c #121c12}
      so the fixed ticker never covers the footer at page end. */
   body{padding-bottom:calc(var(--notice-h) + env(safe-area-inset-bottom, 0px) + 28px);}
   footer{margin-bottom:8px;}
+  footer{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 16px 22px;}
+  .foot-contact{display:flex;align-items:center;gap:10px;}
+  .foot-icon{width:40px;height:40px;display:grid;place-items:center;border:1px solid var(--border);border-radius:50%;background:var(--card);color:var(--accent);}
+  .foot-icon:hover{border-color:var(--accent);}
+  .foot-icon:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+  .foot-links{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:min(560px,100%);line-height:1.5;}
+  .foot-col{display:flex;flex-direction:column;gap:6px;min-width:0;}
+  .foot-col-left{align-items:flex-start;text-align:left;}
+  .foot-col-right{align-items:flex-end;text-align:right;}
   @media (max-width:560px){:root{--notice-h:40px;}#noticeBar{font-size:.94rem;}}
 
   /* Shelf mobile fix 2026-12-14: side category tab must never cover
@@ -1125,7 +1134,7 @@ header,main,footer{width:100%;max-width:980px;margin-inline:auto;box-sizing:bord
 <meta property="og:description" content="বাংলা বইয়ের অনলাইন লাইব্রেরি — শত শত বাংলা বই পড়ুন ও ডাউনলোড করুন। Read and download Bengali books online.">
 <meta property="og:url" content="https://boi-aranya.pages.dev/">
 <meta property="og:image" content="https://boi-aranya.pages.dev/icon-512.png">
-<meta name="twitter:card" content="summary"><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"বই অরণ্য — Boi Aranya","url":"https://boi-aranya.pages.dev/","inLanguage":"bn","publisher":{"@type":"Organization","name":"বই অরণ্য — Boi Aranya","email":"boiaranyabd@gmail.com","telephone":"+8801623321524","sameAs":["https://www.facebook.com/profile.php?id=61597190281410","https://t.me/BoiAranyaChannel"]},"potentialAction":{"@type":"SearchAction","target":"https://boi-aranya.pages.dev/?q={search_term_string}","query-input":"required name=search_term_string"}}</script>
+<meta name="twitter:card" content="summary"><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"বই অরণ্য — Boi Aranya","url":"https://boi-aranya.pages.dev/","inLanguage":"bn","publisher":{"@type":"Organization","name":"বই অরণ্য — Boi Aranya","email":"boiaranyabd@gmail.com","sameAs":["https://www.facebook.com/profile.php?id=61597190281410","https://t.me/BoiAranyaChannel"]},"potentialAction":{"@type":"SearchAction","target":"https://boi-aranya.pages.dev/?q={search_term_string}","query-input":"required name=search_term_string"}}</script>
 <!-- Google Analytics (Boi Aranya property) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-NETG4V8BWY"></script>
 <script>
@@ -1339,8 +1348,6 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
       <div class="stat-tile"><b id="stEpub">…</b><span>EPUB</span></div>
       <div class="stat-tile"><b id="stMobi">…</b><span>MOBI</span></div>
       <div class="stat-tile"><b id="stWriters">…</b><span data-bn="মোট লেখক (সব ভাষা)" data-en="Total writers (all languages)">মোট লেখক (সব ভাষা)</span></div>       <a class="stat-tile" id="baShopTile" href="/shop" style="text-decoration:none;cursor:pointer"><b>Shop</b><span data-bn="ছাপা বই কিনুন" data-en="Buy print books">ছাপা বই কিনুন</span></a>
-      <span class="chips-label" data-bn="মোট বইয়ের হিসাব সব ভাষার খোঁজযোগ্য বইয়ের; ক্যাটাগরি ব্রাউজারে শুধু বিষয় অনুযায়ী সাজানো বই গোনা হয়।" data-en="The book total covers searchable books in all languages; the category browser counts categorized books only.">মোট বইয়ের হিসাব সব ভাষার খোঁজযোগ্য বইয়ের; ক্যাটাগরি ব্রাউজারে শুধু বিষয় অনুযায়ী সাজানো বই গোনা হয়।</span>
-      <span class="chips-label" data-bn="অডিও বই ট্যাবের সংখ্যা সব অডিও এন্ট্রির। ভেতরের তালিকায় একই বইয়ের কপি এক কার্ডে আর প্রতি ভাষায় একটি অডিও দেখানো হয়, তাই সেখানে বই ও অডিওর সংখ্যা কম হতে পারে।" data-en="The Audio Books tab count covers every audio entry. Inside, copies of one book share one card and one audio per language is shown, so the book and audio counts there can be lower.">অডিও বই ট্যাবের সংখ্যা সব অডিও এন্ট্রির। ভেতরের তালিকায় একই বইয়ের কপি এক কার্ডে আর প্রতি ভাষায় একটি অডিও দেখানো হয়, তাই সেখানে বই ও অডিওর সংখ্যা কম হতে পারে।</span>
     </div>
 
     <div class="chips browse-panel searchx-home" id="panelCat">
@@ -1476,7 +1483,6 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
 
   <section class="comm-card" id="contactCard">
     <h3 data-bn="💬 প্রশ্ন, পরামর্শ বা মতামত!" data-en="💬 Questions, suggestions or opinions!">💬 প্রশ্ন, পরামর্শ বা মতামত!</h3>
-    <p><span data-bn="WhatsApp / কল: " data-en="WhatsApp / Call: ">WhatsApp / কল: </span><a href="https://wa.me/8801623321524" target="_blank" rel="noopener">01623321524</a> · <a href="tel:+8801623321524" data-bn="কল করুন" data-en="Call now">কল করুন</a></p>
     <div id="ctForm">
       <label data-bn="আপনার নাম *" data-en="Your name *">আপনার নাম *</label>
       <input id="ctName" type="text">
@@ -1741,15 +1747,9 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
 </section>
 
 <footer>
-  <span data-bn="বই অরণ্য © ২০২৬" data-en="Boi Aranya © 2026">বই অরণ্য © ২০২৬</span>
-  <span class="foot-mail"><span data-bn="যোগাযোগ: " data-en="Contact: ">যোগাযোগ: </span><a href="mailto:boiaranyabd@gmail.com">boiaranyabd@gmail.com</a></span>
-  <span class="foot-mail"><span data-bn="WhatsApp / কল: " data-en="WhatsApp / Call: ">WhatsApp / কল: </span><a href="https://wa.me/8801623321524" target="_blank" rel="noopener">01623321524</a></span>
-  <span class="foot-mail"><span data-bn="Facebook Page: " data-en="Facebook Page: ">Facebook Page: </span><a href="https://www.facebook.com/profile.php?id=61597190281410" target="_blank" rel="noopener"><span data-bn="বই অরণ্য - Boi Aranya" data-en="বই অরণ্য - Boi Aranya">বই অরণ্য - Boi Aranya</span></a></span>
-<span class="foot-mail"><span data-bn="Telegram Channel: " data-en="Telegram Channel: ">Telegram Channel: </span><a href="https://t.me/BoiAranyaChannel" target="_blank" rel="noopener"><span data-bn="@BoiAranyaChannel" data-en="@BoiAranyaChannel">@BoiAranyaChannel</span></a></span>  
-  <span class="foot-mail"><a href="#copyright" data-bn="কপিরাইট ও বই সরানোর অনুরোধ" data-en="Copyright and book removal">কপিরাইট ও বই সরানোর অনুরোধ</a></span>
-  <span class="foot-mail"><a href="/about.html" data-bn="আমাদের সম্পর্কে" data-en="About us">আমাদের সম্পর্কে</a></span>
-  <span class="foot-mail"><a href="/privacy.html" data-bn="গোপনীয়তা নীতি" data-en="Privacy Policy">গোপনীয়তা নীতি</a></span>
-  <span class="foot-mail"><a href="/terms.html" data-bn="শর্তাবলি" data-en="Terms">শর্তাবলি</a></span>
+  <div class="foot-line"><span data-bn="বই অরণ্য © ২০২৬" data-en="Boi Aranya © 2026">বই অরণ্য © ২০২৬</span></div>
+  <div class="foot-contact"><span data-bn="যোগাযোগ:" data-en="Contact:">যোগাযোগ:</span><a class="foot-icon" href="mailto:boiaranyabd@gmail.com" aria-label="Email: boiaranyabd@gmail.com" title="boiaranyabd@gmail.com"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg></a><a class="foot-icon" href="https://www.facebook.com/boiaranyabd" target="_blank" rel="noopener" aria-label="Facebook Page" title="Facebook Page"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2-.1-2 0-3.4 1.2-3.4 3.5V11H8.5v3H11v7h2.5z"/></svg></a><a class="foot-icon" href="https://t.me/BoiAranyaChannel" target="_blank" rel="noopener" aria-label="Telegram channel" title="Telegram channel"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M21.9 4.6 19 19.3c-.2 1-.8 1.2-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.4-4.7L18.4 7c.4-.3-.1-.5-.6-.2L7.3 13.4 2.8 12c-1-.3-1-1 .2-1.4l17.6-6.8c.8-.3 1.5.2 1.3.8z"/></svg></a></div>
+  <nav class="foot-links" aria-label="Footer"><div class="foot-col foot-col-left"><a href="#copyright" data-bn="কপিরাইট ও বই সরানোর অনুরোধ" data-en="Copyright and book removal">কপিরাইট ও বই সরানোর অনুরোধ</a><a href="/privacy.html" data-bn="গোপনীয়তা নীতি" data-en="Privacy Policy">গোপনীয়তা নীতি</a></div><div class="foot-col foot-col-right"><a href="/about.html" data-bn="আমাদের সম্পর্কে" data-en="About us">আমাদের সম্পর্কে</a><a href="/terms.html" data-bn="শর্তাবলি" data-en="Terms">শর্তাবলি</a></div></nav>
 </footer>
 
 <a id="baShopFab" href="/shop/" aria-label="ছাপা বই কিনুন" data-bn-aria="ছাপা বই কিনুন" data-en-aria="Buy print books" title="ছাপা বই কিনুন" data-bn-title="ছাপা বই কিনুন" data-en-title="Buy print books"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM3 2h3l2.6 12.4a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 2-1.6L22 6H6"/></svg></a>
@@ -1758,8 +1758,6 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
 </button>
 <div id="chatMenu">
   <button id="chatMenuSite" type="button" data-bn="📚 ওয়েবসাইটের সহায়ক" data-en="📚 Website assistant">📚 ওয়েবসাইটের সহায়ক</button>
-  <div class="cm-sep"></div>
-  <a href="https://wa.me/8801623321524" target="_blank" rel="noopener">💬 WhatsApp 01623321524</a>
   <div class="cm-sep"></div>
   <a href="https://t.me/BoiAranyaChannel" target="_blank" rel="noopener" data-bn="📢 টেলিগ্রাম চ্যানেল @BoiAranyaChannel" data-en="📢 Telegram channel @BoiAranyaChannel">📢 টেলিগ্রাম চ্যানেল @BoiAranyaChannel</a>
 </div>
@@ -1859,7 +1857,166 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
       (e.shiftKey ? last : first).focus();
     }
   });
+  /* Login gate (2026-12-29, owner order): guest search, preview,
+     shop, cart and checkout stay public with no visual change.
+     Opening a book file to read, or downloading one, needs the
+     shared account. Guest click opens the existing login dialog;
+     after login the page reloads and the intended book/download
+     resumes automatically. The server re-checks the token on
+     /api/book and /api/openlibrary-download, so this is not only
+     a hidden button. Audio is not gated. */
+  function baGateSession(){
+    try { return JSON.parse(localStorage.getItem("baShopAuthV1") || "null"); }
+    catch(e){ return null; }
+  }
+  function baGateToken(){
+    var s = baGateSession();
+    return (s && s.access_token) ? String(s.access_token) : "";
+  }
+  function baGateHeaders(extra){
+    var h = {};
+    if (extra) for (var k in extra) h[k] = extra[k];
+    var tk = baGateToken();
+    if (tk) h.Authorization = "Bearer " + tk;
+    return h;
+  }
+  window.baGateHeaders = baGateHeaders;
+  window.baGateToken = baGateToken;
+  function baGateTokenExp(tk){
+    try {
+      var p = tk.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+      return (+JSON.parse(atob(p)).exp || 0) * 1000;
+    } catch(e){ return 0; }
+  }
+  var baGateRefreshing = null;
+  function baGateEnsureFresh(){
+    var s = baGateSession();
+    if (!s || !s.access_token) return Promise.resolve(false);
+    if (baGateTokenExp(s.access_token) - Date.now() > 5 * 60 * 1000)
+      return Promise.resolve(true);
+    if (!s.refresh_token) return Promise.resolve(true);
+    if (baGateRefreshing) return baGateRefreshing;
+    baGateRefreshing = fetch(
+      "https://abupzbefkpcwziiponql.supabase.co/auth/v1/token?grant_type=refresh_token",
+      { method: "POST",
+        headers: { apikey: "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS",
+                   "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: s.refresh_token }) })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(j){
+        if (j && j.access_token){
+          var cur = baGateSession() || {};
+          cur.access_token = j.access_token;
+          if (j.refresh_token) cur.refresh_token = j.refresh_token;
+          try { localStorage.setItem("baShopAuthV1", JSON.stringify(cur)); } catch(e){}
+        }
+        return true;
+      })
+      .catch(function(){ return true; })
+      .then(function(v){ baGateRefreshing = null; return v; });
+    return baGateRefreshing;
+  }
+  function baGatePrompt(pending){
+    try { sessionStorage.setItem("baGatePending", JSON.stringify(pending)); } catch(e){}
+    if (window.BaSharedAuth){
+      /* Legacy profile without a shared session: the existing
+         verify dialog links the same email, shelf stays. */
+      if (window.BaSharedAuth.legacyUser && window.BaSharedAuth.legacyUser()){
+        window.BaSharedAuth.verifyLegacy();
+        return;
+      }
+      window.BaSharedAuth.open();
+      return;
+    }
+    var b = document.getElementById("acctSignIn");
+    if (b) b.click();
+  }
+  function baGateDownload(url, name){
+    return baGateEnsureFresh().then(function(){
+      return fetch(url, { headers: baGateHeaders() });
+    }).then(function(res){
+      if (res.status === 401){
+        baGatePrompt({ type: "dl", url: url, name: name || "" });
+        return;
+      }
+      if (!res.ok){
+        return res.text().then(function(tx){
+          alert((tx || "").trim() ||
+            t("ডাউনলোড করা যায়নি। আবার চেষ্টা করুন।",
+              "The download did not work. Please try again."));
+        });
+      }
+      var cd = res.headers.get("Content-Disposition") || "";
+      var m = /filename\*=UTF-8''([^;]+)/i.exec(cd);
+      var fname = m ? decodeURIComponent(m[1]) : (name || "book.pdf");
+      return res.blob().then(function(blob){
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = fname;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(a.href); }, 60000);
+      });
+    }).catch(function(){
+      alert(t("ডাউনলোড করা যায়নি। আবার চেষ্টা করুন।",
+              "The download did not work. Please try again."));
+    });
+  }
+  window.baGateDownload = baGateDownload;
+  /* Every download chip (own + Open Library) goes through the gate.
+     Blocked chips keep their existing ডাউনলোড বন্ধ আছে behaviour. */
+  document.addEventListener("click", function(e){
+    var a = e.target && e.target.closest ? e.target.closest("a.dl-chip") : null;
+    if (!a) return;
+    var href = a.getAttribute("href") || "";
+    if (!href || a.classList.contains("dl-blocked") ||
+        a.getAttribute("aria-disabled") === "true") return;
+    if (href.indexOf("/api/book") === -1 &&
+        href.indexOf("/api/openlibrary-download") === -1) return;
+    e.preventDefault();
+    e.stopPropagation();
+    var nm = "";
+    try { nm = new URL(href, location.href).searchParams.get("name") || ""; } catch(x){}
+    if (!baGateToken()){
+      baGatePrompt({ type: "dl", url: href, name: nm });
+      return;
+    }
+    track("download_book", { book_name: nm });
+    baGateDownload(href, nm);
+  }, true);
   function openReader(name, readUrl, opts){
+    if (!readUrl) return false;
+    if (!baGateToken()){
+      baGatePrompt({ type: "read", name: name, url: String(readUrl),
+        folder: (opts && opts.folder) || "",
+        copies: (opts && opts.copies) || [],
+        homeResume: (opts && opts.homeResume) || null,
+        autoDownload: !!(opts && opts.autoDownload) });
+      return false;
+    }
+    baGateEnsureFresh().then(function(){
+      baOpenReaderNow(name, readUrl, opts);
+    });
+    return true;
+  }
+  window.openReader = openReader;
+  /* Resume the intended book/download after the login reload. */
+  setTimeout(function(){
+    var raw = null;
+    try { raw = sessionStorage.getItem("baGatePending"); } catch(e){}
+    if (!raw || !baGateToken()) return;
+    try { sessionStorage.removeItem("baGatePending"); } catch(e){}
+    var p = null;
+    try { p = JSON.parse(raw); } catch(e){}
+    if (!p) return;
+    if (p.type === "read" && p.url)
+      openReader(p.name || "বই", p.url,
+        { folder: p.folder || "", copies: p.copies || [],
+          homeResume: p.homeResume || null,
+          autoDownload: !!p.autoDownload });
+    else if (p.type === "dl" && p.url)
+      baGateDownload(p.url, p.name || "");
+  }, 800);
+  function baOpenReaderNow(name, readUrl, opts){
     if (!readUrl) return;
     readUrl = String(readUrl).replace(/([?&])dl=1(&|$)/, function(m, p1, p2){ return p2 ? p1 : ""; });
     var mySeq = ++readerOpenSeq;
@@ -1954,7 +2111,7 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
         // the magic bytes instead of telling the reader to download.
         copies[copyIdx].sniffed = true;
         var sniffSeq = mySeq;
-        fetch(readUrl, { headers: { Range: "bytes=0-3", "X-Boi-Reader": "1" } })
+        fetch(readUrl, { headers: baGateHeaders({ Range: "bytes=0-3", "X-Boi-Reader": "1" }) })
           .then(function(r){ return r.arrayBuffer(); })
           .then(function(buf){
             if (sniffSeq !== readerOpenSeq) return;
@@ -1970,9 +2127,7 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
       if (copyIdx + 1 < copies.length){ failCopy(); return; }
       if (opts && opts.autoDownload && !readBlocked){
         // From the chat bot's read link: hand the visitor the file itself.
-        var da = document.createElement("a");
-        da.href = readUrl; da.setAttribute("download", "");
-        document.body.appendChild(da); da.click(); da.remove();
+        baGateDownload(readUrl, name);
         msg.textContent = t("ডাউনলোড শুরু হয়েছে — শেষ হলে ফাইলটা খুলে পড়ুন। এই format site-এর reader-এ খোলে না।", "Your download has started — open the file when it finishes. This format doesn't open in the site reader.");
       } else {
         readerFinalFail();
@@ -1986,7 +2141,7 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
     // so pdf.js default 64 KB chunks made big scans take minutes.
     // 1 MB is also the server cap for download-blocked PDFs.
     function fetchRangeRetry(begin, end, tries){
-      return fetch(readUrl, {headers:{Range:"bytes="+begin+"-"+end}}).then(function(r){
+      return fetch(readUrl, {headers:baGateHeaders({Range:"bytes="+begin+"-"+end})}).then(function(r){
         if ((r.status === 206 || r.status === 200) && r.ok) return r;
         throw new Error("range "+r.status);
       }).catch(function(e){
@@ -2130,7 +2285,7 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
     epubZoomPct = 100;
     var epubCtl = typeof AbortController !== "undefined" ? new AbortController() : null;
     var epubKill = epubCtl ? setTimeout(function(){ epubCtl.abort(); }, 60000) : null;
-    fetch(readUrl, { headers: { "X-Boi-Reader": "1" },
+    fetch(readUrl, { headers: baGateHeaders({ "X-Boi-Reader": "1" }),
                      signal: epubCtl ? epubCtl.signal : undefined })
       .then(function (res) {
         if (epubKill) clearTimeout(epubKill);
@@ -2335,7 +2490,7 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
     epubZoomPct = 100;
     var mobiCtl = typeof AbortController !== "undefined" ? new AbortController() : null;
     var mobiKill = mobiCtl ? setTimeout(function(){ mobiCtl.abort(); }, 60000) : null;
-    fetch(readUrl, { headers: { "X-Boi-Reader": "1" },
+    fetch(readUrl, { headers: baGateHeaders({ "X-Boi-Reader": "1" }),
                      signal: mobiCtl ? mobiCtl.signal : undefined })
       .then(function(res){
         if (mobiKill) clearTimeout(mobiKill);
@@ -10550,7 +10705,6 @@ if(typeof toggleLang==="function"){
     'লেখক, প্রকাশক বা স্বত্বাধিকারী চাইলে তার বই বই অরণ্য থেকে সরিয়ে বা লুকিয়ে দেওয়া হবে। অনুরোধ পাঠান: <a href="mailto:boiaranyabd@gmail.com">boiaranyabd@gmail.com</a>',
     'নতুন বইয়ের খবর পেতে Telegram চ্যানেলে যোগ দিন: <a href="https://t.me/BoiAranyaChannel" target="_blank" rel="noopener">@BoiAranyaChannel</a>',
     'Facebook পেজ ফলো করুন: <a href="https://www.facebook.com/profile.php?id=61597190281410" target="_blank" rel="noopener">বই অরণ্য - Boi Aranya</a>',
-    'বই অর্ডার বা যেকোনো প্রশ্নে WhatsApp করুন: <a href="https://wa.me/8801623321524" target="_blank" rel="noopener">01623321524</a>',
     'প্রতিদিন নতুন নতুন বই যোগ হচ্ছে লাইব্রেরিতে',
     'পছন্দের বই না পেলে অনুরোধ করুন, আমরা খুঁজে যোগ করে জানিয়ে দেব'
   ];
@@ -10558,7 +10712,6 @@ if(typeof toggleLang==="function"){
     'Authors, publishers or rights holders can ask us to remove or hide their book from Boi Aranya. Send your request to: <a href="mailto:boiaranyabd@gmail.com">boiaranyabd@gmail.com</a>',
     'Join our Telegram channel for new book updates: <a href="https://t.me/BoiAranyaChannel" target="_blank" rel="noopener">@BoiAranyaChannel</a>',
     'Follow our Facebook page: <a href="https://www.facebook.com/profile.php?id=61597190281410" target="_blank" rel="noopener">Boi Aranya</a>',
-    'For book orders or any question, WhatsApp us: <a href="https://wa.me/8801623321524" target="_blank" rel="noopener">01623321524</a>',
     'New books are added to the library every day',
     'Cannot find a book? Request it and we will look for it, add it, and let you know'
   ];
@@ -10637,7 +10790,11 @@ if(typeof toggleLang==="function"){
   window.boiRenderNotices = function(){
     syncNoticePause();
     var en = noticeLang() === "en";
-    var custom = adminNotices.filter(function(n){ return !en || !/[\u0980-\u09FF]/.test(n); });
+    var custom = adminNotices.filter(function(n){
+      // Business number is shop-only, signed-in only: never ticker it.
+      if (/01623\d{6}|০১৬২৩[০-৯]{6}|wa\.me\//.test(n)) return false;
+      return !en || !/[\u0980-\u09FF]/.test(n);
+    });
     render(custom.concat(en ? DEFAULT_NOTICES_EN : DEFAULT_NOTICES_BN));
     var bar = document.getElementById("noticeBar");
     if (bar) bar.setAttribute("aria-label", en ? "Notice" : "নোটিশ");
@@ -11317,8 +11474,8 @@ if(p){
 setTimeout(maybeShow,120000);
 })();
 </script>
-<script src="/openlibrary.js?v=20261228-catchips2" defer></script>
-<link rel="stylesheet" href="/assets/shop-buy.css?v=20261228-mscard1">
+<script src="/openlibrary.js?v=20261229-logingate1" defer></script>
+<link rel="stylesheet" href="/assets/shop-buy.css?v=20261229-mscard2">
 <script src="/assets/shared-auth.js?v=20261228-adminstats1" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261227-ms10" defer></script>
 <style>
 /* Perf 27 Dec: pause decorative infinite animations when hero is

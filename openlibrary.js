@@ -653,13 +653,18 @@ function olGroupExternal(books, localBooks) {
         var rank = function (n) { return /\.epub$/i.test(n) ? 0 : /\.pdf$/i.test(n) ? 1 : 2; };
         return rank(a.name) - rank(b.name);
       });
-      window.openReader(name, inline + "&t=" + encodeURIComponent("ol-" + book.id),
-                        { copies: copies });
+      /* Login gate: guest click opens the login dialog inside
+         openReader and returns false; no reader extras then. */
+      if (window.openReader(name, inline + "&t=" + encodeURIComponent("ol-" + book.id),
+                        { copies: copies }) === false) return;
       addReaderExtras(book);
       return;
     }
     // Fallback only if the site reader is absent: our proxy inline
     // in a plain overlay (still no archive.org address/branding).
+    // Login gate applies here too; the proxy itself returns 401
+    // without a token, and an iframe cannot send the header.
+    if (window.baGateToken && !window.baGateToken()) return;
     var ov = el("div", "ba-reader");
     ov.style.cssText = "position:fixed;inset:0;z-index:9998;background:#111;display:flex;flex-direction:column";
     var bar = el("div");
