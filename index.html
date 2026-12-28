@@ -10429,7 +10429,7 @@ if(typeof toggleLang==="function"){
 }
 })();
 </script>
-<script>try{var q=new URLSearchParams(location.search).get("q");if(q){var qi=document.getElementById("q");if(qi)qi.value=q;if(typeof runSearch==="function")runSearch(q);}}catch(e){}</script>
+<script>try{var sp=new URLSearchParams(location.search);var q=sp.get("q");if(q){var qi=document.getElementById("q");if(qi)qi.value=q;/* ?q=X&request=1 (bot fallback) opens the request form prefilled; do not also run a search behind the modal. */if(sp.get("request")!=="1"&&typeof runSearch==="function")runSearch(q);}}catch(e){}</script>
 <script>try{var rp=new URLSearchParams(location.search);if(rp.get("request")==="1"){setTimeout(function(){var b=document.getElementById("reqOpen");if(b)b.click();var rq=rp.get("q");var t=document.getElementById("rqTitle");if(rq&&t)t.value=rq;},300);}}catch(e){}</script>
 <div id="noticeBar" aria-label="নোটিশ">
   <div class="nb-tag" data-bn="নোটিশ" data-en="Notice">নোটিশ</div>
@@ -11171,7 +11171,7 @@ document.addEventListener("DOMContentLoaded",function(){
 </script>
 <script src="audio.js?v=20261227-fix3" defer></script>
 <link rel="stylesheet" href="/assets/book-requests.css">
-<script src="/assets/book-requests.js?v=20261227-fix3" defer></script>
+<script src="/assets/book-requests.js?v=20261228-fix4" defer></script>
 <style>
 #donationPopup{position:fixed;left:16px;right:16px;bottom:58px;z-index:57;max-width:420px;margin:0 auto;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:16px;box-shadow:0 12px 36px rgba(0,0,0,.22);padding:18px;display:none;}
 #donationPopup.show{display:block;}
@@ -11211,7 +11211,7 @@ setTimeout(maybeShow,120000);
 </script>
 <script src="/openlibrary.js?v=20261228-catchips2" defer></script>
 <link rel="stylesheet" href="/assets/shop-buy.css?v=20261228-msbuy1">
-<script src="/assets/shared-auth.js?v=20261228-otp2" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261227-ms10" defer></script>
+<script src="/assets/shared-auth.js?v=20261228-otp3" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261227-ms10" defer></script>
 <style>
 /* Perf 27 Dec: pause decorative infinite animations when hero is
    offscreen or tab hidden; ticker keeps running visibly as before

@@ -118,6 +118,14 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
+  // Donation QR images are replaced in place to update them, so they must
+  // never be cache-first: a stale QR would keep taking money to the old
+  // account. Network-first, cached copy only as offline fallback.
+  if (sameOrigin && url.pathname.startsWith("/assets/donation-qr")) {
+    e.respondWith(networkFirst(e));
+    return;
+  }
+
   if (sameOrigin && FRESH_RE.test(url.pathname)) {
     // audio.js, audio.json, app code, styles: fresh online, cache offline.
     e.respondWith(networkFirst(e));
