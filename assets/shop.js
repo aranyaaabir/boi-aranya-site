@@ -2258,27 +2258,60 @@ var BaProfileCartCore = (function () {
     BaInterest.bump(slug, "cart",
       state.items.some(function (x) { return x.slug === slug; }));
   }
+  var toastTimer = null;
+  function cartToast(text, ok) {
+    var el = document.getElementById("baCartToast");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "baCartToast";
+      el.className = "ba-cart-toast";
+      el.setAttribute("role", "status");
+      el.setAttribute("aria-live", "polite");
+      document.body.appendChild(el);
+    }
+    el.innerHTML = '<span>' + esc(text) + '</span>' +
+      (ok ? '<button type="button" id="baToastCartBtn">কার্ট দেখুন</button>' : '');
+    el.classList.toggle("is-warn", !ok);
+    el.classList.add("show");
+    var b = document.getElementById("baToastCartBtn");
+    if (b) b.addEventListener("click", function () {
+      el.classList.remove("show"); openDrawer("cart");
+    });
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove("show"); }, 2600);
+  }
+  function badgePop() {
+    ["baCartCount", "baStickyCartCount"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el || el.hidden) return;
+      el.classList.remove("ba-count-pop");
+      void el.offsetWidth;
+      el.classList.add("ba-count-pop");
+    });
+  }
+  function addResultToast(r, raw) {
+    if (r && r.added) {
+      badgePop();
+      cartToast("✓ কার্টে যোগ হয়েছে" + (raw && raw.title ? ": " + raw.title : ""), true);
+    } else {
+      cartToast(r && r.reason === "stock_cap"
+        ? "স্টকে যত কপি আছে, কার্টে ততই আছে।" : "এই বই এখন স্টকে নেই।", false);
+    }
+  }
   function addToCart(raw) {
     if (window.BaCart && window.BaCart.add && window.BaCart !== window.BaProfileCart) {
       var r0 = window.BaCart.add(raw);
       state.items = (load(CART_KEY, []) || []).map(core.normalize).filter(Boolean);
       if (raw && raw.slug) cartInterestSync(raw.slug);
       paintBadges();
+      addResultToast(r0, raw);
       return r0;
     }
     var r = core.add(state.items, raw);
     state.items = r.items;
     if (raw && raw.slug) cartInterestSync(raw.slug);
     persist();
-    openDrawer("cart");
-    if (!r.added) {
-      var msg = document.getElementById("baCartMsg");
-      var body = document.getElementById("baDrawerBody");
-      if (body) body.insertAdjacentHTML("afterbegin",
-        '<p class="ba-drawer-note">' + (r.reason === "stock_cap"
-          ? "স্টকে যত কপি আছে, কার্টে ততই আছে।" : "এই বই এখন স্টকে নেই।") + '</p>');
-      if (msg) msg.textContent = "";
-    }
+    addResultToast(r, raw);
     return r;
   }
   document.addEventListener("click", function (e) {
