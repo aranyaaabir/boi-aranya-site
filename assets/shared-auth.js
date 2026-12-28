@@ -245,6 +245,11 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
 (function(){var shop=load('baShopAuthV1');var acct=load('boiAranyaAcct');
  if(shop&&shop.access_token&&shop.user&&shop.user.email&&(!acct||!acct.user||String(acct.user.email||'').toLowerCase()!==String(shop.user.email).toLowerCase())){
   adopt({access_token:shop.access_token,refresh_token:shop.refresh_token||'',user:shop.user}).then(function(){location.reload()});return}
+ /* Same account but no legacy reader session (bridge hiccup at sign-in
+    or account-switch clear): re-bridge quietly so admin/reader calls
+    do not fail auth forever. No reload; adopt preserves same-email data. */
+ if(shop&&shop.access_token&&shop.user&&shop.user.email&&acct&&acct.user&&String(acct.user.email||'').toLowerCase()===String(shop.user.email).toLowerCase()&&!(acct.sessionToken&&+acct.sessionExp>Date.now()+60000)){
+  adopt({access_token:shop.access_token,refresh_token:shop.refresh_token||'',user:shop.user});return}
  var adm=load('ba_admin_session');
  if((!shop||!shop.access_token)&&adm&&adm.access_token){
   fetch(URL+'/auth/v1/user',{headers:headers(adm.access_token)}).then(function(r){return r.ok?r.json():null})
