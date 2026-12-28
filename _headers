@@ -36,3 +36,11 @@
 
 /assets/admin.*
   Cache-Control: private, no-store
+
+/sitemap.xml
+  Cache-Control: public, max-age=3600
+  Content-Type: application/xml; charset=utf-8
+
+/sitemap-*.xml
+  Cache-Control: public, max-age=3600
+  Content-Type: application/xml; charset=utf-8
