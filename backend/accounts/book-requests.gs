@@ -120,7 +120,7 @@ function baBookReqUpdate_(body) {
       var title=result.request.title;
       var subject=next==="added" ? "আপনার অনুরোধের বই যোগ হয়েছে | বই অরণ্য" : "আপনার বইয়ের অনুরোধ খোঁজা হচ্ছে | বই অরণ্য";
       var message="বই: "+title+"\n\n"+(next==="added" ? "বইটি পড়তে: "+BA_BOOKREQ_SITE_+p : "বইটি খোঁজা হচ্ছে। সর্বশেষ অবস্থা আপনার বই অরণ্য প্রোফাইলে দেখুন: "+BA_BOOKREQ_SITE_+"/");
-      MailApp.sendEmail(result.owner,subject,message);
+      baAcct_sendOfficialMail_(result.owner, subject, message);
       result.email="sent";
     } catch (_) { result.email="failed"; }
     delete result.owner;

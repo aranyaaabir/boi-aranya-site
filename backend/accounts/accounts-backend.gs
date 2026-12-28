@@ -28,6 +28,36 @@ var baAcct_PROP_BLOCKED_ = "DOWNLOAD_BLOCKED";         // script property: JSON 
 var baAcct_BLOCKED_CAP_ = 1000;                       // max blocked books
 /* ================== end CONFIG ============================== */
 
+/* Public mail must always come from the official mailbox. MailApp
+   would show this script owner's personal address in From, so route
+   through Brevo instead. Set Script Properties MAIL_API_URL and
+   MAIL_API_KEY (same values as Cloudflare Pages env; never in code).
+   No MailApp fallback: if Brevo is not configured, fail closed
+   rather than leak the personal address. */
+var baAcct_OFFICIAL_MAIL_ = "boiaranyabd@gmail.com";
+function baAcct_sendOfficialMail_(to, subject, body) {
+  var props = PropertiesService.getScriptProperties();
+  var url = props.getProperty("MAIL_API_URL");
+  var key = props.getProperty("MAIL_API_KEY");
+  if (!url || !key || !to) throw new Error("official mail not configured");
+  var res = UrlFetchApp.fetch(url, {
+    method: "post",
+    contentType: "application/json",
+    headers: { "api-key": key, "Accept": "application/json" },
+    payload: JSON.stringify({
+      sender: { name: "Boi Aranya", email: baAcct_OFFICIAL_MAIL_ },
+      replyTo: { name: "Boi Aranya", email: baAcct_OFFICIAL_MAIL_ },
+      to: [{ email: to }],
+      subject: subject,
+      textContent: body
+    }),
+    muteHttpExceptions: true
+  });
+  var code = res.getResponseCode();
+  if (code < 200 || code >= 300) throw new Error("official mail failed " + code);
+  return true;
+}
+
 /* Note: doGet / doPost are the fixed entry-point names Apps Script
    requires for web apps, so they cannot carry the baAcct_ prefix.
    Every other function in this file is prefixed baAcct_. */
@@ -410,7 +440,7 @@ function baAcct_birthdayCheck_() {
     if (data.dob.slice(5) !== todayMD) continue;
     if (String(data.lastBdayMail || "") === year) continue;
     try {
-      MailApp.sendEmail(email, "শুভ জন্মদিন! — বই অরণ্য", baAcct_birthdayMailBody_());
+      baAcct_sendOfficialMail_(email, "শুভ জন্মদিন! — বই অরণ্য", baAcct_birthdayMailBody_());
       data.lastBdayMail = year;
       sheet.getRange(i + 2, 2).setValue(JSON.stringify(data));
       sheet.getRange(i + 2, 3).setValue(new Date().toISOString());
