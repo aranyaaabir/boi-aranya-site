@@ -4790,12 +4790,72 @@ function adminMarkFilterChips(){
   var chips = document.querySelectorAll(".admin-user-filters .catbrowse-fmt");
   for (var i = 0; i < chips.length; i++){ var on = chips[i].getAttribute("data-filter") === adminUserFilter; chips[i].classList.toggle("on", on); chips[i].setAttribute("aria-pressed", on ? "true" : "false"); }
 }
+
+/* Admin stats fix 2026-12-28: Supabase email-code sign-in has no Google
+   ID token, so admin calls ride on the legacy reader session issued by
+   the supabaseSessionStart bridge. If that bridge hiccuped at sign-in,
+   the session was cleared by an account switch, or the token was
+   revoked elsewhere, adminUsers/adminGenderAgeStats failed forever
+   ("Stats are unavailable") with no retry, unlike book requests which
+   already re-bridge. Re-bridge from the stored Supabase session
+   (refreshing it once if expired) and retry the admin call once. */
+var adminBridgeInFlight = null;
+function adminBridgeSession(force){
+  if (!force && typeof baAcctAuthUsable === "function" && baAcctAuthUsable()) return Promise.resolve(true);
+  if (adminBridgeInFlight) return adminBridgeInFlight;
+  var st = baAcctState();
+  var owner = st.user && String(st.user.email || "").toLowerCase();
+  function stored(){
+    try {
+      var shop = JSON.parse(localStorage.getItem("baShopAuthV1") || "null");
+      if (!shop || !shop.user || String(shop.user.email || "").toLowerCase() !== owner) return null;
+      return shop;
+    } catch(e){ return null; }
+  }
+  function attempt(token){
+    if (!token) return Promise.resolve(false);
+    return baAcctApi({ action: "supabaseSessionStart", supabaseToken: token })
+      .then(function(j){ return !!(j && j.ok && baAcctAuthUsable()); })
+      .catch(function(){ return false; });
+  }
+  var shop = owner ? stored() : null;
+  if (!shop) return Promise.resolve(false);
+  adminBridgeInFlight = attempt(shop.access_token).then(function(ok){
+    if (ok || !shop.refresh_token) return ok;
+    return fetch("https://abupzbefkpcwziiponql.supabase.co/auth/v1/token?grant_type=refresh_token", {
+      method: "POST",
+      headers: { apikey: "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS", "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: shop.refresh_token })
+    }).then(function(r){ return r.ok ? r.json() : null; }).then(function(d){
+      if (!d || !d.access_token || !d.user || String(d.user.email || "").toLowerCase() !== owner) return false;
+      var cur = stored(); if (!cur) return false;
+      cur.access_token = d.access_token;
+      if (d.refresh_token) cur.refresh_token = d.refresh_token;
+      try { localStorage.setItem("baShopAuthV1", JSON.stringify(cur)); } catch(e){}
+      return attempt(d.access_token);
+    }).catch(function(){ return false; });
+  }).then(function(ok){ adminBridgeInFlight = null; return ok; },
+          function(){ adminBridgeInFlight = null; return false; });
+  return adminBridgeInFlight;
+}
+function adminApi(payload, retried){
+  return adminBridgeSession(false).then(function(){
+    return baAcctApi(payload);
+  }).then(function(j){
+    if (!retried && j && !j.ok && (j.error === "auth" || j.error === "forbidden")){
+      return adminBridgeSession(true).then(function(bridged){
+        return bridged ? adminApi(payload, true) : j;
+      });
+    }
+    return j;
+  });
+}
 function adminLoadGenderAge(){
   var box = document.getElementById("adminGenderAge");
   var note = document.getElementById("adminGenderAgeNote");
   if (!box) return;
   if (note) note.textContent = t("লোড হচ্ছে…", "Loading…");
-  baAcctApi({ action: "adminGenderAgeStats" }).then(function(j){
+  adminApi({ action: "adminGenderAgeStats" }).then(function(j){
     if (!j || !j.ok || !j.gender || !j.ageGroups) throw new Error("genderage");
     var g = j.gender, a = j.ageGroups;
     var line = function(labelBn, labelEn, v){
@@ -4833,7 +4893,7 @@ function adminFetchUsers(fromOpen){
   var listEl = document.getElementById("adminUserPanelList");
   if (listEl && !adminUsersCache) listEl.innerHTML = "";
   if (st) st.textContent = t("লোড হচ্ছে…", "Loading…");
-  baAcctApi({ action: "adminUsers" }).then(function(j){
+  adminApi({ action: "adminUsers" }).then(function(j){
     if (seq !== adminUsersSeq) return;
     if (!j || !j.ok || !Array.isArray(j.users)) throw new Error("users");
     adminUsersCache = j.users;
@@ -4884,7 +4944,7 @@ function adminLoadUsers(){
     var note = document.getElementById("adminUsersNote");
     if (list) list.innerHTML = "";
     if (note) note.textContent = "";
-    baAcctApi({ action: "adminUsers" }).then(function(j){
+    adminApi({ action: "adminUsers" }).then(function(j){
       if (!j || !j.ok || !j.users) throw new Error("users");
       if (!list) return;
       if (!j.users.length) { if (note) note.textContent = t("কোনো প্রোফাইল নেই।", "No profiles yet."); return; }
@@ -11259,7 +11319,7 @@ setTimeout(maybeShow,120000);
 </script>
 <script src="/openlibrary.js?v=20261228-catchips2" defer></script>
 <link rel="stylesheet" href="/assets/shop-buy.css?v=20261228-mscard1">
-<script src="/assets/shared-auth.js?v=20261228-fullscan1" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261227-ms10" defer></script>
+<script src="/assets/shared-auth.js?v=20261228-adminstats1" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261227-ms10" defer></script>
 <style>
 /* Perf 27 Dec: pause decorative infinite animations when hero is
    offscreen or tab hidden; ticker keeps running visibly as before
