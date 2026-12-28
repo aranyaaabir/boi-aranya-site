@@ -1,5 +1,5 @@
 import { sendOrderMails } from "../../_lib/order-mail.mjs";
-import { validateCartOrder, asciiDigits, rpcReason } from "../../_lib/shop-core.mjs";
+import { validateCartOrder, asciiDigits, rpcReason, isAuthExpired } from "../../_lib/shop-core.mjs";
 import { fetchShopSettings, shopSettingsGate } from "../../_lib/shop-settings.mjs";
 
 function json(body, status = 200) {
@@ -66,17 +66,24 @@ export async function onRequestPost({ request, env }) {
     coupon_code: input.coupon_code ? String(input.coupon_code).trim().toUpperCase().slice(0, 32) : null,
   };
   try {
-    const res = await fetch(rpcUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        apikey: publishableKey,
-        Authorization: `Bearer ${input.mode === "account" && userToken ? userToken : publishableKey}`,
-      },
-      body: JSON.stringify({ payload }),
-      signal: AbortSignal.timeout(10000),
-    });
-    const data = await res.json().catch(() => null);
+    const callRpc = async (token) => {
+      const r = await fetch(rpcUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: publishableKey,
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ payload }),
+        signal: AbortSignal.timeout(10000),
+      });
+      return { res: r, data: await r.json().catch(() => null) };
+    };
+    let { res, data } = await callRpc(
+      input.mode === "account" && userToken ? userToken : publishableKey);
+    if (input.mode === "account" && userToken && isAuthExpired(res.status, data)) {
+      ({ res, data } = await callRpc(publishableKey));
+    }
     if (!res.ok || !data || data.ok === false) {
       console.error("Order RPC rejected", res.status, data?.code || "", rpcReason(data) || "");
       return json({ ok: false, error: "order_rejected", reason: rpcReason(data) }, 409);

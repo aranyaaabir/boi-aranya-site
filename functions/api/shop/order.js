@@ -1,5 +1,5 @@
 import { sendOrderMails } from "../../_lib/order-mail.mjs";
-import { validateOrder, asciiDigits, rpcReason } from "../../_lib/shop-core.mjs";
+import { validateOrder, asciiDigits, rpcReason, isAuthExpired } from "../../_lib/shop-core.mjs";
 import { fetchShopSettings, shopSettingsGate } from "../../_lib/shop-settings.mjs";
 
 function json(body, status = 200) {
@@ -61,17 +61,24 @@ export async function onRequestPost({ request, env }) {
   };
 
   try {
-    const res = await fetch(rpcUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        apikey: publishableKey,
-        Authorization: `Bearer ${input.mode === "account" && userToken ? userToken : publishableKey}`,
-      },
-      body: JSON.stringify({ payload }),
-      signal: AbortSignal.timeout(10000),
-    });
-    const data = await res.json().catch(() => null);
+    const callRpc = async (token) => {
+      const r = await fetch(rpcUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: publishableKey,
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ payload }),
+        signal: AbortSignal.timeout(10000),
+      });
+      return { res: r, data: await r.json().catch(() => null) };
+    };
+    let { res, data } = await callRpc(
+      input.mode === "account" && userToken ? userToken : publishableKey);
+    if (input.mode === "account" && userToken && isAuthExpired(res.status, data)) {
+      ({ res, data } = await callRpc(publishableKey));
+    }
     // The RPC reports business failures (out of stock, disabled payment) as
     // HTTP 200 with ok:false. Those are not orders: no success, no mail.
     if (!res.ok || !data || data.ok === false) {
