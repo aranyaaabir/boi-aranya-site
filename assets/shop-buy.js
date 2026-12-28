@@ -338,10 +338,16 @@
       var row=document.createElement("div");row.className="ba-pop-row";
       if(item.price){
         var pr=document.createElement("span");pr.className="ba-pop-price";
+        var saleText="৳ "+bnNum(item.discount_price||item.price);
+        /* Long prices (e.g. ৳ ১২,০০০) shrink to autofit the locked
+           card; struck price sits on its own line above the sale. */
+        if(saleText.length>6)pr.classList.add("ba-pop-price-long");
         if(item.discount_price){
           var del=document.createElement("del");del.textContent="৳ "+bnNum(item.price);
-          pr.append(del,document.createTextNode(" ৳ "+bnNum(item.discount_price)));
-        }else pr.textContent="৳ "+bnNum(item.price);
+          pr.appendChild(del);
+        }
+        var saleEl=document.createElement("span");saleEl.className="ba-pop-sale";
+        saleEl.textContent=saleText;pr.appendChild(saleEl);
         row.appendChild(pr);
       }
       var buy=document.createElement("a");buy.className="ba-pop-buy";
