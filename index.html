@@ -572,7 +572,7 @@
   .acct-continue-item .ci-page{display:block; font-size:.82rem; color:var(--muted);}
   .acct-menu-empty{font-size:.88rem; color:var(--muted); padding:2px 10px 8px;}
   .acct-dob-row{display:flex; gap:6px; align-items:center; padding:2px 10px 4px;}
-  .acct-dob-row input[type="date"], .acct-dob-row select{
+  .acct-dob-row input[type="date"], .acct-dob-row input[type="text"], .acct-dob-row input[type="tel"], .acct-dob-row select{
     flex:1; min-width:0; font-family:inherit; font-size:.9rem; color:var(--ink);
     background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:6px 8px;
   }
@@ -905,7 +905,31 @@ html{scrollbar-color:#3f5a3c #121c12}
   .foot-col{display:flex;flex-direction:column;gap:6px;min-width:0;}
   .foot-col-left{align-items:flex-start;text-align:left;}
   .foot-col-right{align-items:flex-end;text-align:right;}
+  /* Mobile: floating cart/chat buttons sit at the right edge, so keep
+     the right footer column clear of them and fully readable. */
+  @media (max-width:760px){
+    .foot-links{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);padding-right:76px;box-sizing:border-box;}
+    .foot-col-right{align-items:flex-start;text-align:left;}
+    .foot-contact{gap:8px;margin-right:80px;}
+  }
   @media (max-width:560px){:root{--notice-h:40px;}#noticeBar{font-size:.94rem;}}
+  /* Copyright card sits right after main: trim the large mobile
+     bottom padding so there is no big blank gap above it. */
+  @media (max-width:560px){body>main{padding-bottom:20px;}.copyright-note{margin-top:18px;}}
+  /* App download: footer icon only (bigger, bot-icon size), link hidden. */
+  .foot-app{width:56px;height:56px;border-radius:50%;overflow:hidden;flex:0 0 auto;display:grid;place-items:center;border:1px solid var(--border);background:var(--card);}
+  .foot-app img{width:100%;height:100%;object-fit:cover;display:block;}
+  .foot-app:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+  body.ba-in-app .foot-app{display:none;}
+  /* App download popup: small, bottom-left, never covers cart/chat. */
+  #baAppPopup{position:fixed;left:16px;bottom:calc(var(--notice-h,44px) + env(safe-area-inset-bottom,0px) + 16px);z-index:69;width:min(340px,calc(100vw - 112px));box-sizing:border-box;background:var(--card);color:var(--ink);border:1px solid var(--border);border-radius:16px;box-shadow:0 12px 36px rgba(0,0,0,.22);padding:14px;display:none;align-items:center;gap:12px;}
+  #baAppPopup.show{display:flex;}
+  #baAppPopup img{width:48px;height:48px;border-radius:12px;flex:0 0 auto;}
+  #baAppPopup .ba-app-txt{flex:1;min-width:0;}
+  #baAppPopup .ba-app-title{font-weight:800;color:var(--accent);}
+  #baAppPopup .ba-app-sub{font-size:.85rem;color:var(--muted);}
+  #baAppPopup .ba-app-dl{display:inline-block;margin-top:6px;padding:7px 14px;border-radius:999px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;font-size:.9rem;}
+  #baAppPopup .ba-app-close{position:absolute;top:6px;right:8px;border:0;background:none;color:var(--muted);font-size:1rem;cursor:pointer;padding:4px;line-height:1;}
 
   /* Shelf mobile fix 2026-12-14: side category tab must never cover
      shelf chips/headings; empty sections always show honest text. */
@@ -1223,6 +1247,15 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
           <a class="acct-card" href="/shop/"><span class="acct-card-icon c-teal" aria-hidden="true">🛒</span><span data-bn="বই কিনুন" data-en="Buy books">বই কিনুন</span></a>
           <button id="acctMenuAdmin" class="acct-card" type="button" hidden><span class="acct-card-icon c-violet" aria-hidden="true">🛠️</span><span data-bn="অ্যাডমিন" data-en="Admin">অ্যাডমিন</span></button>
         </div>
+        <div class="acct-menu-sec" data-bn="নাম ও মোবাইল" data-en="Name and mobile">নাম ও মোবাইল</div>
+        <div class="acct-dob-row">
+          <input type="text" id="acctNameInput" maxlength="80" autocomplete="name" aria-label="Name" data-bn-ph="আপনার নাম" data-en-ph="Your name" placeholder="আপনার নাম">
+        </div>
+        <div class="acct-dob-row">
+          <input type="tel" id="acctPhoneInput" inputmode="tel" autocomplete="tel" aria-label="Mobile (optional)" placeholder="01XXXXXXXXX">
+          <button id="acctBasicSave" class="acct-menu-item" type="button" data-bn="রাখুন" data-en="Save">রাখুন</button>
+        </div>
+        <div id="acctBasicNote" class="acct-dob-note" data-bn="মোবাইল private, কারো কাছে দেখানো হয় না।" data-en="Your mobile stays private and is never shown to anyone.">মোবাইল private, কারো কাছে দেখানো হয় না।</div>
         <div class="acct-menu-sec" data-bn="জন্মতারিখ (ঐচ্ছিক)" data-en="Date of birth (optional)">জন্মতারিখ (ঐচ্ছিক)</div>
         <div class="acct-dob-row">
           <input type="date" id="acctDobInput" aria-label="Date of birth">
@@ -1773,10 +1806,35 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
 })();
 </script>
 <footer>
-  <div class="foot-line"><span data-bn="বই অরণ্য © ২০২৬" data-en="Boi Aranya © 2026">বই অরণ্য © ২০২৬</span></div>
-  <div class="foot-contact"><span data-bn="যোগাযোগ:" data-en="Contact:">যোগাযোগ:</span><a class="foot-icon" href="mailto:boiaranyabd@gmail.com" aria-label="Email: boiaranyabd@gmail.com" title="boiaranyabd@gmail.com"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg></a><a class="foot-icon" href="https://www.facebook.com/boiaranyabd" target="_blank" rel="noopener" aria-label="Facebook Page" title="Facebook Page"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2-.1-2 0-3.4 1.2-3.4 3.5V11H8.5v3H11v7h2.5z"/></svg></a><a class="foot-icon" href="https://t.me/BoiAranyaChannel" target="_blank" rel="noopener" aria-label="Telegram channel" title="Telegram channel"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M21.9 4.6 19 19.3c-.2 1-.8 1.2-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.4-4.7L18.4 7c.4-.3-.1-.5-.6-.2L7.3 13.4 2.8 12c-1-.3-1-1 .2-1.4l17.6-6.8c.8-.3 1.5.2 1.3.8z"/></svg></a></div>
   <nav class="foot-links" aria-label="Footer"><div class="foot-col foot-col-left"><a href="#copyright" data-bn="কপিরাইট ও বই সরানোর অনুরোধ" data-en="Copyright and book removal">কপিরাইট ও বই সরানোর অনুরোধ</a><a href="/privacy.html" data-bn="গোপনীয়তা নীতি" data-en="Privacy Policy">গোপনীয়তা নীতি</a></div><div class="foot-col foot-col-right"><a href="/about.html" data-bn="আমাদের সম্পর্কে" data-en="About us">আমাদের সম্পর্কে</a><a href="/terms.html" data-bn="শর্তাবলি" data-en="Terms">শর্তাবলি</a></div></nav>
+  <div class="foot-contact"><span data-bn="যোগাযোগ:" data-en="Contact:">যোগাযোগ:</span><a class="foot-icon" href="mailto:boiaranyabd@gmail.com" aria-label="Email: boiaranyabd@gmail.com" title="boiaranyabd@gmail.com"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg></a><a class="foot-icon" href="https://www.facebook.com/boiaranyabd" target="_blank" rel="noopener" aria-label="Facebook Page" title="Facebook Page"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2-.1-2 0-3.4 1.2-3.4 3.5V11H8.5v3H11v7h2.5z"/></svg></a><a class="foot-icon" href="https://t.me/BoiAranyaChannel" target="_blank" rel="noopener" aria-label="Telegram channel" title="Telegram channel"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M21.9 4.6 19 19.3c-.2 1-.8 1.2-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.4-4.7L18.4 7c.4-.3-.1-.5-.6-.2L7.3 13.4 2.8 12c-1-.3-1-1 .2-1.4l17.6-6.8c.8-.3 1.5.2 1.3.8z"/></svg></a><a class="foot-app" href="https://boiaranyabd.github.io/app/" aria-label="অ্যাপ ডাউনলোড করুন" title="অ্যাপ ডাউনলোড করুন"><img src="/icon-192.png" alt="" width="56" height="56" loading="lazy"></a></div>
+  <div class="foot-line"><span data-bn="বই অরণ্য © ২০২৬" data-en="Boi Aranya © 2026">বই অরণ্য © ২০২৬</span></div>
 </footer>
+<div id="baAppPopup" role="dialog" aria-label="বই অরণ্য অ্যাপ">
+  <img src="/icon-192.png" alt="" width="48" height="48">
+  <div class="ba-app-txt">
+    <div class="ba-app-title" data-bn="বই অরণ্য অ্যাপ" data-en="Boi Aranya app">বই অরণ্য অ্যাপ</div>
+    <div class="ba-app-sub" data-bn="Play Store-এ না থাকায় ইনস্টলের সময় Google সতর্কতা দেখাতে পারে। এটি নিরাপদ, নিশ্চিন্তে ডাউনলোড করুন।" data-en="As it is not on the Play Store, Google may show a warning during install. It is safe, download with confidence.">Play Store-এ না থাকায় ইনস্টলের সময় Google সতর্কতা দেখাতে পারে। এটি নিরাপদ, নিশ্চিন্তে ডাউনলোড করুন।</div>
+    <a class="ba-app-dl" href="https://boiaranyabd.github.io/app/" data-bn="ডাউনলোড করুন" data-en="Download">ডাউনলোড করুন</a>
+  </div>
+  <button class="ba-app-close" type="button" aria-label="বন্ধ করুন">✕</button>
+</div>
+<script>
+(function(){
+  var inApp=/BoiAranyaApp\//.test(navigator.userAgent||"")||(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true;
+  if(inApp){document.body.classList.add("ba-in-app");return;}
+  var KEY="baAppPopupDismissedAt",pop=document.getElementById("baAppPopup");
+  if(!pop)return;
+  function dismissed(){try{var t=+localStorage.getItem(KEY)||0;return Date.now()-t<7*24*60*60*1000;}catch(e){return false;}}
+  function hide(){pop.classList.remove("show");try{localStorage.setItem(KEY,String(Date.now()));}catch(e){}}
+  pop.querySelector(".ba-app-close").addEventListener("click",hide);
+  pop.querySelector(".ba-app-dl").addEventListener("click",hide);
+  var footApp=document.querySelector(".foot-app");
+  if(footApp)footApp.addEventListener("click",function(e){e.preventDefault();pop.classList.add("show");var dl=pop.querySelector(".ba-app-dl");if(dl)dl.focus();});
+  if(!dismissed())setTimeout(function(){if(!dismissed())pop.classList.add("show");},4000);
+})();
+</script>
+
 
 <a id="baShopFab" href="/shop/" aria-label="ছাপা বই কিনুন" data-bn-aria="ছাপা বই কিনুন" data-en-aria="Buy print books" title="ছাপা বই কিনুন" data-bn-title="ছাপা বই কিনুন" data-en-title="Buy print books"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM3 2h3l2.6 12.4a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 2-1.6L22 6H6"/></svg></a>
 <button id="chatBtn" type="button" aria-label="Chat">
@@ -6829,7 +6887,16 @@ function adminToggle(token, block, btn){
   });
   var revModal = document.getElementById("revModal");
   function openRev(){
-    if(window.__loadReviewsOnce)window.__loadReviewsOnce(); revModal.classList.add("open");
+    if(window.__loadReviewsOnce)window.__loadReviewsOnce();
+    try {
+      var acct = JSON.parse(localStorage.getItem("boiAranyaAcct") || "null");
+      var rn = document.getElementById("rvName"), re = document.getElementById("rvEmail");
+      if (acct && acct.user){
+        if (rn && !rn.value && acct.user.name) rn.value = acct.user.name;
+        if (re && !re.value && acct.user.email) re.value = acct.user.email;
+      }
+    } catch(e){}
+    revModal.classList.add("open");
     document.body.style.overflow = "hidden";
   }
   function closeRev(){
@@ -7155,7 +7222,7 @@ function adminToggle(token, block, btn){
       baAcct = {
         user: null, idToken: "", tokenExp: 0, sessionToken: "", sessionExp: 0, sessionIssuedAt: 0, sessionRotateTriedAt: 0, restored: false, positions: baAcctPositionsLoad(), dob: "",
         dobDirty: false, dobPendingRetry: null, dobSaveSeq: 0, synced: false,
-        gender: "", genderDirty: false, genderPendingRetry: null, genderSaveSeq: 0,
+        gender: "", genderDirty: false, genderPendingRetry: null, genderSaveSeq: 0, phone: "",
         session: null, page: 0, observer: null,
         posArmed: false, posLoadTop: 0,
         saveTimer: null, shelfTimer: null, marksTimer: null, noticeTarget: 0, gsiReady: false,
@@ -7376,7 +7443,7 @@ function adminToggle(token, block, btn){
     try {
       if (!st.user){ localStorage.removeItem(BA_SESS_KEY); return; }
       localStorage.setItem(BA_SESS_KEY, JSON.stringify({
-        user: st.user, dob: st.dob || "", gender: st.gender || "", savedAt: Date.now(),
+        user: st.user, phone: st.phone || "", dob: st.dob || "", gender: st.gender || "", savedAt: Date.now(),
         sessionToken: st.sessionToken || "",
         sessionExp: st.sessionExp || 0,
         sessionIssuedAt: st.sessionIssuedAt || 0
@@ -7445,6 +7512,7 @@ function adminToggle(token, block, btn){
       st.restored = true;
       st.user = saved.user;
       if (typeof saved.dob === "string") st.dob = saved.dob;
+      if (typeof saved.phone === "string") st.phone = saved.phone;
       if (saved.gender === "female" || saved.gender === "male" || saved.gender === "other") st.gender = saved.gender;
       st.sessionToken = saved.sessionToken || "";
       st.sessionExp = +saved.sessionExp || 0;
@@ -7452,6 +7520,7 @@ function adminToggle(token, block, btn){
       baAcctPaintUser();
       baAcctPaintDob();
       baAcctPaintGender();
+      baAcctPaintBasic();
       var box = document.getElementById("acctBox");
       if (box) box.hidden = false;
       baAcctSessionSave(); // slide the 180-day local record forward
@@ -7663,6 +7732,8 @@ function adminToggle(token, block, btn){
       });
     }
     document.getElementById("acctDobSave").addEventListener("click", baAcctSaveDob);
+    var basicSaveBtn = document.getElementById("acctBasicSave");
+    if (basicSaveBtn) basicSaveBtn.addEventListener("click", baAcctSaveBasic);
     // Unsaved typing in the DOB field is protected: a background sync
     // landing while the reader is picking a date must not wipe it.
     var dobInp = document.getElementById("acctDobInput");
@@ -8024,6 +8095,7 @@ function adminToggle(token, block, btn){
     st.dobDirty = false;
     st.dobPendingRetry = null;
     st.gender = "";
+    st.phone = "";
     st.genderDirty = false;
     st.genderPendingRetry = null;
     st.synced = false;
@@ -8155,6 +8227,44 @@ function adminToggle(token, block, btn){
     });
     note.appendChild(document.createTextNode(" "));
     note.appendChild(b);
+  }
+  function baAcctPaintBasic(){
+    var st = baAcctState();
+    var shopP = {};
+    try { shopP = JSON.parse(localStorage.getItem("baShopProfileV1") || "{}") || {}; } catch(e){}
+    var sameShop = st.user && String(shopP.email || "").toLowerCase() === String(st.user.email || "").toLowerCase();
+    var nameInp = document.getElementById("acctNameInput");
+    var phoneInp = document.getElementById("acctPhoneInput");
+    if (nameInp && document.activeElement !== nameInp)
+      nameInp.value = (st.user && st.user.name) || (sameShop && shopP.name) || "";
+    if (phoneInp && document.activeElement !== phoneInp)
+      phoneInp.value = st.phone || (sameShop && shopP.phone) || "";
+  }
+  function baAcctSaveBasic(){
+    var st = baAcctState();
+    var note = document.getElementById("acctBasicNote");
+    var name = String((document.getElementById("acctNameInput") || {}).value || "").trim().replace(/\s+/g, " ").slice(0, 80);
+    var phone = String((document.getElementById("acctPhoneInput") || {}).value || "").replace(/[\s-]/g, "");
+    if (phone && !/^01[3-9]\d{8}$/.test(phone)){
+      if (note){ note.textContent = t("সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।", "Enter a correct 11-digit mobile number."); note.classList.remove("ok"); }
+      return;
+    }
+    if (st.user && name){ st.user.name = name; st.user.given = name.split(" ")[0]; }
+    st.phone = phone;
+    baAcctSessionSave();
+    baAcctPaintUser();
+    var done = function(ok){
+      if (!note) return;
+      note.textContent = ok
+        ? t("নাম ও মোবাইল সেভ হয়েছে। মোবাইল private থাকবে।", "Name and mobile saved. Your mobile stays private.")
+        : t("এই ফোনে সেভ হয়েছে, অ্যাকাউন্টে সেভ হয়নি। আবার চেষ্টা করুন।", "Saved on this phone, not on the account. Please try again.");
+      note.classList.toggle("ok", !!ok);
+    };
+    if (window.BaSharedAuth && window.BaSharedAuth.saveBasicInfo){
+      window.BaSharedAuth.saveBasicInfo({ name: name, phone: phone, dob: st.dob || "", gender: st.gender || "" })
+        .then(function(r){ done(!!(r && r.ok && (r.metaSaved || r.profileSaved))); })
+        .catch(function(){ done(false); });
+    } else done(false);
   }
   function baAcctSaveDob(){
     var st = baAcctState();
@@ -11532,7 +11642,7 @@ setTimeout(maybeShow,120000);
 </script>
 <script src="/openlibrary.js?v=20261229-logingate1" defer></script>
 <link rel="stylesheet" href="/assets/shop-buy.css?v=20261229-mscard2">
-<script src="/assets/shared-auth.js?v=20261228-adminstats1" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261227-ms10" defer></script>
+<script src="/assets/shared-auth.js?v=20261229-basicinfo1" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261227-ms10" defer></script>
 <style>
 /* Perf 27 Dec: pause decorative infinite animations when hero is
    offscreen or tab hidden; ticker keeps running visibly as before
