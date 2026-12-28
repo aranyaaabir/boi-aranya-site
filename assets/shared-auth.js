@@ -501,7 +501,7 @@ function openResetForm(token,refresh){
    return false;
   }).then(function(ok){if(ok)location.reload()}).catch(function(){});
 })();
-window.BaSharedAuth={open:open,adopt:adopt,saveBasicInfo:saveBasicInfo,
+window.BaSharedAuth={version:"20261229-pass2",open:open,adopt:adopt,saveBasicInfo:saveBasicInfo,
  setPassword:function(pw){
   var auth=load('baShopAuthV1');
   if(!auth||!auth.access_token)return Promise.resolve(false);

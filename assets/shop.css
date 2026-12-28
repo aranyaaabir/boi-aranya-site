@@ -903,17 +903,20 @@ body.ba-menu-open{overflow:hidden}
    top cart/profile and the floating cart above the bot. Cart drawer
    stays reachable from shop menu, footer, profile and cart toast;
    the native দোকান tab carries the count badge. Website/PWA unchanged. */
-html.ba-native-app .ba-shop-top #baHeaderCart,html.ba-native-app .ba-shop-top #baProfileBtn{display:none!important}
+html.ba-native-app #baHeaderCart,html.ba-native-app #baProfileBtn{display:none!important}
+html.ba-native-app #baCordWrap{display:none!important}
+html.ba-native-app .ba-shop-top-actions{margin-left:auto}
 html.ba-native-app #baStickyCart{display:none!important}
 #profileBtn{display:none}
 html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;width:1px;height:1px;padding:0;border:0;opacity:0;pointer-events:none}
 /* Compact app shop header: reclaim bottom-menu space from top,
    tagline stays one neat line under the brand. Web/PWA untouched. */
 @media(max-width:760px){
-  html.ba-native-app .ba-shop-top{min-height:60px;padding:5px 10px 22px}
-  html.ba-native-app .ba-shop-brand small{top:43px}
+  html.ba-native-app .ba-shop-top{min-height:64px;padding:6px 10px 24px}
+  html.ba-native-app .ba-shop-brand small{top:44px}
+  html.ba-native-app .ba-cord-wrap{flex-basis:30px;width:30px;height:38px}
 }
 @media(max-width:380px){
-  html.ba-native-app .ba-shop-top{min-height:58px;padding:5px 8px 21px}
-  html.ba-native-app .ba-shop-brand small{top:42px}
+  html.ba-native-app .ba-shop-top{min-height:62px;padding:6px 8px 23px}
+  html.ba-native-app .ba-shop-brand small{top:43px}
 }
