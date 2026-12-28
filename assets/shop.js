@@ -1060,8 +1060,8 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
     var head = { headers: { apikey: "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS", Authorization: "Bearer sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS" } };
     var tail = "&status=eq.available&order=title.asc";
     var selects = [
-      "slug,title,author,author_id,authors(name,bio,photo_url),description,cover_url,price,discount_price,list_price,discount_percent,stock,status,copy_type,created_at",
-      "slug,title,author,description,cover_url,price,discount_price,list_price,discount_percent,stock,status,copy_type,created_at",
+      "slug,title,author,author_id,authors(name,bio,photo_url),category,description,cover_url,price,discount_price,list_price,discount_percent,stock,status,copy_type,created_at",
+      "slug,title,author,category,description,cover_url,price,discount_price,list_price,discount_percent,stock,status,copy_type,created_at",
       "slug,title,author,cover_url,price,list_price,discount_percent,stock,status"
     ];
     function attempt(i, tries) {
