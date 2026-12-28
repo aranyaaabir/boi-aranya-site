@@ -34,9 +34,9 @@
   "use strict";
   var MAX_CARDS = 10;
   var MAX_TERMS = 22; /* candidates: resolve until 10 unique cards */
-  var CACHE_KEY = "baMostSearchedV10";
+  var CACHE_KEY = "baMostSearchedV11";
   var CACHE_TTL = 30 * 60 * 1000;
-  var CURATED = ["সাতকাহন","Tuesdays with Morrie","উপন্যাস সমগ্র ৬ রামপদ চৌধুরী","গোয়েন্দা গার্গী সমগ্র ৫","বর্ণশিল্প রহস্য টিনটিন","সাতগাঁর হাওয়াতাঁতিরা","ঘ্যাচাং সমগ্র","সালাত","হুমায়ূন আহমেদ স্মারকগ্রন্থ","How to Deal with Difficult People Gill Hasson","ফেলুদা","শার্লক হোমস","Rich Dad Poor Dad","দেবদাস","শেষের কবিতা","পথের পাঁচালী","চাঁদের পাহাড়","আরণ্যক","নৌকাডুবি","হাজার বছর ধরে"];
+  var CURATED = ["সাতকাহন","Tuesdays with Morrie","উপন্যাস সমগ্র ৬ রামপদ চৌধুরী","গোয়েন্দা গার্গী সমগ্র ৫","বর্ণশিল্প রহস্য টিনটিন","সাতগাঁর হাওয়াতাঁতিরা","ঘ্যাচাং সমগ্র","সালাত","হুমায়ূন আহমেদ স্মারকগ্রন্থ","How to Deal with Difficult People","ফেলুদা","শার্লক হোমস","Rich Dad Poor Dad","দেবদাস","শেষের কবিতা","পথের পাঁচালী","চাঁদের পাহাড়","আরণ্যক","নৌকাডুবি","হাজার বছর ধরে"];
   /* Background budget: popular list 2.5s, each resolve 4s,
      concurrency 3, stop starting new resolves after 10s.
      Worst case background settles ~14s; first paint is 0ms. */
@@ -122,20 +122,21 @@
       cover: "/assets/covers/cover-humayun-ahmed-smarokgrontho-mofiz-imam-milon.jpg" }
   ];
   /* 10 instant cards: exact title/author/verified cover each.
-     Read/cover opens the exact one-book search (chipSearch term),
-     where পড়ুন/শুনুন/কিনুন already live; shop-buy also decorates
+     Read/cover resolves the exact readable copy and opens reader
+     (guest: login), or অনুরোধ করুন when no readable copy exists;
+     shop-buy also decorates
      in-stock ones (Tuesdays/ঘ্যাচাং/সালাত) from data-ba-*. */
   var STATIC_CARDS = [
-    { id: "tuesdays", title: "Tuesdays with Morrie", author: "Mitch Albom", term: "Tuesdays with Morrie", cover: "/assets/covers/cover-tuesdays-with-morrie.jpg", aliases: ["Tuesdays with Morrie"] },
-    { id: "satkahon", title: "সাতকাহন", author: "সমরেশ মজুমদার", term: "সাতকাহন সমরেশ মজুমদার", cover: "/assets/covers/cover-satkahon.jpg", aliases: ["সাতকাহন"] },
-    { id: "uponnas6", title: "উপন্যাস সমগ্র ৬ষ্ঠ", author: "রমাপদ চৌধুরী", term: "উপন্যাস সমগ্র ৬ রামপদ চৌধুরী", cover: "/assets/covers/cover-upanyas-samagra-6-ramapada-chowdhury.jpg", aliases: ["উপন্যাস সমগ্র ৬ষ্ঠ","উপন্যাস সমগ্র ৬","উপন্যাস সমগ্র ৬ষ্ঠ খণ্ড","উপন্যাস সমগ্র ষষ্ঠ খণ্ড","উপন্যাস সমগ্র 6"] },
-    { id: "gargi5", title: "গোয়েন্দা গার্গী সমগ্র ৫", author: "তপন বন্দ্যোপাধ্যায়", term: "গোয়েন্দা গার্গী সমগ্র ৫", cover: "/assets/covers/cover-goyenda-gargi-samagra-5.jpg", aliases: ["গোয়েন্দা গার্গী সমগ্র ৫","গোয়েন্দা গার্গী সমগ্র পঞ্চম খণ্ড","গোয়েন্দা গার্গী সমগ্র 5"] },
-    { id: "bornoshilpo", title: "বর্ণশিল্প রহস্য", author: "হার্জে", term: "বর্ণশিল্প রহস্য টিনটিন", cover: "/assets/covers/cover-bornoshilpo-rohossho-tintin.jpg", aliases: ["বর্ণশিল্প রহস্য","বর্ণশিল্প রহস্য টিনটিন","বর্ণশিল্প রহস্য (টিনটিন)","দুঃসাহসী টিনটিন বর্ণশিল্প রহস্য","বর্ণশিল্প রহস্য (দুঃসাহসী টিনটিন)"] },
-    { id: "satgar", title: "সাতগাঁর হাওয়াতাঁতিরা", author: "পরিমল ভট্টাচার্য", term: "সাতগাঁর হাওয়াতাঁতিরা", cover: "/assets/covers/cover-satgar-hawatatira.jpg", aliases: ["সাতগাঁর হাওয়াতাঁতিরা","সাতগাঁর হাওয়াতাতিরা"] },
-    { id: "ghyachang", title: "ঘ্যাচাং সমগ্র", author: "আদিল মোর্শেদ", term: "ঘ্যাচাং সমগ্র", cover: "/assets/covers/cover-ghyachang-samagra.jpg", aliases: ["ঘ্যাচাং সমগ্র"] },
-    { id: "salat", title: "সালাত", author: "শাইখ আহমাদ মূসা জিবরীল", term: "সালাত নবীজির শেষ আদেশ", cover: "/assets/covers/cover-salat.jpg", aliases: ["সালাত","সালাত নবীজির শেষ আদেশ"] },
-    { id: "smarak", title: "হুমায়ূন আহমেদ স্মারকগ্রন্থ", author: "মফিজ ইমাম মিলন", term: "হুমায়ূন আহমেদ স্মারকগ্রন্থ মফিজ ইমাম মিলন", cover: "/assets/covers/cover-humayun-ahmed-smarokgrontho-mofiz-imam-milon.jpg", aliases: ["হুমায়ূন আহমেদ স্মারকগ্রন্থ","হুমায়ুন আহমেদ স্মারকগ্রন্থ"] },
-    { id: "difficult", title: "How to Deal with Difficult People", author: "Gill Hasson", term: "How to Deal with Difficult People Gill Hasson", cover: "/assets/covers/cover-how-to-deal-with-difficult-people-gill-hasson.jpg", aliases: ["How to Deal with Difficult People"] }
+    { id: "tuesdays", title: "Tuesdays with Morrie", author: "Mitch Albom", term: "Tuesdays with Morrie", readTerm: "Tuesdays with Morrie", cover: "/assets/covers/cover-tuesdays-with-morrie.jpg", aliases: ["Tuesdays with Morrie"] },
+    { id: "satkahon", title: "সাতকাহন", author: "সমরেশ মজুমদার", term: "সাতকাহন সমরেশ মজুমদার", readTerm: "সাতকাহন সমরেশ মজুমদার", cover: "/assets/covers/cover-satkahon.jpg", aliases: ["সাতকাহন"] },
+    { id: "uponnas6", title: "উপন্যাস সমগ্র ৬ষ্ঠ", author: "রমাপদ চৌধুরী", term: "উপন্যাস সমগ্র ৬ রামপদ চৌধুরী", readTerm: "উপন্যাস সমগ্র ৬ রামপদ চৌধুরী", cover: "/assets/covers/cover-upanyas-samagra-6-ramapada-chowdhury.jpg", aliases: ["উপন্যাস সমগ্র ৬ষ্ঠ","উপন্যাস সমগ্র ৬","উপন্যাস সমগ্র ৬ষ্ঠ খণ্ড","উপন্যাস সমগ্র ষষ্ঠ খণ্ড","উপন্যাস সমগ্র 6"] },
+    { id: "gargi5", title: "গোয়েন্দা গার্গী সমগ্র ৫", author: "তপন বন্দ্যোপাধ্যায়", term: "গোয়েন্দা গার্গী সমগ্র ৫", readTerm: "গোয়েন্দা গার্গী সমগ্র ৫", cover: "/assets/covers/cover-goyenda-gargi-samagra-5.jpg", aliases: ["গোয়েন্দা গার্গী সমগ্র ৫","গোয়েন্দা গার্গী সমগ্র পঞ্চম খণ্ড","গোয়েন্দা গার্গী সমগ্র 5"] },
+    { id: "bornoshilpo", title: "বর্ণশিল্প রহস্য", author: "হার্জে", term: "বর্ণশিল্প রহস্য টিনটিন", readTerm: "বর্ণশিল্প রহস্য টিনটিন", cover: "/assets/covers/cover-bornoshilpo-rohossho-tintin.jpg", aliases: ["বর্ণশিল্প রহস্য","বর্ণশিল্প রহস্য টিনটিন","বর্ণশিল্প রহস্য (টিনটিন)","দুঃসাহসী টিনটিন বর্ণশিল্প রহস্য","বর্ণশিল্প রহস্য (দুঃসাহসী টিনটিন)"] },
+    { id: "satgar", title: "সাতগাঁর হাওয়াতাঁতিরা", author: "পরিমল ভট্টাচার্য", term: "সাতগাঁর হাওয়াতাঁতিরা", readTerm: "সাতগাঁর হাওয়াতাঁতিরা", cover: "/assets/covers/cover-satgar-hawatatira.jpg", aliases: ["সাতগাঁর হাওয়াতাঁতিরা","সাতগাঁর হাওয়াতাতিরা"] },
+    { id: "ghyachang", title: "ঘ্যাচাং সমগ্র", author: "আদিল মোর্শেদ", term: "ঘ্যাচাং সমগ্র", readUnavailable: true, cover: "/assets/covers/cover-ghyachang-samagra.jpg", aliases: ["ঘ্যাচাং সমগ্র"] },
+    { id: "salat", title: "সালাত", author: "শাইখ আহমাদ মূসা জিবরীল", term: "সালাত নবীজির শেষ আদেশ", readUnavailable: true, cover: "/assets/covers/cover-salat.jpg", aliases: ["সালাত","সালাত নবীজির শেষ আদেশ"] },
+    { id: "smarak", title: "হুমায়ূন আহমেদ স্মারকগ্রন্থ", author: "মফিজ ইমাম মিলন", term: "হুমায়ূন আহমেদ স্মারকগ্রন্থ", readTerm: "হুমায়ূন আহমেদ স্মারকগ্রন্থ", cover: "/assets/covers/cover-humayun-ahmed-smarokgrontho-mofiz-imam-milon.jpg", aliases: ["হুমায়ূন আহমেদ স্মারকগ্রন্থ","হুমায়ুন আহমেদ স্মারকগ্রন্থ"] },
+    { id: "difficult", title: "How to Deal with Difficult People", author: "Gill Hasson", term: "How to Deal with Difficult People", readTerm: "How to Deal with Difficult People", cover: "/assets/covers/cover-how-to-deal-with-difficult-people-gill-hasson.jpg", aliases: ["How to Deal with Difficult People"] }
   ];
   var KNOWN_AUDIO_TITLES = [
     "সাতকাহন",
@@ -147,7 +148,9 @@
       var row = { name: c.title, author: c.author };
       return { term: c.term, row: row, rows: [row], variants: [],
                cover: c.cover, isStatic: true, aliases: c.aliases || [],
-               staticTitle: c.title, staticAuthor: c.author };
+               staticId: c.id, staticTitle: c.title,
+               staticAuthor: c.author, readTerm: c.readTerm || "",
+               readUnavailable: !!c.readUnavailable };
     });
   }
   /* Popular/resolved first, then cover-ready curated fill, deduped
@@ -197,6 +200,18 @@
       var t = norm(parseTitleAuthor(card.row.name, card.row.author).title);
       var cid = canonicalId(card.row.name, card.row.author || "");
       if (!cid) return; /* exactly the canonical 10, no IELTS/other */
+      var meta = STATIC_CARDS.filter(function (c) {
+        return c.id === cid;
+      })[0];
+      if (meta) {
+        card.staticId = meta.id;
+        card.staticTitle = meta.title;
+        card.staticAuthor = meta.author;
+        card.aliases = meta.aliases || [];
+        card.readTerm = meta.readTerm || "";
+        card.readUnavailable = !!meta.readUnavailable;
+        if (!card.isStatic) card.term = meta.term;
+      }
       var k = cid;
       if (!t || seen[k]) return;
       if (seenTitle[t]) return;
@@ -527,10 +542,13 @@
       img.onerror = function () { img.replaceWith(ph); };
       coverBox.appendChild(img);
     } else coverBox.appendChild(ph);
-    coverBox.addEventListener("click", function () {
-      if (typeof window.chipSearch === "function") {
-        window.chipSearch(card.term);
-      }
+    coverBox.addEventListener("click", function (e) {
+      /* Cover follows পড়ুন/অনুরোধ exactly. It used to chipSearch,
+         which filled the search box and showed no-result/unrelated
+         audio for ঘ্যাচাং/সালাত/স্মারকগ্রন্থ (live round 4). */
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+      var btn = div.querySelector(".ba-ms-read-action");
+      if (btn) btn.click();
     });
     div.appendChild(coverBox);
 
@@ -569,8 +587,13 @@
     actions.className = "actions ba-ms-actions";
     {
       var rb = document.createElement("button");
-      rb.type = "button"; rb.className = "read";
-      rb.textContent = L("পড়ুন", "Read");
+      rb.type = "button";
+      rb.className = "read ba-ms-read-action" +
+        (card.readUnavailable && !(row.read || row.dl)
+          ? " ba-ms-request" : "");
+      rb.textContent = card.readUnavailable && !(row.read || row.dl)
+        ? L("অনুরোধ করুন", "Request")
+        : L("পড়ুন", "Read");
       rb.addEventListener("click", function (e) {
         /* Never silent: loading at once, exact resolve with variant
            terms and a click-sized timeout, then reader (signed-in)
@@ -580,6 +603,19 @@
            background timeout on a slow phone. */
         if (e) { e.preventDefault(); e.stopPropagation(); }
         if (rb.disabled) return;
+        if (card.readUnavailable && !(row.read || row.dl)) {
+          /* Verified no readable copy: honest request path.
+             Guest gets login first via baOpenReq, signed-in gets
+             the prefilled form. Never search, never fake reader. */
+          if (typeof window.baOpenReq === "function") {
+            window.baOpenReq(card.staticTitle || displayTitle(row), rb,
+              { author: card.staticAuthor || author });
+          } else {
+            rb.textContent = L("অনুরোধ খুলছে না, আবার চেষ্টা করুন",
+                               "Request did not open, try again");
+          }
+          return;
+        }
         var old = rb.textContent;
         rb.disabled = true;
         rb.textContent = L("খুলছে…", "Opening…");
@@ -615,7 +651,7 @@
             return displayTitle(r);
           })).filter(Boolean);
         var terms = [], seenT = {};
-        [card.term, card.staticTitle,
+        [card.readTerm, card.staticTitle, card.term,
          (card.staticTitle || "") + " " + (card.staticAuthor || ""),
          displayTitle(row) + " " + author]
           .concat(card.aliases || []).forEach(function (t) {

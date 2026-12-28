@@ -1790,6 +1790,7 @@ var BaProfileCartCore = (function () {
     });
     var name = document.getElementById("baProfileName");
     if (name) { var nt=displayName() ? displayName().split(" ")[0] : (user() ? "আমার অ্যাকাউন্ট" : "লগইন"); if(name.textContent!==nt)name.textContent=nt; }
+    try { if (window.AndroidApp && AndroidApp.setCartCount) AndroidApp.setCartCount(t.count); } catch (e) {}
     var av = document.getElementById("baAvatar");
     if (av) {
       var n = displayName();
@@ -2725,6 +2726,8 @@ var BaProfileCartCore = (function () {
     requestAnimationFrame(function(){moQueued=false;if(needHeader)ensureHeader();if(needPrefill)prefillCheckout();});
   }).observe(document.body||document.documentElement, { childList: true, subtree: true });
 
+  window.baAppOpenProfile = function () { openDrawer("profile"); };
+  window.baAppOpenShelf = function () { location.href = "/?shelf=1"; };
   window.BaProfileCart = { add: addToCart, open: openDrawer,
     items: function () { return state.items.slice(); },
     totals: function (area) { return core.totals(state.items, area || state.area); },
@@ -2732,6 +2735,16 @@ var BaProfileCartCore = (function () {
   if (!window.BaCart) window.BaCart = window.BaProfileCart;
 
   function init() { ensureHeader(); ensureDrawer(); paintBadges(); paintWishButtons(); adoptHashSession();
+    var compatProfile = document.getElementById("profileBtn");
+    if (compatProfile && !compatProfile.dataset.baBound) {
+      compatProfile.dataset.baBound = "1";
+      compatProfile.addEventListener("click", function () { openDrawer("profile"); });
+    }
+    try {
+      var openTab = new URLSearchParams(location.search).get("open");
+      if (["profile", "orders", "cart", "wishlist", "info"].indexOf(openTab) >= 0)
+        setTimeout(function () { openDrawer(openTab); }, 250);
+    } catch (e) {}
     if (user()) fetchAdminRole();
     else { var adm = load("ba_admin_session", null);
       if (adm && adm.access_token) fetch(SUPABASE_URL + "/auth/v1/user", { headers: { apikey: PUBLISHABLE, Authorization: "Bearer " + adm.access_token } })
