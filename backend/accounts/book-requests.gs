@@ -5,7 +5,7 @@ var BA_BOOKREQ_AUDIT_ = "DownloadAuditV1";
 
 function baBookReqRoute_(action, body) {
   var admin = /^adminBook/.test(action);
-  var who = baAcct_verifyToken_(body.idToken);
+  var who = (typeof baAcct_verifyAuth_ === "function") ? baAcct_verifyAuth_(body) : baAcct_verifyToken_(body.idToken);
   if (!who || !who.email) return baAcct_json_({ok:false,error:"auth"});
   var email = String(who.email).toLowerCase();
   if (admin && !baAcct_isAdmin_(email)) return baAcct_json_({ok:false,error:"forbidden"});
