@@ -3,7 +3,7 @@
 .ba-admin-top{display:flex;flex-wrap:nowrap;gap:8px 16px;align-items:flex-start;padding:14px 18px;background:#fff;border-bottom:1px solid var(--ba-border)}
 .ba-admin-brand{display:grid;gap:2px;min-width:0}
 .ba-admin-top strong{color:var(--ba-green);font-size:1.15rem}.ba-admin-top span{color:var(--ba-muted)}
-#baLogout{margin-left:auto;flex:none;width:auto;min-height:36px;padding:6px 14px;border-radius:999px;font-size:.9rem}
+#baLogout{margin-left:0;flex:none;width:auto;min-height:36px;padding:6px 14px;border-radius:999px;font-size:.9rem}
 .ba-admin-wrap{max-width:1040px;margin:0 auto;padding:18px}.ba-admin-note{background:#fff7dd;border:1px solid #ead98a;border-radius:12px;padding:12px 14px}
 .ba-admin-card{background:#fff;border:1px solid var(--ba-border);border-radius:16px;padding:18px;margin:16px 0;box-shadow:0 2px 10px rgba(34,48,31,.05)}
 .ba-admin-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}.ba-admin-tabs button{border:1.5px solid var(--ba-green);background:#fff;color:var(--ba-green);border-radius:999px;padding:9px 14px;font:inherit;font-weight:750;cursor:pointer}
@@ -142,3 +142,5 @@ th,td{padding:10px;border-bottom:1px solid var(--ba-border);text-align:left}th{b
 .ba-books-more{width:min(420px,100%)}
 
 .ba-sales-tools{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:22px 0 6px}.ba-sales-tools label{display:grid;gap:6px;font-weight:700}.ba-sales-tools input{padding:10px;border:1px solid var(--ba-border);border-radius:10px;font:inherit}.ba-sales-tools button{padding:11px 14px;border:1px solid var(--ba-border);border-radius:10px;background:#fff;font:inherit;font-weight:700;cursor:pointer}.ba-sales-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:760px}.ba-sales-card{display:grid;gap:4px;padding:14px;border:1px solid var(--ba-border);border-radius:14px;background:#fff}.ba-sales-card span{color:var(--ba-muted);font-weight:700}.ba-sales-card strong{font-size:1.45rem}.ba-sales-card small{color:var(--ba-muted)}@media(max-width:640px){.ba-sales-grid{grid-template-columns:1fr}}
+
+.ba-admin-back{margin-left:auto;display:flex;gap:8px;flex:none}.ba-admin-back a{display:inline-flex;align-items:center;min-height:36px;padding:6px 12px;border:1px solid var(--ba-green);border-radius:999px;color:var(--ba-green);font-size:.9rem;font-weight:700;text-decoration:none;background:#fff}.ba-admin-back a:hover{background:#eef7f0}@media(max-width:560px){.ba-admin-top{flex-wrap:wrap}.ba-admin-back{order:3;margin-left:0}.ba-admin-brand span{display:block}}
