@@ -50,7 +50,8 @@ export function availabilityKey(title, author) {
   return t && a ? `${t}::${a}` : "";
 }
 
-// Public availability must never carry seller, asking price, payout, margin,
+// Public availability must never carry seller, seller asking price, payout, margin,
+// (public shop sale price/discount_price are already public on /shop/).
 // customer or payment-account data. Ambiguous title/author keys are dropped.
 export function sanitizeAvailability(input) {
   const rows = Array.isArray(input) ? input : [];
@@ -70,6 +71,9 @@ export function sanitizeAvailability(input) {
         title: String(x?.title || "").slice(0, 300),
         author: String(x?.author || "").slice(0, 200),
       })).filter((x) => availabilityKey(x.title, x.author)),
+      price: Number.isFinite(+row.price) && +row.price > 0 ? Math.round(+row.price) : null,
+      discount_price: Number.isFinite(+row.discount_price) && +row.discount_price > 0 &&
+        +row.discount_price < +row.price ? Math.round(+row.discount_price) : null,
       has_new: row.has_new === true,
       has_used: row.has_used === true,
       has_affiliate: row.has_affiliate === true,
