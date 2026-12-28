@@ -55,6 +55,7 @@ var STYLE='<style>'
 +'.ba-sa button.link{background:none;color:#176b3a;width:auto;padding:6px 4px;margin:4px 0 0;font-size:13.5px;text-decoration:underline}'
 +'.ba-sa .otp{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:6px 0}'
 +'.ba-sa .otp input{text-align:center;font-size:20px;padding:11px 2px;margin:0}'
++'.ba-sa .otp-paste{margin-top:8px;padding:10px}'
 +'.ba-sa .err{color:#b3261e;font-size:14px;min-height:1.2em}'
 +'.ba-sa .ok{color:#176b3a;font-weight:700;text-align:center;font-size:16px;line-height:1.7}'
 +'.ba-sa .small{font-size:12.5px;color:#567;text-align:center}'
@@ -66,13 +67,20 @@ function shell(headIcon,title,en,bodyHtml){
  document.body.appendChild(d);
  return d;
 }
-function otpBoxes(){return '<div class="otp" aria-label="যাচাই কোড">'+[0,1,2,3,4,5].map(function(i){return '<input maxlength="1" inputmode="numeric" aria-label="কোডের সংখ্যা '+(i+1)+'" autocomplete="'+(i?'off':'one-time-code')+'">'}).join('')+'</div>'}
+function otpBoxes(){return '<div class="otp" aria-label="যাচাই কোড">'+[0,1,2,3,4,5].map(function(i){return '<input maxlength="6" pattern="[0-9]*" inputmode="numeric" aria-label="কোডের সংখ্যা '+(i+1)+'" autocomplete="'+(i?'off':'one-time-code')+'">'}).join('')+'</div><button type="button" class="ghost otp-paste">📋 কোড পেস্ট করুন</button><p class="small otp-paste-msg" role="status"></p>'}
 function bindOtp(d){
  var boxes=[].slice.call(d.querySelectorAll('.otp input'));
+ function fill(text,start){var t=String(text||'').replace(/\D/g,'').slice(0,6-(start||0));if(!t)return false;for(var j=0;j<t.length;j++)boxes[(start||0)+j].value=t[j];boxes[Math.min((start||0)+t.length,5)].focus();return true}
  boxes.forEach(function(b,i){
-  b.addEventListener('input',function(){b.value=b.value.replace(/\D/g,'').slice(-1);if(b.value&&boxes[i+1])boxes[i+1].focus()});
+  b.addEventListener('input',function(){var t=b.value.replace(/\D/g,'');if(t.length>1){fill(t,i===0?0:i)}else{b.value=t;if(b.value&&boxes[i+1])boxes[i+1].focus()}});
   b.addEventListener('keydown',function(e){if(e.key==='Backspace'&&!b.value&&boxes[i-1])boxes[i-1].focus()});
-  b.addEventListener('paste',function(e){var t=((e.clipboardData&&e.clipboardData.getData('text'))||'').replace(/\D/g,'').slice(0,6);if(t){e.preventDefault();boxes.forEach(function(x,j){x.value=t[j]||''});boxes[Math.min(t.length,5)].focus()}});
+  b.addEventListener('paste',function(e){var t=((e.clipboardData&&e.clipboardData.getData('text'))||'');if(t.replace(/\D/g,'')){e.preventDefault();fill(t,0)}});
+ });
+ var pb=d.querySelector('.otp-paste'),pm=d.querySelector('.otp-paste-msg');
+ if(pb)pb.addEventListener('click',function(){
+  if(!navigator.clipboard||!navigator.clipboard.readText){if(pm)pm.textContent='প্রথম ঘরে চেপে ধরে Paste করুন, পুরো কোড নিজে বসে যাবে।';boxes[0].focus();return}
+  navigator.clipboard.readText().then(function(t){if(fill(t,0)){if(pm)pm.textContent='কোড বসানো হয়েছে।'}else if(pm)pm.textContent='কপি করা কোড পাওয়া যায়নি। মেইল থেকে কোডটি কপি করে আবার চাপুন।'})
+  .catch(function(){if(pm)pm.textContent='অনুমতি পাওয়া যায়নি। প্রথম ঘরে চেপে ধরে Paste করুন, পুরো কোড নিজে বসে যাবে।';boxes[0].focus()});
  });
  return boxes;
 }

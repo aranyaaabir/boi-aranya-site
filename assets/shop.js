@@ -1702,7 +1702,8 @@ var BaProfileCartCore = (function () {
       } else if (state.otpEmail) {
         var left = Math.max(0, 60 - Math.floor((Date.now() - state.otpSentAt) / 1000));
         html += '<form id="baOtpForm" class="ba-drawer-form"><p class="ba-drawer-note"><strong>' + esc(state.otpEmail) + '</strong> ঠিকানায় ৬ সংখ্যার কোড পাঠানো হয়েছে। <button type="button" class="ba-drawer-link" id="baChangeEmail">ইমেইল বদলান</button></p>' +
-          '<div class="ba-otp-boxes" aria-label="যাচাই কোড">' + [0,1,2,3,4,5].map(function(i){return '<input name="otp'+i+'" inputmode="numeric" autocomplete="'+(i===0?'one-time-code':'off')+'" maxlength="1" aria-label="কোডের সংখ্যা '+(i+1)+'">';}).join("") + '</div>' +
+          '<div class="ba-otp-boxes" aria-label="যাচাই কোড">' + [0,1,2,3,4,5].map(function(i){return '<input name="otp'+i+'" inputmode="numeric" autocomplete="'+(i===0?'one-time-code':'off')+'" maxlength="6" pattern="[0-9]*" aria-label="কোডের সংখ্যা '+(i+1)+'">';}).join("") + '</div>' +
+          '<button type="button" class="ba-shop-btn secondary ba-drawer-wide" id="baPasteOtp">📋 কোড পেস্ট করুন</button><p class="ba-field-help" id="baPasteOtpMsg" role="status"></p>' +
           '<p class="ba-field-help">কোড না পেলে Spam বা Promotions ফোল্ডার দেখুন। কোডের মেয়াদ সীমিত, মেয়াদ শেষ হলে নতুন কোড নিন।</p>' +
           '<button type="submit" class="ba-shop-btn ba-drawer-wide">কোড যাচাই করুন</button>' +
           '<button type="button" class="ba-drawer-link" id="baResendOtp" ' + (left ? "disabled" : "") + '>' + (left ? "আবার কোড পাঠান (" + bnum(left) + " সেকেন্ড)" : "আবার কোড পাঠান") + '</button><p id="baAuthMsg" role="status"></p></form>';
@@ -1735,7 +1736,10 @@ var BaProfileCartCore = (function () {
     var otp=body.querySelector("#baOtpForm");
     if(otp){
       var boxes=[].slice.call(otp.querySelectorAll(".ba-otp-boxes input"));
-      boxes.forEach(function(box,i){ box.addEventListener("input",function(){ box.value=box.value.replace(/\D/g,"").slice(-1); if(box.value&&boxes[i+1])boxes[i+1].focus(); }); box.addEventListener("paste",function(e){ var txt=(e.clipboardData.getData("text")||"").replace(/\D/g,"").slice(0,6); if(txt){e.preventDefault(); boxes.forEach(function(b,j){b.value=txt[j]||"";}); boxes[Math.min(txt.length,5)].focus();}}); });
+      function fillOtp(text,start){ var txt=String(text||"").replace(/\D/g,"").slice(0,6-(start||0)); if(!txt)return false; for(var j=0;j<txt.length;j++)boxes[(start||0)+j].value=txt[j]; boxes[Math.min((start||0)+txt.length,5)].focus(); return true; }
+      boxes.forEach(function(box,i){ box.addEventListener("input",function(){ var txt=box.value.replace(/\D/g,""); if(txt.length>1)fillOtp(txt,i===0?0:i); else {box.value=txt; if(box.value&&boxes[i+1])boxes[i+1].focus();} }); box.addEventListener("keydown",function(e){ if(e.key==="Backspace"&&!box.value&&boxes[i-1])boxes[i-1].focus(); }); box.addEventListener("paste",function(e){ var txt=(e.clipboardData&&e.clipboardData.getData("text"))||""; if(txt.replace(/\D/g,"")){e.preventDefault(); fillOtp(txt,0);} }); });
+      var pasteBtn=body.querySelector("#baPasteOtp"), pasteMsg=body.querySelector("#baPasteOtpMsg");
+      if(pasteBtn)pasteBtn.addEventListener("click",function(){ if(!navigator.clipboard||!navigator.clipboard.readText){pasteMsg.textContent="প্রথম ঘরে চেপে ধরে Paste করুন, পুরো কোড নিজে বসে যাবে।"; boxes[0].focus(); return;} navigator.clipboard.readText().then(function(txt){ pasteMsg.textContent=fillOtp(txt,0)?"কোড বসানো হয়েছে।":"কপি করা কোড পাওয়া যায়নি। মেইল থেকে কোডটি কপি করে আবার চাপুন।"; }).catch(function(){ pasteMsg.textContent="অনুমতি পাওয়া যায়নি। প্রথম ঘরে চেপে ধরে Paste করুন, পুরো কোড নিজে বসে যাবে।"; boxes[0].focus(); }); });
       otp.addEventListener("submit",function(e){e.preventDefault(); verifyEmailOtp(boxes.map(function(b){return b.value;}).join(""));});
       var ch=body.querySelector("#baChangeEmail"); if(ch)ch.addEventListener("click",function(){state.otpEmail="";paintDrawer();});
       var rs=body.querySelector("#baResendOtp"); if(rs&&!rs.disabled)rs.addEventListener("click",function(){sendEmailOtp(state.otpEmail);});
