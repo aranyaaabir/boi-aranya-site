@@ -849,10 +849,10 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
     var used = USED.filter(function (c) { return c.book_slug === book.slug && c.status === "available" && c.stock > 0 && !c.preview_example; });
     var options = "";
     if (book.stock > 0) {
-      options += '<article class="ba-shop-card"><span class="ba-shop-badge">নতুন বই</span>' +
+      options += '<article class="ba-shop-card"><span class="ba-shop-badge">' + (book.copy_type === "used" ? "পুরান বই" : "নতুন বই") + '</span>' +
         '<span class="ba-shop-badge">স্টক ' + bn(book.stock).replace("৳ ","") + ' কপি</span><span class="ba-shop-badge">' + bn(Math.round(book.discount_percent)).replace("৳ ","") + '% ছাড়</span>' +
         '<p class="ba-shop-price"><s>' + bn(book.list_price) + '</s>' + bn(sale(book)) + '</p>' +
-        '<button class="ba-shop-btn" data-select="new"'+(saleEnabled?'':' disabled aria-disabled="true"')+'>নতুন বইটি নিন</button></article>';
+        '<button class="ba-shop-btn" data-select="new"'+(saleEnabled?'':' disabled aria-disabled="true"')+'>' + (book.copy_type === "used" ? "পুরান বইটি নিন" : "নতুন বইটি নিন") + '</button></article>';
     }
     used.forEach(function (copy, i) {
       options += '<article class="ba-shop-card"><span class="ba-shop-badge">পুরান বই</span>' +
@@ -890,7 +890,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
     app.querySelectorAll("[data-select]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         if (btn.dataset.select === "new") {
-          selected = { option_type: "new", source_type: "own_stock", price: sale(book), label: "নতুন বই" };
+          selected = { option_type: book.copy_type === "used" ? "used" : "new", used_copy_id: null, source_type: "own_stock", price: sale(book), label: book.copy_type === "used" ? "পুরান বই" : "নতুন বই" };
         } else {
           var copy = used[Number(btn.dataset.index)];
           selected = { option_type: "used", used_copy_id: copy.id, source_type: copy.source_type,
