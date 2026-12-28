@@ -55,7 +55,9 @@ async function getShard(context, bucket, started) {
   try { return await task; } finally { pending.delete(key); }
 }
 
-export async function serveIndexedSearch(context, query, suggest) {
+// Returns {data, matches}: data is the shard metadata when a fresh index
+// answered (even with zero matches), null when no usable index exists.
+export async function indexedSearch(context, query, suggest) {
   const started = Date.now();
   let data = null;
   let matches = [];
@@ -78,9 +80,15 @@ export async function serveIndexedSearch(context, query, suggest) {
           matches = searchShard(candidates, query, suggest);
         }
       }
-      catch { data = null; } // don't interfere with the authoritative endpoint
+      catch { data = null; matches = []; } // don't interfere with the authoritative endpoint
     }
   }
+  return { data, matches };
+}
+
+export async function serveIndexedSearch(context, query, suggest) {
+  const started = Date.now();
+  const { data, matches } = await indexedSearch(context, query, suggest);
   return new Response(JSON.stringify({ ok: true, indexed: Boolean(data),
     ...(suggest ? { suggestions: matches } : { results: matches }),
     ...(data ? { generated: data.generated } : {})
