@@ -23,7 +23,7 @@
    the first four covers load eagerly, and the rest load lazily.
    কিনুন is added by shop-buy.js (it decorates every .book card with
    data-ba-title/author); শুনুন appears only on an exact known or already
-   loaded audio title and opens the one-book search card. The homepage
+   loaded audio title and plays directly on first click. The homepage
    never fetches the large audio registry just to decorate these cards. */
 (function (root, factory) {
   "use strict";
@@ -555,12 +555,50 @@
       rb.type = "button"; rb.className = "read";
       rb.textContent = L("পড়ুন", "Read");
       rb.addEventListener("click", function () {
-        if (typeof window.openReader === "function") {
+        var copies = (card.rows || []).filter(function (r) {
+          return r.read || r.dl;
+        }).map(function (r) {
+          return { name: r.name, url: r.read || r.dl, folder: r.folder || "" };
+        });
+        if ((row.read || row.dl) &&
+            typeof window.openReader === "function") {
           window.openReader(row.name, row.read || row.dl,
-            { folder: row.folder });
-        } else if (typeof window.chipSearch === "function") {
-          window.chipSearch(card.term);
+            { folder: row.folder, copies: copies });
+          return;
         }
+        /* Static instant cards carry no file URL: resolve the exact
+           book first (loading shown), then open the reader / login
+           prompt directly. Never a silent no-op click. */
+        var old = rb.textContent;
+        rb.disabled = true;
+        rb.textContent = L("খুলছে…", "Opening…");
+        resolveTerm(card.term).then(function (resolved) {
+          rb.disabled = false;
+          rb.textContent = old;
+          var r = resolved && resolved.row;
+          if (r && (r.read || r.dl) &&
+              typeof window.openReader === "function") {
+            var rc = (resolved.rows || []).filter(function (x) {
+              return x.read || x.dl;
+            }).map(function (x) {
+              return { name: x.name, url: x.read || x.dl, folder: x.folder || "" };
+            });
+            window.openReader(r.name, r.read || r.dl,
+              { folder: r.folder, copies: rc });
+            return;
+          }
+          rb.textContent = L("পাওয়া যায়নি", "Not found");
+          setTimeout(function () { rb.textContent = old; }, 2500);
+          if (typeof window.chipSearch === "function") {
+            window.chipSearch(card.term);
+          }
+        }).catch(function () {
+          rb.disabled = false;
+          rb.textContent = old;
+          if (typeof window.chipSearch === "function") {
+            window.chipSearch(card.term);
+          }
+        });
       });
       actions.appendChild(rb);
     }
@@ -582,9 +620,30 @@
       b.className = "ba-ms-listen";
       b.textContent = L("শুনুন", "Listen");
       b.addEventListener("click", function () {
-        if (typeof window.chipSearch === "function") {
-          window.chipSearch(displayTitle(card.row));
+        /* One click plays: audio.js finds and opens the player
+           directly, no search round-trip, no second click. */
+        var title = displayTitle(card.row);
+        var author = cleanAuthor(authorOfRow(card.row));
+        if (typeof window.baPlayAudioForTitle === "function") {
+          window.baPlayAudioForTitle(title, author, b);
+          return;
         }
+        var old = b.textContent, tries = 0;
+        b.disabled = true;
+        b.textContent = L("খুলছে…", "Opening…");
+        (function waitAudio() {
+          if (typeof window.baPlayAudioForTitle === "function") {
+            b.disabled = false; b.textContent = old;
+            window.baPlayAudioForTitle(title, author, b);
+          } else if (++tries < 30) {
+            setTimeout(waitAudio, 100);
+          } else {
+            b.disabled = false; b.textContent = old;
+            if (typeof window.chipSearch === "function") {
+              window.chipSearch(title);
+            }
+          }
+        })();
       });
       el.querySelector(".actions").appendChild(b);
     });
