@@ -385,8 +385,26 @@ try {
     v: 2, generated: index.generated, count: index.count, buckets: BOOK_BUCKETS
   }));
 
-  // Sitemap index + chunks (homepage first in chunk 1).
-  const urls = [`${SITE}/`, `${SITE}/shop/`, ...list.map(b => `${SITE}/book/${encodeURIComponent(b.slug)}/`)];
+  // Sitemap index + chunks. Order matters for crawl priority on a new
+  // site: homepage, shop and saleable shop books first, then Bengali
+  // book pages, English, then other languages. (Alphabetical order put
+  // Arabic/numbered bulk titles in the first chunks Google fetched.)
+  let shopUrls = [];
+  try {
+    const shopRes = await fetch(`${SITE}/api/shop/availability`);
+    if (shopRes.ok) {
+      const shop = await shopRes.json();
+      const items = Array.isArray(shop.items) ? shop.items : [];
+      shopUrls = [...new Set(items.map(i => i && i.slug).filter(Boolean))]
+        .map(slug => `${SITE}/shop/${encodeURIComponent(slug)}/`);
+    }
+  } catch (e) { console.error("Shop sitemap urls skipped:", e.message); }
+  const langRank = { bn: 0, en: 1 };
+  const sitemapBooks = [...list].sort((a, b) =>
+    (langRank[a.lang] ?? 2) - (langRank[b.lang] ?? 2) ||
+    a.title.localeCompare(b.title, "bn"));
+  const urls = [`${SITE}/`, `${SITE}/shop/`, ...shopUrls,
+    ...sitemapBooks.map(b => `${SITE}/book/${encodeURIComponent(b.slug)}/`)];
   const chunks = [];
   for (let i = 0; i < urls.length; i += CHUNK) chunks.push(urls.slice(i, i + CHUNK));
   chunks.forEach((c, i) => {
@@ -395,7 +413,7 @@ try {
     writeFileSync(`sitemap-${i + 1}.xml`, sm);
   });
   const idx = `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
-    chunks.map((_, i) => `  <sitemap><loc>${SITE}/sitemap-${i + 1}.xml</loc></sitemap>`).join("\n") +
+    chunks.map((_, i) => `  <sitemap><loc>${SITE}/sitemap-${i + 1}.xml</loc><lastmod>${new Date().toISOString().slice(0, 10)}</lastmod></sitemap>`).join("\n") +
     `\n</sitemapindex>\n`;
   writeFileSync("sitemap.xml", idx);
   console.log(`Generated dynamic book index: ${list.length} books in ${BOOK_BUCKETS} buckets (0 per-book HTML files), ${urls.length} sitemap urls, ${chunks.length} sitemap chunks, ${chunks.length + 2 + BOOK_BUCKETS + writtenShards} generated files total`);
@@ -429,8 +447,20 @@ try {
         for (let p = 1; p < parts; p++) await copyShard(`${b}-${p}`);
       }
     } catch (e3) { console.error("Search shards not reused:", e3.message); }
+    // Copy the sitemap index AND every chunk it lists. Copying only the
+    // index deployed a sitemap pointing at missing chunk files, which
+    // Search Console reported as "Couldn't fetch".
     const sm = await fetch(`${SITE}/sitemap.xml`);
-    if (sm.ok) writeFileSync("sitemap.xml", await sm.text());
+    if (!sm.ok) throw new Error(`live sitemap HTTP ${sm.status}`);
+    const smText = await sm.text();
+    writeFileSync("sitemap.xml", smText);
+    const chunkNames = [...smText.matchAll(/sitemap-(\d+)\.xml/g)].map(m => `sitemap-${m[1]}.xml`);
+    for (const name of [...new Set(chunkNames)]) {
+      const r = await fetch(`${SITE}/${name}`);
+      if (!r.ok) throw new Error(`live ${name} HTTP ${r.status}`);
+      writeFileSync(name, await r.text());
+    }
+    console.log(`Fallback: reused sitemap index + ${new Set(chunkNames).size} chunks`);
     console.log(`Fallback: reused live book index (${meta.count || "?"} books), deploy continues`);
   } catch (e2) {
     console.error("Book index generation FAILED and fallback failed:", e2.message);
