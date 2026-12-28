@@ -885,14 +885,19 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       (book.meta ? '<p class="ba-shop-muted">' + esc(book.meta) + '</p>' : '') +
       (book.note ? '<p class="ba-shop-muted">' + esc(book.note) + '</p>' : '') +
       '<p class="ba-shop-price">' + (Number(book.list_price) > sale(book) ? '<s>' + bn(book.list_price) + '</s>' : '') + '<strong>' + bn(sale(book)) + '</strong></p>' +
+      /* Buy/add-cart sit right under the price on mobile and
+         desktop, not below review/author/reader-review blocks. */
+      '<div class="ba-shop-detail-actions">' +
+      (book.stock > 0 && saleEnabled ? '<button class="ba-shop-btn ba-shop-buy-now" type="button" id="baDetailBuy">কিনুন</button>'
+        : book.stock > 0 ? '<button class="ba-shop-btn ba-shop-buy-now" type="button" disabled aria-disabled="true">অর্ডার এখন বন্ধ</button>'
+        : '<button class="ba-shop-btn ba-shop-buy-now" type="button" disabled aria-disabled="true">স্টক শেষ</button>') +
+      (book.stock > 0 ? '<button class="ba-shop-btn secondary ba-shop-add-cart-detail" type="button" data-ba-add="' + esc(book.slug) + '" data-copy-type="' + esc(book.copy_type || "new") + '" data-title="' + esc(book.title) + '" data-author="' + esc(book.author) + '" data-cover="' + esc(coverFor(book)) + '" data-price="' + sale(book) + '" data-stock="' + book.stock + '" data-source-type="' + esc(book.source_type || "own_stock") + '">কার্টে যোগ করুন</button>' : '') +
+      wishBtnHtml(book, true) +
+      (preview ? '<a class="ba-shop-btn secondary" href="' + esc(preview) + '">একটু পড়ে দেখুন</a>' : '') + '</div>' +
       BaInterest.html(book.slug) +
       reviewHtml(book) +
       authorHtml(book) +
       BaReaderReviews.html(book.slug) +
-      '<div class="ba-shop-detail-actions">' +
-      wishBtnHtml(book, true) +
-      (book.stock > 0 ? '<button class="ba-shop-btn secondary" type="button" data-ba-add="' + esc(book.slug) + '" data-copy-type="' + esc(book.copy_type || "new") + '" data-title="' + esc(book.title) + '" data-author="' + esc(book.author) + '" data-cover="' + esc(coverFor(book)) + '" data-price="' + sale(book) + '" data-stock="' + book.stock + '" data-source-type="' + esc(book.source_type || "own_stock") + '">কার্টে যোগ করুন</button>' : '') +
-      (preview ? '<a class="ba-shop-btn secondary" href="' + esc(preview) + '">একটু পড়ে দেখুন</a>' : '') + '</div>' +
       '</div></article>' +
       (saleEnabled?'':'<p class="ba-shop-noorder" role="status">প্রিভিউ মোড। অর্ডার এখন বন্ধ, কেনার বোতাম নিষ্ক্রিয়।</p>')+'<div class="ba-shop-options" id="baShopOptions">' + options + '</div><div id="baCheckoutWrap"></div>' +
       (book.stock > 0 && saleEnabled ? '<div class="ba-shop-sticky-order"><span class="ba-shop-sticky-price">' + bn(sale(book)) + '</span><button class="ba-shop-btn" type="button" id="baStickyOrder">অর্ডার করুন</button></div>' : book.stock <= 0 ? '<div class="ba-shop-sticky-order"><span class="ba-shop-sticky-price">' + bn(sale(book)) + '</span><button class="ba-shop-btn" type="button" disabled aria-disabled="true">স্টক শেষ</button></div>' : '') + '<div class="ba-shop-sticky-spacer" aria-hidden="true"></div>';
@@ -913,14 +918,17 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
         document.getElementById("baCheckoutWrap").scrollIntoView({ behavior: "smooth" });
       });
     });
-    var sticky = document.getElementById("baStickyOrder");
-    if (sticky) sticky.addEventListener("click", function () {
+    function startOrder() {
       var wrap = document.getElementById("baCheckoutWrap");
       if (wrap && wrap.innerHTML) { wrap.scrollIntoView({ behavior: "smooth" }); return; }
       var first = app.querySelector('[data-select="new"]') || app.querySelector('[data-select]');
       if (first) first.click();
       else { var opts = document.getElementById("baShopOptions"); if (opts) opts.scrollIntoView({ behavior: "smooth" }); }
-    });
+    }
+    var detailBuy = document.getElementById("baDetailBuy");
+    if (detailBuy) detailBuy.addEventListener("click", startOrder);
+    var sticky = document.getElementById("baStickyOrder");
+    if (sticky) sticky.addEventListener("click", startOrder);
   }
 
   var FIELD_ERRORS = { payment_reference: "QR পেমেন্টের Transaction ID দিন।", name: "নাম ঠিক করে দিন।", phone: "সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।", email: "সঠিক ইমেইল ঠিকানা দিন।", address: "বিস্তারিত ঠিকানা দিন।", location: "বিভাগ, জেলা ও থানা সিলেক্ট করুন।", area: "ঠিকানা অনুযায়ী ডেলিভারি এলাকা মিলছে না।", payment_method: "পেমেন্টের ধরন সিলেক্ট করুন।", quantity: "বইয়ের সংখ্যা ঠিক করুন।", items: "কার্টে বই যোগ করুন।" };
@@ -935,14 +943,16 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
     var total = document.getElementById("baTotal"), loc = null;
     function paint(p) {
       loc = p || loc;
-      var d = loc ? delivery(loc.delivery_zone) : 0;
-      var th = Number(baSet("free_delivery_threshold")) || 0;
-      if (th && selected.price >= th) d = 0;
+      /* No district yet means no zone: do not show a total that
+         quietly leaves the delivery charge out. Once Dhaka (or any
+         district) is selected, its charge is always added. */
+      var hasZone = !!(loc && loc.delivery_zone);
+      var d = hasZone ? delivery(loc.delivery_zone) : 0;
       var disc = window.BaCoupon.discountFor(selected.price, d);
       total.textContent = "বই " + bn(selected.price) +
-        (loc ? " + ডেলিভারি " + bn(d) : " + ডেলিভারি (জেলা সিলেক্ট করলে বসবে)") +
+        (hasZone ? " + ডেলিভারি " + bn(d) : " + ডেলিভারি (জেলা সিলেক্ট করলে বসবে)") +
         (disc ? " − কুপন " + bn(disc) : "") +
-        (loc ? " = মোট " + bn(selected.price + d - disc) : "");
+        (hasZone ? " = মোট " + bn(selected.price + d - disc) : "");
     }
     window.BaLocation.bind(form, { onChange: paint }); paint();
     var pay = form.elements.payment_method, qrBox = document.getElementById("baQrBox");
@@ -1342,9 +1352,12 @@ var BaProfileCartCore = (function () {
     var charge = area === "outside_dhaka"
       ? (Number(set.delivery_outside) || DELIVERY.outside_dhaka)
       : (Number(set.delivery_inside) || DELIVERY.inside_dhaka);
+    /* Once a district is selected the location note promises the
+       charge is auto-added (Dhaka 60), so it must always be in the
+       cart total and order button: subtotal 1963 -> total 2023.
+       A free_delivery_threshold setting must not silently drop it
+       here while that note still says it was added. */
     var delivery = count && area ? charge : 0;
-    var th = Number(set.free_delivery_threshold) || 0;
-    if (th && subtotal >= th) delivery = 0;
     var discount = window.BaCoupon ? window.BaCoupon.discountFor(subtotal, delivery) : 0;
     return { count: count, subtotal: subtotal, delivery: delivery,
       discount: discount,
@@ -1377,7 +1390,10 @@ var BaProfileCartCore = (function () {
     area: "",
     tab: "profile", orders: null, ordersState: "idle", authMethod: "email", otpEmail: "", otpSentAt: 0, orderFilter: "all", orderQuery: "", lookup: { state: "idle", result: null, error: "", number: "", phone: "" }, addresses: load("baShopAddressesV1", []) || [], wishlist: load("baShopWishlistV1", []) || [], editingInfo: false, role: null, roleFor: null
   };
-  state.area = state.location ? BaLocationCore.zoneForDistrict(state.location.district_id) : "";
+  state.area = state.location
+    ? (BaLocationCore.zoneForDistrict(state.location.district_id) ||
+       state.location.delivery_zone || state.location.area || "")
+    : "";
   if (window.BaCart && window.BaCart.auth && window.BaCart.auth()) state.auth = window.BaCart.auth();
   function user() { return state.auth && state.auth.user ? state.auth.user : null; }
   function isAdmin(){ return !!(user() && state.roleFor===user().id && state.role==="admin"); }
@@ -2043,6 +2059,11 @@ var BaProfileCartCore = (function () {
     if (!state.items.length)
       return '<p class="ba-drawer-note">কার্ট খালি। বইয়ের নিচে কার্টে যোগ করুন চাপলেই এখানে আসবে।</p>' +
         '<a class="ba-shop-btn ba-drawer-wide" href="/shop/">বই দেখুন</a>';
+    /* Saved Dhaka location must price delivery into the very first
+       paint, not only after the cascade reloads and fires onChange. */
+    if (!state.area && state.location)
+      state.area = BaLocationCore.zoneForDistrict(state.location.district_id) ||
+        state.location.delivery_zone || state.location.area || "";
     var t = core.totals(state.items, state.area);
     var items = state.items.map(function (it) {
       var k = core.key(it);
@@ -2103,7 +2124,8 @@ var BaProfileCartCore = (function () {
     });
     window.BaLocation.bind(body, { saved: state.location || undefined, onChange: function (loc) {
       state.location = loc.district_id ? loc : state.location;
-      state.area = loc.delivery_zone || "";
+      state.area = loc.delivery_zone ||
+        BaLocationCore.zoneForDistrict(loc.district_id) || "";
       persist();
       var t = core.totals(state.items, state.area), lines = body.querySelector("#baCartLines"), btn = body.querySelector("#baCartOrderBtn");
       if (lines) lines.innerHTML = "বই " + bn(t.subtotal) + "<br>ডেলিভারি " + (t.delivery ? bn(t.delivery) : "জেলা সিলেক্ট করলে বসবে") + (t.discount ? "<br>কুপন ছাড় −" + bn(t.discount) : "") + "<br><strong>মোট " + bn(t.total) + "</strong>";
