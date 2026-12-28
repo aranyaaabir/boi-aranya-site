@@ -17,7 +17,57 @@ function isEn(){try{return document.documentElement.lang==='en'||localStorage.ge
 function L(bn,en){return isEn()?en:bn}
 function esc(s){return String(s||'').replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function headers(t){var h={apikey:KEY,'Content-Type':'application/json'};if(t)h.Authorization='Bearer '+t;return h}
-function adopt(data){
+function cleanName(v){return String(v||'').trim().replace(/\s+/g,' ').slice(0,80)}
+function metaName(u){return cleanName(u&&u.user_metadata&&(u.user.user_metadata.name||u.user.user_metadata.full_name))}
+function profileFetch(token,id){
+ return fetch(URL+'/rest/v1/profiles?select=full_name,phone,dob,gender&id=eq.'+encodeURIComponent(id),{headers:headers(token)})
+  .then(function(r){return r.ok?r.json():[]}).then(function(rows){return rows&&rows[0]||null}).catch(function(){return null});
+}
+function profileUpsert(token,id,info){
+ var body={id:id};['full_name','phone','dob','gender'].forEach(function(k){if(info[k]!==undefined)body[k]=info[k]||null});
+ return fetch(URL+'/rest/v1/profiles',{method:'POST',headers:Object.assign(headers(token),{Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify(body)})
+  .then(function(r){return r.ok}).catch(function(){return false});
+}
+function metaSave(token,name){
+ if(!name)return Promise.resolve(false);
+ return fetch(URL+'/auth/v1/user',{method:'PUT',headers:headers(token),body:JSON.stringify({data:{name:name,full_name:name}})})
+  .then(function(r){return r.ok}).catch(function(){return false});
+}
+/* Merge name/phone/dob/gender into both local caches (main + shop).
+   Phone/DOB/gender stay private: local + own profile row only. */
+function cacheBasic(email,info){
+ var shop=load('baShopProfileV1')||{};
+ if(String(shop.email||'').toLowerCase()!==email)shop={email:email};
+ if(info.name)shop.name=info.name;
+ if(info.phone!==undefined)shop.phone=info.phone;
+ if(info.dob!==undefined)shop.dob=info.dob;
+ if(info.gender!==undefined)shop.gender=info.gender;
+ shop.email=email;save('baShopProfileV1',shop);save('baShopOwnerV1',email);
+ var rec=load('boiAranyaAcct');
+ if(rec&&rec.user&&String(rec.user.email||'').toLowerCase()===email){
+  if(info.name){rec.user.name=info.name;rec.user.given=info.name.split(' ')[0]}
+  if(info.phone!==undefined)rec.phone=info.phone;
+  if(info.dob!==undefined)rec.dob=info.dob;
+  if(info.gender!==undefined)rec.gender=info.gender;
+  save('boiAranyaAcct',rec);
+ }
+ var auth=load('baShopAuthV1');
+ if(auth&&auth.user&&String(auth.user.email||'').toLowerCase()===email&&info.name){auth.user.name=info.name;save('baShopAuthV1',auth)}
+}
+function saveBasicInfo(info){
+ var auth=load('baShopAuthV1');
+ if(!auth||!auth.access_token||!auth.user||!auth.user.id||!auth.user.email)return Promise.resolve({ok:false,error:'login_required'});
+ var email=String(auth.user.email).toLowerCase();
+ var clean={name:cleanName(info&&info.name),
+  phone:String((info&&info.phone)||'').replace(/[\s-]/g,''),
+  dob:/^\d{4}-\d{2}-\d{2}$/.test(String((info&&info.dob)||''))?String(info.dob):'',
+  gender:['female','male','other'].indexOf(info&&info.gender)>=0?info.gender:''};
+ if(clean.phone&&!/^01[3-9]\d{8}$/.test(clean.phone))return Promise.resolve({ok:false,error:'phone'});
+ return Promise.all([metaSave(auth.access_token,clean.name),
+  profileUpsert(auth.access_token,auth.user.id,{full_name:clean.name,phone:clean.phone,dob:clean.dob,gender:clean.gender})])
+  .then(function(x){cacheBasic(email,clean);return{ok:true,metaSaved:x[0],profileSaved:x[1]}});
+}
+function adopt(data,opts){
  if(!data||!data.access_token||!data.user||!data.user.email)return Promise.resolve(false);
  var email=String(data.user.email).toLowerCase();
  /* A different account signing in here must not inherit the
@@ -26,16 +76,28 @@ function adopt(data){
  var prevShop=load('baShopAuthV1');
  var prevEmail=(prevShop&&prevShop.user&&prevShop.user.email)?String(prevShop.user.email).toLowerCase():String(load('baShopOwnerV1')||'').toLowerCase();
  if(prevEmail&&prevEmail!==email){['baShopProfileV1','baShopCartV1','baShopWishlistV1','baShopAddressesV1','baShopLocationV1','baShopCouponV1','baShopOwnerV1'].forEach(function(k){try{localStorage.removeItem(k)}catch(x){}})}
- var name=(data.user.user_metadata&&(data.user.user_metadata.name||data.user.user_metadata.full_name))||email.split('@')[0];
- save('baShopAuthV1',{access_token:data.access_token,refresh_token:data.refresh_token||'',user:{id:data.user.id,email:email,name:name}});
  var old=load('boiAranyaAcct');var same=old&&old.user&&String(old.user.email||'').toLowerCase()===email;
- save('boiAranyaAcct',{user:{email:email,name:name||(same&&old.user.name)||'',given:(same&&old.user.given)||'',picture:(same&&old.user.picture)||''},dob:same?(old.dob||''):'',gender:same?(old.gender||''):'',savedAt:Date.now(),sessionToken:same?(old.sessionToken||''):'',sessionExp:same?(old.sessionExp||0):0,sessionIssuedAt:same?(old.sessionIssuedAt||0):0,supabase:true,profileVerified:same?!!old.profileVerified:false});
+ var pending=cleanName(opts&&opts.name);
+ var name=pending||metaName(data.user)||(same&&cleanName(old.user.name))||email.split('@')[0];
+ save('baShopAuthV1',{access_token:data.access_token,refresh_token:data.refresh_token||'',user:{id:data.user.id,email:email,name:name}});
+ save('boiAranyaAcct',{user:{email:email,name:name,given:name.split(' ')[0]||'',picture:(same&&old.user.picture)||''},phone:same?(old.phone||''):'',dob:same?(old.dob||''):'',gender:same?(old.gender||''):'',savedAt:Date.now(),sessionToken:same?(old.sessionToken||''):'',sessionExp:same?(old.sessionExp||0):0,sessionIssuedAt:same?(old.sessionIssuedAt||0):0,supabase:true,profileVerified:same?!!old.profileVerified:false});
+ /* Name given at account creation wins; otherwise the saved profile
+    name beats the email prefix. Existing users are never re-prompted. */
+ var basicSync=profileFetch(data.access_token,data.user.id).then(function(row){
+  var finalName=pending||metaName(data.user)||cleanName(row&&row.full_name)||(same&&cleanName(old.user.name))||name;
+  var info={name:finalName,phone:(row&&row.phone)||(same&&old.phone)||'',dob:(row&&row.dob)||(same&&old.dob)||'',gender:(row&&row.gender)||(same&&old.gender)||''};
+  cacheBasic(email,info);
+  var jobs=[];
+  if(pending&&metaName(data.user)!==pending)jobs.push(metaSave(data.access_token,pending));
+  if(finalName&&finalName!==email.split('@')[0]&&(!row||row.full_name!==finalName))jobs.push(profileUpsert(data.access_token,data.user.id,{full_name:finalName}));
+  return Promise.all(jobs);
+ }).catch(function(){});
  /* Bridge to legacy reader sync: Apps Script verifies Supabase JWT server-side
     and issues the existing 180-day reader session for the same email. */
- return fetch(ACCT,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'supabaseSessionStart',supabaseToken:data.access_token})})
+ return basicSync.then(function(){return fetch(ACCT,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'supabaseSessionStart',supabaseToken:data.access_token})})
   .then(function(r){return r.json()}).then(function(j){
    if(j&&j.ok&&j.sessionToken){var rec=load('boiAranyaAcct');if(rec&&rec.user&&String(rec.user.email||'').toLowerCase()===email){rec.sessionToken=j.sessionToken;rec.sessionExp=j.sessionExpiresAt||0;rec.sessionIssuedAt=Date.now();save('boiAranyaAcct',rec)}}
-  }).catch(function(){}).then(function(){return true});
+  }).catch(function(){}).then(function(){return true})});
 }
 function setPassword(accessToken,password){
  return fetch(URL+'/auth/v1/user',{method:'PUT',headers:headers(accessToken),body:JSON.stringify({password:password})})
@@ -92,8 +154,10 @@ function bindOtp(d){
  });
  return boxes;
 }
-function sendOtp(email){
- return fetch(URL+'/auth/v1/otp',{method:'POST',headers:headers(),body:JSON.stringify({email:email,create_user:true})})
+function sendOtp(email,name){
+ var body={email:email,create_user:true};
+ if(cleanName(name))body.data={name:cleanName(name),full_name:cleanName(name)};
+ return fetch(URL+'/auth/v1/otp',{method:'POST',headers:headers(),body:JSON.stringify(body)})
   .then(function(r){if(!r.ok)throw new Error('otp');return true});
 }
 function verifyOtp(email,token){
@@ -105,17 +169,17 @@ function open(){
  if(document.getElementById('baSharedAuth'))return;
  var d=shell('🌿',L('সাইন ইন / অ্যাকাউন্ট খুলুন','Sign in / Create account'),L('One Boi Aranya account for reading and shopping','পড়া আর কেনাকাটার জন্য একটাই বই অরণ্য অ্যাকাউন্ট'),
   '<p>'+L('ইমেইলে ৬ সংখ্যার কোড যাবে। এই এক অ্যাকাউন্টেই মূল সাইট আর দোকান, দুই জায়গায় ঢুকতে পারবেন।','A 6-digit code will be sent to your email. This one account works on both the main site and the shop.')+'</p>'
-  +'<form id="baSaEmail"><label>'+L('ইমেইল','Email')+'<input name="email" type="email" required placeholder="you@example.com" autocomplete="email"></label><button>'+L('কোড পাঠান','Send code')+'</button></form>'
+  +'<form id="baSaEmail"><label>'+L('নাম (নতুন অ্যাকাউন্টে, ঐচ্ছিক)','Name (new account, optional)')+'<input name="name" type="text" autocomplete="name" maxlength="80" placeholder="'+L('আপনার নাম','Your name')+'"></label><label>'+L('ইমেইল','Email')+'<input name="email" type="email" required placeholder="you@example.com" autocomplete="email"></label><button>'+L('কোড পাঠান','Send code')+'</button></form>'
   +'<form id="baSaOtp" hidden><p id="baSaMsg"></p>'+otpBoxes()+'<button>'+L('যাচাই করে ঢুকুন','Verify and sign in')+'</button></form>'
   +'<p class="err" id="baSaErr" role="alert"></p><button type="button" class="ghost" id="baSaClose">'+L('বন্ধ করুন','Close')+'</button>');
- var email='';
+ var email='',pendingName='';
  function err(t){d.querySelector('#baSaErr').textContent=t||''}
  d.querySelector('#baSaClose').onclick=function(){d.remove()};
  d.addEventListener('click',function(e){if(e.target===d)d.remove()});
  d.addEventListener('keydown',function(e){if(e.key==='Escape')d.remove()});
- d.querySelector('#baSaEmail').onsubmit=function(e){e.preventDefault();email=String(new FormData(e.target).get('email')||'').trim().toLowerCase();err('');
+ d.querySelector('#baSaEmail').onsubmit=function(e){e.preventDefault();var fd=new FormData(e.target);email=String(fd.get('email')||'').trim().toLowerCase();pendingName=cleanName(fd.get('name'));err('');
   var btn=e.target.querySelector('button');if(btn.disabled)return;btn.disabled=true;
-  sendOtp(email).then(function(){
+  sendOtp(email,pendingName).then(function(){
    e.target.hidden=true;d.querySelector('#baSaOtp').hidden=false;d.querySelector('#baSaMsg').textContent=isEn()?('A code was sent to '+email+'.'):(email+' ঠিকানায় কোড পাঠানো হয়েছে।');d.querySelector('.otp input').focus();
   }).catch(function(){btn.disabled=false;err(L('কোড পাঠানো যায়নি। আবার চেষ্টা করুন।','The code could not be sent. Please try again.'))})};
  var boxes=bindOtp(d);
@@ -123,7 +187,7 @@ function open(){
   if(!/^\d{6}$/.test(token)){err(L('৬ সংখ্যার কোডটি পুরো দিন।','Enter the full 6-digit code.'));return}
   var btn=e.target.querySelector('button:not(.otp-paste)');if(btn.disabled)return;btn.disabled=true;
   verifyOtp(email,token).then(function(x){
-   if(x.ok)return adopt(x.j).then(function(ok){if(ok)location.reload();else{btn.disabled=false;err(L('ঢোকা যায়নি। আবার চেষ্টা করুন।','Sign-in did not work. Please try again.'))}});
+   if(x.ok)return adopt(x.j,{name:pendingName}).then(function(ok){if(ok)location.reload();else{btn.disabled=false;err(L('ঢোকা যায়নি। আবার চেষ্টা করুন।','Sign-in did not work. Please try again.'))}});
    btn.disabled=false;err(L('কোড মেলেনি বা মেয়াদ শেষ।','The code does not match or has expired.'));
   }).catch(function(){btn.disabled=false;err(L('নেটওয়ার্ক সমস্যা।','Network problem.'))})};
  var first=d.querySelector('input');if(first)first.focus();
@@ -254,5 +318,5 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
  if((!shop||!shop.access_token)&&adm&&adm.access_token){
   fetch(URL+'/auth/v1/user',{headers:headers(adm.access_token)}).then(function(r){return r.ok?r.json():null})
   .then(function(u){if(u&&u.email)adopt({access_token:adm.access_token,refresh_token:adm.refresh_token||'',user:u}).then(function(){location.reload()})}).catch(function(){})}})();
-window.BaSharedAuth={open:open,adopt:adopt,verifyLegacy:function(){var l=legacyUser();if(l)openVerify(l);return !!l},legacyUser:legacyUser};
+window.BaSharedAuth={open:open,adopt:adopt,saveBasicInfo:saveBasicInfo,verifyLegacy:function(){var l=legacyUser();if(l)openVerify(l);return !!l},legacyUser:legacyUser};
 })();

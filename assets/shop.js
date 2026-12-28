@@ -1509,7 +1509,7 @@ var BaProfileCartCore = (function () {
     profile: load(PROFILE_KEY, {}) || {},
     location: load("baShopLocationV1", null) || (load(PROFILE_KEY, {}) || {}).location || null,
     area: "",
-    tab: "profile", orders: null, ordersState: "idle", authMethod: "email", otpEmail: "", otpSentAt: 0, orderFilter: "all", orderQuery: "", lookup: { state: "idle", result: null, error: "", number: "", phone: "" }, addresses: load("baShopAddressesV1", []) || [], wishlist: load("baShopWishlistV1", []) || [], editingInfo: false, role: null, roleFor: null, checkoutStep: 1, checkoutDraft: {}
+    tab: "profile", orders: null, ordersState: "idle", authMethod: "email", otpEmail: "", otpName: "", otpSentAt: 0, orderFilter: "all", orderQuery: "", lookup: { state: "idle", result: null, error: "", number: "", phone: "" }, addresses: load("baShopAddressesV1", []) || [], wishlist: load("baShopWishlistV1", []) || [], editingInfo: false, role: null, roleFor: null, checkoutStep: 1, checkoutDraft: {}
   };
   state.area = state.location
     ? (BaLocationCore.zoneForDistrict(state.location.district_id) ||
@@ -1546,7 +1546,7 @@ var BaProfileCartCore = (function () {
     state.location = null; state.area = "";
     state.checkoutDraft = {}; state.checkoutStep = 1;
     state.lookup = { state: "idle", result: null, error: "", number: "", phone: "" };
-    state.otpEmail = ""; state.editingInfo = false;
+    state.otpEmail = ""; state.otpName = ""; state.editingInfo = false;
     if (!keepCart) state.items = [];
     [PROFILE_KEY, "baShopAddressesV1", "baShopWishlistV1",
      "baShopLocationV1", "baShopCouponV1"].forEach(function (k) {
@@ -1904,7 +1904,7 @@ var BaProfileCartCore = (function () {
           '<button type="submit" class="ba-shop-btn ba-drawer-wide">কোড যাচাই করুন</button>' +
           '<button type="button" class="ba-drawer-link" id="baResendOtp" ' + (left ? "disabled" : "") + '>' + (left ? "আবার কোড পাঠান (" + bnum(left) + " সেকেন্ড)" : "আবার কোড পাঠান") + '</button><p id="baAuthMsg" role="status"></p></form>';
       } else {
-        html += '<form id="baOtpStartForm" class="ba-drawer-form"><label>ইমেইল<input name="email" type="email" required autocomplete="email" placeholder="you@example.com" value="' + esc(state.profile.email || (legacy && legacy.email) || "") + '"></label>' +
+        html += '<form id="baOtpStartForm" class="ba-drawer-form"><label>নাম (নতুন অ্যাকাউন্টে, ঐচ্ছিক)<input name="name" autocomplete="name" maxlength="80" placeholder="আপনার নাম" value="' + esc(state.profile.name || (legacy && legacy.name) || "") + '"></label><label>ইমেইল<input name="email" type="email" required autocomplete="email" placeholder="you@example.com" value="' + esc(state.profile.email || (legacy && legacy.email) || "") + '"></label>' +
           '<button type="submit" class="ba-shop-btn ba-drawer-wide">ইমেইলে কোড পাঠান</button><p id="baAuthMsg" role="status"></p></form>' +
           '<details class="ba-password-auth"><summary>পাসওয়ার্ড দিয়ে ঢুকতে চাই</summary><form class="ba-drawer-form" id="baAuthForm"><label>নাম (নতুন অ্যাকাউন্টে)<input name="name" autocomplete="name" value="' + esc(state.profile.name || (legacy && legacy.name) || "") + '"></label><label>ইমেইল<input name="email" type="email" required autocomplete="email"></label><label>পাসওয়ার্ড<input name="password" type="password" required minlength="8" autocomplete="current-password"></label><div class="ba-drawer-row"><button type="submit" class="ba-shop-btn" data-mode="login">সাইন ইন</button><button type="submit" class="ba-shop-btn secondary" data-mode="signup">অ্যাকাউন্ট খুলুন</button></div><button type="button" class="ba-drawer-link" id="baResetBtn">পাসওয়ার্ড ভুলে গেছেন?</button></form></details>';
       }
@@ -1930,7 +1930,7 @@ var BaProfileCartCore = (function () {
     body.querySelectorAll("[data-go]").forEach(function (b) { b.addEventListener("click", function () { state.tab=b.dataset.go; paintDrawer(); if(state.tab==="orders") loadOrders(); }); });
     body.querySelectorAll("[data-auth-method]").forEach(function(b){ b.addEventListener("click",function(){ state.authMethod=b.dataset.authMethod; paintDrawer(); }); });
     var ue=body.querySelector("#baUseEmail"); if(ue) ue.addEventListener("click",function(){state.authMethod="email";paintDrawer();});
-    var start=body.querySelector("#baOtpStartForm"); if(start) start.addEventListener("submit",function(e){e.preventDefault(); sendEmailOtp(String(new FormData(start).get("email")||"").trim());});
+    var start=body.querySelector("#baOtpStartForm"); if(start) start.addEventListener("submit",function(e){e.preventDefault(); var fd0=new FormData(start); sendEmailOtp(String(fd0.get("email")||"").trim(), String(fd0.get("name")||"").trim());});
     var otp=body.querySelector("#baOtpForm");
     if(otp){
       var boxes=[].slice.call(otp.querySelectorAll(".ba-otp-boxes input"));
@@ -1939,8 +1939,8 @@ var BaProfileCartCore = (function () {
       var pasteBtn=body.querySelector("#baPasteOtp"), pasteMsg=body.querySelector("#baPasteOtpMsg");
       if(pasteBtn)pasteBtn.addEventListener("click",function(){ if(!navigator.clipboard||!navigator.clipboard.readText){pasteMsg.textContent="প্রথম ঘরে চেপে ধরে Paste করুন, পুরো কোড নিজে বসে যাবে।"; boxes[0].focus(); return;} navigator.clipboard.readText().then(function(txt){ pasteMsg.textContent=fillOtp(txt,0)?"কোড বসানো হয়েছে।":"কপি করা কোড পাওয়া যায়নি। মেইল থেকে কোডটি কপি করে আবার চাপুন।"; }).catch(function(){ pasteMsg.textContent="অনুমতি পাওয়া যায়নি। প্রথম ঘরে চেপে ধরে Paste করুন, পুরো কোড নিজে বসে যাবে।"; boxes[0].focus(); }); });
       otp.addEventListener("submit",function(e){e.preventDefault(); verifyEmailOtp(boxes.map(function(b){return b.value;}).join(""));});
-      var ch=body.querySelector("#baChangeEmail"); if(ch)ch.addEventListener("click",function(){state.otpEmail="";paintDrawer();});
-      var rs=body.querySelector("#baResendOtp"); if(rs&&!rs.disabled)rs.addEventListener("click",function(){sendEmailOtp(state.otpEmail);});
+      var ch=body.querySelector("#baChangeEmail"); if(ch)ch.addEventListener("click",function(){state.otpEmail="";state.otpName="";paintDrawer();});
+      var rs=body.querySelector("#baResendOtp"); if(rs&&!rs.disabled)rs.addEventListener("click",function(){sendEmailOtp(state.otpEmail,state.otpName);});
       if(state.otpSentAt&&rs){
         if(window._baOtpTick)clearInterval(window._baOtpTick);
         window._baOtpTick=setInterval(function(){
@@ -1958,11 +1958,14 @@ var BaProfileCartCore = (function () {
     var so=body.querySelector("#baSignOut"); if(so)so.addEventListener("click",signOut);
     var ac=body.querySelector("#baAdminCard"); if(ac)ac.addEventListener("click",function(){ try{ if(state.auth&&state.auth.access_token)localStorage.setItem("ba_admin_session",JSON.stringify({access_token:state.auth.access_token,refresh_token:state.auth.refresh_token||null,expires_at:Math.floor(Date.now()/1000)+3600})); }catch(e){} });
   }
-  function sendEmailOtp(email) {
+  function sendEmailOtp(email, name) {
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){authMsg("সঠিক ইমেইল দিন।");return;}
     authMsg("কোড পাঠানো হচ্ছে…");
-    fetch(SUPABASE_URL+"/auth/v1/otp",{method:"POST",headers:authHeaders(),body:JSON.stringify({email:email,create_user:true})})
-      .then(function(r){ if(!r.ok)throw new Error("otp"); state.otpEmail=email; state.otpSentAt=Date.now(); paintDrawer(); })
+    var nm=String(name||"").trim().replace(/\s+/g," ").slice(0,80);
+    var otpBody={email:email,create_user:true};
+    if(nm)otpBody.data={name:nm,full_name:nm};
+    fetch(SUPABASE_URL+"/auth/v1/otp",{method:"POST",headers:authHeaders(),body:JSON.stringify(otpBody)})
+      .then(function(r){ if(!r.ok)throw new Error("otp"); state.otpEmail=email; state.otpName=nm; state.otpSentAt=Date.now(); paintDrawer(); })
       .catch(function(){authMsg("কোড পাঠানো যায়নি। ইমেইল যাচাই করে আবার চেষ্টা করুন।");});
   }
   function verifyEmailOtp(token) {
@@ -1970,12 +1973,12 @@ var BaProfileCartCore = (function () {
     authMsg("যাচাই হচ্ছে…");
     fetch(SUPABASE_URL+"/auth/v1/verify",{method:"POST",headers:authHeaders(),body:JSON.stringify({type:"email",email:state.otpEmail,token:token})})
       .then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d};});})
-      .then(function(x){ if(x.ok&&adoptSession(x.d)){state.otpEmail="";return;} authMsg("কোড মেলেনি বা মেয়াদ শেষ। নতুন কোড নিন।"); })
+      .then(function(x){ if(x.ok&&adoptSession(x.d,state.otpName)){state.otpEmail="";state.otpName="";return;} authMsg("কোড মেলেনি বা মেয়াদ শেষ। নতুন কোড নিন।"); })
       .catch(function(){authMsg("নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।");});
   }
 
   function authMsg(text) { var el = document.getElementById("baAuthMsg"); if (el) el.textContent = text; }
-  function adoptSession(data) {
+  function adoptSession(data, pendingName) {
     if (!data || !data.access_token) return false;
     /* Capture who the local state belonged to before replacing the
        session, so a different account cannot inherit it. */
@@ -1983,7 +1986,7 @@ var BaProfileCartCore = (function () {
       (user() && user().email ? String(user().email).toLowerCase() : "");
     state.auth = { access_token: data.access_token, refresh_token: data.refresh_token || null,
       user: data.user ? { id: data.user.id, email: data.user.email,
-        name: (data.user.user_metadata && (data.user.user_metadata.name || data.user.user_metadata.full_name)) || "" } : null };
+        name: String(pendingName||"").trim() || (data.user.user_metadata && (data.user.user_metadata.name || data.user.user_metadata.full_name)) || "" } : null };
     save(AUTH_KEY, state.auth);
     /* Shared login: shop sign-in is main-site sign-in too (same origin). */
     if (state.auth.user && state.auth.user.email) {
@@ -2014,11 +2017,45 @@ var BaProfileCartCore = (function () {
     }
     state.orders = null; state.ordersState = "idle"; state.role=null; state.roleFor=null;
     fetchAdminRole();
+    syncBasicInfo(String(pendingName||"").trim());
     paintWishButtons();
     fetchAccountCartMerge().then(paintDrawer);
     paintDrawer();
     if (window.__baSyncShopContact) window.__baSyncShopContact();
     return true;
+  }
+  /* Name/phone/dob/gender: Supabase profile row is the account copy,
+     local caches are the fast copy for main + shop. Private fields
+     never render publicly. */
+  function syncBasicInfo(pendingName) {
+    var u=user(); if(!u||!u.id||!state.auth.access_token)return;
+    var em=String(u.email||"").toLowerCase();
+    fetch(SUPABASE_URL+"/rest/v1/profiles?select=full_name,phone,dob,gender&id=eq."+encodeURIComponent(u.id),{headers:authHeaders()})
+      .then(function(r){return r.ok?r.json():[];})
+      .then(function(rows){
+        if(!user()||user().id!==u.id)return;
+        var row=rows&&rows[0]||null;
+        var nm=pendingName||u.name||(row&&row.full_name)||state.profile.name||"";
+        if(nm){state.profile.name=nm; if(state.auth.user)state.auth.user.name=nm; save(AUTH_KEY,state.auth);}
+        if(row){
+          if(row.phone&&!state.profile.phone)state.profile.phone=row.phone;
+          if(row.dob)state.profile.dob=row.dob;
+          if(row.gender)state.profile.gender=row.gender;
+        }
+        state.profile.email=u.email; save(PROFILE_KEY,state.profile);
+        var rec=load("boiAranyaAcct",null);
+        if(rec&&rec.user&&String(rec.user.email||"").toLowerCase()===em){
+          if(nm){rec.user.name=nm;rec.user.given=nm.split(" ")[0];}
+          if(state.profile.phone)rec.phone=state.profile.phone;
+          if(state.profile.dob)rec.dob=state.profile.dob;
+          if(state.profile.gender)rec.gender=state.profile.gender;
+          save("boiAranyaAcct",rec);
+        }
+        var jobs=[];
+        if(pendingName)jobs.push(fetch(SUPABASE_URL+"/auth/v1/user",{method:"PUT",headers:authHeaders(),body:JSON.stringify({data:{name:pendingName,full_name:pendingName}})}).catch(function(){}));
+        if(nm&&(!row||row.full_name!==nm))jobs.push(fetch(SUPABASE_URL+"/rest/v1/profiles",{method:"POST",headers:authHeaders({Prefer:"resolution=merge-duplicates,return=minimal"}),body:JSON.stringify({id:u.id,full_name:nm})}).catch(function(){}));
+        return Promise.all(jobs);
+      }).then(function(){paintDrawer();}).catch(function(){});
   }
   function emailAuth(mode, fd) {
     var email = String(fd.get("email") || "").trim();
@@ -2233,7 +2270,10 @@ var BaProfileCartCore = (function () {
     var p=state.profile,u=user(),legacy=legacyUser(),dis=state.editingInfo?"":" disabled";
     return '<h2 class="ba-section-title">প্রোফাইল</h2><form class="ba-drawer-form" id="baInfoForm">' +
       '<section class="ba-profile-section"><div class="ba-section-head"><h3>ব্যক্তিগত তথ্য</h3>'+(state.editingInfo?'':'<button type="button" class="ba-drawer-link" id="baInfoChange">বদলান</button>')+'</div>' +
-      '<label>নাম<input name="name" autocomplete="name" value="'+esc(p.name||displayName()||"")+'"'+dis+'></label></section>' +
+      '<label>নাম<input name="name" autocomplete="name" maxlength="80" value="'+esc(p.name||displayName()||"")+'"'+dis+'></label>' +
+      '<label>জন্মতারিখ (ঐচ্ছিক)<input name="dob" type="date" value="'+esc(p.dob||"")+'"'+dis+'></label>' +
+      '<label>লিঙ্গ (ঐচ্ছিক)<select name="gender"'+dis+'><option value=""'+(!p.gender?' selected':'')+'>বলতে চাই না</option><option value="female"'+(p.gender==="female"?' selected':'')+'>নারী</option><option value="male"'+(p.gender==="male"?' selected':'')+'>পুরুষ</option><option value="other"'+(p.gender==="other"?' selected':'')+'>অন্য</option></select></label>' +
+      '<p class="ba-field-help">মোবাইল, জন্মতারিখ আর লিঙ্গ private, public profile-এ দেখাবে না।</p></section>' +
       '<section class="ba-profile-section"><h3>যোগাযোগ</h3><label>মোবাইল<input name="phone" inputmode="tel" autocomplete="tel" placeholder="01XXXXXXXXX" value="'+esc(p.phone||"")+'"'+dis+'><small class="ba-field-error" data-error-for="phone"></small></label>' +
       '<label>ইমেইল<input name="email" type="email" autocomplete="email" value="'+esc((u&&u.email)||p.email||(legacy&&legacy.email)||"")+'"'+(u?" readonly":dis)+'></label>'+(u?'<p class="ba-field-help">সাইন ইন ইমেইল এখান থেকে বদলানো যাবে না।</p>':'')+'</section>' +
       (state.editingInfo?'<div class="ba-drawer-row"><button type="button" class="ba-shop-btn secondary" id="baInfoCancel">বাতিল</button><button type="submit" class="ba-shop-btn">সেভ করুন</button></div>':'')+'<p id="baInfoMsg" role="status"></p></form>' +
@@ -2255,9 +2295,27 @@ var BaProfileCartCore = (function () {
     var ca=body.querySelector("#baInfoCancel"); if(ca)ca.addEventListener("click",function(){state.editingInfo=false;paintDrawer();});
     if(form)form.addEventListener("submit",function(e){e.preventDefault();var fd=new FormData(form),phone=String(fd.get("phone")||"").trim();
       var err=body.querySelector('[data-error-for="phone"]'); if(phone&&!/^01[3-9]\d{8}$/.test(phone.replace(/[\s-]/g,""))){err.textContent="সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।";return;} err.textContent="";
-      state.profile=Object.assign({},state.profile,{name:String(fd.get("name")||"").trim(),phone:phone,email:String(fd.get("email")||"").trim()});
-      save(PROFILE_KEY,state.profile);state.editingInfo=false;persist();paintDrawer();
-      if(user())fetch(SUPABASE_URL+"/rest/v1/profiles?id=eq."+encodeURIComponent(user().id),{method:"PATCH",headers:authHeaders({Prefer:"return=minimal"}),body:JSON.stringify({full_name:state.profile.name,phone:state.profile.phone,address:state.profile.address||""})}).catch(function(){});
+      var dob=/^\d{4}-\d{2}-\d{2}$/.test(String(fd.get("dob")||""))?String(fd.get("dob")):"";
+      var gender=["female","male","other"].indexOf(fd.get("gender"))>=0?fd.get("gender"):"";
+      state.profile=Object.assign({},state.profile,{name:String(fd.get("name")||"").trim().replace(/\s+/g," ").slice(0,80),phone:phone.replace(/[\s-]/g,""),dob:dob,gender:gender,email:String(fd.get("email")||"").trim()});
+      save(PROFILE_KEY,state.profile);persist();
+      var rec=load("boiAranyaAcct",null);
+      if(rec&&rec.user&&user()&&String(rec.user.email||"").toLowerCase()===String(user().email||"").toLowerCase()){
+        rec.user.name=state.profile.name;rec.user.given=state.profile.name.split(" ")[0]||"";
+        rec.phone=state.profile.phone;rec.dob=dob;rec.gender=gender;save("boiAranyaAcct",rec);
+      }
+      if(state.auth&&state.auth.user){state.auth.user.name=state.profile.name;save(AUTH_KEY,state.auth);}
+      var msg=body.querySelector("#baInfoMsg");
+      if(!user()){state.editingInfo=false;paintDrawer();return;}
+      if(msg)msg.textContent="সেভ হচ্ছে…";
+      Promise.all([
+        fetch(SUPABASE_URL+"/auth/v1/user",{method:"PUT",headers:authHeaders(),body:JSON.stringify({data:{name:state.profile.name,full_name:state.profile.name}})}).then(function(r){return r.ok;}).catch(function(){return false;}),
+        fetch(SUPABASE_URL+"/rest/v1/profiles",{method:"POST",headers:authHeaders({Prefer:"resolution=merge-duplicates,return=minimal"}),body:JSON.stringify({id:user().id,full_name:state.profile.name,phone:state.profile.phone||null,dob:dob||null,gender:gender||null,address:state.profile.address||null})}).then(function(r){return r.ok;}).catch(function(){return false;})
+      ]).then(function(x){
+        state.editingInfo=false;paintDrawer();
+        var m=document.getElementById("baInfoMsg");
+        if(m)m.textContent=(x[0]||x[1])?"তথ্য সেভ হয়েছে।":"এই ফোনে সেভ হয়েছে, অ্যাকাউন্টে সেভ হয়নি। আবার চেষ্টা করুন।";
+      });
     });
     function openEditor(a){ var ed=body.querySelector("#baAddressEditor"); ed.innerHTML=addressEditorHtml(a); bindAddressEditor(body,ed); ed.scrollIntoView({behavior:"smooth",block:"nearest"}); }
     var add=body.querySelector("#baAddressAdd"); if(add)add.addEventListener("click",function(){openEditor(null);});
