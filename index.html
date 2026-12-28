@@ -222,6 +222,27 @@
   .share-toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
   .boi-counts{font-size:.85em; opacity:.8; margin-top:4px;}
   main.shelf-mode > *:not(#shelfView){display:none !important;}
+  main.profile-mode > *:not(#profileView){display:none !important;}
+  #profileView{max-width:760px;margin:26px auto 0;text-align:left;display:none}
+  main.profile-mode #profileView{display:block}
+  .profile-card{background:var(--card);border:1px solid var(--border);border-radius:22px;padding:20px;box-shadow:0 8px 24px rgba(34,48,31,.08);margin:0 0 16px}
+  .profile-card h3{margin:0 0 6px;color:var(--accent)}
+  .profile-card p{color:var(--muted);line-height:1.6}
+  .profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .profile-field{display:block;font-weight:700;font-size:.92rem}
+  .profile-field input,.profile-field select{display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit}
+  .profile-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+  .profile-actions a,.profile-actions button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:12px;border-radius:16px;border:1px solid var(--border);background:var(--bg);color:var(--ink);font:inherit;font-weight:800;text-decoration:none;cursor:pointer}
+  .profile-save{width:100%;margin-top:14px;padding:13px;border:0;border-radius:14px;background:var(--accent);color:#fff;font:inherit;font-weight:800;cursor:pointer}
+  .profile-signout{color:#a33!important;background:#fdecec!important;border-color:#f3c2c2!important}
+  #profileNote{min-height:1.4em;font-weight:700}
+  .profile-app-update{display:flex;align-items:center;gap:12px}
+  .profile-app-update .pau-text{flex:1;min-width:0}
+  .profile-app-update h3{margin:0 0 2px}
+  .profile-app-update p{margin:0}
+  .profile-app-update button{flex:none;padding:12px 18px;border:0;border-radius:14px;background:var(--accent);color:#fff;font:inherit;font-weight:800;cursor:pointer}
+  #profileBtn{display:none}
+  @media(max-width:640px){#profileView{width:100%;max-width:100%;box-sizing:border-box}.profile-grid,.profile-actions{grid-template-columns:1fr}}
   #shelfView{max-width:760px; margin:26px auto 0; text-align:left; display:none;}
   main.shelf-mode #shelfView{display:block;}
   #shelfStatus{color:var(--muted); text-align:center; margin:10px 0;}
@@ -934,6 +955,7 @@ html{scrollbar-color:#3f5a3c #121c12}
   /* Shelf mobile fix 2026-12-14: side category tab must never cover
      shelf chips/headings; empty sections always show honest text. */
   body:has(main.shelf-mode) .catbrowse-tab,
+  body:has(main.profile-mode) .catbrowse-tab,
   body:has(main.all-mode) .catbrowse-tab,
   body:has(main.author-mode) .catbrowse-tab,
   body.searchx-on .catbrowse-tab{display:none !important;}
@@ -1245,6 +1267,8 @@ html.ba-native-app .searchbox{margin-top:16px}
 @media(max-width:380px){html.ba-native-app .brand small{font-size:.72rem}}
 /* Already inside the app: never show PWA install bar. */
 html.ba-native-app #installBar{display:none!important}
+html.ba-native-app #baShopFab{display:none!important}
+html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;width:1px;height:1px;padding:0;border:0;opacity:0;pointer-events:none}
 </style></head>
 <body>
 <div id="cordWrap" aria-hidden="false"><canvas id="cordCanvas" width="280" height="180"></canvas><button id="cordKnob" type="button" aria-pressed="false" data-bn-title="টান দিন, রাত/দিন বদলান" data-en-title="Pull to switch night/day" title="টান দিন, রাত/দিন বদলান"><svg viewBox="0 0 28 42" aria-hidden="true"><circle class="bulb-glow" cx="14" cy="27" r="13"/><rect class="bulb-socket" x="9" y="0" width="10" height="8" rx="2"/><path class="bulb-glass" d="M10 8h8c0 3.2 5 5.2 5 11a9 9 0 1 1-18 0c0-5.8 5-7.8 5-11z"/><path class="bulb-filament" fill="none" d="M11.6 25l1.2-3.2 1.2 3.2 1.2-3.2 1.2 3.2"/></svg></button></div>
@@ -1303,6 +1327,7 @@ html.ba-native-app #installBar{display:none!important}
     </span>
     <div id="acctGsiHidden" style="display:none"></div>
   </div>
+  <button id="profileBtn" type="button" tabindex="-1" aria-hidden="true"></button>
 </header>
 
 <main>
@@ -1485,6 +1510,46 @@ html.ba-native-app #installBar{display:none!important}
       <div id="shelfModalBody" class="shelf-modal-body"></div>
     </div>
   </div>
+  </section>
+
+  <section id="profileView" aria-labelledby="profileTitle">
+    <div class="all-head">
+      <h3 id="profileTitle"><span data-bn="👤 প্রোফাইল" data-en="👤 Profile">👤 প্রোফাইল</span></h3>
+      <button class="all-back" type="button" onclick="exitProfile()"><span data-bn="← ফিরে যান" data-en="← Back">← ফিরে যান</span></button>
+    </div>
+    <div id="profileGuest"></div>
+    <div class="profile-card profile-app-update" id="profileAppUpdate" hidden>
+      <div class="pau-text">
+        <h3 data-bn="📱 অ্যাপ আপডেট" data-en="📱 App update">📱 অ্যাপ আপডেট</h3>
+        <p id="profileAppVersion"></p>
+      </div>
+      <button type="button" id="profileAppUpdateBtn" data-bn="আপডেট খুঁজুন" data-en="Check for update">আপডেট খুঁজুন</button>
+    </div>
+    <div id="profileSigned" hidden>
+      <div class="profile-card">
+        <h3 id="profileNameTitle"></h3>
+        <p id="profileEmailText"></p>
+        <div class="profile-actions">
+          <button type="button" id="profileShelfBtn">📚 <span data-bn="আমার তাক" data-en="My shelf">আমার তাক</span></button>
+          <a href="/shop/?open=orders">📦 <span data-bn="আমার অর্ডার" data-en="My orders">আমার অর্ডার</span></a>
+          <a href="/shop/?open=cart">🛒 <span data-bn="আমার কার্ট" data-en="My cart">আমার কার্ট</span></a>
+          <button type="button" class="profile-signout" id="profileSignOutBtn">🚪 <span data-bn="সাইন আউট" data-en="Sign out">সাইন আউট</span></button>
+        </div>
+      </div>
+      <form class="profile-card" id="profileForm">
+        <h3 data-bn="আমার তথ্য" data-en="My details">আমার তথ্য</h3>
+        <p data-bn="মোবাইল, জন্মতারিখ আর লিঙ্গ private, কারো কাছে দেখানো হয় না।" data-en="Mobile, date of birth and gender stay private.">মোবাইল, জন্মতারিখ আর লিঙ্গ private, কারো কাছে দেখানো হয় না।</p>
+        <div class="profile-grid">
+          <label class="profile-field"><span data-bn="নাম" data-en="Name">নাম</span><input id="profileNameInput" type="text" maxlength="80" autocomplete="name"></label>
+          <label class="profile-field"><span data-bn="ইমেইল" data-en="Email">ইমেইল</span><input id="profileEmailInput" type="email" readonly></label>
+          <label class="profile-field"><span data-bn="মোবাইল (ঐচ্ছিক)" data-en="Mobile (optional)">মোবাইল (ঐচ্ছিক)</span><input id="profilePhoneInput" type="tel" inputmode="tel" autocomplete="tel" placeholder="01XXXXXXXXX"></label>
+          <label class="profile-field"><span data-bn="জন্মতারিখ (ঐচ্ছিক)" data-en="Date of birth (optional)">জন্মতারিখ (ঐচ্ছিক)</span><input id="profileDobInput" type="date"></label>
+          <label class="profile-field"><span data-bn="লিঙ্গ (ঐচ্ছিক)" data-en="Gender (optional)">লিঙ্গ (ঐচ্ছিক)</span><select id="profileGenderSelect"><option value="" data-bn="বলতে চাই না" data-en="Prefer not to say">বলতে চাই না</option><option value="female" data-bn="নারী" data-en="Female">নারী</option><option value="male" data-bn="পুরুষ" data-en="Male">পুরুষ</option><option value="other" data-bn="অন্য" data-en="Other">অন্য</option></select></label>
+        </div>
+        <button class="profile-save" type="submit" data-bn="সেভ করুন" data-en="Save">সেভ করুন</button>
+        <p id="profileNote" role="status"></p>
+      </form>
+    </div>
   </section>
 
   <section id="authorView">
@@ -2030,18 +2095,24 @@ html.ba-native-app #installBar{display:none!important}
   }
   function baGatePrompt(pending){
     try { sessionStorage.setItem("baGatePending", JSON.stringify(pending)); } catch(e){}
-    if (window.BaSharedAuth){
-      /* Legacy profile without a shared session: the existing
-         verify dialog links the same email, shelf stays. */
-      if (window.BaSharedAuth.legacyUser && window.BaSharedAuth.legacyUser()){
-        window.BaSharedAuth.verifyLegacy();
+    var tries = 0;
+    (function openPremium(){
+      if (window.BaSharedAuth){
+        /* Default is always our premium email-code form. Legacy
+           profile verification is the same form family; Google is
+           only an option inside it, never an automatic redirect. */
+        if (window.BaSharedAuth.legacyUser && window.BaSharedAuth.legacyUser()){
+          window.BaSharedAuth.verifyLegacy({ pending: pending });
+          return;
+        }
+        window.BaSharedAuth.open({ pending: pending, google: true });
         return;
       }
-      window.BaSharedAuth.open();
-      return;
-    }
-    var b = document.getElementById("acctSignIn");
-    if (b) b.click();
+      if (++tries < 40){ setTimeout(openPremium, 125); return; }
+      /* Shared form failed to load: land on the real profile page
+         (which retries the inline form) instead of Google. */
+      if (typeof window.baAppOpenProfile === "function") window.baAppOpenProfile();
+    })();
   }
   function baGateDownload(url, name){
     return baGateEnsureFresh().then(function(){
@@ -2165,6 +2236,10 @@ html.ba-native-app #installBar{display:none!important}
       baGateDownload(p.url, p.name || "");
     else if (p.type === "request")
       openReq(p.title || "", null, p);
+    else if (p.type === "shelf" && typeof window.baAppOpenShelf === "function")
+      window.baAppOpenShelf();
+    else if (p.type === "profile" && typeof window.baAppOpenProfile === "function")
+      window.baAppOpenProfile();
   }, 800);
   function baOpenReaderNow(name, readUrl, opts){
     if (!readUrl) return;
@@ -4800,6 +4875,7 @@ function baReaderCopies(entry, fallback){
     document.querySelector("main").classList.add("all-mode");
     document.querySelector("main").classList.remove("shelf-mode");
     document.querySelector("main").classList.remove("author-mode");
+    document.querySelector("main").classList.remove("profile-mode");
     window.scrollTo(0, 0);
     track("view_all_books", {});
     if (allBooks) { renderAllFmtChips(); if (allRenderedLang !== curLang) rebuildAllList(); return; }
@@ -5898,10 +5974,14 @@ function adminToggle(token, block, btn){
   // --- My Shelf view (mirrors the All-books view pattern) ---
   var shelfCache = null;
   function showShelf(section){
-    if (!BOI_GUEST_MODE && !baAcctState().user){ baAcctSignInClick(); return; }
+    if (!BOI_GUEST_MODE && !baAcctState().user && !baGateToken()){
+      baGatePrompt({ type: "shelf" });
+      return;
+    }
     var main = document.querySelector("main");
     main.classList.remove("all-mode");
     main.classList.remove("author-mode");
+    main.classList.remove("profile-mode");
     main.classList.add("shelf-mode");
     ["Total", "Cat", "Writer", "All"].forEach(function(k){
       var b = document.getElementById("tab" + k);
@@ -5920,6 +6000,147 @@ function adminToggle(token, block, btn){
       window.boiOpenShelfCard(section === "marks" ? "marks" : "continue");
     }
   }
+
+  function baProfileUser(){
+    var st = baAcctState();
+    if (st.user && st.user.email) return st.user;
+    try {
+      var auth = JSON.parse(localStorage.getItem("baShopAuthV1") || "null");
+      if (auth && auth.access_token && auth.user && auth.user.email) return auth.user;
+    } catch(e){}
+    return null;
+  }
+  function renderAppUpdateRow(){
+    var row = document.getElementById("profileAppUpdate");
+    if (!row) return;
+    var bridge = window.AndroidApp;
+    if (!bridge || typeof bridge.checkUpdate !== "function"){ row.hidden = true; return; }
+    row.hidden = false;
+    var v = "";
+    try { v = bridge.appVersion ? String(bridge.appVersion() || "") : ""; } catch(e){}
+    document.getElementById("profileAppVersion").textContent = v
+      ? t("এখনকার version: v" + v, "Current version: v" + v) : "";
+  }
+  function renderProfile(){
+    renderAppUpdateRow();
+    var guest = document.getElementById("profileGuest");
+    var signed = document.getElementById("profileSigned");
+    if (!guest || !signed) return;
+    var user = baProfileUser();
+    if (!user){
+      signed.hidden = true;
+      guest.hidden = false;
+      guest.innerHTML = "";
+      var tries = 0;
+      (function mountPremium(){
+        if (!document.querySelector("main").classList.contains("profile-mode")) return;
+        if (window.BaSharedAuth){
+          var legacy = window.BaSharedAuth.legacyUser && window.BaSharedAuth.legacyUser();
+          if (legacy) window.BaSharedAuth.verifyLegacy({ container: guest, inline: true, pending: { type: "profile" } });
+          else window.BaSharedAuth.open({ container: guest, inline: true, pending: { type: "profile" }, google: true });
+          return;
+        }
+        if (++tries < 40){ setTimeout(mountPremium, 125); return; }
+        guest.innerHTML = '<div class="profile-card"><h3>' +
+          t("লগইন ফর্ম আসছে না", "The sign-in form could not load") +
+          '</h3><p>' + t("নেট দেখে আবার প্রোফাইলে চাপুন।", "Check your connection and tap Profile again.") + '</p></div>';
+      })();
+      return;
+    }
+    guest.hidden = true;
+    guest.innerHTML = "";
+    signed.hidden = false;
+    var st = baAcctState();
+    var shopP = {};
+    try { shopP = JSON.parse(localStorage.getItem("baShopProfileV1") || "{}") || {}; } catch(e){}
+    var sameShop = String(shopP.email || "").toLowerCase() === String(user.email || "").toLowerCase();
+    var name = user.name || (sameShop && shopP.name) || String(user.email || "").split("@")[0];
+    document.getElementById("profileNameTitle").textContent = name;
+    document.getElementById("profileEmailText").textContent = user.email || "";
+    document.getElementById("profileNameInput").value = name || "";
+    document.getElementById("profileEmailInput").value = user.email || "";
+    document.getElementById("profilePhoneInput").value = st.phone || (sameShop && shopP.phone) || "";
+    document.getElementById("profileDobInput").value = st.dob || (sameShop && shopP.dob) || "";
+    document.getElementById("profileGenderSelect").value = st.gender || (sameShop && shopP.gender) || "";
+  }
+  function showProfile(){
+    baAcctCloseMenu();
+    var main = document.querySelector("main");
+    main.classList.remove("all-mode");
+    main.classList.remove("author-mode");
+    main.classList.remove("shelf-mode");
+    main.classList.add("profile-mode");
+    ["Total", "Cat", "Writer", "All", "Shelf"].forEach(function(k){
+      var b = document.getElementById("tab" + k);
+      if (b) b.classList.remove("active");
+    });
+    window.scrollTo(0, 0);
+    track("view_profile", {});
+    renderProfile();
+  }
+  function exitProfile(){
+    document.querySelector("main").classList.remove("profile-mode");
+    window.scrollTo(0, 0);
+  }
+  window.showProfile = showProfile;
+  window.exitProfile = exitProfile;
+  window.baAppOpenProfile = showProfile;
+  window.baAppOpenShelf = function(){ showShelf(); };
+  /* Google is available only as an explicit option inside the
+     premium form; nothing calls this automatically. */
+  window.BaGoogleLogin = function(){ baAcctSignInClick(); };
+  document.addEventListener("DOMContentLoaded", function(){
+    var compat = document.getElementById("profileBtn");
+    if (compat) compat.addEventListener("click", showProfile);
+    var appUpdateBtn = document.getElementById("profileAppUpdateBtn");
+    if (appUpdateBtn) appUpdateBtn.addEventListener("click", function(){
+      try { if (window.AndroidApp && AndroidApp.checkUpdate) AndroidApp.checkUpdate(); } catch(e){}
+    });
+    var shelfBtn = document.getElementById("profileShelfBtn");
+    if (shelfBtn) shelfBtn.addEventListener("click", function(){ showShelf(); });
+    var outBtn = document.getElementById("profileSignOutBtn");
+    if (outBtn) outBtn.addEventListener("click", function(){
+      baAcctSignOut();
+      renderProfile();
+    });
+    var form = document.getElementById("profileForm");
+    if (form) form.addEventListener("submit", function(e){
+      e.preventDefault();
+      var note = document.getElementById("profileNote");
+      var info = {
+        name: document.getElementById("profileNameInput").value.trim().replace(/\s+/g, " ").slice(0, 80),
+        phone: document.getElementById("profilePhoneInput").value.replace(/[\s-]/g, ""),
+        dob: document.getElementById("profileDobInput").value || "",
+        gender: document.getElementById("profileGenderSelect").value || ""
+      };
+      if (info.phone && !/^01[3-9]\d{8}$/.test(info.phone)){
+        note.textContent = t("সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।", "Enter a correct 11-digit mobile number.");
+        return;
+      }
+      var st = baAcctState();
+      if (st.user && info.name){ st.user.name = info.name; st.user.given = info.name.split(" ")[0]; }
+      st.phone = info.phone; st.dob = info.dob; st.gender = info.gender;
+      baAcctSessionSave(); baAcctPaintUser(); baAcctPaintBasic();
+      note.textContent = t("সেভ হচ্ছে…", "Saving…");
+      if (window.BaSharedAuth && window.BaSharedAuth.saveBasicInfo){
+        window.BaSharedAuth.saveBasicInfo(info).then(function(r){
+          note.textContent = (r && r.ok && (r.metaSaved || r.profileSaved))
+            ? t("তথ্য সেভ হয়েছে।", "Details saved.")
+            : t("এই ফোনে সেভ হয়েছে, অ্যাকাউন্টে সেভ হয়নি। আবার চেষ্টা করুন।", "Saved on this phone, not on the account. Please try again.");
+          renderProfile();
+        }).catch(function(){
+          note.textContent = t("সেভ হয়নি। আবার চেষ্টা করুন।", "Could not save. Please try again.");
+        });
+      } else {
+        note.textContent = t("এই ফোনে সেভ হয়েছে।", "Saved on this phone.");
+      }
+    });
+    try {
+      var q = new URLSearchParams(location.search);
+      if (q.get("profile") === "1") setTimeout(showProfile, 350);
+      else if (q.get("shelf") === "1") setTimeout(function(){ showShelf(); }, 350);
+    } catch(e){}
+  });
   function exitShelf(){
     document.querySelector("main").classList.remove("shelf-mode");
     var _ts2 = document.getElementById("tabShelf"); if (_ts2) _ts2.classList.remove("active");
@@ -6558,6 +6779,7 @@ function adminToggle(token, block, btn){
     var main = document.querySelector("main");
     main.classList.remove("all-mode");
     main.classList.remove("shelf-mode");
+    main.classList.remove("profile-mode");
     main.classList.add("author-mode");
     ["Total", "Cat", "Writer", "All", "Shelf"].forEach(function(k){
       var b = document.getElementById("tab" + k);
@@ -11730,7 +11952,7 @@ setTimeout(maybeShow,120000);
 </script>
 <script src="/openlibrary.js?v=20261229-logingate1" defer></script>
 <link rel="stylesheet" href="/assets/shop-buy.css?v=20261229-mscard2">
-<script src="/assets/shared-auth.js?v=20261229-basicinfo1" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261229-read2" defer></script>
+<script src="/assets/shared-auth.js?v=20261229-profile1" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261229-read3" defer></script>
 <style>
 /* Perf 27 Dec: pause decorative infinite animations when hero is
    offscreen or tab hidden; ticker keeps running visibly as before
