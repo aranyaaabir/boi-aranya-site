@@ -1,3 +1,4 @@
+import { sendOfficialMail, OFFICIAL_MAIL } from "../_lib/official-mail.mjs";
 // Boi Aranya — contact form. Validates and allowlists its own fields,
 // then forwards ONLY a rebuilt { action: "contact", ... } payload.
 // The backend mails the owner (fixed address, fixed subject) and sends
@@ -15,6 +16,9 @@ export async function onRequestPost(context) {
     if (!name) return { error: "name required" };
     if (!email) return { error: "valid email required" };
     if (!message) return { error: "message required" };
-    return { payload: { action: "contact", name, email, subject, message } };
+    return { payload: { action: "contact", name, email, subject, message, suppressMail: true } };
+  }, async (p, env) => {
+    await sendOfficialMail(env,{to:[OFFICIAL_MAIL],replyTo:p.email,subject:"[বই অরণ্য] নতুন বার্তা: "+(p.subject||"(বিষয় নেই)"),text:"নাম: "+p.name+"\nইমেইল: "+p.email+"\nবিষয়: "+(p.subject||"—")+"\n\n"+p.message});
+    await sendOfficialMail(env,{to:[p.email],subject:"আপনার বার্তা পেয়েছি — বই অরণ্য",text:p.name+", বই অরণ্যে আপনার বার্তার জন্য ধন্যবাদ। আমরা পড়ে দরকার হলে এই ইমেইলেই উত্তর দেব।\n\nবই অরণ্য\nhttps://boi-aranya.pages.dev/"});
   });
 }

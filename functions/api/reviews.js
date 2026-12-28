@@ -1,3 +1,4 @@
+import { sendOfficialMail, OFFICIAL_MAIL } from "../_lib/official-mail.mjs";
 // Boi Aranya — reader reviews relay. GET returns the published reviews
 // (edge-cached briefly so the backend is not hit on every view); POST
 // forwards a new review to the backend, which stores it.
@@ -40,6 +41,9 @@ export async function onRequestPost(context) {
     if (!text) return { error: "review required" };
     if (rating < 1 || rating > 5) return { error: "invalid rating" };
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "invalid email" };
-    return { payload: { action: "review", name, rating, text, email } };
+    return { payload: { action: "review", name, rating, text, email, suppressMail: true } };
+  }, async (p, env) => {
+    await sendOfficialMail(env,{to:[OFFICIAL_MAIL],subject:"বই অরণ্য: নতুন review ("+p.rating+"★)",text:"নাম: "+p.name+"\nRating: "+p.rating+"/5\n\n"+p.text+(p.email?"\n\nEmail: "+p.email:"")});
+    if(p.email) await sendOfficialMail(env,{to:[p.email],subject:"ধন্যবাদ — বই অরণ্য",text:"আসসালামু আলাইকুম "+p.name+",\n\nআপনার review-এর জন্য অনেক ধন্যবাদ।\n\nবই অরণ্য: https://boi-aranya.pages.dev\nTelegram: https://t.me/BoiAranyaChannel"});
   });
 }

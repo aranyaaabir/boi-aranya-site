@@ -1,3 +1,4 @@
+import { sendOfficialMail, OFFICIAL_MAIL } from "../_lib/official-mail.mjs";
 // Boi Aranya — contribution upload. Validates and allowlists its own
 // fields, then forwards ONLY a rebuilt { action: "contribute", ... }
 // payload. A contributor email, when supplied, must be a single valid
@@ -27,6 +28,9 @@ export async function onRequestPost(context) {
     }
     const decodedBytes = Math.floor(encoded.length * 3 / 4) - (encoded.endsWith("==") ? 2 : encoded.endsWith("=") ? 1 : 0);
     if (decodedBytes > 25 * 1024 * 1024) return { error: "file too big" };
-    return { payload: { action: "contribute", title, author, contributor, contributorEmail, filename, data } };
+    return { payload: { action: "contribute", title, author, contributor, contributorEmail, filename, data, suppressMail: true } };
+  }, async (p, env) => {
+    await sendOfficialMail(env,{to:[OFFICIAL_MAIL],subject:"বই অরণ্য — নতুন বই জমা: "+p.title,text:"বই: "+p.title+"\nলেখক: "+p.author+"\nপাঠিয়েছেন: "+(p.contributor||"unknown")+"\nইমেইল: "+(p.contributorEmail||"")});
+    if(p.contributorEmail) await sendOfficialMail(env,{to:[p.contributorEmail],subject:"ধন্যবাদ, বই অরণ্যে বই পাঠানোর জন্য",text:"আসসালামু আলাইকুম"+(p.contributor?" "+p.contributor:"")+",\n\nবই অরণ্যে বই পাঠানোর জন্য ধন্যবাদ।\n\nবই: "+p.title+"\nলেখক: "+p.author+"\n\nযাচাই করে সংগ্রহে যোগ করার চেষ্টা করছি।\n\nবই অরণ্য\nhttps://boi-aranya.pages.dev/"});
   });
 }

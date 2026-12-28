@@ -1,3 +1,4 @@
+import { sendOfficialMail, OFFICIAL_MAIL } from "../_lib/official-mail.mjs";
 // Boi Aranya — book-request form. Validates and allowlists its own
 // fields, then forwards ONLY a rebuilt { action: "request", ... }
 // payload. "contact" is free text (many requesters give a phone
@@ -16,6 +17,9 @@ export async function onRequestPost(context) {
     if (!title) return { error: "title required" };
     // These fields are echoed in the acknowledgement mail: refuse links.
     if (/(https?:|www\.)/i.test(title + " " + author + " " + name)) return { error: "links not allowed" };
-    return { payload: { action: "request", title, author, name, contact, note } };
+    return { payload: { action: "request", title, author, name, contact, note, suppressMail: true } };
+  }, async (p, env) => {
+    await sendOfficialMail(env,{to:[OFFICIAL_MAIL],subject:"বই অরণ্য — নতুন বইয়ের অনুরোধ: "+p.title,text:"বই: "+p.title+"\nলেখক: "+p.author+"\nনাম: "+p.name+"\nযোগাযোগ: "+p.contact+"\nমন্তব্য: "+p.note});
+    if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.contact)) await sendOfficialMail(env,{to:[p.contact],subject:"আপনার বইয়ের অনুরোধ পেয়েছি — বই অরণ্য",text:"আসসালামু আলাইকুম"+(p.name?" "+p.name:"")+",\n\nআপনার অনুরোধ করা বই \""+p.title+"\" আমরা পেয়েছি। বইটা সংগ্রহ করে website-এ যোগ করার চেষ্টা করছি। যোগ হলে email করে জানিয়ে দেব।\n\nবই অরণ্য: https://boi-aranya.pages.dev\nTelegram: https://t.me/BoiAranyaChannel\nFacebook: https://www.facebook.com/profile.php?id=61597190281410"});
   });
 }
