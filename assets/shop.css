@@ -181,6 +181,8 @@ body.ba-drawer-open{overflow:hidden}
 .ba-drawer-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 16px calc(20px + env(safe-area-inset-bottom))}
 .ba-drawer-note{color:var(--ba-muted);line-height:1.6;margin:8px 0 14px}
 .ba-drawer-wide{width:100%;margin:6px 0}
+.ba-auth-secondary{background:#eef7f0!important;color:#176b3a!important;border:1px solid #bcdcc6!important}
+.ba-auth-secondary:disabled{opacity:.55}
 .ba-drawer-form{display:grid;gap:11px;margin-top:12px}
 .ba-drawer-form label{display:grid;gap:6px;font-weight:700}
 .ba-drawer-form input,.ba-drawer-form textarea,.ba-drawer-form select{width:100%;padding:12px;border:1px solid var(--ba-border);border-radius:10px;font:inherit;background:var(--ba-card);color:var(--ba-ink)}

@@ -157,14 +157,11 @@
     get("rqSignupOffer").focus();
     get("rqSignupOffer").scrollIntoView({block:"nearest"});
   };
-  get("rqSignupGoogle").addEventListener("click",function(){
-    if(!baAcctState().gsiReady){
-      get("rqStatus").textContent=t("Google সাইন ইন এখনও লোড হচ্ছে। একটু পরে আবার চাপুন, অথবা অ্যাকাউন্ট ছাড়াই পাঠান।","Google sign-in is still loading. Try again in a moment, or send without an account.");
-      return;
-    }
+  get("rqSignupAccount").addEventListener("click",function(){
     rqJoining=true;
-    get("rqStatus").textContent=t("Google অ্যাকাউন্ট বেছে নিন। লেখা তথ্য এখানেই থাকবে।","Choose your Google account. Your draft will stay here.");
-    baAcctSignInClick();
+    get("rqStatus").textContent=t("অ্যাকাউন্ট খুলুন। লেখা তথ্য এখানেই থাকবে।","Create your account. Your draft will stay here.");
+    if(window.BaSharedAuth)window.BaSharedAuth.open({view:"signup",pending:{type:"request"},email:get("rqEmail").value.trim(),name:get("rqName").value.trim()});
+    else baAcctSignInClick();
   });
   window.baBookReqIdentityChanged=function(){
     if(!get("reqModal").classList.contains("open")||!mineAccount())return;
