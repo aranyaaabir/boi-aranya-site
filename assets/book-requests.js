@@ -240,29 +240,3 @@
   };
 })();
 
-/* Homepage ছাপা বই section: live from Supabase books (available only). */
-(function () {
-  "use strict";
-  if (typeof location === "undefined" || (location.pathname !== "/" && location.pathname !== "/index.html")) return;
-  var KEY = "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS";
-  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
-  function bn(n) { return String(n).replace(/[0-9]/g, function (d) { return "০১২৩৪৫৬৭৮৯"[d]; }); }
-  var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
-  var kill = ctl ? setTimeout(function () { ctl.abort(); }, 6000) : null;
-  fetch("https://abupzbefkpcwziiponql.supabase.co/rest/v1/books?select=slug,title,author,cover_url,price,discount_price,list_price,discount_percent,stock,status,copy_type&status=eq.available&order=title.asc", { headers: { apikey: KEY, Authorization: "Bearer " + KEY }, cache: "no-store", signal: ctl ? ctl.signal : undefined })
-    .then(function (r) { if (kill) clearTimeout(kill); return r.ok ? r.json() : []; })
-    .then(function (rows) {
-      if (!rows || !rows.length || document.getElementById("baHomePrintBooksRemoved")) return;
-      var sec = document.createElement("section"); sec.id = "baHomePrintBooksRemoved";
-      sec.innerHTML = '<h2>ছাপা বই</h2><div style="display:flex;gap:16px;flex-wrap:wrap">' + rows.map(function (b) {
-        var sale = Number(b.discount_price || b.price), list = Number(b.list_price || b.price), stock = Number(b.stock || 0);
-        return '<article style="max-width:220px">' + (b.cover_url ? '<img src="' + esc(b.cover_url) + '" alt="" style="width:100%;height:280px;object-fit:cover">' : '') +
-          '<p>' + (b.copy_type === "used" ? "পুরান" : "নতুন") + ' · ' + (stock > 0 ? "স্টক " + bn(stock) + " কপি" : "স্টক শেষ") + ' · ' + bn(Math.round(b.discount_percent || 0)) + '% ছাড়</p>' +
-          '<h3>' + esc(b.title) + '</h3><p>' + esc(b.author || "") + '</p>' +
-          '<p><s>' + bn(list) + '৳</s> <strong>' + bn(sale) + '৳</strong></p>' +
-          (stock > 0 ? '<p><a href="/shop/' + esc(b.slug) + '/">কিনুন</a></p>' : '<p><button disabled>স্টক শেষ</button></p>') + '</article>';
-      }).join("") + '</div><p><a href="/shop/">সব ছাপা বই দেখুন</a></p>';
-      var main = document.querySelector("main") || document.body;
-      var tries=0,iv=setInterval(function(){tries++;if(document.getElementById('baShopTile')){clearInterval(iv);return;}var w=document.getElementById('stWriters');if(!w||!w.parentElement){if(tries>40)clearInterval(iv);return;}clearInterval(iv);var tile=w.closest('button')||w;var row=tile.parentElement;row.style.flexWrap='wrap';Array.prototype.forEach.call(row.children,function(c){c.style.flex='1 1 96px';c.style.minWidth='96px';});var a=tile.cloneNode(true);a.id='baShopTile';a.removeAttribute('title');a.setAttribute('aria-label','Shop');a.innerHTML="<strong style='display:block;font-size:1.05rem'>Shop</strong><span style='display:block;font-size:.78rem;opacity:.75'>ছাপা বই কিনুন</span>";a.style.flex='1 1 96px';a.style.minWidth='96px';a.style.cursor='pointer';a.onclick=function(){location.href='/shop';};tile.after(a);},250);
-    }).catch(function () { if (kill) clearTimeout(kill); });
-})();

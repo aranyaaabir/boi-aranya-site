@@ -573,7 +573,18 @@ var BaLocationCore = (function () {
         '<p class="ba-coupon-msg" role="status">' +
         (c ? "কুপন বসানো আছে: " + esc(c.code) : "") + "</p></div>";
     }
-    return { get: get, set: set, discountFor: discountFor, quote: quote, html: html };
+    function errorText(r, subtotal) {
+      var e = r && r.error;
+      if (e === "coupon_min_subtotal") {
+        var min = Number(r.min_subtotal || 0), left = Math.max(0, min - Number(subtotal || 0));
+        return "এই কুপনে সর্বনিম্ন " + bn(min) + " এর বই লাগবে। আরো " + bn(left) + " এর বই যোগ করুন।";
+      }
+      if (e === "coupon_disabled") return "কুপন এখন বন্ধ আছে।";
+      if (e === "coupon_exhausted") return "এই কুপনের ব্যবহার শেষ হয়ে গেছে।";
+      if (e === "coupon_phone_limit") return "এই মোবাইল নম্বরে কুপনটি আগেই ব্যবহার হয়েছে।";
+      return "কুপনটি চলছে না বা মেয়াদ শেষ।";
+    }
+    return { get: get, set: set, discountFor: discountFor, quote: quote, html: html, errorText: errorText };
   })();
   function baBannerHtml() {
     if (baSet("banner_enabled") === false || !baBanners.length) return "";
@@ -950,7 +961,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
           if (cmsg) cmsg.textContent = "কুপন বসেছে, ছাড় " + bn(r.discount);
         } else {
           window.BaCoupon.set(null);
-          if (cmsg) cmsg.textContent = "কুপনটি চলছে না বা মেয়াদ শেষ।";
+          if (cmsg) cmsg.textContent = window.BaCoupon.errorText(r, selected.price);
         }
         paint();
       });
@@ -976,7 +987,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
         thana_id: locPayload.thana_id, thana: locPayload.thana,
         area: locPayload.delivery_zone, delivery_zone: locPayload.delivery_zone, quantity: 1,
         payment_method: fd.get("payment_method"), payment_reference: fd.get("payment_reference") || null, coupon_code: (window.BaCoupon.get() || {}).code || null,
-        idempotency_key: window.__baStableIdemKey(JSON.stringify([book.slug,selected.option_type,selected.used_copy_id,fd.get("phone"),fd.get("email"),locPayload.district_id,locPayload.thana_id,fd.get("payment_method"),fd.get("payment_reference")||""])), website: ""
+        idempotency_key: window.__baStableIdemKey(JSON.stringify([book.slug,selected.option_type,selected.used_copy_id,fd.get("phone"),fd.get("email"),locPayload.district_id,locPayload.thana_id,fd.get("payment_method"),fd.get("payment_reference")||"", (window.BaCoupon.get() || {}).code || ""])), website: ""
       };
       var msg = document.getElementById("baOrderMsg");
       var submitBtn = form.querySelector('button[type="submit"]');
@@ -2121,7 +2132,7 @@ var BaProfileCartCore = (function () {
           paintDrawer();
         } else {
           window.BaCoupon.set(null);
-          if (cmsg) cmsg.textContent = "কুপনটি চলছে না বা মেয়াদ শেষ।";
+          if (cmsg) cmsg.textContent = window.BaCoupon.errorText(r, t.subtotal);
         }
       });
     });

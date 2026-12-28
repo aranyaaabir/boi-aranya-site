@@ -35,7 +35,9 @@
     if (home) home.hidden = false;
     window.scrollTo({ top: 0 });
   }
+  var allowedPanels = null; // set by checkRole; null = not checked yet
   function openPanel(name) {
+    if (allowedPanels && allowedPanels.indexOf(name) < 0) { showHome(); return false; }
     var found = false;
     panels.forEach(function (p) { p.hidden = p.dataset.panel !== name; if (!p.hidden) found = true; });
     tabs.forEach(function (x) { x.classList.toggle("on", x.dataset.tab === name); });
@@ -63,7 +65,9 @@
     var shown = 0;
     document.querySelectorAll(".ba-home-card").forEach(function (card) {
       var hay = (card.textContent + " " + (card.getAttribute("data-keywords") || "")).toLowerCase();
-      card.hidden = !!q && hay.indexOf(q) < 0;
+      var allowed = !allowedPanels ||
+        allowedPanels.indexOf(card.getAttribute("data-open-panel")) >= 0;
+      card.hidden = !allowed || (!!q && hay.indexOf(q) < 0);
       if (!card.hidden) shown++;
     });
     var none = document.getElementById("baHomeNoResult");
@@ -129,6 +133,7 @@
           if (isSuper) role = "admin";
           if (isAdminRole(role)) {
             var allowed = panelsForRole(role,isSuper);
+            allowedPanels = allowed;
             document.querySelectorAll("[data-open-panel]").forEach(function(c){ c.hidden = allowed.indexOf(c.getAttribute("data-open-panel")) < 0; });
             document.querySelectorAll("[data-super-only]").forEach(function(c){ c.hidden = !isSuper; });
             try{localStorage.setItem("ba_admin_role",JSON.stringify({role:role,is_super_admin:isSuper,email:user.email||""}));}catch(e){}
@@ -304,7 +309,7 @@
   el("baEditStockPlus").addEventListener("click", function () { el("baEditStock").value = Number(el("baEditStock").value || 0) + 1; });
   el("baEditCancel").addEventListener("click", function () { editForm.hidden = true; editing = -1; expandedBook = -1; render(); });
   function openEdit(i) { var b = books[i]; if (!b) return; editing = i; expandedBook = i; render(); el("baEditTitle").value = b.title || ""; el("baEditListPrice").value = b.list_price || 0; el("baEditDiscount").value = b.discount_percent || 0; el("baEditStock").value = b.stock_quantity || 0; el("baEditCopyType").value = b.copy_type === "used" ? "used" : "new"; syncSale(); el("baEditMsg").textContent = fromDb ? "" : "ডাটাবেসের বই লোড হয়নি; সেভ করতে অ্যাডমিন লগইন ও books টেবিলের সারি লাগবে।"; editForm.hidden = false; }
-  function patchBook(b, fields) { if (!b.slug) return Promise.reject(new Error("এই বইটি ডাটাবেসে পাওয়া যায়নি (slug নেই), তাই সেভ করা যাবে না।")); if (!token()) return Promise.reject(new Error("অ্যাডমিন লগইন নেই।")); fields = Object.assign({}, fields); fields.is_active = true; fields.status = "available"; if (fields.stock_quantity != null) { fields.stock = fields.stock_quantity; delete fields.stock_quantity; } delete fields.sale_price; if (fields.discount_percent != null) { fields.discount_price = salePrice(fields.list_price != null ? fields.list_price : b.list_price, fields.discount_percent); delete fields.discount_percent; } if (fields.list_price != null) fields.price = fields.list_price; var send = function (f) { var guard = f.stock != null ? "&stock=eq." + Number(b.stock_quantity || 0) : ""; return api("/rest/v1/books?slug=eq." + encodeURIComponent(b.slug) + guard, { method: "PATCH", body: f, prefer: "return=representation" }); }; return send(fields).catch(function (e) { if (/copy_type/.test(e.message) && fields.copy_type) { var f2 = Object.assign({}, fields); delete f2.copy_type; return send(f2); } throw e; }).then(function (rows) { if (!rows || !rows.length) { loadBooks(); throw new Error("সেভ হয়নি। স্টক ইতিমধ্যে বদলে থাকতে পারে অথবা অনুমতি নেই। তালিকা আবার লোড করা হলো, আরেকবার দেখে চেষ্টা করুন।"); } rows[0].stock_quantity = rows[0].stock; rows[0].sale_price = salePrice(rows[0].list_price, rows[0].discount_percent); return rows[0]; }); }
+  function patchBook(b, fields) { if (!b.slug) return Promise.reject(new Error("এই বইটি ডাটাবেসে পাওয়া যায়নি (slug নেই), তাই সেভ করা যাবে না।")); if (!token()) return Promise.reject(new Error("অ্যাডমিন লগইন নেই।")); fields = Object.assign({}, fields); if (fields.is_active == null) fields.is_active = b.is_active !== false; if (!fields.status) fields.status = b.status || "available"; if (fields.stock_quantity != null) { fields.stock = fields.stock_quantity; delete fields.stock_quantity; } delete fields.sale_price; if (fields.discount_percent != null) { fields.discount_price = salePrice(fields.list_price != null ? fields.list_price : b.list_price, fields.discount_percent); delete fields.discount_percent; } if (fields.list_price != null) fields.price = fields.list_price; var send = function (f) { var guard = f.stock != null ? "&stock=eq." + Number(b.stock_quantity || 0) : ""; return api("/rest/v1/books?slug=eq." + encodeURIComponent(b.slug) + guard, { method: "PATCH", body: f, prefer: "return=representation" }); }; return send(fields).catch(function (e) { if (/copy_type/.test(e.message) && fields.copy_type) { var f2 = Object.assign({}, fields); delete f2.copy_type; return send(f2); } throw e; }).then(function (rows) { if (!rows || !rows.length) { loadBooks(); throw new Error("সেভ হয়নি। স্টক ইতিমধ্যে বদলে থাকতে পারে অথবা অনুমতি নেই। তালিকা আবার লোড করা হলো, আরেকবার দেখে চেষ্টা করুন।"); } rows[0].stock_quantity = rows[0].stock; rows[0].sale_price = salePrice(rows[0].list_price, rows[0].discount_percent); return rows[0]; }); }
   function bookKey(b, i) { return b.slug || ("seed-" + i + "-" + b.title); }
   function bookCategory(b) { return b.category || "অন্যান্য"; }
   function statusLabel(b) {

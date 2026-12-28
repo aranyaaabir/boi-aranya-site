@@ -106,16 +106,18 @@ function open(){
  d.addEventListener('click',function(e){if(e.target===d)d.remove()});
  d.addEventListener('keydown',function(e){if(e.key==='Escape')d.remove()});
  d.querySelector('#baSaEmail').onsubmit=function(e){e.preventDefault();email=String(new FormData(e.target).get('email')||'').trim().toLowerCase();err('');
+  var btn=e.target.querySelector('button');if(btn.disabled)return;btn.disabled=true;
   sendOtp(email).then(function(){
    e.target.hidden=true;d.querySelector('#baSaOtp').hidden=false;d.querySelector('#baSaMsg').textContent=email+' ঠিকানায় কোড পাঠানো হয়েছে।';d.querySelector('.otp input').focus();
-  }).catch(function(){err('কোড পাঠানো যায়নি। আবার চেষ্টা করুন।')})};
+  }).catch(function(){btn.disabled=false;err('কোড পাঠানো যায়নি। আবার চেষ্টা করুন।')})};
  var boxes=bindOtp(d);
  d.querySelector('#baSaOtp').onsubmit=function(e){e.preventDefault();var token=boxes.map(function(b){return b.value}).join('');
   if(!/^\d{6}$/.test(token)){err('৬ সংখ্যার কোডটি পুরো দিন।');return}
+  var btn=e.target.querySelector('button:not(.otp-paste)');if(btn.disabled)return;btn.disabled=true;
   verifyOtp(email,token).then(function(x){
-   if(x.ok)return adopt(x.j).then(function(ok){if(ok)location.reload();else err('ঢোকা যায়নি। আবার চেষ্টা করুন।')});
-   err('কোড মেলেনি বা মেয়াদ শেষ।');
-  }).catch(function(){err('নেটওয়ার্ক সমস্যা।')})};
+   if(x.ok)return adopt(x.j).then(function(ok){if(ok)location.reload();else{btn.disabled=false;err('ঢোকা যায়নি। আবার চেষ্টা করুন।')}});
+   btn.disabled=false;err('কোড মেলেনি বা মেয়াদ শেষ।');
+  }).catch(function(){btn.disabled=false;err('নেটওয়ার্ক সমস্যা।')})};
  var first=d.querySelector('input');if(first)first.focus();
 }
 /* ---------- legacy profile verification prompt ---------- */
