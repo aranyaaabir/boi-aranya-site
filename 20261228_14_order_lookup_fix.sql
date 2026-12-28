@@ -6,7 +6,7 @@
 -- Idempotent: safe to run whether or not 07 was applied before.
 -- Rollback: drop function public.ba_order_lookup(text, text);
 
-alter table public.orders drop column if exists courier_name,
+-- alter table public.orders drop column if exists courier_name,
 --             drop column if exists tracking_id;
 
 alter table public.orders add column if not exists courier_name text;
