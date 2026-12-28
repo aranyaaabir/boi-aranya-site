@@ -1146,7 +1146,16 @@ header,main,footer{width:100%;max-width:980px;margin-inline:auto;box-sizing:bord
 }
 @media(max-width:640px){#mostSearched .ba-ms-card,#mostSearched .ba-ms-skel{flex-basis:46vw}}
 
-.ba-buy-header{display:inline-flex;align-items:center;gap:6px;margin-left:auto;margin-right:108px;background:#1d6b45;color:#fff!important;text-decoration:none;font-weight:800;border-radius:999px;padding:9px 16px;min-height:40px;box-sizing:border-box;white-space:nowrap;box-shadow:0 4px 14px rgba(29,107,69,.35)}
+/* Header controls share one flex row in visual order (brand, buy,
+   profile, language). The profile and language controls used to be
+   absolutely positioned over the buy button's reserved margin, so a
+   signed-in avatar overlapped কিনুন; in-flow controls cannot overlap
+   in either the avatar or wider sign-in state. */
+header{gap:10px}
+header>.brand{padding-right:0;min-width:0}
+.ba-buy-header{display:inline-flex;align-items:center;gap:6px;margin-left:auto;margin-right:0;order:2;flex:0 0 auto;background:#1d6b45;color:#fff!important;text-decoration:none;font-weight:800;border-radius:999px;padding:9px 16px;min-height:40px;box-sizing:border-box;white-space:nowrap;box-shadow:0 4px 14px rgba(29,107,69,.35)}
+header>#acctBox{position:static;order:3;flex:0 0 auto}
+header>.lang-toggle{position:static;order:4;flex:0 0 auto}
 .ba-buy-header svg{width:19px;height:19px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #baShopFab{position:fixed;right:24px;bottom:132px;width:48px;height:48px;border-radius:50%;background:#1d6b45;z-index:70;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 #baShopFab svg{width:25px;height:25px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -1318,11 +1327,12 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
     </div>
 
     <div class="chips browse-panel show searchx-home" id="panelTotal">
-      <div class="stat-tile"><b id="stTotal">…</b><span data-bn="মোট বই" data-en="Total books">মোট বই</span></div>
+      <div class="stat-tile"><b id="stTotal">…</b><span data-bn="মোট বই (সব ভাষা)" data-en="Total books (all languages)">মোট বই (সব ভাষা)</span></div>
       <div class="stat-tile"><b id="stPdf">…</b><span>PDF</span></div>
       <div class="stat-tile"><b id="stEpub">…</b><span>EPUB</span></div>
       <div class="stat-tile"><b id="stMobi">…</b><span>MOBI</span></div>
-      <div class="stat-tile"><b id="stWriters">…</b><span data-bn="মোট লেখক" data-en="Total writers">মোট লেখক</span></div>       <a class="stat-tile" id="baShopTile" href="/shop" style="text-decoration:none;cursor:pointer"><b>Shop</b><span>ছাপা বই কিনুন</span></a>
+      <div class="stat-tile"><b id="stWriters">…</b><span data-bn="মোট লেখক (সব ভাষা)" data-en="Total writers (all languages)">মোট লেখক (সব ভাষা)</span></div>       <a class="stat-tile" id="baShopTile" href="/shop" style="text-decoration:none;cursor:pointer"><b>Shop</b><span>ছাপা বই কিনুন</span></a>
+      <span class="chips-label" data-bn="মোট বইয়ের হিসাব সব ভাষার খোঁজযোগ্য বইয়ের; ক্যাটাগরি ব্রাউজারে শুধু বিষয় অনুযায়ী সাজানো বই গোনা হয়।" data-en="The book total covers searchable books in all languages; the category browser counts categorized books only.">মোট বইয়ের হিসাব সব ভাষার খোঁজযোগ্য বইয়ের; ক্যাটাগরি ব্রাউজারে শুধু বিষয় অনুযায়ী সাজানো বই গোনা হয়।</span>
     </div>
 
     <div class="chips browse-panel searchx-home" id="panelCat">
@@ -2555,7 +2565,7 @@ function applyFilteredCounts(){
   var cats=filteredCountsData.cats, chipSum=0;
   document.querySelectorAll("[data-cnt]").forEach(function(el){ var sum=0; el.getAttribute("data-cnt").split(",").forEach(function(k){ sum+=cats[k.trim()]||0; }); if(el.getAttribute("data-cnt")!=="কমিকস") chipSum+=sum; el.textContent=" \u00b7 "+fmtNum(sum); });
   var panel=document.getElementById("panelCat");
-  if(panel){ var note=document.getElementById("catRemainder"); if(!note){ note=document.createElement("div"); note.id="catRemainder"; note.style.cssText="grid-column:1/-1;font-size:.85em;opacity:.85;text-align:center"; panel.appendChild(note); } note.textContent="\u0985\u09a8\u09cd\u09af\u09be\u09a8\u09cd\u09af / Other: "+fmtNum(Math.max(0,filteredCountsData.total-chipSum))+" \u00b7 \u09ae\u09cb\u099f / Total: "+fmtNum(filteredCountsData.total); }
+  if(panel){ var note=document.getElementById("catRemainder"); if(!note){ note=document.createElement("div"); note.id="catRemainder"; note.style.cssText="grid-column:1/-1;font-size:.85em;opacity:.85;text-align:center"; panel.appendChild(note); } note.textContent="\u09a4\u09be\u09b2\u09bf\u0995\u09be\u09b0 \u09ac\u09be\u0987\u09b0\u09c7 / Outside listed: "+fmtNum(typeof filteredCountsData.outsideListed==="number"?filteredCountsData.outsideListed:Math.max(0,filteredCountsData.total-chipSum))+" \u00b7 \u098f\u0996\u09be\u09a8\u09c7 \u0997\u09cb\u09a8\u09be \u09ae\u09cb\u099f \u09ab\u09be\u0987\u09b2 / Files counted here: "+fmtNum(filteredCountsData.total); }
   var sw=document.getElementById("stWriters"); var _cn=document.querySelectorAll("#writerList .chip").length; if(sw&&_cn) sw.textContent=fmtNum(_cn);
   
   filterWriterPills();
@@ -2565,11 +2575,11 @@ function loadFilteredCounts(){
   fetch("/api/all").then(function(r){ return r.json(); }).then(function(d){
     var list=filterDisplayBooks(d&&d.results);
     if(typeof allBooks!=="undefined" && (!allBooks||!allBooks.length)) allBooks=list;
-    var cats={}, wmap={};
+    var cats={}, wmap={}, listedFiles=0;
     var cntKeys=[]; document.querySelectorAll("[data-cnt]").forEach(function(el){ el.getAttribute("data-cnt").split(",").forEach(function(k){ k=k.trim(); if(k&&cntKeys.indexOf(k)===-1) cntKeys.push(k); }); });
-    list.forEach(function(r){ var f=String(r.folder||""); cntKeys.forEach(function(k){ if(f.indexOf(k)!==-1) cats[k]=(cats[k]||0)+1; }); if(isComicBook(r)) cats["কমিকস"]=(cats["কমিকস"]||0)+1; var a=(typeof authorOf==="function")?authorOf(r):""; if(a) wmap[a]=(wmap[a]||0)+1; });
+    list.forEach(function(r){ var f=String(r.folder||""); var inListed=isComicBook(r); if(inListed) cats["কমিকস"]=(cats["কমিকস"]||0)+1; cntKeys.forEach(function(k){ if(k!=="কমিকস"&&f.indexOf(k)!==-1){ cats[k]=(cats[k]||0)+1; inListed=true; } }); if(inListed) listedFiles++; var a=(typeof authorOf==="function")?authorOf(r):""; if(a) wmap[a]=(wmap[a]||0)+1; });
     var writers=Object.keys(wmap).map(function(name){ return {name:name,count:wmap[name]}; }).sort(function(a,b){ return b.count-a.count||a.name.localeCompare(b.name); });
-    filteredCountsData={cats:cats,writers:writers,total:list.length};
+    filteredCountsData={cats:cats,writers:writers,total:list.length,outsideListed:list.length-listedFiles};
     applyFilteredCounts();
   }).catch(function(){}).then(function(){ filteredCountsLoading=false; });
 }
@@ -2680,7 +2690,11 @@ function renderStats(){
   var searchAliases = new Map([
     ["satkahon", "সাতকাহন"], ["shatkahon", "সাতকাহন"], ["tintin", "টিনটিন"],
     ["feluda", "ফেলুদা"], ["humayun ahmed", "হুমায়ূন আহমেদ"],
-    ["sherlock holmes", "শার্লক হোমস"]
+    ["sherlock holmes", "শার্লক হোমস"],
+    // Reverse direction: a Bangla query must also rank an English-titled
+    // copy of the same book first, not below unrelated partial matches.
+    ["সাতকাহন", "satkahon"], ["টিনটিন", "tintin"], ["ফেলুদা", "feluda"],
+    ["হুমায়ূন আহমেদ", "humayun ahmed"], ["শার্লক হোমস", "sherlock holmes"]
   ]);
   function searchNormalize(value){
     return String(value || "").normalize("NFKC").toLowerCase()
@@ -2740,8 +2754,19 @@ function renderStats(){
       }
       var title = memo.title, author = memo.author;
       return keys.reduce(function(best, key){
-        var points = title === key ? 4 : title.startsWith(key + " ") ? 3 :
-          (" " + title + " ").includes(" " + key + " ") ? 2 : author === key ? 1 : 0;
+        // Exact title first, then title-prefix, whole-word, substring,
+        // author; every query word inside the title still beats a
+        // folder-only or skeleton-only row the backend slipped in.
+        var words = key.split(" ").filter(Boolean);
+        var points = title === key ? 100 : title.startsWith(key + " ") ? 92 :
+          (" " + title + " ").includes(" " + key + " ") ? 86 :
+          title.startsWith(key) ? 82 :
+          words.length && words.every(function(w){
+            return (" " + title).includes(" " + w); }) ? 76 :
+          author === key ? 70 :
+          words.length && words.every(function(w){
+            return (" " + author).includes(" " + w); }) ? 64 :
+          title.includes(key) ? 40 : 0;
         return Math.max(best, points);
       }, 0);
     }
@@ -2770,9 +2795,16 @@ function renderStats(){
   // Prefer current links on overlap (opaque tokens can be regenerated).
   function mergeSearchMatches(live, indexed, query){
     function key(row){ return JSON.stringify([row.folder || "", row.name]); }
-    var current = new Set(live.map(key));
-    var extra = (indexed || []).filter(function(row){ return !current.has(key(row)); });
-    return searchRank(live.concat(extra), query);
+    var byKey = new Map();
+    (indexed || []).forEach(function(row){ byKey.set(key(row), row); });
+    // Live copy wins on overlap (freshest links) but must not lose a
+    // cover only the indexed copy carried.
+    (live || []).forEach(function(row){
+      var prior = byKey.get(key(row));
+      byKey.set(key(row), prior && prior.cover && !row.cover
+        ? Object.assign({}, row, {cover: prior.cover}) : row);
+    });
+    return searchRank(Array.from(byKey.values()), query);
   }
 /* Boi Aranya duplicate grouping core (2026-12-23).
    One normalized title+author = ONE card everywhere: main search,
@@ -3719,7 +3751,9 @@ function baReaderCopies(entry, fallback){
   }
   // Session cache: a repeat search in the same tab paints instantly
   // instead of waiting on the backend again. Bounded size/count.
-  var SEARCH_CACHE_KEY = "boiSearchCacheV1", SEARCH_CACHE_TTL = 300000;
+  // V2: V1 rows can hold skeleton-matched unrelated books and empty
+  // covers from before the server-side relevance/cover fix.
+  var SEARCH_CACHE_KEY = "boiSearchCacheV2", SEARCH_CACHE_TTL = 300000;
   function readSearchSessionCache(key){
     try {
       var all = JSON.parse(sessionStorage.getItem(SEARCH_CACHE_KEY) || "{}");
@@ -3796,14 +3830,17 @@ function baReaderCopies(entry, fallback){
     }
     searchInFlightQuery = query;
     var controller = new AbortController();
-    var fastController = comics ? null : new AbortController();
-    var provisional = null, finalRows = null, liveDone = false, liveVisible = false;
     searchRequest = controller;
-    if (fastController) controller.signal.addEventListener("abort",function(){ fastController.abort(); },{once:true});
-    var timer = setTimeout(function(){ controller.abort(); }, comics ? 15000 : 6000);
-    var fastTimer = fastController && setTimeout(function(){ fastController.abort(); },2500);
+    // One request, one answer, one count. /api/search now races the
+    // built index against the live backend server-side and returns the
+    // merged, relevance-filtered set (empty included) within its own
+    // deadline, so the browser no longer paints a provisional count
+    // that then changes, and a no-result search ends with
+    // "কোনো বই পাওয়া যায়নি" instead of a timeout. The abort here is
+    // only a last-resort guard above the server deadline.
+    var timer = setTimeout(function(){ controller.abort(); }, comics ? 15000 : 9000);
     var slow = setTimeout(function(){
-      if (mySearchSeq === searchSeq && !provisional && !liveVisible) setSearchMessage("এখনও খুঁজছি, একটু সময় লাগছে…","Still searching. This is taking a little longer…");
+      if (mySearchSeq === searchSeq) setSearchMessage("এখনও খুঁজছি, একটু সময় লাগছে…","Still searching. This is taking a little longer…");
     }, 2000);
     var searchUrl = "/api/search?q=" + encodeURIComponent(query);
     function fetchResults(url, signal){
@@ -3815,18 +3852,6 @@ function baReaderCopies(entry, fallback){
         return filterDisplayBooks(data.results);
       });
     }
-    var fastLoad = fastController ? fetchResults(searchUrl + "&fast=1", fastController.signal)
-      .then(async function(rows){
-        if (liveDone || mySearchSeq !== searchSeq || !rows.length) return;
-        // Let a clear tap land before heavy ranking/grouping starts.
-        if (rows.length > 300){ await searchYieldPromise();
-          if (liveDone || mySearchSeq !== searchSeq) return; }
-        // Give a quick, usable first result without making the snapshot
-        // authoritative for recent books, transliteration, or empty searches.
-        provisional = searchRank(rows,query);
-        if (!liveVisible) renderResults({results:provisional}, "checking");
-      }).catch(function(){}).finally(function(){ clearTimeout(fastTimer); }) : Promise.resolve();
-
     fetchResults(comics ? "/api/all" : searchUrl, controller.signal)
       .then(async function(rows){
         if (mySearchSeq !== searchSeq) return;
@@ -3834,77 +3859,23 @@ function baReaderCopies(entry, fallback){
           if (mySearchSeq !== searchSeq) return; }
         if (comics){ allBooks = rows; rows = rows.filter(isComicBook); }
         else {
-          if (!provisional){
-            // A cached live response can arrive first. Show it immediately
-            // but wait for the bounded index before announcing an empty set.
-            if (rows.length){
-              liveVisible = true;
-              renderResults({results:searchRank(rows,query)}, "checking");
-            }
-            await fastLoad;
-            if (mySearchSeq !== searchSeq) return;
-          }
-          rows = mergeSearchMatches(rows, provisional, query);
+          rows = searchRank(rows, query);
           searchCache.delete(cacheKey);
           searchCache.set(cacheKey,{at:Date.now(),rows:rows});
           saveSearchSessionCache(cacheKey, rows);
           if (searchCache.size > 20) searchCache.delete(searchCache.keys().next().value);
           /* recent updated locally */
         }
-        if (searchLastResults && rows.length === searchLastResults.length){
-          // Same set as the provisional render (any order): only the
-          // status line changes. Rebuilding every card here was a
-          // second full grouping+render hang per search.
-          var shownSet = new Set(searchLastResults);
-          if (rows.every(function(r){ return shownSet.has(r); })){
-            searchLastResults = rows;
-            renderResultStatus(rows, "");
-            return;
-          }
-        }
-        if ((!liveVisible && !provisional) || !results.contains(document.activeElement)){
-          renderResults({results:rows}, "", liveVisible || !!provisional);
-          return;
-        }
-        // Don't pull focused read/download controls out from under keyboard
-        // users while the authoritative result refreshes.
-        finalRows = rows;
-        var focusTimer;
-        function onLeaving(){
-          clearTimeout(focusTimer);
-          focusTimer = setTimeout(function(){
-            if (mySearchSeq !== searchSeq || !results.contains(document.activeElement)){
-              results.baClearSearchFocus();
-              if (mySearchSeq === searchSeq) renderResults({results:finalRows}, "", true);
-            }
-          },0);
-        }
-        results.baClearSearchFocus = function(){
-          results.removeEventListener("focusout",onLeaving);
-          clearTimeout(focusTimer);
-          results.baClearSearchFocus = null;
-        };
-        results.addEventListener("focusout",onLeaving);
+        renderResults({results:rows}, "");
       }).catch(function(e){
-        // The live backend can fail before the indexed request arrives.
-        // Let that already bounded request finish before declaring failure.
-        return fastLoad.then(function(){
-          if (mySearchSeq !== searchSeq) return;
-          if (provisional) {
-            results.dataset.searchState = "results";
-            renderResultStatus(searchLastResults || provisional, "unavailable");
-          } else {
-            results.dataset.searchState = "empty";
-            if (e.name === "AbortError") setSearchMessage("খুঁজতে সময় বেশি লাগছে।","The search took too long.",null,true);
-            else setSearchMessage("এখন বই খোঁজা যাচ্ছে না।","Search is temporarily unavailable.",null,true);
-          }
-        });
+        if (mySearchSeq !== searchSeq) return;
+        results.dataset.searchState = "empty";
+        if (e.name === "AbortError") setSearchMessage("খুঁজতে সময় বেশি লাগছে।","The search took too long.",null,true);
+        else setSearchMessage("এখন বই খোঁজা যাচ্ছে না।","Search is temporarily unavailable.",null,true);
       }).finally(function(){
         if (mySearchSeq === searchSeq && results.dataset.searchState === "loading")
           results.dataset.searchState = results.children.length ? "results" : "empty";
-        liveDone = true;
-        if (fastController) fastController.abort();
-        clearTimeout(timer); clearTimeout(slow); clearTimeout(fastTimer);
+        clearTimeout(timer); clearTimeout(slow);
         if (searchRequest === controller) searchRequest = null;
         if (mySearchSeq === searchSeq) searchInFlightQuery = "";
       });
@@ -10233,7 +10204,7 @@ function cbLabel(name){ return (typeof curLang!=="undefined" && curLang==="en" &
 function cbCard(name,count,i,onclick){
   var b=document.createElement("button");
   b.type="button"; b.className="catbrowse-card"; b.style.setProperty("--i",i);
-  b.innerHTML='<div class="cb-name">'+cbEsc(cbLabel(name))+'</div><div class="cb-count"><b>'+count+"</b> "+t("টি বই","books")+"</div>";
+  b.innerHTML='<div class="cb-name">'+cbEsc(cbLabel(name))+'</div><div class="cb-count"><b>'+fmtNum(count)+"</b> "+t("টি সাজানো বই","categorized books")+"</div>";
   b.addEventListener("click",onclick);
   return b;
 }
@@ -10271,7 +10242,7 @@ function cbShowLangs(){
   var counts={Bangla:0,English:0};
   cbGroupedAll().forEach(function(e){ counts[e.best.lang]++; });
   bodyEl.innerHTML=cbHead(t("ক্যাটাগরি অনুযায়ী বই","Browse books by category"),
-    t("আগে ভাষা বেছে নিন","Pick a language first"));
+    t("বিষয় অনুযায়ী সাজানো বইয়ের হিসাব, একই সংস্করণের কপি একবার গোনা। আগে ভাষা বেছে নিন","Categorized books, with copies of one edition counted once. Pick a language first"));
   var g=document.createElement("div"); g.className="catbrowse-grid";
   g.appendChild(cbCard(t("বাংলা","Bengali"),counts.Bangla,0,function(){ CB.lang="Bangla"; cbShowCats(); }));
   g.appendChild(cbCard("English",counts.English,1,function(){ CB.lang="English"; cbShowCats(); }));
@@ -10282,7 +10253,7 @@ function cbShowCats(){
   var counts={};
   cbGroupedAll().forEach(function(e){ var p=e.best; if(CB.lang==="all"||p.lang===CB.lang) counts[p.cat]=(counts[p.cat]||0)+1; });
   bodyEl.innerHTML=cbHead(CB.lang==="all"?t("সব ভাষা","All languages"):CB.lang==="Bangla"?"বাংলা":"English",
-    t("একটি ক্যাটাগরি বেছে নিন","Choose a category"));
+    t("বিষয় অনুযায়ী সাজানো বইয়ের হিসাব। একটি ক্যাটাগরি বেছে নিন","Categorized books. Choose a category"));
   var g=document.createElement("div"); g.className="catbrowse-grid"; var i=0;
   var cats=CB.lang==="all"?CB_CATS.Bangla.concat(CB_CATS.English).filter(function(c,i,a){return a.indexOf(c)===i;}):CB_CATS[CB.lang]; cats.forEach(function(cat){
     if(!counts[cat]) return;
@@ -10371,10 +10342,10 @@ function cbShowBooks(){
   var writers=Object.keys(wc).sort(function(a,b){ return wc[b]-wc[a]||a.localeCompare(b); });
   var files=cbEntryFiles(poolEntries);
   var h=cbHead(cbLabel(CB.cat)+(CB.sub?" › "+cbLabel(CB.sub):""),
-    poolEntries.length+" "+t("টি বই","books")+
-    (files!==poolEntries.length ? " ("+files+" "+t("টি ফাইল","files")+")" : ""));
+    fmtNum(poolEntries.length)+" "+t("টি সাজানো বই","categorized books")+
+    (files!==poolEntries.length ? " ("+fmtNum(files)+" "+t("টি ফাইল","files")+")" : ""));
   h+='<div class="catbrowse-filters"><select id="cbWriterSel"><option value="">'+t("সব লেখক","All writers")+"</option>";
-  writers.forEach(function(w){ h+='<option value="'+cbEsc(w)+'"'+(CB.writer===w?" selected":"")+">"+cbEsc(w)+" ("+wc[w]+")</option>"; });
+  writers.forEach(function(w){ h+='<option value="'+cbEsc(w)+'"'+(CB.writer===w?" selected":"")+">"+cbEsc(w)+" ("+fmtNum(wc[w])+")</option>"; });
   h+="</select>";
   [["all",t("সব","All")],["PDF","PDF"],["EPUB","EPUB"],["MOBI","MOBI"]].forEach(function(f){
     h+='<button type="button" class="catbrowse-fmt'+(CB.fmt===f[0]?" on":"")+'" data-cb-fmt="'+f[0]+'">'+f[1]+"</button>";
