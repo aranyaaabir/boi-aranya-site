@@ -43,3 +43,19 @@
 /sitemap-*.xml
   Cache-Control: public, max-age=3600
   Content-Type: application/xml; charset=utf-8
+
+/
+  Cache-Control: private, no-cache
+
+/index.html
+  Cache-Control: private, no-cache
+
+/shop.html
+  Cache-Control: private, no-cache
+
+/sw.js
+  Cache-Control: private, no-cache, no-store
+
+/assets/shared-auth.js
+  ! Cache-Control
+  Cache-Control: private, no-cache

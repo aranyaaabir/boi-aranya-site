@@ -11,7 +11,7 @@
 // - On activate, book/media entries cached by the old v1 worker are
 //   migrated into the static cache before old caches are deleted, so
 //   offline reading of already-cached books keeps working.
-const CACHE = "boi-aranya-v7";
+const CACHE = "boi-aranya-v8";
 const STATIC_CACHE = "boi-aranya-static-v1";
 const SHELL = [
   "/",
@@ -59,7 +59,7 @@ self.addEventListener("activate", (e) => {
 });
 
 function networkFirst(e, cacheKey) {
-  return fetch(e.request)
+  return fetch(e.request, { cache: "no-cache" })
     .then((res) => {
       if (res && res.ok) {
         const copy = res.clone();
@@ -83,7 +83,7 @@ function networkFirst(e, cacheKey) {
 function cacheFirst(e) {
   return caches.match(e.request).then((hit) => {
     if (hit) return hit;
-    return fetch(e.request).then((res) => {
+    return fetch(e.request, { cache: "no-cache" }).then((res) => {
       // Cache same-origin OK responses and cross-origin opaque ones
       // (book files / covers served from Drive or CDNs).
       if (res && (res.ok || res.type === "opaque")) {

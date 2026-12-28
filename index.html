@@ -7481,7 +7481,14 @@ function adminToggle(token, block, btn){
 
   // --- Installable app (PWA) ---
   if ("serviceWorker" in navigator){
-    navigator.serviceWorker.register("/sw.js").catch(function(){});
+    var hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).then(function(reg){ reg.update().catch(function(){}); }).catch(function(){});
+    if (hadController && !sessionStorage.getItem("baSwReloaded")){
+      navigator.serviceWorker.addEventListener("controllerchange", function(){
+        try { sessionStorage.setItem("baSwReloaded", "1"); } catch(e){}
+        location.reload();
+      });
+    }
   }
   var deferredPrompt = null;
   function isStandalone(){
@@ -12102,7 +12109,7 @@ setTimeout(maybeShow,120000);
 </script>
 <script src="/openlibrary.js?v=20261229-logingate1" defer></script>
 <link rel="stylesheet" href="/assets/shop-buy.css?v=20261229-mscard2">
-<script src="/assets/shared-auth.js?v=20261229-pass1" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261229-read4" defer></script>
+<script src="/assets/shared-auth.js?v=20261229-pass2" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261229-read5" defer></script>
 <style>
 /* Perf 27 Dec: pause decorative infinite animations when hero is
    offscreen or tab hidden; ticker keeps running visibly as before
