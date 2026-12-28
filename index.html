@@ -1149,6 +1149,7 @@ header,main,footer{width:100%;max-width:980px;margin-inline:auto;box-sizing:bord
   .brand{font-size:1.2rem;padding-right:96px;}
 }
 </style>
+<script>try{if(/BoiAranyaApp\//.test(navigator.userAgent||"")||window.AndroidApp)document.documentElement.classList.add("ba-native-app");}catch(e){}</script>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2e5d33">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -1220,6 +1221,30 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
 .lang-toggle{position:static;grid-column:2/span 2;grid-row:2;justify-self:end;min-width:84px;padding:6px 10px}
 #cordWrap{right:-96px}
 }
+/* Native app only (BoiAranyaApp UA / AndroidApp bridge): bottom menu
+   already has দোকান + প্রোফাইল, so hide duplicate top cart and
+   sign-in/avatar. Website and standalone PWA keep them. Account menu
+   itself stays in DOM so bottom প্রোফাইল can still open it. */
+html.ba-native-app header .ba-buy-header,html.ba-native-app header #acctSignIn,html.ba-native-app header #acctAvatarBtn{display:none!important}
+html.ba-native-app header>.lang-toggle{margin-left:auto}
+html.ba-native-app header>#acctBox{position:absolute;top:64px;right:16px;width:0;height:0}
+@media(max-width:640px){
+html.ba-native-app header{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto}
+html.ba-native-app .brand{grid-row:1}
+html.ba-native-app header>.lang-toggle{grid-column:2;grid-row:1;justify-self:end}
+/* Compact app header: bottom menu takes space, reclaim it from top.
+   Title/tagline lifted a little, hero/search rise with it, still
+   balanced breathing room. Website/PWA untouched. */
+html.ba-native-app header{padding:8px 16px 6px}
+html.ba-native-app .brand{line-height:1.15}
+html.ba-native-app .brand small{margin-top:1px;line-height:1.25}
+html.ba-native-app main{padding-top:2px}
+html.ba-native-app .hero{margin-top:4px;padding:18px 14px 16px}
+html.ba-native-app .searchbox{margin-top:16px}
+}
+@media(max-width:380px){html.ba-native-app .brand small{font-size:.72rem}}
+/* Already inside the app: never show PWA install bar. */
+html.ba-native-app #installBar{display:none!important}
 </style></head>
 <body>
 <div id="cordWrap" aria-hidden="false"><canvas id="cordCanvas" width="280" height="180"></canvas><button id="cordKnob" type="button" aria-pressed="false" data-bn-title="টান দিন, রাত/দিন বদলান" data-en-title="Pull to switch night/day" title="টান দিন, রাত/দিন বদলান"><svg viewBox="0 0 28 42" aria-hidden="true"><circle class="bulb-glow" cx="14" cy="27" r="13"/><rect class="bulb-socket" x="9" y="0" width="10" height="8" rx="2"/><path class="bulb-glass" d="M10 8h8c0 3.2 5 5.2 5 11a9 9 0 1 1-18 0c0-5.8 5-7.8 5-11z"/><path class="bulb-filament" fill="none" d="M11.6 25l1.2-3.2 1.2 3.2 1.2-3.2 1.2 3.2"/></svg></button></div>
@@ -7095,6 +7120,7 @@ function adminToggle(token, block, btn){
     catch(e){ return false; }
   }
   function showInstallBar(){
+    if (document.documentElement.classList.contains("ba-native-app")) return;
     if (isStandalone() || installHiddenRecently()) return;
     setTimeout(function(){ document.getElementById("installBar").classList.add("show"); }, 2500);
   }
@@ -11662,7 +11688,7 @@ document.addEventListener("DOMContentLoaded",function(){
 });
 })();
 </script>
-<script src="audio.js?v=20261229-readlisten1" defer></script>
+<script src="audio.js?v=20261229-listen2" defer></script>
 <link rel="stylesheet" href="/assets/book-requests.css">
 <script src="/assets/book-requests.js?v=20261228-reqauth2" defer></script>
 <style>
@@ -11704,7 +11730,7 @@ setTimeout(maybeShow,120000);
 </script>
 <script src="/openlibrary.js?v=20261229-logingate1" defer></script>
 <link rel="stylesheet" href="/assets/shop-buy.css?v=20261229-mscard2">
-<script src="/assets/shared-auth.js?v=20261229-basicinfo1" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261229-readlisten1" defer></script>
+<script src="/assets/shared-auth.js?v=20261229-basicinfo1" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261229-listen2" defer></script>
 <style>
 /* Perf 27 Dec: pause decorative infinite animations when hero is
    offscreen or tab hidden; ticker keeps running visibly as before

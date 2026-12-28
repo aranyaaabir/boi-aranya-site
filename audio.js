@@ -910,7 +910,7 @@
   /* Public one-click play by title (most-searched শুনুন): find the
      audio, load its full entry and open the player playing, all
      from the first click. Never routes through search. */
-  function playAudioForTitle(title, author, btn) {
+  function playAudioForTitle(title, author, btn, extraTitles) {
     var old = btn ? btn.textContent : "";
     if (btn) { btn.disabled = true; btn.textContent = L("খুলছে…","Opening…"); }
     function done(ok) {
@@ -923,6 +923,14 @@
     return loadSearchRegistry().then(function () {
       var entry = findForBookName(title);
       if (!entry && author) entry = findForBookName(title + " " + author);
+      /* Most-searched cards carry every row/alias title; audio may be
+         filed under a variant, so try them all before giving up.
+         Still never a search round-trip. */
+      if (!entry && Array.isArray(extraTitles)) {
+        for (var ti = 0; ti < extraTitles.length && !entry; ti++) {
+          if (extraTitles[ti]) entry = findForBookName(extraTitles[ti]);
+        }
+      }
       if (!entry) {
         var n = norm(title);
         entry = (registry || []).find(function (e) {
