@@ -514,13 +514,42 @@
   }
   #acctMenu{
     position:absolute; top:calc(100% + 8px); right:0; z-index:60;
-    width:260px; max-width:calc(100vw - 20px);
+    width:340px; max-width:calc(100vw - 20px);
+    max-height:calc(100dvh - 96px); overflow-y:auto;
     background:var(--card); color:var(--ink);
     border:1px solid var(--border); border-radius:14px;
     box-shadow:0 12px 32px rgba(0,0,0,.22);
-    padding:8px; text-align:left;
+    padding:12px; text-align:left;
   }
   #acctMenu[hidden]{display:none;}
+  /* Profile menu: colorful icon grid, same feel as the shop profile. */
+  .acct-grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:4px 0 6px;}
+  .acct-card{
+    display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:9px;
+    min-height:92px; padding:13px; border-radius:16px; text-decoration:none;
+    background:var(--bg); border:1px solid var(--border); color:var(--ink);
+    font-family:inherit; font-size:.94rem; font-weight:700; cursor:pointer; text-align:left;
+    box-shadow:0 4px 14px rgba(30,50,30,.05); transition:transform .15s ease,border-color .15s ease;
+  }
+  .acct-card:hover{transform:translateY(-1px); border-color:var(--accent);}
+  .acct-card:focus-visible{outline:3px solid var(--accent); outline-offset:2px;}
+  .acct-card[hidden]{display:none;}
+  .acct-card-icon{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:42px; height:42px; border-radius:13px; font-size:1.35rem; line-height:1;
+  }
+  .acct-card .c-green{background:#dff2e3;} .acct-card .c-amber{background:#fdf0d3;}
+  .acct-card .c-sky{background:#ddeefb;} .acct-card .c-rose{background:#fbe3e8;}
+  .acct-card .c-violet{background:#e9e2fb;} .acct-card .c-teal{background:#d9f2ef;}
+  .acct-signout{
+    display:flex; align-items:center; gap:10px; width:100%; margin-top:10px;
+    padding:12px 13px; border-radius:16px; cursor:pointer; text-align:left;
+    background:#fdecec; border:1px solid #f3c2c2; color:#a33;
+    font-family:inherit; font-size:.94rem; font-weight:700;
+  }
+  .acct-signout:hover{border-color:#d66;}
+  .acct-signout .acct-card-icon{width:36px; height:36px; background:#fff; font-size:1.15rem;}
+  @media(max-width:640px){.acct-grid{gap:9px} .acct-card{min-height:88px; padding:12px; border-radius:15px} .acct-card-icon{width:40px; height:40px}}
   .acct-menu-head{padding:8px 10px 10px; border-bottom:1px solid var(--border); margin-bottom:6px;}
   #acctMenuName{font-weight:700; font-size:.98rem; overflow-wrap:anywhere;}
   #acctMenuEmail{font-size:.85rem; color:var(--muted); overflow-wrap:anywhere;}
@@ -677,9 +706,6 @@
   .admin-stats{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0 4px;}
   .admin-stat{cursor:pointer;background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:10px 12px;}
   .admin-stat.on{border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft);}
-  .admin-ga-ranges{display:flex; gap:6px; flex-wrap:wrap; margin:8px 0;}
-  .admin-ga-ranges .catbrowse-fmt{padding:6px 12px; border:1px solid var(--border); border-radius:999px; background:var(--bg); color:var(--ink); font:inherit; font-size:.88rem; cursor:pointer;}
-  .admin-ga-ranges .catbrowse-fmt.on{background:var(--accent); color:#fff; border-color:var(--accent);}
   .admin-stat b{display:block; font-size:1.25rem;}
   .admin-stat span{font-size:.82rem; color:var(--muted);}
   .admin-stats-note{font-size:.82rem; color:var(--muted); margin:6px 0 0;}
@@ -1158,11 +1184,14 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
           <div id="acctMenuName"></div>
           <div id="acctMenuEmail"></div>
         </div>
-        <button id="acctMenuRequests" class="acct-menu-item" type="button" data-bn="আমার বইয়ের অনুরোধ" data-en="My book requests">আমার বইয়ের অনুরোধ</button>
-        <button id="acctMenuShelf" class="acct-menu-item" type="button" data-bn="আমার বইয়ের তাক" data-en="My bookshelf">আমার বইয়ের তাক</button>
-        <button id="acctMenuContinue" class="acct-menu-item" type="button" data-bn="পড়া চালিয়ে যান" data-en="Continue reading">পড়া চালিয়ে যান</button>
-        <button id="acctMenuMarks" class="acct-menu-item" type="button" data-bn="আমার হাইলাইট" data-en="My highlights">আমার হাইলাইট</button>
-        <button id="acctMenuAdmin" class="acct-menu-item" type="button" hidden data-bn="অ্যাডমিন" data-en="Admin">অ্যাডমিন</button>
+        <div class="acct-grid">
+          <button id="acctMenuShelf" class="acct-card" type="button"><span class="acct-card-icon c-green" aria-hidden="true">📚</span><span data-bn="আমার বইয়ের তাক" data-en="My bookshelf">আমার বইয়ের তাক</span></button>
+          <button id="acctMenuContinue" class="acct-card" type="button"><span class="acct-card-icon c-amber" aria-hidden="true">📖</span><span data-bn="পড়া চালিয়ে যান" data-en="Continue reading">পড়া চালিয়ে যান</span></button>
+          <button id="acctMenuRequests" class="acct-card" type="button"><span class="acct-card-icon c-sky" aria-hidden="true">📩</span><span data-bn="আমার বইয়ের অনুরোধ" data-en="My book requests">আমার বইয়ের অনুরোধ</span></button>
+          <button id="acctMenuMarks" class="acct-card" type="button"><span class="acct-card-icon c-rose" aria-hidden="true">⭐</span><span data-bn="আমার হাইলাইট" data-en="My highlights">আমার হাইলাইট</span></button>
+          <a class="acct-card" href="/shop/"><span class="acct-card-icon c-teal" aria-hidden="true">🛒</span><span data-bn="বই কিনুন" data-en="Buy books">বই কিনুন</span></a>
+          <button id="acctMenuAdmin" class="acct-card" type="button" hidden><span class="acct-card-icon c-violet" aria-hidden="true">🛠️</span><span data-bn="অ্যাডমিন" data-en="Admin">অ্যাডমিন</span></button>
+        </div>
         <div class="acct-menu-sec" data-bn="জন্মতারিখ (ঐচ্ছিক)" data-en="Date of birth (optional)">জন্মতারিখ (ঐচ্ছিক)</div>
         <div class="acct-dob-row">
           <input type="date" id="acctDobInput" aria-label="Date of birth">
@@ -1180,7 +1209,7 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
           <button id="acctGenderSave" class="acct-menu-item" type="button" data-bn="রাখুন" data-en="Save">রাখুন</button>
         </div>
         <div id="acctGenderNote" class="acct-dob-note" data-bn="এটা private, public profile-এ দেখানো হবে না। পাঠকদের ধরন বুঝতে শুধু মোট হিসাবটা কাজে লাগবে।" data-en="This stays private and never shows on a public profile. Only the total count helps us understand our readers.">এটা private, public profile-এ দেখানো হবে না। পাঠকদের ধরন বুঝতে শুধু মোট হিসাবটা কাজে লাগবে।</div>
-        <button id="acctSignOut" class="acct-menu-item" type="button" data-bn="সাইন আউট" data-en="Sign out">সাইন আউট</button>
+        <button id="acctSignOut" class="acct-signout" type="button"><span class="acct-card-icon" aria-hidden="true">🚪</span><span data-bn="সাইন আউট" data-en="Sign out">সাইন আউট</span></button>
       </div>
     </span>
     <div id="acctGsiHidden" style="display:none"></div>
@@ -1608,14 +1637,6 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
     <h4 class="admin-sec" data-bn="পাঠকের ধরন (ঐচ্ছিক তথ্য থেকে)" data-en="Reader mix (from optional profile info)">পাঠকের ধরন (ঐচ্ছিক তথ্য থেকে)</h4>
     <div id="adminGenderAge"></div>
     <p id="adminGenderAgeNote" class="admin-stats-note"></p>
-    <h4 class="admin-sec" data-bn="কোথা থেকে এসেছে" data-en="Where visitors came from">কোথা থেকে এসেছে</h4>
-    <div class="admin-ga-ranges">
-      <button class="catbrowse-fmt" type="button" data-range="today" onclick="adminLoadAnalytics('today')">আজ</button>
-      <button class="catbrowse-fmt on" type="button" data-range="7d" onclick="adminLoadAnalytics('7d')">৭ দিন</button>
-      <button class="catbrowse-fmt" type="button" data-range="28d" onclick="adminLoadAnalytics('28d')">২৮ দিন</button>
-    </div>
-    <div id="adminSources"></div>
-    <p id="adminSourcesNote" class="admin-stats-note"></p>
 <div id="adminUserPanel" style="display:none">
 <h4 class="admin-sec">ইউজার তালিকা <span id="adminUserPanelTitle"></span></h4>
 <div class="admin-user-filters" id="adminUserFilters">
@@ -4651,7 +4672,6 @@ dlRulesLoadLocal();
     adminRenderBlocked();
     adminLoadStats();
     adminLoadGenderAge();
-  adminLoadSources();
   adminBlockRulesRefresh();
     adminLoadUsers();
     adminLoadCatalogue();
@@ -4693,9 +4713,6 @@ dlRulesLoadLocal();
   }
 var adminUsersCache = null;
 var adminUsersSeq = 0;
-var adminGaSeq = 0;
-var adminGaRange = "7d";
-var adminGaCache = {};
 var adminUserListKind = "profiles";
 var adminUserFilter = "all";
 var adminUserQuery = "";
@@ -4825,57 +4842,6 @@ function adminRenderUsers(){
 }
 function adminUserFilterSet(f, btn){ adminUserFilter = f; adminMarkFilterChips(); adminRenderUsers(); }
 function adminUserSearchInput(v){ adminUserQuery = v || ""; adminRenderUsers(); }
-var BA_GA_LABELS = { facebook: "Facebook", instagram: "Instagram", pinterest: "Pinterest", google: "Google", telegram: "Telegram", linkedin: "LinkedIn", direct: "সরাসরি", other: "অন্যান্য" };
-function adminGaMarkRange(){
-  var btns = document.querySelectorAll(".admin-ga-ranges .catbrowse-fmt");
-  for (var i = 0; i < btns.length; i++){ var on = btns[i].getAttribute("data-range") === adminGaRange; btns[i].classList.toggle("on", on); btns[i].setAttribute("aria-pressed", on ? "true" : "false"); }
-}
-function adminGaRender(j){
-  var box = document.getElementById("adminSources");
-  var note = document.getElementById("adminSourcesNote");
-  if (!box) return;
-  box.innerHTML = "";
-  var tot = j.totals || {};
-  var head = document.createElement("p"); head.className = "admin-stats-note";
-  head.textContent = t("ভিজিটর", "Visitors") + " " + adminBnNum(tot.activeUsers) + " · " + t("সেশন", "Sessions") + " " + adminBnNum(tot.sessions) + " · " + t("পেজ দেখা", "Page views") + " " + adminBnNum(tot.screenPageViews) + (j.busiestHour != null ? " · " + t("সবচেয়ে ব্যস্ত সময়", "Busiest hour") + " " + adminBnNum(j.busiestHour) + ":00" : "");
-  box.appendChild(head);
-  var order = ["facebook","instagram","pinterest","google","telegram","linkedin","direct","other"];
-  var any = false;
-  order.forEach(function(k){
-    var s = (j.sources || {})[k];
-    if (!s || (!s.sessions && !s.activeUsers)) return;
-    any = true;
-    var row = document.createElement("div"); row.className = "admin-row";
-    var nm = document.createElement("span"); nm.className = "a-name"; nm.textContent = BA_GA_LABELS[k] || k;
-    var st = document.createElement("span"); st.className = "a-state";
-    st.textContent = t("সেশন", "Sessions") + " " + adminBnNum(s.sessions) + " · " + t("ভিজিটর", "Visitors") + " " + adminBnNum(s.activeUsers);
-    row.appendChild(nm); row.appendChild(st); box.appendChild(row);
-  });
-  if (note) note.textContent = any ? t("Google Analytics থেকে।", "From Google Analytics.") : t("এই সময়ে কোনো ভিজিট নেই।", "No visits in this period.");
-}
-function adminLoadAnalytics(range){
-  if (range) adminGaRange = range;
-  adminGaMarkRange();
-  var box = document.getElementById("adminSources");
-  var note = document.getElementById("adminSourcesNote");
-  if (!box) return;
-  var seq = ++adminGaSeq;
-  var cached = adminGaCache[adminGaRange];
-  if (cached){ adminGaRender(cached); }
-  else { box.innerHTML = ""; if (note) note.textContent = t("Google Analytics থেকে লোড হচ্ছে…", "Loading from Google Analytics…"); }
-  baAcctApi({ action: "adminAnalytics", range: adminGaRange }).then(function(j){
-    if (seq !== adminGaSeq) return;
-    if (!j || !j.ok) throw new Error((j && j.error) || "ga");
-    adminGaCache[adminGaRange] = j;
-    adminGaRender(j);
-  }).catch(function(){
-    if (seq !== adminGaSeq) return;
-    if (cached) return;
-    box.innerHTML = "";
-    if (note) note.textContent = t("Google Analytics এখন দেখা যাচ্ছে না। আবার চেষ্টা করতে বোতামে চাপ দিন।", "Google Analytics is unavailable right now. Tap a range button to retry.");
-  });
-}
-function adminLoadSources(){ adminLoadAnalytics(adminGaRange); }
 function adminLoadUsers(){
     var list = document.getElementById("adminUserList");
     var note = document.getElementById("adminUsersNote");
@@ -11238,7 +11204,7 @@ setTimeout(maybeShow,120000);
 </script>
 <script src="/openlibrary.js?v=20261228-catchips2" defer></script>
 <link rel="stylesheet" href="/assets/shop-buy.css?v=20261228-shopvis1">
-<script src="/assets/shared-auth.js?v=20261228-verify1" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261227-ms10" defer></script>
+<script src="/assets/shared-auth.js?v=20261228-otp2" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261227-ms10" defer></script>
 <style>
 /* Perf 27 Dec: pause decorative infinite animations when hero is
    offscreen or tab hidden; ticker keeps running visibly as before
