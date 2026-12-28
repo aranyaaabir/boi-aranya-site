@@ -177,6 +177,9 @@ export function rpcReason(data) {
   if (/permission denied for function create_shop_order|function .*create_shop_order.* does not exist|column .* does not exist/i.test(msg) || data?.code === "42703") {
     return "order_backend_not_ready";
   }
+  if (data?.code === "PGRST301" || /jwt expired|invalid jwt/i.test(msg)) {
+    return "session_expired";
+  }
   return null;
 }
 
@@ -211,4 +214,13 @@ export function validateCartOrder(input, { manualConfigured = false } = {}) {
   if (x.idempotency_key && !/^[A-Za-z0-9_-]{8,80}$/.test(String(x.idempotency_key))) errors.push("idempotency_key");
   if (x.website) errors.push("spam");
   return { ok: errors.length === 0, errors: [...new Set(errors)], delivery_zone: deliveryZone };
+}
+
+// Expired account JWT: PostgREST answers 401/PGRST301 before the RPC
+// runs, so no order exists and one guest-key retry is safe (same
+// idempotency key). Guest order path is proven; a stale signed-in
+// session must not block checkout with a generic error.
+export function isAuthExpired(status, data) {
+  return status === 401 || data?.code === "PGRST301" ||
+    /jwt expired|invalid jwt/i.test(String(data?.message || ""));
 }
