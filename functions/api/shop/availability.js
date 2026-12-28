@@ -33,7 +33,7 @@ async function supabaseItems(env) {
   const base = (env && env.SUPABASE_URL) || DEFAULT_SUPABASE_URL;
   const key = (env && (env.SUPABASE_PUBLISHABLE_KEY || env.SHOP_SUPABASE_PUBLISHABLE_KEY)) ||
     DEFAULT_PUBLISHABLE_KEY;
-  const url = base + "/rest/v1/books?select=slug,title,author,cover_url,stock,status,copy_type" +
+  const url = base + "/rest/v1/books?select=slug,title,author,cover_url,stock,status,copy_type,price,discount_price" +
     "&status=eq.available&stock=gt.0&order=title.asc";
   const res = await fetch(url, {
     headers: { apikey: key, Authorization: "Bearer " + key },
@@ -47,6 +47,8 @@ async function supabaseItems(env) {
     title: r.title,
     author: r.author,
     cover_url: r.cover_url || null,
+    price: r.price,
+    discount_price: r.discount_price,
     aliases: aliasesFor(r),
     has_new: r.copy_type !== "used",
     has_used: r.copy_type === "used",
