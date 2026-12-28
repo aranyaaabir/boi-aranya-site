@@ -209,6 +209,9 @@
     e.preventDefault();
     if (!configReady("baSignupMsg")) return;
     var fd = new FormData(signupForm);
+    if (String(fd.get("password") || "").length < 8) {
+      setMsg("baSignupMsg", "পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন।"); return;
+    }
     setMsg("baSignupMsg", "অ্যাকাউন্ট হচ্ছে...");
     api("/auth/v1/signup", {
       method: "POST", body: { email: fd.get("email"), password: fd.get("password"),

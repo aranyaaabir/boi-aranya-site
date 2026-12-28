@@ -358,7 +358,7 @@ var BaLocationCore = (function () {
     if (cache) return cache;
     var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
     var timer = ctl ? setTimeout(function () { ctl.abort(); }, 6000) : null;
-    cache = fetch("/assets/bd-locations.json", ctl ? { signal: ctl.signal } : {})
+    cache = fetch("/assets/bd-locations.json?v=20261229-round7", ctl ? { signal: ctl.signal } : {})
       .then(function (r) { if (!r.ok) throw new Error("locations"); return r.json(); })
       .then(function (d) { if (timer) clearTimeout(timer); return BaLocationCore.normalize(d); })
       .catch(function (e) { cache = null; throw e; });
@@ -2011,7 +2011,7 @@ var BaProfileCartCore = (function () {
           '<p class="ba-drawer-note">' + (legacy ? 'আপনার ওয়েবসাইট অ্যাকাউন্ট (' + esc(legacy.email) + ') পেয়েছি। পাসওয়ার্ড দিয়ে ঢুকুন, পাসওয়ার্ড না থাকলে নিচ থেকে সেট করুন।' : 'ইমেইল আর পাসওয়ার্ড দিয়ে ঢুকুন। পড়া আর কেনাকাটা, এক অ্যাকাউন্টেই।') + '</p>' +
           '<form id="baAuthForm" class="ba-drawer-form" data-mode="login">' +
           '<label>ইমেইল<input name="email" type="email" required autocomplete="email" placeholder="you@example.com" value="' + preEmail + '"></label>' +
-          '<label>পাসওয়ার্ড<input name="password" type="password" required minlength="8" autocomplete="current-password"></label>' +
+          '<label>পাসওয়ার্ড<input name="password" type="password" required autocomplete="current-password"></label>' +
           '<button type="submit" class="ba-shop-btn ba-drawer-wide">লগইন করুন</button>' +
           '<p id="baAuthMsg" role="status"></p></form>' +
           '<button type="button" class="ba-shop-btn ba-drawer-wide ba-auth-secondary" data-auth-view="otp">ইমেইল কোড দিয়ে লগইন</button>' +
@@ -2192,7 +2192,7 @@ var BaProfileCartCore = (function () {
     var name = String(fd.get("name") || "").trim().replace(/\s+/g, " ").slice(0, 80);
     state.authEmail = email;
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { authMsg("সঠিক ইমেইল দিন।"); return; }
-    if (password.length < 8) { authMsg("পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন।"); return; }
+    if (mode === "signup" && password.length < 8) { authMsg("পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন।"); return; }
     if (mode === "signup") {
       if (name.length < 2) { authMsg("নাম ঠিক করে দিন।"); return; }
       if (password !== String(fd.get("password2") || "")) { authMsg("দুই জায়গার পাসওয়ার্ড মেলেনি।"); return; }
@@ -2497,7 +2497,7 @@ var BaProfileCartCore = (function () {
       '<label>ইমেইল<input name="email" type="email" autocomplete="email" value="'+esc((u&&u.email)||p.email||(legacy&&legacy.email)||"")+'"'+(u?" readonly":dis)+'></label>'+(u?'<p class="ba-field-help">সাইন ইন ইমেইল এখান থেকে বদলানো যাবে না।</p>':'')+'</section>' +
       (state.editingInfo?'<div class="ba-drawer-row"><button type="button" class="ba-shop-btn secondary" id="baInfoCancel">বাতিল</button><button type="submit" class="ba-shop-btn">সেভ করুন</button></div>':'')+'<p id="baInfoMsg" role="status"></p></form>' +
       '<section class="ba-profile-section"><div class="ba-section-head"><h3>ঠিকানার বই</h3><button type="button" class="ba-drawer-link" id="baAddressAdd">নতুন ঠিকানা</button></div><div id="baAddressList">'+addressCardsHtml()+'</div><div id="baAddressEditor"></div></section>' +
-      (u?'<section class="ba-profile-section"><h3>🔑 পাসওয়ার্ড</h3><p class="ba-field-help">নিরাপত্তা ও গোপনীয়তার জন্য পাসওয়ার্ড সেট বা বদল করুন। পছন্দের যেকোনো পাসওয়ার্ড, কমপক্ষে ৮ অক্ষর। এরপর লগইনে আর ইমেইল কোড লাগবে না।</p><form class="ba-drawer-form" id="baShopPwForm"><label>নতুন পাসওয়ার্ড<input name="password" type="password" required minlength="8" autocomplete="new-password"></label><label>পাসওয়ার্ড আবার লিখুন<input name="password2" type="password" required minlength="8" autocomplete="new-password"></label><button type="submit" class="ba-shop-btn">পাসওয়ার্ড সেট করুন</button><p id="baShopPwMsg" role="status"></p></form></section>':'') +
+      (u?'<section class="ba-profile-section"><h3>🔑 পাসওয়ার্ড</h3><p class="ba-field-help">নিরাপত্তা ও গোপনীয়তার জন্য পাসওয়ার্ড সেট বা বদল করুন। পছন্দের যেকোনো পাসওয়ার্ড, কমপক্ষে ৮ অক্ষর। এরপর লগইনে আর ইমেইল কোড লাগবে না।</p><form class="ba-drawer-form" id="baShopPwForm"><label>নতুন পাসওয়ার্ড<input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="কমপক্ষে ৮ অক্ষর"></label><label>পাসওয়ার্ড আবার লিখুন<input name="password2" type="password" required minlength="8" autocomplete="new-password" placeholder="কমপক্ষে ৮ অক্ষর"></label><button type="submit" class="ba-shop-btn">পাসওয়ার্ড সেট করুন</button><p id="baShopPwMsg" role="status"></p></form></section>':'') +
       '<p class="ba-drawer-note">তথ্য এই ফোনে সেভ থাকবে'+(u?' এবং অ্যাকাউন্টেও সেভ হবে।':'। সাইন ইন করলে অ্যাকাউন্টেও সেভ হবে।')+'</p>';
   }
   function addressEditorHtml(a){

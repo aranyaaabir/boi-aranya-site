@@ -204,7 +204,7 @@ function open(opts){
  var titles={login:L('লগইন করুন','Log in'),signup:L('অ্যাকাউন্ট খুলুন','Create account'),
   forgot:L('পাসওয়ার্ড সেট / রিসেট','Set / reset password'),otp:L('ইমেইল কোড দিয়ে লগইন','Log in with email code'),
   code:L('ইমেইলের কোড দিন','Enter the email code')};
- var pwField=function(name,label,ac){return '<label>'+label+'<input name="'+name+'" type="password" required minlength="8" autocomplete="'+ac+'" placeholder="'+L('কমপক্ষে ৮ অক্ষর','At least 8 characters')+'"></label>'};
+ var pwField=function(name,label,ac){var isNew=ac==='new-password';return '<label>'+label+'<input name="'+name+'" type="password" required'+(isNew?' minlength="8"':'')+' autocomplete="'+ac+'"'+(isNew?' placeholder="'+L('কমপক্ষে ৮ অক্ষর','At least 8 characters')+'"':'')+'></label>'};
  var body='';
  if(view==='signup'){
   body='<p>'+L('নাম, ইমেইল আর পাসওয়ার্ড দিন। তারপর ইমেইলে ৬ সংখ্যার কোড যাবে, কোড দিলেই অ্যাকাউন্ট চালু হবে। পাসওয়ার্ড নিরাপদে hash হয়ে থাকে।','Give name, email and password. A 6-digit code will be mailed; entering it activates the account. The password is stored only as a secure hash.')+'</p>'
@@ -314,7 +314,7 @@ function open(opts){
    return;
   }
   var password=String(fd.get('password')||'');
-  if(password.length<8){done();err(L('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন।','Use a password of at least 8 characters.'));return}
+  if(view==='signup'&&password.length<8){done();err(L('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন।','Use a password of at least 8 characters.'));return}
   if(view==='signup'){
    var name=cleanName(fd.get('name'));
    if(name.length<2){done();err(L('নাম ঠিক করে দিন।','Enter your name.'));return}
@@ -555,7 +555,7 @@ function openResetForm(token,refresh){
    return false;
   }).then(function(ok){if(ok)location.reload()}).catch(function(){});
 })();
-window.BaSharedAuth={version:"20261229-pass3",open:open,adopt:adopt,saveBasicInfo:saveBasicInfo,
+window.BaSharedAuth={version:"20261229-round7",open:open,adopt:adopt,saveBasicInfo:saveBasicInfo,
  setPassword:function(pw){
   var auth=load('baShopAuthV1');
   if(!auth||!auth.access_token)return Promise.resolve(false);
