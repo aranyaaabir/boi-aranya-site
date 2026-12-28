@@ -463,6 +463,11 @@
   .copyright-note h2{color:var(--accent);font-size:1.12rem;margin:0 0 8px;text-align:center;}
   .copyright-note p{color:var(--muted);font-size:.95rem;line-height:1.65;margin:7px 0;overflow-wrap:anywhere;}
   .copyright-note a{color:var(--accent);font-weight:600;text-decoration:none;}
+  .copyright-body{font-size:.95rem;line-height:1.65;}
+  .copyright-body p:first-child{margin-top:0;}
+  .copyright-body.collapsed{max-height:4.95em;overflow:hidden;}
+  .copyright-toggle{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin-top:10px;padding:9px 18px;border:1px solid var(--accent);border-radius:999px;background:transparent;color:var(--accent);font:inherit;font-weight:700;cursor:pointer;}
+  .copyright-toggle:focus-visible{outline:3px solid var(--accent);outline-offset:2px;}
   .donation{display:none;}
   body.donation-on .donation{display:block;max-width:720px;margin:36px auto 0;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px 24px;text-align:center;}
   .donation h2{color:var(--accent);font-size:1.2rem;margin-bottom:8px;}
@@ -1741,11 +1746,32 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
 
 <section class="copyright-note" id="copyright" aria-labelledby="copyrightTitle">
   <h2 id="copyrightTitle" data-bn="কপিরাইট ও বই সরানোর অনুরোধ" data-en="Copyright and book removal requests">কপিরাইট ও বই সরানোর অনুরোধ</h2>
+  <div class="copyright-body collapsed" id="copyrightBody">
   <p data-bn="বই অরণ্যে বিভিন্ন বাইরের পাবলিক লাইব্রেরি ও আর্কাইভ থেকে API-র মাধ্যমে খুঁজে আনা বই পড়ার জন্য দেখানো হয়। ওই বইগুলোর file বই অরণ্যের server-এ রাখা হয় না। বই অরণ্য মূলত বই খোঁজা ও পড়ার একটি মাধ্যম।" data-en="Books found through APIs from external public libraries and archives are shown on Boi Aranya for reading. Those book files are not stored on the Boi Aranya server. Boi Aranya is mainly a search and reading interface.">বই অরণ্যে বিভিন্ন বাইরের পাবলিক লাইব্রেরি ও আর্কাইভ থেকে API-র মাধ্যমে খুঁজে আনা বই পড়ার জন্য দেখানো হয়। ওই বইগুলোর file বই অরণ্যের server-এ রাখা হয় না। বই অরণ্য মূলত বই খোঁজা ও পড়ার একটি মাধ্যম।</p>
   <p data-bn="বই অরণ্য কোনো বইয়ের স্বত্ব দাবি করে না। সব বইয়ের স্বত্ব নিজ নিজ লেখক, প্রকাশক বা স্বত্বাধিকারীর কাছেই থাকে।" data-en="Boi Aranya does not claim ownership of any book. Rights in every book remain with its author, publisher or rights holder.">বই অরণ্য কোনো বইয়ের স্বত্ব দাবি করে না। সব বইয়ের স্বত্ব নিজ নিজ লেখক, প্রকাশক বা স্বত্বাধিকারীর কাছেই থাকে।</p>
   <p><span data-bn="কোনো বই নিয়ে আপত্তি থাকলে লেখক, প্রকাশক বা স্বত্বাধিকারী বইয়ের নাম, লেখকের নাম ও স্বত্বের প্রমাণসহ mail করুন: " data-en="If you are an author, publisher or rights holder and object to a book, please email the book title, author name and proof of rights to: ">কোনো বই নিয়ে আপত্তি থাকলে লেখক, প্রকাশক বা স্বত্বাধিকারী বইয়ের নাম, লেখকের নাম ও স্বত্বের প্রমাণসহ mail করুন: </span><a href="mailto:boiaranyabd@gmail.com?subject=Copyright%20removal%20request%20-%20Boi%20Aranya">boiaranyabd@gmail.com</a><span data-bn="। যাচাই করে বইটি লুকিয়ে বা সরিয়ে দেওয়া হবে।" data-en=". After checking, the book will be hidden or removed.">। যাচাই করে বইটি লুকিয়ে বা সরিয়ে দেওয়া হবে।</span></p>
+  </div>
+  <button class="copyright-toggle" id="copyrightToggle" type="button" aria-expanded="false" aria-controls="copyrightBody" data-bn="আরও দেখুন" data-en="See more">আরও দেখুন</button>
 </section>
 
+<script>
+(function(){
+  var body=document.getElementById("copyrightBody"),btn=document.getElementById("copyrightToggle");
+  if(!body||!btn)return;
+  function setExpanded(open){
+    body.classList.toggle("collapsed",!open);
+    btn.setAttribute("aria-expanded",open?"true":"false");
+    btn.setAttribute("data-bn",open?"কম দেখুন":"আরও দেখুন");
+    btn.setAttribute("data-en",open?"See less":"See more");
+    btn.textContent=(document.documentElement.lang==="en")?(open?"See less":"See more"):(open?"কম দেখুন":"আরও দেখুন");
+  }
+  btn.addEventListener("click",function(){setExpanded(body.classList.contains("collapsed"));});
+  function expandFromHash(){if(location.hash==="#copyright")setExpanded(true);}
+  window.addEventListener("hashchange",expandFromHash);
+  document.querySelectorAll('a[href="#copyright"]').forEach(function(a){a.addEventListener("click",function(){setExpanded(true);});});
+  expandFromHash();
+})();
+</script>
 <footer>
   <div class="foot-line"><span data-bn="বই অরণ্য © ২০২৬" data-en="Boi Aranya © 2026">বই অরণ্য © ২০২৬</span></div>
   <div class="foot-contact"><span data-bn="যোগাযোগ:" data-en="Contact:">যোগাযোগ:</span><a class="foot-icon" href="mailto:boiaranyabd@gmail.com" aria-label="Email: boiaranyabd@gmail.com" title="boiaranyabd@gmail.com"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg></a><a class="foot-icon" href="https://www.facebook.com/boiaranyabd" target="_blank" rel="noopener" aria-label="Facebook Page" title="Facebook Page"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2-.1-2 0-3.4 1.2-3.4 3.5V11H8.5v3H11v7h2.5z"/></svg></a><a class="foot-icon" href="https://t.me/BoiAranyaChannel" target="_blank" rel="noopener" aria-label="Telegram channel" title="Telegram channel"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M21.9 4.6 19 19.3c-.2 1-.8 1.2-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.4-4.7L18.4 7c.4-.3-.1-.5-.6-.2L7.3 13.4 2.8 12c-1-.3-1-1 .2-1.4l17.6-6.8c.8-.3 1.5.2 1.3.8z"/></svg></a></div>
@@ -2015,6 +2041,8 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
           autoDownload: !!p.autoDownload });
     else if (p.type === "dl" && p.url)
       baGateDownload(p.url, p.name || "");
+    else if (p.type === "request")
+      openReq(p.title || "", null, p);
   }, 800);
   function baOpenReaderNow(name, readUrl, opts){
     if (!readUrl) return;
@@ -6507,10 +6535,23 @@ function adminToggle(token, block, btn){
   // --- Book request modal (in-site premium form; lands in the registry) ---
   var reqModal = document.getElementById("reqModal");
   var reqOpener = null, reqFocusTimer, reqPreviousOverflow = "";
-  function openReq(prefill, opener){
+  function openReq(prefill, opener, draft){
     if (reqModal.classList.contains("open")) return;
+    /* Login gate (2026-12-29, owner order): book request needs the
+       shared account. Guest gets the existing login dialog; the
+       intended title/draft resumes after the login reload. */
+    if (!baGateToken()){
+      baGatePrompt({ type: "request",
+        title: typeof prefill === "string" && prefill ? prefill :
+          document.getElementById("rqTitle").value,
+        author: (draft && draft.author) || document.getElementById("rqAuthor").value,
+        note: (draft && draft.note) || document.getElementById("rqNote").value });
+      return;
+    }
     reqOpener = opener || document.getElementById("reqOpen");
-    if (typeof prefill === "string") document.getElementById("rqTitle").value = prefill;
+    if (typeof prefill === "string" && prefill) document.getElementById("rqTitle").value = prefill;
+    if (draft && draft.author) document.getElementById("rqAuthor").value = draft.author;
+    if (draft && draft.note) document.getElementById("rqNote").value = draft.note;
     reqPreviousOverflow = document.body.style.overflow;
     reqModal.classList.add("open");
     if (window.baBookReqOpenForm) window.baBookReqOpenForm();
@@ -6528,6 +6569,7 @@ function adminToggle(token, block, btn){
     document.body.style.overflow = reqPreviousOverflow;
     if (reqOpener && reqOpener.isConnected) reqOpener.focus();
   }
+  window.baOpenReq = openReq;
   document.getElementById("reqOpen").addEventListener("click", openReq);
   document.getElementById("reqClose").addEventListener("click", closeReq);
   reqModal.addEventListener("click", function(e){ if (e.target === reqModal) closeReq(); });
@@ -6563,6 +6605,11 @@ function adminToggle(token, block, btn){
       window.baBookReqSubmit(title, author, note, st, btn);
       return;
     }
+    if (!baGateToken()){
+      closeReq();
+      baGatePrompt({ type: "request", title: title, author: author, note: note });
+      return;
+    }
     if (!contact){
       st.textContent = t("ইমেইল ঠিকানাটা লিখুন — আমরা শুধু ইমেইলে উত্তর দিই।", "Please write your email address — we reply by email only.");
       return;
@@ -6576,7 +6623,7 @@ function adminToggle(token, block, btn){
       st.textContent = t("ইমেইল ঠিকানাটা ঠিক করে লিখুন।", "Please enter a valid email address.");
       return;
     }
-    if (!asGuest && window.baBookReqGuestOffer) {
+    if (!asGuest && !baGateToken() && window.baBookReqGuestOffer) {
       window.baBookReqGuestOffer();
       return;
     }
@@ -6586,9 +6633,18 @@ function adminToggle(token, block, btn){
     st.textContent = t("পাঠানো হচ্ছে… একটু অপেক্ষা করুন।", "Sending… please wait.");
     fetch("/api/request", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: baGateHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ action: "request", title: title, author: author, name: name, contact: contact, note: note })
-    }).then(function(r){ return r.json(); }).then(function(j){
+    }).then(function(r){
+      if (r.status === 401){
+        btn.disabled = false;
+        closeReq();
+        baGatePrompt({ type: "request", title: title, author: author, note: note });
+        return null;
+      }
+      return r.json();
+    }).then(function(j){
+      if (!j) return;
       btn.disabled = false;
       if (j && j.ok){
         track("request_book", { book_name: title });
@@ -10693,7 +10749,7 @@ if(typeof toggleLang==="function"){
 })();
 </script>
 <script>try{var sp=new URLSearchParams(location.search);var q=sp.get("q");if(q){var qi=document.getElementById("q");if(qi)qi.value=q;/* ?q=X&request=1 (bot fallback) opens the request form prefilled; do not also run a search behind the modal. */if(sp.get("request")!=="1"&&typeof runSearch==="function")runSearch(q);}}catch(e){}</script>
-<script>try{var rp=new URLSearchParams(location.search);if(rp.get("request")==="1"){setTimeout(function(){var b=document.getElementById("reqOpen");if(b)b.click();var rq=rp.get("q");var t=document.getElementById("rqTitle");if(rq&&t)t.value=rq;},300);}}catch(e){}</script>
+<script>try{var rp=new URLSearchParams(location.search);if(rp.get("request")==="1"){setTimeout(function(){var rq=rp.get("q")||"";if(window.baOpenReq)window.baOpenReq(rq);else{var b=document.getElementById("reqOpen");if(b)b.click();var t=document.getElementById("rqTitle");if(rq&&t)t.value=rq;}},300);}}catch(e){}</script>
 <div id="noticeBar" aria-label="নোটিশ">
   <div class="nb-tag" data-bn="নোটিশ" data-en="Notice">নোটিশ</div>
   <div class="nb-wrap"><div class="nb-track" id="noticeTrack"></div></div>
