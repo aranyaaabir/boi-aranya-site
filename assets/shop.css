@@ -830,3 +830,18 @@ body.ba-menu-open{overflow:hidden}
 .ba-checkout-nav .ba-shop-btn{min-height:48px;padding:11px 18px}
 .ba-checkout-error{color:#b91c1c;font-weight:750;min-height:1.2em;margin:8px 0 0}
 [data-ba-checkout-step] .ba-cart-lines,[data-ba-single-step] .ba-cart-lines{background:var(--ba-green-soft);border-radius:12px;padding:12px 14px;margin:14px 0}
+
+/* detail overflow fix (28 Dec screenshot): grid 1fr track grew to
+   cover/title min-content, pushing cover right and cutting title
+   off-screen on mobile. Tracks and children may now shrink. */
+.ba-shop-detail{grid-template-columns:minmax(0,340px) minmax(0,1fr);max-width:100%;overflow:hidden}
+.ba-shop-detail>*{min-width:0;max-width:100%}
+.ba-shop-detail .ba-shop-cover{width:100%;max-width:340px;min-width:0}
+.ba-shop-detail .ba-shop-cover img{width:100%;max-width:100%;height:auto}
+.ba-shop-detail h1{font-size:clamp(1.45rem,5vw,2.1rem);line-height:1.3;margin:0 0 6px;overflow-wrap:break-word;word-break:break-word}
+.ba-shop-detail .ba-shop-author,.ba-shop-detail .ba-shop-muted{overflow-wrap:break-word}
+@media(max-width:700px){
+  .ba-shop-detail{grid-template-columns:minmax(0,1fr);gap:14px;padding:14px}
+  .ba-shop-detail .ba-shop-cover{max-width:240px;margin:0 auto}
+  .ba-shop-detail h1{font-size:1.5rem}
+}
