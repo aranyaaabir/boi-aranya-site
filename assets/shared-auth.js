@@ -2,49 +2,226 @@
    Same origin localStorage keys both places:
    baShopAuthV1 = Supabase session (shop), boiAranyaAcct = reader profile/session.
    Legacy Google users keep shelf/positions: reader data is keyed by email in
-   Apps Script; first code login with same email links, nothing is deleted. */
+   Apps Script; first code login with same email links, nothing is deleted.
+   Legacy main-site users (reader profile present, no matching Supabase
+   session) get a gentle "verify your profile" prompt: email OTP for the
+   SAME email, then set a password. Same email = shelf, reading position,
+   highlights and orders all stay attached to the one account. */
 (function(){'use strict';if(typeof document==='undefined')return;
 var URL='https://abupzbefkpcwziiponql.supabase.co';
 var KEY='sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS';
 var ACCT='https://script.google.com/macros/s/AKfycbwf7pVMZtH28fJVnLMTJXgKTp1t0uYx9Hdq0h7Ye0EUL8WxrR-20L_ulW9UzFf7xST6MQ/exec';
 function load(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function esc(s){return String(s||'').replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function headers(t){var h={apikey:KEY,'Content-Type':'application/json'};if(t)h.Authorization='Bearer '+t;return h}
 function adopt(data){
- if(!data||!data.access_token||!data.user||!data.user.email)return false;
+ if(!data||!data.access_token||!data.user||!data.user.email)return Promise.resolve(false);
  var email=String(data.user.email).toLowerCase();
  var name=(data.user.user_metadata&&(data.user.user_metadata.name||data.user.user_metadata.full_name))||'';
  save('baShopAuthV1',{access_token:data.access_token,refresh_token:data.refresh_token||'',user:{id:data.user.id,email:email,name:name}});
  var old=load('boiAranyaAcct');var same=old&&old.user&&String(old.user.email||'').toLowerCase()===email;
- save('boiAranyaAcct',{user:{email:email,name:name||(same&&old.user.name)||'',given:(same&&old.user.given)||'',picture:(same&&old.user.picture)||''},dob:same?(old.dob||''):'',gender:same?(old.gender||''):'',savedAt:Date.now(),sessionToken:same?(old.sessionToken||''):'',sessionExp:same?(old.sessionExp||0):0,sessionIssuedAt:same?(old.sessionIssuedAt||0):0,supabase:true});
+ save('boiAranyaAcct',{user:{email:email,name:name||(same&&old.user.name)||'',given:(same&&old.user.given)||'',picture:(same&&old.user.picture)||''},dob:same?(old.dob||''):'',gender:same?(old.gender||''):'',savedAt:Date.now(),sessionToken:same?(old.sessionToken||''):'',sessionExp:same?(old.sessionExp||0):0,sessionIssuedAt:same?(old.sessionIssuedAt||0):0,supabase:true,profileVerified:same?!!old.profileVerified:false});
  /* Bridge to legacy reader sync: Apps Script verifies Supabase JWT server-side
     and issues the existing 180-day reader session for the same email. */
  return fetch(ACCT,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'supabaseSessionStart',supabaseToken:data.access_token})})
   .then(function(r){return r.json()}).then(function(j){
-   if(j&&j.ok&&j.sessionToken){var rec=load('boiAranyaAcct');if(rec){rec.sessionToken=j.sessionToken;rec.sessionExp=j.sessionExpiresAt||0;rec.sessionIssuedAt=Date.now();save('boiAranyaAcct',rec)}}
+   if(j&&j.ok&&j.sessionToken){var rec=load('boiAranyaAcct');if(rec&&rec.user&&String(rec.user.email||'').toLowerCase()===email){rec.sessionToken=j.sessionToken;rec.sessionExp=j.sessionExpiresAt||0;rec.sessionIssuedAt=Date.now();save('boiAranyaAcct',rec)}}
   }).catch(function(){}).then(function(){return true});
 }
+function setPassword(accessToken,password){
+ return fetch(URL+'/auth/v1/user',{method:'PUT',headers:headers(accessToken),body:JSON.stringify({password:password})})
+  .then(function(r){return r.ok});
+}
+var STYLE='<style>'
++'#baSharedAuth{position:fixed;inset:0;z-index:9999;background:rgba(10,35,22,.52);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:16px}'
++'.ba-sa{background:#fff;color:#123;max-width:400px;width:100%;border-radius:22px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.35);font-family:inherit;max-height:92vh;overflow-y:auto}'
++'.ba-sa-head{background:linear-gradient(135deg,#14532d,#1d7a44 60%,#2e9e5b);color:#fff;padding:24px 24px 18px;text-align:center}'
++'.ba-sa-head .ic{font-size:40px;line-height:1}'
++'.ba-sa-head h2{margin:10px 0 4px;font-size:21px;line-height:1.35}'
++'.ba-sa-head .en{margin:0;font-size:13.5px;opacity:.92;font-style:italic}'
++'.ba-sa-body{padding:20px 24px 24px}'
++'.ba-sa-body p{font-size:14.5px;line-height:1.65;margin:0 0 12px}'
++'.ba-sa ul{margin:0 0 14px;padding:0;list-style:none;font-size:14px;line-height:1.5}'
++'.ba-sa ul li{padding:5px 0 5px 28px;position:relative}'
++'.ba-sa ul li:before{content:"✓";position:absolute;left:4px;color:#1d7a44;font-weight:800}'
++'.ba-sa .mail{display:block;text-align:center;background:#eef7f0;border:1px solid #cfe6d6;color:#14532d;font-weight:700;border-radius:12px;padding:10px;margin:0 0 14px;overflow-wrap:anywhere}'
++'.ba-sa label{display:block;font-size:13.5px;font-weight:700;margin:12px 0 4px}'
++'.ba-sa input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #bbb;border-radius:10px;margin:4px 0;font-size:15px}'
++'.ba-sa input:focus{outline:2px solid #2e9e5b;border-color:#2e9e5b}'
++'.ba-sa button{width:100%;padding:13px;border:0;border-radius:12px;background:#176b3a;color:#fff;font-weight:700;font-size:15.5px;cursor:pointer;margin-top:12px}'
++'.ba-sa button:disabled{opacity:.55;cursor:wait}'
++'.ba-sa button.ghost{background:#eef2ee;color:#234;margin-top:8px;font-weight:600}'
++'.ba-sa button.link{background:none;color:#176b3a;width:auto;padding:6px 4px;margin:4px 0 0;font-size:13.5px;text-decoration:underline}'
++'.ba-sa .otp{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:6px 0}'
++'.ba-sa .otp input{text-align:center;font-size:20px;padding:11px 2px;margin:0}'
++'.ba-sa .err{color:#b3261e;font-size:14px;min-height:1.2em}'
++'.ba-sa .ok{color:#176b3a;font-weight:700;text-align:center;font-size:16px;line-height:1.7}'
++'.ba-sa .small{font-size:12.5px;color:#567;text-align:center}'
++'@media (prefers-color-scheme:dark){.ba-sa{background:#17211b;color:#e8f2ea}.ba-sa input{background:#0f1712;color:#e8f2ea;border-color:#3a4a3f}.ba-sa .mail{background:#12291a;border-color:#245134;color:#bfe6cb}.ba-sa button.ghost{background:#223128;color:#d7e8db}.ba-sa .small{color:#9db8a6}}'
++'</style>';
+function shell(headIcon,title,en,bodyHtml){
+ var d=document.createElement('div');d.id='baSharedAuth';
+ d.innerHTML=STYLE+'<div class="ba-sa" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><div class="ba-sa-head"><div class="ic" aria-hidden="true">'+headIcon+'</div><h2>'+esc(title)+'</h2>'+(en?'<p class="en">'+esc(en)+'</p>':'')+'</div><div class="ba-sa-body">'+bodyHtml+'</div></div>';
+ document.body.appendChild(d);
+ return d;
+}
+function otpBoxes(){return '<div class="otp" aria-label="যাচাই কোড">'+[0,1,2,3,4,5].map(function(i){return '<input maxlength="1" inputmode="numeric" aria-label="কোডের সংখ্যা '+(i+1)+'" autocomplete="'+(i?'off':'one-time-code')+'">'}).join('')+'</div>'}
+function bindOtp(d){
+ var boxes=[].slice.call(d.querySelectorAll('.otp input'));
+ boxes.forEach(function(b,i){
+  b.addEventListener('input',function(){b.value=b.value.replace(/\D/g,'').slice(-1);if(b.value&&boxes[i+1])boxes[i+1].focus()});
+  b.addEventListener('keydown',function(e){if(e.key==='Backspace'&&!b.value&&boxes[i-1])boxes[i-1].focus()});
+  b.addEventListener('paste',function(e){var t=((e.clipboardData&&e.clipboardData.getData('text'))||'').replace(/\D/g,'').slice(0,6);if(t){e.preventDefault();boxes.forEach(function(x,j){x.value=t[j]||''});boxes[Math.min(t.length,5)].focus()}});
+ });
+ return boxes;
+}
+function sendOtp(email){
+ return fetch(URL+'/auth/v1/otp',{method:'POST',headers:headers(),body:JSON.stringify({email:email,create_user:true})})
+  .then(function(r){if(!r.ok)throw new Error('otp');return true});
+}
+function verifyOtp(email,token){
+ return fetch(URL+'/auth/v1/verify',{method:'POST',headers:headers(),body:JSON.stringify({type:'email',email:email,token:token})})
+  .then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})});
+}
+/* ---------- normal sign in (new / returning shared account) ---------- */
 function open(){
  if(document.getElementById('baSharedAuth'))return;
- var d=document.createElement('div');d.id='baSharedAuth';
- d.innerHTML='<style>#baSharedAuth{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}.ba-sa{background:#fff;color:#123;max-width:380px;width:100%;border-radius:18px;padding:22px;font-family:inherit}.ba-sa h2{margin:0 0 6px}.ba-sa input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #bbb;border-radius:10px;margin:8px 0}.ba-sa button{width:100%;padding:12px;border:0;border-radius:10px;background:#176b3a;color:#fff;font-weight:700;cursor:pointer}.ba-sa .otp{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.ba-sa .otp input{text-align:center;font-size:20px;padding:10px 2px}.ba-sa p{font-size:14px}</style><div class="ba-sa"><h2>সাইন ইন / অ্যাকাউন্ট খুলুন</h2><p>ইমেইলে ৬ সংখ্যার কোড যাবে। এই এক অ্যাকাউন্টেই মূল সাইট আর দোকান দুই জায়গায় ঢুকতে পারবেন।</p><form id="baSaEmail"><input name="email" type="email" required placeholder="ইমেইল" autocomplete="email"><button>কোড পাঠান</button></form><form id="baSaOtp" hidden><p id="baSaMsg"></p><div class="otp">'+[0,1,2,3,4,5].map(function(i){return '<input maxlength="1" inputmode="numeric" autocomplete="'+(i?'off':'one-time-code')+'">'}).join('')+'</div><button>যাচাই করে ঢুকুন</button></form><p id="baSaErr" role="alert"></p><button type="button" id="baSaClose" style="background:#eee;color:#123;margin-top:8px">বন্ধ করুন</button></div>';
- document.body.appendChild(d);
+ var d=shell('🌿','সাইন ইন / অ্যাকাউন্ট খুলুন','One Boi Aranya account for reading and shopping',
+  '<p>ইমেইলে ৬ সংখ্যার কোড যাবে। এই এক অ্যাকাউন্টেই মূল সাইট আর দোকান, দুই জায়গায় ঢুকতে পারবেন।</p>'
+  +'<form id="baSaEmail"><label>ইমেইল<input name="email" type="email" required placeholder="you@example.com" autocomplete="email"></label><button>কোড পাঠান</button></form>'
+  +'<form id="baSaOtp" hidden><p id="baSaMsg"></p>'+otpBoxes()+'<button>যাচাই করে ঢুকুন</button></form>'
+  +'<p class="err" id="baSaErr" role="alert"></p><button type="button" class="ghost" id="baSaClose">বন্ধ করুন</button>');
  var email='';
+ function err(t){d.querySelector('#baSaErr').textContent=t||''}
  d.querySelector('#baSaClose').onclick=function(){d.remove()};
  d.addEventListener('click',function(e){if(e.target===d)d.remove()});
- d.querySelector('#baSaEmail').onsubmit=function(e){e.preventDefault();email=String(new FormData(e.target).get('email')||'').trim().toLowerCase();
-  fetch(URL+'/auth/v1/otp',{method:'POST',headers:headers(),body:JSON.stringify({email:email,create_user:true})}).then(function(r){if(!r.ok)throw 0;
+ d.addEventListener('keydown',function(e){if(e.key==='Escape')d.remove()});
+ d.querySelector('#baSaEmail').onsubmit=function(e){e.preventDefault();email=String(new FormData(e.target).get('email')||'').trim().toLowerCase();err('');
+  sendOtp(email).then(function(){
    e.target.hidden=true;d.querySelector('#baSaOtp').hidden=false;d.querySelector('#baSaMsg').textContent=email+' ঠিকানায় কোড পাঠানো হয়েছে।';d.querySelector('.otp input').focus();
-  }).catch(function(){d.querySelector('#baSaErr').textContent='কোড পাঠানো যায়নি। আবার চেষ্টা করুন।'})};
- var boxes=[].slice.call(d.querySelectorAll('.otp input'));
- boxes.forEach(function(b,i){b.addEventListener('input',function(){b.value=b.value.replace(/\D/g,'').slice(-1);if(b.value&&boxes[i+1])boxes[i+1].focus()})});
+  }).catch(function(){err('কোড পাঠানো যায়নি। আবার চেষ্টা করুন।')})};
+ var boxes=bindOtp(d);
  d.querySelector('#baSaOtp').onsubmit=function(e){e.preventDefault();var token=boxes.map(function(b){return b.value}).join('');
-  if(!/^\d{6}$/.test(token)){d.querySelector('#baSaErr').textContent='৬ সংখ্যার কোডটি পুরো দিন।';return}
-  fetch(URL+'/auth/v1/verify',{method:'POST',headers:headers(),body:JSON.stringify({type:'email',email:email,token:token})})
-   .then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})})
-   .then(function(x){if(x.ok)return adopt(x.j).then(function(){location.reload()});d.querySelector('#baSaErr').textContent='কোড মেলেনি বা মেয়াদ শেষ।'})
-   .catch(function(){d.querySelector('#baSaErr').textContent='নেটওয়ার্ক সমস্যা।'})};
+  if(!/^\d{6}$/.test(token)){err('৬ সংখ্যার কোডটি পুরো দিন।');return}
+  verifyOtp(email,token).then(function(x){
+   if(x.ok)return adopt(x.j).then(function(ok){if(ok)location.reload();else err('ঢোকা যায়নি। আবার চেষ্টা করুন।')});
+   err('কোড মেলেনি বা মেয়াদ শেষ।');
+  }).catch(function(){err('নেটওয়ার্ক সমস্যা।')})};
+ var first=d.querySelector('input');if(first)first.focus();
 }
+/* ---------- legacy profile verification prompt ---------- */
+function legacyUser(){
+ var acct=load('boiAranyaAcct');
+ if(!acct||!acct.user||!acct.user.email)return null;
+ var email=String(acct.user.email).trim().toLowerCase();
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return null;
+ var shop=load('baShopAuthV1');
+ var shopEmail=shop&&shop.user&&shop.user.email?String(shop.user.email).trim().toLowerCase():'';
+ if(shopEmail===email&&shop.access_token)return null; /* already verified/shared */
+ return {email:email,name:acct.user.name||acct.user.given||''};
+}
+function snoozed(email){
+ var s=load('baVerifySnoozeV1');
+ return !!(s&&s.email===email&&+s.until>Date.now());
+}
+function snooze(email,days){
+ save('baVerifySnoozeV1',{email:email,until:Date.now()+days*24*60*60*1000});
+}
+function openVerify(legacy){
+ if(document.getElementById('baSharedAuth'))return;
+ var email=legacy.email;
+ var first=legacy.name?String(legacy.name).split(' ')[0]:'';
+ var d=shell('🌿','আপনার বই অরণ্য প্রোফাইলটি যাচাই করুন','Please verify your Boi Aranya profile for future improvement',
+  '<p>'+(first?esc(first)+', ':'')+'আপনি আগের নিয়মে সাইন ইন করেছেন। এখন বই অরণ্যে একটাই অ্যাকাউন্ট, পড়া আর কেনাকাটা দুটোতেই। একবার যাচাই করে নিলে সব সুবিধা এক জায়গায় পাবেন।</p>'
+  +'<ul><li>আপনার বইয়ের তাক, পড়ার জায়গা আর হাইলাইট আগের মতোই থাকবে</li><li>দোকানের অর্ডার আর পছন্দের বই একই অ্যাকাউন্টে মিলবে</li><li>পাসওয়ার্ড সেট থাকলে পরের বার সহজে ঢুকতে পারবেন</li></ul>'
+  +'<span class="mail">'+esc(email)+'</span>'
+  +'<form id="baVfStart"><button>এই ইমেইলে যাচাই কোড পাঠান</button></form>'
+  +'<form id="baVfForm" hidden><p id="baVfMsg"></p>'+otpBoxes()
+  +'<label>নতুন পাসওয়ার্ড সেট করুন<input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="কমপক্ষে ৮ অক্ষর"></label>'
+  +'<label>পাসওয়ার্ডটি আবার লিখুন<input name="password2" type="password" required minlength="8" autocomplete="new-password"></label>'
+  +'<button id="baVfGo">যাচাই করে পাসওয়ার্ড সেট করুন</button>'
+  +'<button type="button" class="link" id="baVfResend">আবার কোড পাঠান</button></form>'
+  +'<p class="err" id="baVfErr" role="alert"></p>'
+  +'<button type="button" class="ghost" id="baVfLater">পরে করব</button>'
+  +'<p class="small">একই ইমেইল ব্যবহার হচ্ছে বলে আপনার পুরোনো তথ্য কিছুই হারাবে না।</p>');
+ function err(t){d.querySelector('#baVfErr').textContent=t||''}
+ function later(){snooze(email,7);d.remove()}
+ d.querySelector('#baVfLater').onclick=later;
+ d.addEventListener('click',function(e){if(e.target===d)later()});
+ d.addEventListener('keydown',function(e){if(e.key==='Escape')later()});
+ var boxes=bindOtp(d),sentAt=0,session=null;
+ function start(btn){
+  err('');if(btn)btn.disabled=true;
+  return sendOtp(email).then(function(){
+   sentAt=Date.now();
+   d.querySelector('#baVfStart').hidden=true;
+   d.querySelector('#baVfForm').hidden=false;
+   d.querySelector('#baVfMsg').textContent=email+' ঠিকানায় ৬ সংখ্যার কোড পাঠানো হয়েছে। কোডটি আর নতুন পাসওয়ার্ড দিয়ে যাচাই শেষ করুন।';
+   boxes[0].focus();
+  }).catch(function(){err('কোড পাঠানো যায়নি। ইমেইলটি ঠিক আছে কি না দেখে আবার চেষ্টা করুন।')})
+  .then(function(){if(btn)btn.disabled=false});
+ }
+ d.querySelector('#baVfStart').onsubmit=function(e){e.preventDefault();start(e.target.querySelector('button'))};
+ d.querySelector('#baVfResend').onclick=function(){
+  var left=60-Math.floor((Date.now()-sentAt)/1000);
+  if(sentAt&&left>0){err('আরেকটু অপেক্ষা করুন, '+left+' সেকেন্ড পর আবার কোড পাঠানো যাবে।');return}
+  start(this);
+ };
+ d.querySelector('#baVfForm').onsubmit=function(e){
+  e.preventDefault();err('');
+  var fd=new FormData(e.target),pw=String(fd.get('password')||''),pw2=String(fd.get('password2')||'');
+  if(pw.length<8){err('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন।');return}
+  if(pw!==pw2){err('দুই জায়গার পাসওয়ার্ড মেলেনি।');return}
+  var go=d.querySelector('#baVfGo');go.disabled=true;go.textContent='যাচাই হচ্ছে…';
+  function finishPassword(token){
+   return setPassword(token,pw).then(function(ok){
+    if(!ok)throw new Error('password');
+    var rec=load('boiAranyaAcct');
+    if(rec&&rec.user&&String(rec.user.email||'').toLowerCase()===email){rec.profileVerified=true;rec.supabase=true;save('boiAranyaAcct',rec)}
+    try{localStorage.removeItem('baVerifySnoozeV1')}catch(x){}
+    d.querySelector('.ba-sa-body').innerHTML='<p class="ok">🎉 ধন্যবাদ! আপনার প্রোফাইল যাচাই হয়ে গেছে।<br>এখন এক অ্যাকাউন্টেই পড়া আর কেনাকাটা চলবে।</p>';
+    setTimeout(function(){location.reload()},1600);
+   });
+  }
+  var step=session?Promise.resolve(session.access_token)
+   :(function(){
+     var token=boxes.map(function(b){return b.value}).join('');
+     if(!/^\d{6}$/.test(token))return Promise.reject(new Error('otp-short'));
+     return verifyOtp(email,token).then(function(x){
+      if(!x.ok||!x.j||!x.j.access_token)throw new Error('otp-bad');
+      if(String((x.j.user&&x.j.user.email)||'').toLowerCase()!==email)throw new Error('otp-email');
+      session=x.j;
+      return adopt(x.j).then(function(){return x.j.access_token});
+     });
+    })();
+  step.then(finishPassword).catch(function(ex){
+   go.disabled=false;go.textContent=session?'পাসওয়ার্ড সেট করুন':'যাচাই করে পাসওয়ার্ড সেট করুন';
+   if(ex&&ex.message==='otp-short')err('৬ সংখ্যার কোডটি পুরো দিন।');
+   else if(ex&&ex.message==='otp-bad')err('কোড মেলেনি বা মেয়াদ শেষ। নতুন কোড নিয়ে আবার চেষ্টা করুন।');
+   else if(ex&&ex.message==='password')err('কোড যাচাই হয়েছে, কিন্তু পাসওয়ার্ড সেট হয়নি। আরেকবার চেষ্টা করুন, নতুন কোড লাগবে না।');
+   else err('নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।');
+  });
+ };
+ var goBtn=d.querySelector('#baVfStart button');if(goBtn)goBtn.focus();
+}
+function maybePrompt(){
+ var legacy=legacyUser();
+ if(!legacy||snoozed(legacy.email))return false;
+ openVerify(legacy);
+ return true;
+}
+/* Legacy sign in happens in-page (Google credential, no reload), so watch
+   briefly for a legacy profile appearing, then stop. Restored legacy
+   sessions are caught by the first checks after load. */
+var checks=0;
+var timer=setInterval(function(){
+ checks++;
+ if(maybePrompt()||checks>=80){clearInterval(timer)}
+},1500);
+window.addEventListener('storage',function(e){
+ if(e.key==='boiAranyaAcct'||e.key===null)maybePrompt();
+});
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('#acctSignIn');if(b){e.preventDefault();e.stopImmediatePropagation();open()}},true);
-window.BaSharedAuth={open:open,adopt:adopt};
+window.BaSharedAuth={open:open,adopt:adopt,verifyLegacy:function(){var l=legacyUser();if(l)openVerify(l);return !!l},legacyUser:legacyUser};
 })();
