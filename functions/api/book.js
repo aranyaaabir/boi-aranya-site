@@ -14,6 +14,7 @@
 import { execUrl, unseal, decodeBase64 } from "../_shared.js";
 import { driveConfigured, fetchDriveFile } from "../_drive.js";
 import { isDownloadBlocked } from "../_blocked.js";
+import { isLoggedIn, loginRequired } from "../_authgate.js";
 
 function typeFor(name) {
   const n = (name || "").toLowerCase();
@@ -50,7 +51,7 @@ async function serveFromDrive(context, url, id, name, dl, blocked, rangeOverride
   if (crange) headers.set("Content-Range", crange);
   headers.set("Accept-Ranges",
     upstream.headers.get("Accept-Ranges") || "bytes");
-  headers.set("Cache-Control", blocked ? "private, no-store" : "public, max-age=86400");
+  headers.set("Cache-Control", blocked ? "private, no-store" : "private, max-age=86400");
   if (dl) {
     headers.set("Content-Disposition",
       "attachment; filename*=UTF-8''" + encodeURIComponent(name));
@@ -92,7 +93,7 @@ async function serveFromAppsScript(context, url, id, name, dl, blocked, range) {
   const bytes = decodeBase64(text);
   const headers = new Headers();
   headers.set("Content-Type", typeFor(name));
-  headers.set("Cache-Control", blocked ? "private, no-store" : "public, max-age=86400");
+  headers.set("Cache-Control", blocked ? "private, no-store" : "private, max-age=86400");
   headers.set("Accept-Ranges", "bytes");
   // Blocked PDF via fallback: serve only the requested slice as a
   // proper 206, never the whole file in one response.
@@ -118,7 +119,11 @@ async function serveFromAppsScript(context, url, id, name, dl, blocked, range) {
   return res;
 }
 
-export async function onRequestOptions() { return new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "Range, X-Boi-Reader", "Access-Control-Max-Age": "86400" }}); } export async function onRequestGet(context) {
+export async function onRequestOptions() { return new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "Range, X-Boi-Reader, Authorization", "Access-Control-Max-Age": "86400" }}); } export async function onRequestGet(context) {
+  // Login gate (2026-12-29): reading or downloading a book file
+  // requires the shared account. Checked before token/cache work
+  // so an unauthenticated pasted link never reaches the file.
+  if (!(await isLoggedIn(context.request, context.env))) return loginRequired();
   const url = new URL(context.request.url);
   const name = url.searchParams.get("name") || "book.pdf";
   const dl = url.searchParams.get("dl");

@@ -3,6 +3,8 @@
 // domain so ডাউনলোড never navigates to archive.org. Allowlist: only
 // archive.org/download/<identifier>/<file> constructed here from a
 // validated identifier + filename; no arbitrary URL proxying.
+import { isLoggedIn, loginRequired } from "../_authgate.js";
+
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/;
 
 // Site download-off setting, same source as local books: accounts
@@ -71,6 +73,9 @@ function safeFilename(name, file) {
 export async function onRequest(context) {
   const req = context.request;
   if (req.method !== "GET" && req.method !== "HEAD") return bad("Method not allowed", 405);
+  // Login gate (2026-12-29): inline reading and downloads of
+  // external books require the shared account, same as own books.
+  if (!(await isLoggedIn(req, context.env))) return loginRequired();
   const url = new URL(req.url);
   const id = url.searchParams.get("id") || "";
   const file = url.searchParams.get("file") || "";
@@ -152,6 +157,6 @@ export async function onRequest(context) {
     if (v) out.set(h, v);
   }
   if (!out.has("Accept-Ranges")) out.set("Accept-Ranges", "bytes");
-  out.set("Cache-Control", "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400");
+  out.set("Cache-Control", "private, max-age=86400");
   return new Response(req.method === "HEAD" ? null : up.body, { status: up.status, headers: out });
 }
