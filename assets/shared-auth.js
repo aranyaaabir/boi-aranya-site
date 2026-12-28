@@ -13,6 +13,8 @@ var KEY='sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS';
 var ACCT='https://script.google.com/macros/s/AKfycbwf7pVMZtH28fJVnLMTJXgKTp1t0uYx9Hdq0h7Ye0EUL8WxrR-20L_ulW9UzFf7xST6MQ/exec';
 function load(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function isEn(){try{return document.documentElement.lang==='en'||localStorage.getItem('boiAranyaLang')==='en'}catch(e){return false}}
+function L(bn,en){return isEn()?en:bn}
 function esc(s){return String(s||'').replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function headers(t){var h={apikey:KEY,'Content-Type':'application/json'};if(t)h.Authorization='Bearer '+t;return h}
 function adopt(data){
@@ -67,7 +69,7 @@ function shell(headIcon,title,en,bodyHtml){
  document.body.appendChild(d);
  return d;
 }
-function otpBoxes(){return '<div class="otp" aria-label="যাচাই কোড">'+[0,1,2,3,4,5].map(function(i){return '<input maxlength="6" pattern="[0-9]*" inputmode="numeric" aria-label="কোডের সংখ্যা '+(i+1)+'" autocomplete="'+(i?'off':'one-time-code')+'">'}).join('')+'</div><button type="button" class="ghost otp-paste">📋 কোড পেস্ট করুন</button><p class="small otp-paste-msg" role="status"></p>'}
+function otpBoxes(){return '<div class="otp" aria-label="'+L('যাচাই কোড','Verification code')+'">'+[0,1,2,3,4,5].map(function(i){return '<input maxlength="6" pattern="[0-9]*" inputmode="numeric" aria-label="'+L('কোডের সংখ্যা ','Code digit ')+(i+1)+'" autocomplete="'+(i?'off':'one-time-code')+'">'}).join('')+'</div><button type="button" class="ghost otp-paste">📋 '+L('কোড পেস্ট করুন','Paste code')+'</button><p class="small otp-paste-msg" role="status"></p>'}
 function bindOtp(d){
  var boxes=[].slice.call(d.querySelectorAll('.otp input'));
  function fill(text,start){var t=String(text||'').replace(/\D/g,'').slice(0,6-(start||0));if(!t)return false;for(var j=0;j<t.length;j++)boxes[(start||0)+j].value=t[j];boxes[Math.min((start||0)+t.length,5)].focus();return true}
@@ -78,9 +80,9 @@ function bindOtp(d){
  });
  var pb=d.querySelector('.otp-paste'),pm=d.querySelector('.otp-paste-msg');
  if(pb)pb.addEventListener('click',function(){
-  if(!navigator.clipboard||!navigator.clipboard.readText){if(pm)pm.textContent='প্রথম ঘরে চেপে ধরে Paste করুন, পুরো কোড নিজে বসে যাবে।';boxes[0].focus();return}
-  navigator.clipboard.readText().then(function(t){if(fill(t,0)){if(pm)pm.textContent='কোড বসানো হয়েছে।'}else if(pm)pm.textContent='কপি করা কোড পাওয়া যায়নি। মেইল থেকে কোডটি কপি করে আবার চাপুন।'})
-  .catch(function(){if(pm)pm.textContent='অনুমতি পাওয়া যায়নি। প্রথম ঘরে চেপে ধরে Paste করুন, পুরো কোড নিজে বসে যাবে।';boxes[0].focus()});
+  if(!navigator.clipboard||!navigator.clipboard.readText){if(pm)pm.textContent=L('প্রথম ঘরে চেপে ধরে Paste করুন, পুরো কোড নিজে বসে যাবে।','Long-press the first box and tap Paste; the whole code will fill in.');boxes[0].focus();return}
+  navigator.clipboard.readText().then(function(t){if(fill(t,0)){if(pm)pm.textContent=L('কোড বসানো হয়েছে।','Code pasted.')}else if(pm)pm.textContent=L('কপি করা কোড পাওয়া যায়নি। মেইল থেকে কোডটি কপি করে আবার চাপুন।','No copied code found. Copy the code from your email and tap again.')})
+  .catch(function(){if(pm)pm.textContent=L('অনুমতি পাওয়া যায়নি। প্রথম ঘরে চেপে ধরে Paste করুন, পুরো কোড নিজে বসে যাবে।','Permission was not given. Long-press the first box and tap Paste; the whole code will fill in.');boxes[0].focus()});
  });
  return boxes;
 }
@@ -95,11 +97,11 @@ function verifyOtp(email,token){
 /* ---------- normal sign in (new / returning shared account) ---------- */
 function open(){
  if(document.getElementById('baSharedAuth'))return;
- var d=shell('🌿','সাইন ইন / অ্যাকাউন্ট খুলুন','One Boi Aranya account for reading and shopping',
-  '<p>ইমেইলে ৬ সংখ্যার কোড যাবে। এই এক অ্যাকাউন্টেই মূল সাইট আর দোকান, দুই জায়গায় ঢুকতে পারবেন।</p>'
-  +'<form id="baSaEmail"><label>ইমেইল<input name="email" type="email" required placeholder="you@example.com" autocomplete="email"></label><button>কোড পাঠান</button></form>'
-  +'<form id="baSaOtp" hidden><p id="baSaMsg"></p>'+otpBoxes()+'<button>যাচাই করে ঢুকুন</button></form>'
-  +'<p class="err" id="baSaErr" role="alert"></p><button type="button" class="ghost" id="baSaClose">বন্ধ করুন</button>');
+ var d=shell('🌿',L('সাইন ইন / অ্যাকাউন্ট খুলুন','Sign in / Create account'),L('One Boi Aranya account for reading and shopping','পড়া আর কেনাকাটার জন্য একটাই বই অরণ্য অ্যাকাউন্ট'),
+  '<p>'+L('ইমেইলে ৬ সংখ্যার কোড যাবে। এই এক অ্যাকাউন্টেই মূল সাইট আর দোকান, দুই জায়গায় ঢুকতে পারবেন।','A 6-digit code will be sent to your email. This one account works on both the main site and the shop.')+'</p>'
+  +'<form id="baSaEmail"><label>'+L('ইমেইল','Email')+'<input name="email" type="email" required placeholder="you@example.com" autocomplete="email"></label><button>'+L('কোড পাঠান','Send code')+'</button></form>'
+  +'<form id="baSaOtp" hidden><p id="baSaMsg"></p>'+otpBoxes()+'<button>'+L('যাচাই করে ঢুকুন','Verify and sign in')+'</button></form>'
+  +'<p class="err" id="baSaErr" role="alert"></p><button type="button" class="ghost" id="baSaClose">'+L('বন্ধ করুন','Close')+'</button>');
  var email='';
  function err(t){d.querySelector('#baSaErr').textContent=t||''}
  d.querySelector('#baSaClose').onclick=function(){d.remove()};
@@ -108,16 +110,16 @@ function open(){
  d.querySelector('#baSaEmail').onsubmit=function(e){e.preventDefault();email=String(new FormData(e.target).get('email')||'').trim().toLowerCase();err('');
   var btn=e.target.querySelector('button');if(btn.disabled)return;btn.disabled=true;
   sendOtp(email).then(function(){
-   e.target.hidden=true;d.querySelector('#baSaOtp').hidden=false;d.querySelector('#baSaMsg').textContent=email+' ঠিকানায় কোড পাঠানো হয়েছে।';d.querySelector('.otp input').focus();
-  }).catch(function(){btn.disabled=false;err('কোড পাঠানো যায়নি। আবার চেষ্টা করুন।')})};
+   e.target.hidden=true;d.querySelector('#baSaOtp').hidden=false;d.querySelector('#baSaMsg').textContent=isEn()?('A code was sent to '+email+'.'):(email+' ঠিকানায় কোড পাঠানো হয়েছে।');d.querySelector('.otp input').focus();
+  }).catch(function(){btn.disabled=false;err(L('কোড পাঠানো যায়নি। আবার চেষ্টা করুন।','The code could not be sent. Please try again.'))})};
  var boxes=bindOtp(d);
  d.querySelector('#baSaOtp').onsubmit=function(e){e.preventDefault();var token=boxes.map(function(b){return b.value}).join('');
-  if(!/^\d{6}$/.test(token)){err('৬ সংখ্যার কোডটি পুরো দিন।');return}
+  if(!/^\d{6}$/.test(token)){err(L('৬ সংখ্যার কোডটি পুরো দিন।','Enter the full 6-digit code.'));return}
   var btn=e.target.querySelector('button:not(.otp-paste)');if(btn.disabled)return;btn.disabled=true;
   verifyOtp(email,token).then(function(x){
-   if(x.ok)return adopt(x.j).then(function(ok){if(ok)location.reload();else{btn.disabled=false;err('ঢোকা যায়নি। আবার চেষ্টা করুন।')}});
-   btn.disabled=false;err('কোড মেলেনি বা মেয়াদ শেষ।');
-  }).catch(function(){btn.disabled=false;err('নেটওয়ার্ক সমস্যা।')})};
+   if(x.ok)return adopt(x.j).then(function(ok){if(ok)location.reload();else{btn.disabled=false;err(L('ঢোকা যায়নি। আবার চেষ্টা করুন।','Sign-in did not work. Please try again.'))}});
+   btn.disabled=false;err(L('কোড মেলেনি বা মেয়াদ শেষ।','The code does not match or has expired.'));
+  }).catch(function(){btn.disabled=false;err(L('নেটওয়ার্ক সমস্যা।','Network problem.'))})};
  var first=d.querySelector('input');if(first)first.focus();
 }
 /* ---------- legacy profile verification prompt ---------- */
@@ -142,19 +144,19 @@ function openVerify(legacy){
  if(document.getElementById('baSharedAuth'))return;
  var email=legacy.email;
  var first=legacy.name?String(legacy.name).split(' ')[0]:'';
- var d=shell('🌿','আপনার বই অরণ্য প্রোফাইলটি যাচাই করুন','Please verify your Boi Aranya profile for future improvement',
-  '<p>'+(first?esc(first)+', ':'')+'আপনি আগের নিয়মে সাইন ইন করেছেন। এখন বই অরণ্যে একটাই অ্যাকাউন্ট, পড়া আর কেনাকাটা দুটোতেই। একবার যাচাই করে নিলে সব সুবিধা এক জায়গায় পাবেন।</p>'
-  +'<ul><li>আপনার বইয়ের তাক, পড়ার জায়গা আর হাইলাইট আগের মতোই থাকবে</li><li>দোকানের অর্ডার আর পছন্দের বই একই অ্যাকাউন্টে মিলবে</li><li>পাসওয়ার্ড সেট থাকলে পরের বার সহজে ঢুকতে পারবেন</li></ul>'
+ var d=shell('🌿',L('আপনার বই অরণ্য প্রোফাইলটি যাচাই করুন','Verify your Boi Aranya profile'),L('Please verify your Boi Aranya profile for future improvement','ভবিষ্যতের সুবিধার জন্য আপনার বই অরণ্য প্রোফাইলটি যাচাই করুন'),
+  '<p>'+(first?esc(first)+', ':'')+L('আপনি আগের নিয়মে সাইন ইন করেছেন। এখন বই অরণ্যে একটাই অ্যাকাউন্ট, পড়া আর কেনাকাটা দুটোতেই। একবার যাচাই করে নিলে সব সুবিধা এক জায়গায় পাবেন।','You signed in the old way. Boi Aranya now has one account for both reading and shopping. Verify once and everything stays in one place.')+'</p>'
+  +'<ul><li>'+L('আপনার বইয়ের তাক, পড়ার জায়গা আর হাইলাইট আগের মতোই থাকবে','Your bookshelf, reading position and highlights stay as they are')+'</li><li>'+L('দোকানের অর্ডার আর পছন্দের বই একই অ্যাকাউন্টে মিলবে','Shop orders and wishlist books will be on the same account')+'</li><li>'+L('পাসওয়ার্ড সেট থাকলে পরের বার সহজে ঢুকতে পারবেন','With a password set, signing in next time is easier')+'</li></ul>'
   +'<span class="mail">'+esc(email)+'</span>'
-  +'<form id="baVfStart"><button>এই ইমেইলে যাচাই কোড পাঠান</button></form>'
+  +'<form id="baVfStart"><button>'+L('এই ইমেইলে যাচাই কোড পাঠান','Send a verification code to this email')+'</button></form>'
   +'<form id="baVfForm" hidden><p id="baVfMsg"></p>'+otpBoxes()
-  +'<label>নতুন পাসওয়ার্ড সেট করুন<input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="কমপক্ষে ৮ অক্ষর"></label>'
-  +'<label>পাসওয়ার্ডটি আবার লিখুন<input name="password2" type="password" required minlength="8" autocomplete="new-password"></label>'
-  +'<button id="baVfGo">যাচাই করে পাসওয়ার্ড সেট করুন</button>'
-  +'<button type="button" class="link" id="baVfResend">আবার কোড পাঠান</button></form>'
+  +'<label>'+L('নতুন পাসওয়ার্ড সেট করুন','Set a new password')+'<input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="'+L('কমপক্ষে ৮ অক্ষর','At least 8 characters')+'"></label>'
+  +'<label>'+L('পাসওয়ার্ডটি আবার লিখুন','Type the password again')+'<input name="password2" type="password" required minlength="8" autocomplete="new-password"></label>'
+  +'<button id="baVfGo">'+L('যাচাই করে পাসওয়ার্ড সেট করুন','Verify and set password')+'</button>'
+  +'<button type="button" class="link" id="baVfResend">'+L('আবার কোড পাঠান','Send the code again')+'</button></form>'
   +'<p class="err" id="baVfErr" role="alert"></p>'
-  +'<button type="button" class="ghost" id="baVfLater">পরে করব</button>'
-  +'<p class="small">একই ইমেইল ব্যবহার হচ্ছে বলে আপনার পুরোনো তথ্য কিছুই হারাবে না।</p>');
+  +'<button type="button" class="ghost" id="baVfLater">'+L('পরে করব','Later')+'</button>'
+  +'<p class="small">'+L('একই ইমেইল ব্যবহার হচ্ছে বলে আপনার পুরোনো তথ্য কিছুই হারাবে না।','The same email is used, so none of your old data will be lost.')+'</p>');
  function err(t){d.querySelector('#baVfErr').textContent=t||''}
  function later(){snooze(email,7);d.remove()}
  d.querySelector('#baVfLater').onclick=later;
@@ -167,30 +169,30 @@ function openVerify(legacy){
    sentAt=Date.now();
    d.querySelector('#baVfStart').hidden=true;
    d.querySelector('#baVfForm').hidden=false;
-   d.querySelector('#baVfMsg').textContent=email+' ঠিকানায় ৬ সংখ্যার কোড পাঠানো হয়েছে। কোডটি আর নতুন পাসওয়ার্ড দিয়ে যাচাই শেষ করুন।';
+   d.querySelector('#baVfMsg').textContent=isEn()?('A 6-digit code was sent to '+email+'. Finish verifying with the code and a new password.'):(email+' ঠিকানায় ৬ সংখ্যার কোড পাঠানো হয়েছে। কোডটি আর নতুন পাসওয়ার্ড দিয়ে যাচাই শেষ করুন।');
    boxes[0].focus();
-  }).catch(function(){err('কোড পাঠানো যায়নি। ইমেইলটি ঠিক আছে কি না দেখে আবার চেষ্টা করুন।')})
+  }).catch(function(){err(L('কোড পাঠানো যায়নি। ইমেইলটি ঠিক আছে কি না দেখে আবার চেষ্টা করুন।','The code could not be sent. Check the email address and try again.'))})
   .then(function(){if(btn)btn.disabled=false});
  }
  d.querySelector('#baVfStart').onsubmit=function(e){e.preventDefault();start(e.target.querySelector('button'))};
  d.querySelector('#baVfResend').onclick=function(){
   var left=60-Math.floor((Date.now()-sentAt)/1000);
-  if(sentAt&&left>0){err('আরেকটু অপেক্ষা করুন, '+left+' সেকেন্ড পর আবার কোড পাঠানো যাবে।');return}
+  if(sentAt&&left>0){err(isEn()?('Please wait; you can send another code in '+left+' seconds.'):('আরেকটু অপেক্ষা করুন, '+left+' সেকেন্ড পর আবার কোড পাঠানো যাবে।'));return}
   start(this);
  };
  d.querySelector('#baVfForm').onsubmit=function(e){
   e.preventDefault();err('');
   var fd=new FormData(e.target),pw=String(fd.get('password')||''),pw2=String(fd.get('password2')||'');
-  if(pw.length<8){err('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন।');return}
-  if(pw!==pw2){err('দুই জায়গার পাসওয়ার্ড মেলেনি।');return}
-  var go=d.querySelector('#baVfGo');go.disabled=true;go.textContent='যাচাই হচ্ছে…';
+  if(pw.length<8){err(L('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন।','Use a password of at least 8 characters.'));return}
+  if(pw!==pw2){err(L('দুই জায়গার পাসওয়ার্ড মেলেনি।','The two passwords do not match.'));return}
+  var go=d.querySelector('#baVfGo');go.disabled=true;go.textContent=L('যাচাই হচ্ছে…','Verifying…');
   function finishPassword(token){
    return setPassword(token,pw).then(function(ok){
     if(!ok)throw new Error('password');
     var rec=load('boiAranyaAcct');
     if(rec&&rec.user&&String(rec.user.email||'').toLowerCase()===email){rec.profileVerified=true;rec.supabase=true;save('boiAranyaAcct',rec)}
     try{localStorage.removeItem('baVerifySnoozeV1')}catch(x){}
-    d.querySelector('.ba-sa-body').innerHTML='<p class="ok">🎉 ধন্যবাদ! আপনার প্রোফাইল যাচাই হয়ে গেছে।<br>এখন এক অ্যাকাউন্টেই পড়া আর কেনাকাটা চলবে।</p>';
+    d.querySelector('.ba-sa-body').innerHTML='<p class="ok">🎉 '+L('ধন্যবাদ! আপনার প্রোফাইল যাচাই হয়ে গেছে।<br>এখন এক অ্যাকাউন্টেই পড়া আর কেনাকাটা চলবে।','Thank you! Your profile is verified.<br>Reading and shopping now work with one account.')+'</p>';
     setTimeout(function(){location.reload()},1600);
    });
   }
@@ -206,11 +208,11 @@ function openVerify(legacy){
      });
     })();
   step.then(finishPassword).catch(function(ex){
-   go.disabled=false;go.textContent=session?'পাসওয়ার্ড সেট করুন':'যাচাই করে পাসওয়ার্ড সেট করুন';
-   if(ex&&ex.message==='otp-short')err('৬ সংখ্যার কোডটি পুরো দিন।');
-   else if(ex&&ex.message==='otp-bad')err('কোড মেলেনি বা মেয়াদ শেষ। নতুন কোড নিয়ে আবার চেষ্টা করুন।');
-   else if(ex&&ex.message==='password')err('কোড যাচাই হয়েছে, কিন্তু পাসওয়ার্ড সেট হয়নি। আরেকবার চেষ্টা করুন, নতুন কোড লাগবে না।');
-   else err('নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।');
+   go.disabled=false;go.textContent=session?L('পাসওয়ার্ড সেট করুন','Set password'):L('যাচাই করে পাসওয়ার্ড সেট করুন','Verify and set password');
+   if(ex&&ex.message==='otp-short')err(L('৬ সংখ্যার কোডটি পুরো দিন।','Enter the full 6-digit code.'));
+   else if(ex&&ex.message==='otp-bad')err(L('কোড মেলেনি বা মেয়াদ শেষ। নতুন কোড নিয়ে আবার চেষ্টা করুন।','The code does not match or has expired. Get a new code and try again.'));
+   else if(ex&&ex.message==='password')err(L('কোড যাচাই হয়েছে, কিন্তু পাসওয়ার্ড সেট হয়নি। আরেকবার চেষ্টা করুন, নতুন কোড লাগবে না।','The code was verified, but the password was not set. Try once more; no new code is needed.'));
+   else err(L('নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।','Network problem. Please try again.'));
   });
  };
  var goBtn=d.querySelector('#baVfStart button');if(goBtn)goBtn.focus();

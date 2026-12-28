@@ -584,7 +584,34 @@ var BaLocationCore = (function () {
       if (e === "coupon_phone_limit") return "এই মোবাইল নম্বরে কুপনটি আগেই ব্যবহার হয়েছে।";
       return "কুপনটি চলছে না বা মেয়াদ শেষ।";
     }
-    return { get: get, set: set, discountFor: discountFor, quote: quote, html: html, errorText: errorText };
+    /* Order-submit failures carry a machine reason (d.reason, or a
+       gate code in d.error). Show the real cause instead of one
+       generic line for coupon, stock and backend failures alike. */
+    function orderErrorText(d) {
+      var e = String((d && (d.reason || d.error)) || "").replace(/^coupon_rejected:/, "");
+      var map = {
+        coupon_phone_limit: "এই মোবাইল নম্বরে কুপনটি আগেই ব্যবহার হয়েছে। কুপন ছাড়া অর্ডার করুন বা অন্য নম্বর দিন।",
+        coupon_min_subtotal: "কুপনের সর্বনিম্ন কেনাকাটা পূরণ হয়নি। আরো বই যোগ করুন বা কুপন ছাড়া অর্ডার করুন।",
+        coupon_exhausted: "এই কুপনের ব্যবহার শেষ হয়ে গেছে। কুপন ছাড়া অর্ডার করুন।",
+        coupon_invalid: "কুপনটি চলছে না বা মেয়াদ শেষ। কুপন ছাড়া অর্ডার করুন।",
+        coupon_disabled: "কুপন এখন বন্ধ আছে। কুপন ছাড়া অর্ডার করুন।",
+        coupon_not_ready: "কুপনের অর্ডার এখনো চালু হয়নি। কুপন ছাড়া অর্ডার করুন।",
+        coupon_order_update_failed: "কুপনসহ অর্ডারটি নেওয়া যায়নি। কুপন ছাড়া আবার চেষ্টা করুন।",
+        out_of_stock: "বইটির এতগুলো কপি স্টকে নেই। সংখ্যা কমিয়ে আবার চেষ্টা করুন।",
+        copy_reserved: "এই কপিটি আর available নেই। কার্ট থেকে বাদ দিয়ে আবার চেষ্টা করুন।",
+        draft_not_orderable: "এই বইটি এখন অর্ডার করা যাচ্ছে না।",
+        invalid_customer: "নাম, মোবাইল, ইমেইল ও ঠিকানা আবার যাচাই করুন।",
+        payment_method_disabled: "এই পেমেন্টের ধরন এখন বন্ধ আছে। অন্য ধরন সিলেক্ট করুন।",
+        duplicate_payment_reference: "এই Transaction ID দিয়ে আগেই অর্ডার হয়েছে।",
+        shop_closed: "দোকান সাময়িক বন্ধ আছে। একটু পরে আবার চেষ্টা করুন।",
+        settings_not_ready: "অর্ডারের সেটিংস এখনো তৈরি নয়। একটু পরে আবার চেষ্টা করুন।",
+        order_backend_not_ready: "অর্ডার নেওয়ার ব্যবস্থা এখনো তৈরি নয়। একটু পরে আবার চেষ্টা করুন।",
+        order_backend_unavailable: "অর্ডার নেওয়ার ব্যবস্থায় সমস্যা হচ্ছে। একটু পরে আবার চেষ্টা করুন।",
+        shop_disabled: "দোকান সাময়িক বন্ধ আছে। একটু পরে আবার চেষ্টা করুন।"
+      };
+      return map[e] || "";
+    }
+    return { get: get, set: set, discountFor: discountFor, quote: quote, html: html, errorText: errorText, orderErrorText: orderErrorText };
   })();
   function baBannerHtml() {
     if (baSet("banner_enabled") === false || !baBanners.length) return "";
@@ -807,7 +834,7 @@ var menuHtml='<div class="ba-menu-overlay" id="baMenuOverlay" hidden></div><asid
 +dd('type','ধরন',typeLabel(),typeOptions())
 +dd('sort','সাজান',sortLabel(),sortOptions())
 +'</div></div>'
-+'<div id="baShopGrid"></div><footer class="ba-shop-foot"><div class="ba-foot-grid"><div class="ba-foot-col ba-foot-brand"><strong>বই অরণ্য</strong><p>বইয়ের এক সবুজ বন থেকে বেছে নিন আপনার পছন্দের বই।</p><p class="ba-foot-social"><a href="https://wa.me/8801623321524" target="_blank" rel="noopener">WhatsApp 01623321524</a><a href="https://www.facebook.com/profile.php?id=61597190281410" target="_blank" rel="noopener">Facebook Page</a><a href="https://t.me/BoiAranyaChannel" target="_blank" rel="noopener">Telegram চ্যানেল</a></p></div><nav class="ba-foot-col" aria-label="কেনাকাটা"><h3>কেনাকাটা</h3><a href="/shop/">সব ছাপা বই</a><button type="button" data-foot-open="orders">অর্ডার খুঁজুন</button><button type="button" data-foot-open="cart">আমার কার্ট</button><button type="button" data-foot-open="wishlist">পছন্দের বই</button></nav><div class="ba-foot-col"><h3>ডেলিভারি ও পেমেন্ট</h3><p>ঢাকার ভিতরে ডেলিভারি ৳ ৬০<br>ঢাকার বাইরে ডেলিভারি ৳ ১২০</p><p>ক্যাশ অন ডেলিভারি<br>Bangla QR পেমেন্ট</p></div><div class="ba-foot-col"><h3>সাহায্য</h3><p>অর্ডার বা বই নিয়ে প্রশ্ন থাকলে WhatsApp করুন বা কল করুন। ছেঁড়া বা ভুল বই পেলে ছবিসহ জানান, বদলি বা ফেরতের ব্যবস্থা করা হবে।</p><p><a href="https://wa.me/8801623321524" target="_blank" rel="noopener">WhatsApp 01623321524</a><br><a href="tel:+8801623321524">কল 01623321524</a><br><a href="mailto:boiaranyabd@gmail.com">boiaranyabd@gmail.com</a></p></div></div><div class="ba-foot-bottom">© ২০২৬ বই অরণ্য · বইয়ের এক সবুজ বন</div></footer>'+menuHtml;placeHeadSearch();
++'<div id="baShopGrid"></div><footer class="ba-shop-foot"><div class="ba-foot-grid"><div class="ba-foot-col ba-foot-brand"><strong>বই অরণ্য</strong><p>বইয়ের এক সবুজ বন থেকে বেছে নিন আপনার পছন্দের বই।</p><p class="ba-foot-social"><a href="https://wa.me/8801623321524" target="_blank" rel="noopener">WhatsApp 01623321524</a><a href="https://www.facebook.com/profile.php?id=61597190281410" target="_blank" rel="noopener">Facebook Page</a><a href="https://t.me/BoiAranyaChannel" target="_blank" rel="noopener">Telegram চ্যানেল</a></p></div><nav class="ba-foot-col" aria-label="কেনাকাটা"><h3>কেনাকাটা</h3><a href="/shop/">সব ছাপা বই</a><button type="button" data-foot-open="orders">অর্ডার খুঁজুন</button><button type="button" data-foot-open="cart">আমার কার্ট</button><button type="button" data-foot-open="wishlist">পছন্দের বই</button></nav><div class="ba-foot-col"><h3>ডেলিভারি ও পেমেন্ট</h3><p>ঢাকার ভিতরে ডেলিভারি ৳ ৬০<br>ঢাকার বাইরে ডেলিভারি ৳ ১২০</p><p>ক্যাশ অন ডেলিভারি<br>Bangla QR পেমেন্ট</p></div><div class="ba-foot-col"><h3>সাহায্য</h3><p>অর্ডার বা বই নিয়ে প্রশ্ন থাকলে WhatsApp করুন বা কল করুন। ছেঁড়া বা ভুল বই পেলে ছবিসহ জানান, বদলি বা ফেরতের ব্যবস্থা করা হবে।</p><p><a href="https://wa.me/8801623321524" target="_blank" rel="noopener">WhatsApp 01623321524</a><br><a href="tel:+8801623321524">কল 01623321524</a><br><a href="mailto:boiaranyabd@gmail.com">boiaranyabd@gmail.com</a></p><p><a href="/about.html">আমাদের সম্পর্কে</a><br><a href="/privacy.html">গোপনীয়তা নীতি</a><br><a href="/terms.html">শর্তাবলি</a></p></div></div><div class="ba-foot-bottom">© ২০২৬ বই অরণ্য · বইয়ের এক সবুজ বন</div></footer>'+menuHtml;placeHeadSearch();
 /* sajano24: paint books BEFORE binding menu/dropdown handlers.
    Root cause of empty grid with 65 in dropdown: closeMenu/menuOverlay
    were referenced but never defined, so catalogue() threw a
@@ -1007,7 +1034,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
           if (cmsg) cmsg.textContent = "কুপন বসেছে, ছাড় " + bn(r.discount);
         } else {
           window.BaCoupon.set(null);
-          if (cmsg) cmsg.textContent = window.BaCoupon.errorText(r, selected.price);
+          if (cmsg) { cmsg.textContent = window.BaCoupon.errorText(r, selected.price); cmsg.classList.add("is-error"); cmsg.classList.add("is-error"); }
         }
         paint();
       });
@@ -1050,7 +1077,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
         .then(function (x) {
           if (x.ok) {
             var o = (x.d && x.d.order) || {};
-            var code = o.order_code || o.code || "";
+            var code = o.reference || o.order_code || o.code || "";
             document.getElementById("baCheckoutWrap").innerHTML =
               '<section class="ba-shop-card"><h2>অর্ডার নেওয়া হয়েছে</h2>' +
               (code ? '<p>অর্ডার নম্বর: <strong>' + esc(code) + '</strong></p>' : '') +
@@ -1061,7 +1088,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
           }
           if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "অর্ডার নিশ্চিত করুন"; }
           msg.className = "ba-shop-error";
-          msg.textContent = fieldErrorText(x.d) || "অর্ডার নেওয়া যায়নি। স্টক বা তথ্য আবার যাচাই করুন।";
+          msg.textContent = fieldErrorText(x.d) || window.BaCoupon.orderErrorText(x.d) || "অর্ডার নেওয়া যায়নি। স্টক বা তথ্য আবার যাচাই করুন।";
         })
         .catch(function () { if (kill) clearTimeout(kill); if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "অর্ডার নিশ্চিত করুন"; } msg.className = "ba-shop-error"; msg.textContent = "নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।"; });
     });
@@ -1446,8 +1473,9 @@ var BaProfileCartCore = (function () {
     return rec && rec.user && rec.user.email ? rec.user : null;
   }
   function displayName() {
+    var em = (user() && user().email) || state.profile.email || (legacyUser() && legacyUser().email) || "";
     return state.profile.name || (user() && user().name) ||
-      (legacyUser() && legacyUser().name) || "";
+      (legacyUser() && legacyUser().name) || (em ? em.split("@")[0] : "");
   }
   function authHeaders(extra) {
     var h = { apikey: PUBLISHABLE, "Content-Type": "application/json" };
@@ -2031,7 +2059,7 @@ var BaProfileCartCore = (function () {
       '<section class="ba-profile-section"><div class="ba-section-head"><h3>ব্যক্তিগত তথ্য</h3>'+(state.editingInfo?'':'<button type="button" class="ba-drawer-link" id="baInfoChange">বদলান</button>')+'</div>' +
       '<label>নাম<input name="name" autocomplete="name" value="'+esc(p.name||displayName()||"")+'"'+dis+'></label></section>' +
       '<section class="ba-profile-section"><h3>যোগাযোগ</h3><label>মোবাইল<input name="phone" inputmode="tel" autocomplete="tel" placeholder="01XXXXXXXXX" value="'+esc(p.phone||"")+'"'+dis+'><small class="ba-field-error" data-error-for="phone"></small></label>' +
-      '<label>ইমেইল<input name="email" type="email" autocomplete="email" value="'+esc(p.email||(u&&u.email)||(legacy&&legacy.email)||"")+'"'+(u?" readonly":dis)+'></label>'+(u?'<p class="ba-field-help">সাইন ইন ইমেইল এখান থেকে বদলানো যাবে না।</p>':'')+'</section>' +
+      '<label>ইমেইল<input name="email" type="email" autocomplete="email" value="'+esc((u&&u.email)||p.email||(legacy&&legacy.email)||"")+'"'+(u?" readonly":dis)+'></label>'+(u?'<p class="ba-field-help">সাইন ইন ইমেইল এখান থেকে বদলানো যাবে না।</p>':'')+'</section>' +
       (state.editingInfo?'<div class="ba-drawer-row"><button type="button" class="ba-shop-btn secondary" id="baInfoCancel">বাতিল</button><button type="submit" class="ba-shop-btn">সেভ করুন</button></div>':'')+'<p id="baInfoMsg" role="status"></p></form>' +
       '<section class="ba-profile-section"><div class="ba-section-head"><h3>ঠিকানার বই</h3><button type="button" class="ba-drawer-link" id="baAddressAdd">নতুন ঠিকানা</button></div><div id="baAddressList">'+addressCardsHtml()+'</div><div id="baAddressEditor"></div></section>' +
       '<p class="ba-drawer-note">তথ্য এই ফোনে সেভ থাকবে'+(u?' এবং অ্যাকাউন্টেও সেভ হবে।':'। সাইন ইন করলে অ্যাকাউন্টেও সেভ হবে।')+'</p>';
@@ -2241,7 +2269,7 @@ var BaProfileCartCore = (function () {
           captureDraft(); paintDrawer();
         } else {
           window.BaCoupon.set(null);
-          if (cmsg) cmsg.textContent = window.BaCoupon.errorText(r, t.subtotal);
+          if (cmsg) cmsg.textContent = window.BaCoupon.errorText(r, t.subtotal); cmsg.classList.add("is-error");
         }
       });
     });
@@ -2310,7 +2338,7 @@ var BaProfileCartCore = (function () {
           persist();
           state.orders = null; state.ordersState = "idle";
           body.innerHTML = '<p class="ba-drawer-note"><strong>অর্ডার নেওয়া হয়েছে।</strong>' +
-            ((o.order_code || o.code) ? ' অর্ডার নম্বর: ' + esc(o.order_code || o.code) : "") +
+            ((o.reference || o.order_code || o.code) ? ' অর্ডার নম্বর: ' + esc(o.reference || o.order_code || o.code) : "") +
             ' আমরা যাচাই করে ইমেইল ও ফোনে নিশ্চিত করব।</p>' +
             '<button type="button" class="ba-shop-btn ba-drawer-wide" id="baAfterOrder">আমার অর্ডার দেখুন</button>';
           var ao = body.querySelector("#baAfterOrder");
@@ -2321,7 +2349,7 @@ var BaProfileCartCore = (function () {
         btn.disabled = false;
         msg.textContent = (x.status === 404 || x.status === 501)
           ? "একসাথে অনেক বইয়ের অর্ডার এখনো চালু হয়নি। আপাতত একটা বইয়ের কিনুন থেকে অর্ডার করুন, কার্ট এখানেই থাকবে।"
-          : (cartFieldErrorText(x.d) || "অর্ডার নেওয়া যায়নি। স্টক বা তথ্য আবার যাচাই করুন।");
+          : (cartFieldErrorText(x.d) || window.BaCoupon.orderErrorText(x.d) || "অর্ডার নেওয়া যায়নি। স্টক বা তথ্য আবার যাচাই করুন।");
       })
       .catch(function () {
         if (kill) clearTimeout(kill);
@@ -2433,7 +2461,7 @@ var BaProfileCartCore = (function () {
     form.dataset.baPrefilled = "1";
     var p = state.profile, legacy = legacyUser();
     var vals = { name: p.name || displayName(), phone: p.phone,
-      email: p.email || (user() && user().email) || (legacy && legacy.email),
+      email: (user() && user().email) || p.email || (legacy && legacy.email),
       };
     Object.keys(vals).forEach(function (k) {
       if (form.elements[k] && vals[k] && !form.elements[k].value) form.elements[k].value = vals[k];

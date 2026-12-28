@@ -789,7 +789,7 @@ body.ba-menu-open{overflow:hidden}
 .ba-shop-notice.is-maint{background:#fdf0e2;color:#8a4b12}
 .ba-coupon{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:10px 0}
 .ba-coupon label{flex:1 1 160px}
-.ba-coupon-msg{flex-basis:100%;margin:0;color:#14532d;font-weight:700}
+.ba-coupon-msg{flex-basis:100%;margin:0;color:#14532d;font-weight:700}.ba-coupon-msg.is-error{color:#b91c1c}
 
 .ba-admin-card{display:flex!important;align-items:center;gap:12px;background:linear-gradient(135deg,#3b2d63,#6d28d9)!important;color:#fff!important;border-color:#6d28d9!important}.ba-admin-card .ba-menu-label{flex:1}.ba-admin-card .ba-menu-label small{color:#e9e2ff}.ba-admin-card .ba-menu-icon{background:rgba(255,255,255,.18)}
 
@@ -806,14 +806,14 @@ body.ba-menu-open{overflow:hidden}
 }
 
 /* cart add toast + badge pop: add stays on page, no drawer auto-open */
-.ba-cart-toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,16px);z-index:1200;display:flex;align-items:center;gap:12px;max-width:min(92vw,480px);background:#14532d;color:#fff;border-radius:14px;padding:12px 16px;font-weight:700;box-shadow:0 12px 32px rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease}
+.ba-cart-toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,16px);z-index:4000;display:flex;align-items:center;gap:12px;max-width:min(92vw,480px);background:#14532d;color:#fff;border-radius:14px;padding:12px 16px;font-weight:700;box-shadow:0 12px 32px rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease}
 .ba-cart-toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .ba-cart-toast.is-warn{background:#7c2d12}
 .ba-cart-toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ba-cart-toast button{flex:0 0 auto;background:#fff;color:#14532d;border:0;border-radius:999px;padding:7px 14px;font-weight:850;cursor:pointer}
 @keyframes baCountPop{0%{transform:scale(1)}40%{transform:scale(1.45)}100%{transform:scale(1)}}
 .ba-shop-count.ba-count-pop{animation:baCountPop .35s ease}
-@media (max-width:560px){.ba-cart-toast{bottom:76px}}
+@media (max-width:560px){.ba-cart-toast{bottom:96px}}
 
 /* checkout steps: cart -> address -> coupon -> payment */
 .ba-checkout-steps{display:flex;gap:4px;list-style:none;margin:4px 0 16px;padding:0}
