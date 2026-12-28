@@ -1569,6 +1569,16 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
         <button class="profile-save" type="submit" data-bn="সেভ করুন" data-en="Save">সেভ করুন</button>
         <p id="profileNote" role="status"></p>
       </form>
+      <form class="profile-card" id="profilePasswordForm">
+        <h3 data-bn="🔑 পাসওয়ার্ড" data-en="🔑 Password">🔑 পাসওয়ার্ড</h3>
+        <p data-bn="পাসওয়ার্ড সেট বা বদল করুন। আগে কোড দিয়ে ঢুকতেন আর পাসওয়ার্ড না থাকলে এখান থেকেই প্রথম পাসওয়ার্ড সেট হবে।" data-en="Set or change your password. If you used a code before and have no password yet, set your first password here.">পাসওয়ার্ড সেট বা বদল করুন। আগে কোড দিয়ে ঢুকতেন আর পাসওয়ার্ড না থাকলে এখান থেকেই প্রথম পাসওয়ার্ড সেট হবে।</p>
+        <div class="profile-grid">
+          <label class="profile-field"><span data-bn="নতুন পাসওয়ার্ড" data-en="New password">নতুন পাসওয়ার্ড</span><input id="profilePasswordInput" type="password" minlength="8" autocomplete="new-password"></label>
+          <label class="profile-field"><span data-bn="পাসওয়ার্ড আবার লিখুন" data-en="Type it again">পাসওয়ার্ড আবার লিখুন</span><input id="profilePassword2Input" type="password" minlength="8" autocomplete="new-password"></label>
+        </div>
+        <button class="profile-save" type="submit" data-bn="পাসওয়ার্ড সেট করুন" data-en="Set password">পাসওয়ার্ড সেট করুন</button>
+        <p id="profilePasswordNote" role="status"></p>
+      </form>
     </div>
   </section>
 
@@ -2135,11 +2145,13 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     return baGateRefreshing;
   }
   function baGatePrompt(pending){
-    try { sessionStorage.setItem("baGatePending", JSON.stringify(pending)); } catch(e){}
+    var pv = JSON.stringify(Object.assign({ ts: Date.now() }, pending));
+    try { sessionStorage.setItem("baGatePending", pv); } catch(e){}
+    try { localStorage.setItem("baGatePending", pv); } catch(e){}
     var tries = 0;
     (function openPremium(){
       if (window.BaSharedAuth){
-        /* Default is always our premium email-code form. Legacy
+        /* Default is always our premium password form. Legacy
            profile verification is the same form family; Google is
            only an option inside it, never an automatic redirect. */
         if (window.BaSharedAuth.legacyUser && window.BaSharedAuth.legacyUser()){
@@ -2263,11 +2275,14 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
   setTimeout(function(){
     var raw = null;
     try { raw = sessionStorage.getItem("baGatePending"); } catch(e){}
+    if (!raw) { try { raw = localStorage.getItem("baGatePending"); } catch(e){} }
     if (!raw || !baGateToken()) return;
     try { sessionStorage.removeItem("baGatePending"); } catch(e){}
+    try { localStorage.removeItem("baGatePending"); } catch(e){}
     var p = null;
     try { p = JSON.parse(raw); } catch(e){}
     if (!p) return;
+    if (p.ts && Date.now() - p.ts > 60 * 60 * 1000) return;
     if (p.type === "read" && p.url)
       openReader(p.name || "বই", p.url,
         { folder: p.folder || "", copies: p.copies || [],
@@ -6071,14 +6086,25 @@ function adminToggle(token, block, btn){
     if (!user){
       signed.hidden = true;
       guest.hidden = false;
-      guest.innerHTML = "";
+      guest.innerHTML = '<div class="profile-card"><h3>' +
+        t("📚 আমার তাক", "📚 My shelf") + '</h3><p>' +
+        t("তাক দেখতে লগইন করুন। লগইন শেষে সরাসরি তাকে নিয়ে যাব।",
+          "Log in to see your shelf. We will take you straight there after login.") +
+        '</p><button type="button" class="profile-save" id="profileGuestShelfBtn">' +
+        t("লগইন করে তাকে যান", "Log in and open shelf") + '</button></div>';
+      var gsb = document.getElementById("profileGuestShelfBtn");
+      if (gsb) gsb.addEventListener("click", function(){
+        baGatePrompt({ type: "shelf" });
+      });
       var tries = 0;
       (function mountPremium(){
         if (!document.querySelector("main").classList.contains("profile-mode")) return;
         if (window.BaSharedAuth){
           var legacy = window.BaSharedAuth.legacyUser && window.BaSharedAuth.legacyUser();
-          if (legacy) window.BaSharedAuth.verifyLegacy({ container: guest, inline: true, pending: { type: "profile" } });
-          else window.BaSharedAuth.open({ container: guest, inline: true, pending: { type: "profile" }, google: true });
+          var holder = document.createElement("div");
+          guest.appendChild(holder);
+          if (legacy) window.BaSharedAuth.verifyLegacy({ container: holder, inline: true, pending: { type: "profile" } });
+          else window.BaSharedAuth.open({ container: holder, inline: true, pending: { type: "profile" }, google: true });
           return;
         }
         if (++tries < 40){ setTimeout(mountPremium, 125); return; }
@@ -6233,6 +6259,31 @@ function adminToggle(token, block, btn){
       } else {
         note.textContent = t("এই ফোনে সেভ হয়েছে।", "Saved on this phone.");
       }
+    });
+    var pwForm = document.getElementById("profilePasswordForm");
+    if (pwForm) pwForm.addEventListener("submit", function(e){
+      e.preventDefault();
+      var note = document.getElementById("profilePasswordNote");
+      var pw = document.getElementById("profilePasswordInput").value;
+      var pw2 = document.getElementById("profilePassword2Input").value;
+      if (pw.length < 8){ note.textContent = t("পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন।", "Use at least 8 characters."); return; }
+      if (pw !== pw2){ note.textContent = t("দুই জায়গার পাসওয়ার্ড মেলেনি।", "The two passwords do not match."); return; }
+      note.textContent = t("সেট হচ্ছে…", "Setting…");
+      var tries = 0;
+      (function setPw(){
+        if (window.BaSharedAuth && window.BaSharedAuth.setPassword){
+          window.BaSharedAuth.setPassword(pw).then(function(ok){
+            note.textContent = ok
+              ? t("পাসওয়ার্ড সেট হয়েছে। পরের বার পাসওয়ার্ড দিয়েই লগইন করবেন।", "Password set. Log in with it next time.")
+              : t("সেট হয়নি। আবার লগইন করে চেষ্টা করুন।", "Could not set it. Log in again and retry.");
+            if (ok){ document.getElementById("profilePasswordInput").value = "";
+                     document.getElementById("profilePassword2Input").value = ""; }
+          }).catch(function(){ note.textContent = t("সেট হয়নি। আবার চেষ্টা করুন।", "Could not set it. Please try again."); });
+          return;
+        }
+        if (++tries < 40){ setTimeout(setPw, 125); return; }
+        note.textContent = t("ফর্ম আসছে না। নেট দেখে আবার চেষ্টা করুন।", "The form could not load. Check your connection and retry.");
+      })();
     });
     try {
       var q = new URLSearchParams(location.search);
@@ -12051,7 +12102,7 @@ setTimeout(maybeShow,120000);
 </script>
 <script src="/openlibrary.js?v=20261229-logingate1" defer></script>
 <link rel="stylesheet" href="/assets/shop-buy.css?v=20261229-mscard2">
-<script src="/assets/shared-auth.js?v=20261229-profile1" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261229-read3" defer></script>
+<script src="/assets/shared-auth.js?v=20261229-pass1" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261229-read4" defer></script>
 <style>
 /* Perf 27 Dec: pause decorative infinite animations when hero is
    offscreen or tab hidden; ticker keeps running visibly as before

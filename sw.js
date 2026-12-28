@@ -11,7 +11,7 @@
 // - On activate, book/media entries cached by the old v1 worker are
 //   migrated into the static cache before old caches are deleted, so
 //   offline reading of already-cached books keeps working.
-const CACHE = "boi-aranya-v6";
+const CACHE = "boi-aranya-v7";
 const STATIC_CACHE = "boi-aranya-static-v1";
 const SHELL = [
   "/",
