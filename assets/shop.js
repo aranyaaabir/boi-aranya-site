@@ -1115,6 +1115,9 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
         .then(function (r) { if (kill) clearTimeout(kill); return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
         .then(function (x) {
           if (x.ok) {
+            if (window.__baSaveCheckoutProfile) {
+              try { window.__baSaveCheckoutProfile(fd, locPayload); } catch (e) {}
+            }
             var o = (x.d && x.d.order) || {};
             var code = o.reference || o.order_code || o.code || "";
             document.getElementById("baCheckoutWrap").innerHTML =
@@ -1509,7 +1512,7 @@ var BaProfileCartCore = (function () {
     profile: load(PROFILE_KEY, {}) || {},
     location: load("baShopLocationV1", null) || (load(PROFILE_KEY, {}) || {}).location || null,
     area: "",
-    tab: "profile", orders: null, ordersState: "idle", authMethod: "email", otpEmail: "", otpName: "", otpSentAt: 0, orderFilter: "all", orderQuery: "", lookup: { state: "idle", result: null, error: "", number: "", phone: "" }, addresses: load("baShopAddressesV1", []) || [], wishlist: load("baShopWishlistV1", []) || [], editingInfo: false, role: null, roleFor: null, checkoutStep: 1, checkoutDraft: {}
+    tab: "profile", orders: null, ordersState: "idle", authView: "login", authEmail: "", recoveryToken: "", recoveryRefresh: "", orderFilter: "all", orderQuery: "", lookup: { state: "idle", result: null, error: "", number: "", phone: "" }, addresses: load("baShopAddressesV1", []) || [], wishlist: load("baShopWishlistV1", []) || [], editingInfo: false, role: null, roleFor: null, checkoutStep: 1, checkoutDraft: {}
   };
   state.area = state.location
     ? (BaLocationCore.zoneForDistrict(state.location.district_id) ||
@@ -1546,7 +1549,7 @@ var BaProfileCartCore = (function () {
     state.location = null; state.area = "";
     state.checkoutDraft = {}; state.checkoutStep = 1;
     state.lookup = { state: "idle", result: null, error: "", number: "", phone: "" };
-    state.otpEmail = ""; state.otpName = ""; state.editingInfo = false;
+    state.authView = "login"; state.editingInfo = false;
     if (!keepCart) state.items = [];
     [PROFILE_KEY, "baShopAddressesV1", "baShopWishlistV1",
      "baShopLocationV1", "baShopCouponV1"].forEach(function (k) {
@@ -1891,23 +1894,49 @@ var BaProfileCartCore = (function () {
   function profileHtml() {
     var u = user(), legacy = legacyUser(), t = core.totals(state.items, state.area), html = "";
     if (!u) {
-      html += '<section class="ba-auth-sheet" aria-label="লগইন বা অ্যাকাউন্ট খুলুন"><h2>লগইন বা অ্যাকাউন্ট খুলুন</h2>' +
-        '<p class="ba-drawer-note">' + (legacy ? 'আপনার ওয়েবসাইট অ্যাকাউন্ট (' + esc(legacy.email) + ') পেয়েছি। একই ইমেইলে কোড নিয়ে ঢুকুন।' : 'আগে অ্যাকাউন্ট না থাকলে কোড যাচাইয়ের পর নিজে থেকে তৈরি হয়ে যাবে।') + '</p>' +
-        '<div class="ba-segmented" role="tablist" aria-label="লগইনের মাধ্যম"><button type="button" data-auth-method="mobile" class="' + (state.authMethod==="mobile"?"is-active":"") + '">মোবাইল</button><button type="button" data-auth-method="email" class="' + (state.authMethod==="email"?"is-active":"") + '">ইমেইল</button></div>';
-      if (state.authMethod === "mobile") {
-        html += '<div class="ba-auth-empty"><strong>মোবাইল কোড শিগগির আসছে</strong><p>এখন ইমেইল কোড দিয়ে ঢুকুন। মোবাইল নম্বর প্রোফাইলে সেভ করে রাখতে পারবেন।</p><button type="button" class="ba-shop-btn ba-drawer-wide" id="baUseEmail">ইমেইল দিয়ে এগোন</button></div>';
-      } else if (state.otpEmail) {
-        var left = Math.max(0, 60 - Math.floor((Date.now() - state.otpSentAt) / 1000));
-        html += '<form id="baOtpForm" class="ba-drawer-form"><p class="ba-drawer-note"><strong>' + esc(state.otpEmail) + '</strong> ঠিকানায় ৬ সংখ্যার কোড পাঠানো হয়েছে। <button type="button" class="ba-drawer-link" id="baChangeEmail">ইমেইল বদলান</button></p>' +
-          '<div class="ba-otp-boxes" aria-label="যাচাই কোড">' + [0,1,2,3,4,5].map(function(i){return '<input name="otp'+i+'" inputmode="numeric" autocomplete="'+(i===0?'one-time-code':'off')+'" maxlength="6" pattern="[0-9]*" aria-label="কোডের সংখ্যা '+(i+1)+'">';}).join("") + '</div>' +
-          '<button type="button" class="ba-shop-btn secondary ba-drawer-wide" id="baPasteOtp">📋 কোড পেস্ট করুন</button><p class="ba-field-help" id="baPasteOtpMsg" role="status"></p>' +
-          '<p class="ba-field-help">কোড না পেলে Spam বা Promotions ফোল্ডার দেখুন। কোডের মেয়াদ সীমিত, মেয়াদ শেষ হলে নতুন কোড নিন।</p>' +
-          '<button type="submit" class="ba-shop-btn ba-drawer-wide">কোড যাচাই করুন</button>' +
-          '<button type="button" class="ba-drawer-link" id="baResendOtp" ' + (left ? "disabled" : "") + '>' + (left ? "আবার কোড পাঠান (" + bnum(left) + " সেকেন্ড)" : "আবার কোড পাঠান") + '</button><p id="baAuthMsg" role="status"></p></form>';
+      /* Password-first (29 Dec): login email+password, small create
+         option below, forgot/set link. No OTP: email only for
+         confirmation + reset, so the mail limit stays intact. */
+      var preEmail = esc(state.authEmail || state.profile.email || (legacy && legacy.email) || "");
+      var preName = esc(state.profile.name || (legacy && legacy.name) || "");
+      html += '<section class="ba-auth-sheet" aria-label="লগইন বা অ্যাকাউন্ট খুলুন">';
+      if (state.authView === "reset" && state.recoveryToken) {
+        html += '<h2>নতুন পাসওয়ার্ড সেট করুন</h2>' +
+          '<p class="ba-drawer-note">নতুন পাসওয়ার্ড দিন। এরপর থেকে এই পাসওয়ার্ড দিয়েই লগইন করবেন।</p>' +
+          '<form id="baResetForm" class="ba-drawer-form">' +
+          '<label>নতুন পাসওয়ার্ড<input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="কমপক্ষে ৮ অক্ষর"></label>' +
+          '<label>পাসওয়ার্ড আবার লিখুন<input name="password2" type="password" required minlength="8" autocomplete="new-password"></label>' +
+          '<button type="submit" class="ba-shop-btn ba-drawer-wide">পাসওয়ার্ড সেট করুন</button>' +
+          '<p id="baAuthMsg" role="status"></p></form>';
+      } else if (state.authView === "signup") {
+        html += '<h2>অ্যাকাউন্ট খুলুন</h2>' +
+          '<p class="ba-drawer-note">নাম, ইমেইল আর পাসওয়ার্ড দিলেই অ্যাকাউন্ট হবে। পাসওয়ার্ড নিরাপদে hash হয়ে থাকে।</p>' +
+          '<form id="baAuthForm" class="ba-drawer-form" data-mode="signup">' +
+          '<label>নাম<input name="name" required autocomplete="name" maxlength="80" placeholder="আপনার নাম" value="' + preName + '"></label>' +
+          '<label>ইমেইল<input name="email" type="email" required autocomplete="email" placeholder="you@example.com" value="' + preEmail + '"></label>' +
+          '<label>পাসওয়ার্ড<input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="কমপক্ষে ৮ অক্ষর"></label>' +
+          '<label>পাসওয়ার্ড আবার লিখুন<input name="password2" type="password" required minlength="8" autocomplete="new-password"></label>' +
+          '<button type="submit" class="ba-shop-btn ba-drawer-wide">অ্যাকাউন্ট খুলুন</button>' +
+          '<p id="baAuthMsg" role="status"></p></form>' +
+          '<p class="ba-field-help">আগে অ্যাকাউন্ট আছে? <button type="button" class="ba-drawer-link" data-auth-view="login">লগইন করুন</button></p>';
+      } else if (state.authView === "forgot") {
+        html += '<h2>পাসওয়ার্ড সেট / রিসেট</h2>' +
+          '<p class="ba-drawer-note">ইমেইল দিলে পাসওয়ার্ড সেট করার লিংক যাবে। আগে কোড দিয়ে ঢুকতেন আর পাসওয়ার্ড না থাকলেও এখান থেকেই প্রথম পাসওয়ার্ড সেট হবে।</p>' +
+          '<form id="baForgotForm" class="ba-drawer-form">' +
+          '<label>ইমেইল<input name="email" type="email" required autocomplete="email" placeholder="you@example.com" value="' + preEmail + '"></label>' +
+          '<button type="submit" class="ba-shop-btn ba-drawer-wide">পাসওয়ার্ড সেটের লিংক পাঠান</button>' +
+          '<p id="baAuthMsg" role="status"></p></form>' +
+          '<p class="ba-field-help"><button type="button" class="ba-drawer-link" data-auth-view="login">লগইনে ফিরুন</button></p>';
       } else {
-        html += '<form id="baOtpStartForm" class="ba-drawer-form"><label>নাম (নতুন অ্যাকাউন্টে, ঐচ্ছিক)<input name="name" autocomplete="name" maxlength="80" placeholder="আপনার নাম" value="' + esc(state.profile.name || (legacy && legacy.name) || "") + '"></label><label>ইমেইল<input name="email" type="email" required autocomplete="email" placeholder="you@example.com" value="' + esc(state.profile.email || (legacy && legacy.email) || "") + '"></label>' +
-          '<button type="submit" class="ba-shop-btn ba-drawer-wide">ইমেইলে কোড পাঠান</button><p id="baAuthMsg" role="status"></p></form>' +
-          '<details class="ba-password-auth"><summary>পাসওয়ার্ড দিয়ে ঢুকতে চাই</summary><form class="ba-drawer-form" id="baAuthForm"><label>নাম (নতুন অ্যাকাউন্টে)<input name="name" autocomplete="name" value="' + esc(state.profile.name || (legacy && legacy.name) || "") + '"></label><label>ইমেইল<input name="email" type="email" required autocomplete="email"></label><label>পাসওয়ার্ড<input name="password" type="password" required minlength="8" autocomplete="current-password"></label><div class="ba-drawer-row"><button type="submit" class="ba-shop-btn" data-mode="login">সাইন ইন</button><button type="submit" class="ba-shop-btn secondary" data-mode="signup">অ্যাকাউন্ট খুলুন</button></div><button type="button" class="ba-drawer-link" id="baResetBtn">পাসওয়ার্ড ভুলে গেছেন?</button></form></details>';
+        html += '<h2>লগইন করুন</h2>' +
+          '<p class="ba-drawer-note">' + (legacy ? 'আপনার ওয়েবসাইট অ্যাকাউন্ট (' + esc(legacy.email) + ') পেয়েছি। পাসওয়ার্ড দিয়ে ঢুকুন, পাসওয়ার্ড না থাকলে নিচ থেকে সেট করুন।' : 'ইমেইল আর পাসওয়ার্ড দিয়ে ঢুকুন। পড়া আর কেনাকাটা, এক অ্যাকাউন্টেই।') + '</p>' +
+          '<form id="baAuthForm" class="ba-drawer-form" data-mode="login">' +
+          '<label>ইমেইল<input name="email" type="email" required autocomplete="email" placeholder="you@example.com" value="' + preEmail + '"></label>' +
+          '<label>পাসওয়ার্ড<input name="password" type="password" required minlength="8" autocomplete="current-password"></label>' +
+          '<button type="submit" class="ba-shop-btn ba-drawer-wide">লগইন করুন</button>' +
+          '<p id="baAuthMsg" role="status"></p></form>' +
+          '<p class="ba-field-help"><button type="button" class="ba-drawer-link" data-auth-view="forgot">পাসওয়ার্ড সেট / ভুলে গেছেন?</button></p>' +
+          '<p class="ba-field-help">নতুন এখানে? <button type="button" class="ba-drawer-link" data-auth-view="signup">ছোট্ট করে অ্যাকাউন্ট খুলুন</button></p>';
       }
       html += '</section>';
     } else html += '<p class="ba-drawer-note">' + esc(u.email) + ' হিসেবে সাইন ইন করা আছে।</p>';
@@ -1929,55 +1958,37 @@ var BaProfileCartCore = (function () {
   }
   function bindProfile(body) {
     body.querySelectorAll("[data-go]").forEach(function (b) { b.addEventListener("click", function () { state.tab=b.dataset.go; paintDrawer(); if(state.tab==="orders") loadOrders(); }); });
-    body.querySelectorAll("[data-auth-method]").forEach(function(b){ b.addEventListener("click",function(){ state.authMethod=b.dataset.authMethod; paintDrawer(); }); });
-    var ue=body.querySelector("#baUseEmail"); if(ue) ue.addEventListener("click",function(){state.authMethod="email";paintDrawer();});
-    var start=body.querySelector("#baOtpStartForm"); if(start) start.addEventListener("submit",function(e){e.preventDefault(); var fd0=new FormData(start); sendEmailOtp(String(fd0.get("email")||"").trim(), String(fd0.get("name")||"").trim());});
-    var otp=body.querySelector("#baOtpForm");
-    if(otp){
-      var boxes=[].slice.call(otp.querySelectorAll(".ba-otp-boxes input"));
-      function fillOtp(text,start){ var txt=String(text||"").replace(/\D/g,"").slice(0,6-(start||0)); if(!txt)return false; for(var j=0;j<txt.length;j++)boxes[(start||0)+j].value=txt[j]; boxes[Math.min((start||0)+txt.length,5)].focus(); return true; }
-      boxes.forEach(function(box,i){ box.addEventListener("input",function(){ var txt=box.value.replace(/\D/g,""); if(txt.length>1)fillOtp(txt,i===0?0:i); else {box.value=txt; if(box.value&&boxes[i+1])boxes[i+1].focus();} }); box.addEventListener("keydown",function(e){ if(e.key==="Backspace"&&!box.value&&boxes[i-1])boxes[i-1].focus(); }); box.addEventListener("paste",function(e){ var txt=(e.clipboardData&&e.clipboardData.getData("text"))||""; if(txt.replace(/\D/g,"")){e.preventDefault(); fillOtp(txt,0);} }); });
-      var pasteBtn=body.querySelector("#baPasteOtp"), pasteMsg=body.querySelector("#baPasteOtpMsg");
-      if(pasteBtn)pasteBtn.addEventListener("click",function(){ if(!navigator.clipboard||!navigator.clipboard.readText){pasteMsg.textContent="প্রথম ঘরে চেপে ধরে Paste করুন, পুরো কোড নিজে বসে যাবে।"; boxes[0].focus(); return;} navigator.clipboard.readText().then(function(txt){ pasteMsg.textContent=fillOtp(txt,0)?"কোড বসানো হয়েছে।":"কপি করা কোড পাওয়া যায়নি। মেইল থেকে কোডটি কপি করে আবার চাপুন।"; }).catch(function(){ pasteMsg.textContent="অনুমতি পাওয়া যায়নি। প্রথম ঘরে চেপে ধরে Paste করুন, পুরো কোড নিজে বসে যাবে।"; boxes[0].focus(); }); });
-      otp.addEventListener("submit",function(e){e.preventDefault(); verifyEmailOtp(boxes.map(function(b){return b.value;}).join(""));});
-      var ch=body.querySelector("#baChangeEmail"); if(ch)ch.addEventListener("click",function(){state.otpEmail="";state.otpName="";paintDrawer();});
-      var rs=body.querySelector("#baResendOtp"); if(rs&&!rs.disabled)rs.addEventListener("click",function(){sendEmailOtp(state.otpEmail,state.otpName);});
-      if(state.otpSentAt&&rs){
-        if(window._baOtpTick)clearInterval(window._baOtpTick);
-        window._baOtpTick=setInterval(function(){
-          var live=document.getElementById("baResendOtp");
-          if(!live||state.tab!=="profile"||!state.otpEmail){clearInterval(window._baOtpTick);window._baOtpTick=0;return;}
-          var rem=Math.max(0,60-Math.floor((Date.now()-state.otpSentAt)/1000));
-          live.disabled=rem>0;
-          live.textContent=rem?("আবার কোড পাঠান ("+bnum(rem)+" সেকেন্ড)"):"আবার কোড পাঠান";
-          if(!rem){clearInterval(window._baOtpTick);window._baOtpTick=0;}
-        },1000);
-      }
-    }
-    var form=body.querySelector("#baAuthForm"); if(form)form.addEventListener("submit",function(e){e.preventDefault();emailAuth((e.submitter&&e.submitter.dataset.mode)||"login",new FormData(form));});
-    var rb=body.querySelector("#baResetBtn"); if(rb)rb.addEventListener("click",function(){var email=form&&form.elements.email.value;if(email)passwordReset(email);});
+    body.querySelectorAll("[data-auth-view]").forEach(function(b){ b.addEventListener("click",function(){
+      var em=body.querySelector('input[name="email"]');
+      if(em)state.authEmail=String(em.value||"").trim();
+      state.authView=b.dataset.authView; paintDrawer(); }); });
+    var form=body.querySelector("#baAuthForm");
+    if(form)form.addEventListener("submit",function(e){e.preventDefault();emailAuth(form.dataset.mode||"login",new FormData(form),form);});
+    var forgot=body.querySelector("#baForgotForm");
+    if(forgot)forgot.addEventListener("submit",function(e){e.preventDefault();
+      passwordReset(String(new FormData(forgot).get("email")||"").trim());});
+    var reset=body.querySelector("#baResetForm");
+    if(reset)reset.addEventListener("submit",function(e){e.preventDefault();
+      var fd=new FormData(reset),pw=String(fd.get("password")||"");
+      if(pw.length<8){authMsg("পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন।");return;}
+      if(pw!==String(fd.get("password2")||"")){authMsg("দুই জায়গার পাসওয়ার্ড মেলেনি।");return;}
+      authMsg("পাসওয়ার্ড সেট হচ্ছে…");
+      fetch(SUPABASE_URL+"/auth/v1/user",{method:"PUT",
+        headers:{apikey:PUBLISHABLE,"Content-Type":"application/json",Authorization:"Bearer "+state.recoveryToken},
+        body:JSON.stringify({password:pw,data:{ba_password_set:true}})})
+        .then(function(r){ if(!r.ok)throw new Error("set"); return r.json(); })
+        .then(function(u){
+          var tok=state.recoveryToken,ref=state.recoveryRefresh;
+          state.recoveryToken="";state.recoveryRefresh="";state.authView="login";
+          if(u&&u.email&&adoptSession({access_token:tok,refresh_token:ref,user:u}))return;
+          paintDrawer();authMsg("পাসওয়ার্ড সেট হয়েছে। এখন লগইন করুন।");
+        })
+        .catch(function(){authMsg("লিংকের মেয়াদ শেষ হতে পারে। আবার পাসওয়ার্ড সেটের লিংক নিন।");});
+    });
     var so=body.querySelector("#baSignOut"); if(so)so.addEventListener("click",signOut);
     var ac=body.querySelector("#baAdminCard"); if(ac)ac.addEventListener("click",function(){ try{ if(state.auth&&state.auth.access_token)localStorage.setItem("ba_admin_session",JSON.stringify({access_token:state.auth.access_token,refresh_token:state.auth.refresh_token||null,expires_at:Math.floor(Date.now()/1000)+3600})); }catch(e){} });
   }
-  function sendEmailOtp(email, name) {
-    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){authMsg("সঠিক ইমেইল দিন।");return;}
-    authMsg("কোড পাঠানো হচ্ছে…");
-    var nm=String(name||"").trim().replace(/\s+/g," ").slice(0,80);
-    var otpBody={email:email,create_user:true};
-    if(nm)otpBody.data={name:nm,full_name:nm};
-    fetch(SUPABASE_URL+"/auth/v1/otp",{method:"POST",headers:authHeaders(),body:JSON.stringify(otpBody)})
-      .then(function(r){ if(!r.ok)throw new Error("otp"); state.otpEmail=email; state.otpName=nm; state.otpSentAt=Date.now(); paintDrawer(); })
-      .catch(function(){authMsg("কোড পাঠানো যায়নি। ইমেইল যাচাই করে আবার চেষ্টা করুন।");});
-  }
-  function verifyEmailOtp(token) {
-    if(!/^\d{6}$/.test(token)){authMsg("৬ সংখ্যার কোডটি পুরো দিন।");return;}
-    authMsg("যাচাই হচ্ছে…");
-    fetch(SUPABASE_URL+"/auth/v1/verify",{method:"POST",headers:authHeaders(),body:JSON.stringify({type:"email",email:state.otpEmail,token:token})})
-      .then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d};});})
-      .then(function(x){ if(x.ok&&adoptSession(x.d,state.otpName)){state.otpEmail="";state.otpName="";return;} authMsg("কোড মেলেনি বা মেয়াদ শেষ। নতুন কোড নিন।"); })
-      .catch(function(){authMsg("নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।");});
-  }
-
+    
   function authMsg(text) { var el = document.getElementById("baAuthMsg"); if (el) el.textContent = text; }
   function adoptSession(data, pendingName) {
     if (!data || !data.access_token) return false;
@@ -2058,33 +2069,63 @@ var BaProfileCartCore = (function () {
         return Promise.all(jobs);
       }).then(function(){paintDrawer();}).catch(function(){});
   }
-  function emailAuth(mode, fd) {
-    var email = String(fd.get("email") || "").trim();
-    var url = mode === "signup" ? SUPABASE_URL + "/auth/v1/signup"
-      : SUPABASE_URL + "/auth/v1/token?grant_type=password";
-    var body = { email: email, password: String(fd.get("password") || "") };
-    if (mode === "signup") body.data = { name: String(fd.get("name") || "").trim() };
+  function authRedirect() { return location.origin + "/shop/?auth=1"; }
+  function emailAuth(mode, fd, formEl) {
+    var email = String(fd.get("email") || "").trim().toLowerCase();
+    var password = String(fd.get("password") || "");
+    var name = String(fd.get("name") || "").trim().replace(/\s+/g, " ").slice(0, 80);
+    state.authEmail = email;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { authMsg("সঠিক ইমেইল দিন।"); return; }
+    if (password.length < 8) { authMsg("পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন।"); return; }
+    if (mode === "signup") {
+      if (name.length < 2) { authMsg("নাম ঠিক করে দিন।"); return; }
+      if (password !== String(fd.get("password2") || "")) { authMsg("দুই জায়গার পাসওয়ার্ড মেলেনি।"); return; }
+    }
+    var btn = formEl && formEl.querySelector('button[type="submit"]');
+    if (btn && btn.disabled) return;
+    if (btn) btn.disabled = true;
     authMsg("অপেক্ষা করুন…");
+    var url = mode === "signup"
+      ? SUPABASE_URL + "/auth/v1/signup?redirect_to=" + encodeURIComponent(authRedirect())
+      : SUPABASE_URL + "/auth/v1/token?grant_type=password";
+    var body = { email: email, password: password };
+    if (mode === "signup") body.data = { name: name, full_name: name };
     fetch(url, { method: "POST", headers: authHeaders(), body: JSON.stringify(body) })
-      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (r) { return r.json().catch(function(){return {};}).then(function (d) { return { ok: r.ok, status: r.status, d: d }; }); })
       .then(function (x) {
+        if (btn) btn.disabled = false;
         if (mode === "signup" && x.ok && !x.d.access_token) {
-          authMsg("ইমেইলে নিশ্চিত করার লিংক পাঠানো হয়েছে। লিংকে ক্লিক করে তারপর সাইন ইন করুন।");
+          /* Confirm email ON, or email already registered: same
+             generic message, no account enumeration. */
+          authMsg("ইমেইলে নিশ্চিত করার লিংক পাঠানো হয়েছে। লিংকে চাপলেই অ্যাকাউন্ট চালু হবে, তারপর পাসওয়ার্ড দিয়ে লগইন করুন। লিংক না পেলে Spam ফোল্ডার দেখুন।");
           return;
         }
-        if (x.ok && adoptSession(x.d)) return;
+        if (x.ok && adoptSession(x.d, mode === "signup" ? name : "")) return;
         var msg = String((x.d && (x.d.msg || x.d.message || x.d.error_description)) || "");
-        authMsg(/confirm/i.test(msg)
-          ? "আগে ইমেইলের লিংক দিয়ে অ্যাকাউন্ট নিশ্চিত করুন।"
-          : "সাইন ইন হয়নি। ইমেইল ও পাসওয়ার্ড যাচাই করুন।");
+        if (x.status === 429) authMsg("অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।");
+        else if (/email not confirmed/i.test(msg)) {
+          authMsg("আগে ইমেইলের লিংক দিয়ে অ্যাকাউন্ট নিশ্চিত করুন। লিংক আবার পাঠানো হচ্ছে…");
+          fetch(SUPABASE_URL + "/auth/v1/resend", { method: "POST", headers: authHeaders(),
+            body: JSON.stringify({ type: "signup", email: email,
+              options: { email_redirect_to: authRedirect() } }) })
+            .then(function(){ authMsg("নিশ্চিত করার লিংক আবার পাঠানো হয়েছে। মেইলের লিংকে চেপে তারপর লগইন করুন।"); })
+            .catch(function(){});
+        }
+        else if (/invalid login credentials/i.test(msg))
+          authMsg("ইমেইল বা পাসওয়ার্ড মেলেনি। আগে কোড দিয়ে ঢুকতেন আর পাসওয়ার্ড না থাকলে “পাসওয়ার্ড সেট / ভুলে গেছেন?” থেকে প্রথম পাসওয়ার্ড সেট করুন।");
+        else authMsg(mode === "signup" ? "অ্যাকাউন্ট খোলা যায়নি। আবার চেষ্টা করুন।" : "ঢোকা যায়নি। আবার চেষ্টা করুন।");
       })
-      .catch(function () { authMsg("নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।"); });
+      .catch(function () { if (btn) btn.disabled = false; authMsg("নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।"); });
   }
   function passwordReset(email) {
-    fetch(SUPABASE_URL + "/auth/v1/recover", { method: "POST", headers: authHeaders(),
-      body: JSON.stringify({ email: email, redirect_to: location.origin + "/shop/" }) })
-      .then(function () { authMsg("ওই ইমেইলে অ্যাকাউন্ট থাকলে পাসওয়ার্ড বদলের লিংক যাবে।"); })
-      .catch(function () { authMsg("নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।"); });
+    email = String(email || "").trim().toLowerCase();
+    state.authEmail = email;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { authMsg("সঠিক ইমেইল দিন।"); return; }
+    /* Generic answer either way: never reveal account existence. */
+    fetch(SUPABASE_URL + "/auth/v1/recover?redirect_to=" + encodeURIComponent(authRedirect()),
+      { method: "POST", headers: authHeaders(), body: JSON.stringify({ email: email }) })
+      .then(function () { authMsg("ওই ইমেইলে অ্যাকাউন্ট থাকলে পাসওয়ার্ড সেটের লিংক যাবে। মেইল খুলে লিংকে চাপুন।"); })
+      .catch(function () { authMsg("ওই ইমেইলে অ্যাকাউন্ট থাকলে পাসওয়ার্ড সেটের লিংক যাবে।"); });
   }
   function signOut() {
     /* Explicit logout: nothing account-bound stays on this browser.
@@ -2100,16 +2141,33 @@ var BaProfileCartCore = (function () {
     if (window.__baSyncShopContact) window.__baSyncShopContact();
   }
   function adoptHashSession() {
-    if (!location.hash || location.hash.indexOf("access_token=") < 0) return;
-    var params = new URLSearchParams(location.hash.slice(1));
-    var token = params.get("access_token");
-    if (!token) return;
-    history.replaceState(null, "", location.pathname + location.search);
+    if (!location.hash || location.hash.length < 2) return;
+    var params;
+    try { params = new URLSearchParams(location.hash.slice(1)); } catch (e) { return; }
+    var token = params.get("access_token") || "";
+    var type = params.get("type") || "";
+    var errDesc = params.get("error_description") || "";
+    if (!token && !errDesc) return;
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+    if (errDesc) {
+      state.authView = "forgot"; state.tab = "profile";
+      setTimeout(function(){ openDrawer("profile");
+        authMsg("লিংকের মেয়াদ শেষ বা লিংকটি আগেই ব্যবহার হয়েছে। নতুন লিংক নিন।"); }, 300);
+      return;
+    }
+    if (type === "recovery") {
+      state.recoveryToken = token;
+      state.recoveryRefresh = params.get("refresh_token") || "";
+      state.authView = "reset"; state.tab = "profile";
+      setTimeout(function(){ openDrawer("profile"); }, 300);
+      return;
+    }
     fetch(SUPABASE_URL + "/auth/v1/user",
       { headers: { apikey: PUBLISHABLE, Authorization: "Bearer " + token } })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (u) {
-        if (u) { adoptSession({ access_token: token, refresh_token: params.get("refresh_token"), user: u }); openDrawer("profile"); }
+        if (u) adoptSession({ access_token: token,
+          refresh_token: params.get("refresh_token") || "", user: u });
       }).catch(function () {});
   }
 
@@ -2279,6 +2337,7 @@ var BaProfileCartCore = (function () {
       '<label>ইমেইল<input name="email" type="email" autocomplete="email" value="'+esc((u&&u.email)||p.email||(legacy&&legacy.email)||"")+'"'+(u?" readonly":dis)+'></label>'+(u?'<p class="ba-field-help">সাইন ইন ইমেইল এখান থেকে বদলানো যাবে না।</p>':'')+'</section>' +
       (state.editingInfo?'<div class="ba-drawer-row"><button type="button" class="ba-shop-btn secondary" id="baInfoCancel">বাতিল</button><button type="submit" class="ba-shop-btn">সেভ করুন</button></div>':'')+'<p id="baInfoMsg" role="status"></p></form>' +
       '<section class="ba-profile-section"><div class="ba-section-head"><h3>ঠিকানার বই</h3><button type="button" class="ba-drawer-link" id="baAddressAdd">নতুন ঠিকানা</button></div><div id="baAddressList">'+addressCardsHtml()+'</div><div id="baAddressEditor"></div></section>' +
+      (u?'<section class="ba-profile-section"><h3>🔑 পাসওয়ার্ড</h3><p class="ba-field-help">নিরাপত্তা ও গোপনীয়তার জন্য পাসওয়ার্ড সেট বা বদল করুন। পছন্দের যেকোনো পাসওয়ার্ড, কমপক্ষে ৮ অক্ষর। এরপর লগইনে আর ইমেইল কোড লাগবে না।</p><form class="ba-drawer-form" id="baShopPwForm"><label>নতুন পাসওয়ার্ড<input name="password" type="password" required minlength="8" autocomplete="new-password"></label><label>পাসওয়ার্ড আবার লিখুন<input name="password2" type="password" required minlength="8" autocomplete="new-password"></label><button type="submit" class="ba-shop-btn">পাসওয়ার্ড সেট করুন</button><p id="baShopPwMsg" role="status"></p></form></section>':'') +
       '<p class="ba-drawer-note">তথ্য এই ফোনে সেভ থাকবে'+(u?' এবং অ্যাকাউন্টেও সেভ হবে।':'। সাইন ইন করলে অ্যাকাউন্টেও সেভ হবে।')+'</p>';
   }
   function addressEditorHtml(a){
@@ -2291,6 +2350,24 @@ var BaProfileCartCore = (function () {
       '<div class="ba-drawer-row"><button type="button" class="ba-shop-btn secondary" id="baAddressCancel">বাতিল</button><button type="submit" class="ba-shop-btn">ঠিকানা সেভ করুন</button></div></form>';
   }
   function bindInfo(body) {
+    var pwf=body.querySelector("#baShopPwForm");
+    if(pwf)pwf.addEventListener("submit",function(e){e.preventDefault();
+      var fd=new FormData(pwf),pw=String(fd.get("password")||"");
+      var msg=body.querySelector("#baShopPwMsg");
+      if(pw.length<8){msg.textContent="পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন।";return;}
+      if(pw!==String(fd.get("password2")||"")){msg.textContent="দুই জায়গার পাসওয়ার্ড মেলেনি।";return;}
+      var auth=load(AUTH_KEY,null);
+      if(!auth||!auth.access_token){msg.textContent="আগে লগইন করুন।";return;}
+      msg.textContent="সেট হচ্ছে…";
+      fetch(SUPABASE_URL+"/auth/v1/user",{method:"PUT",
+        headers:{apikey:PUBLISHABLE,"Content-Type":"application/json",Authorization:"Bearer "+auth.access_token},
+        body:JSON.stringify({password:pw,data:{ba_password_set:true}})})
+        .then(function(r){ if(!r.ok)throw new Error("set");
+          try{localStorage.setItem("baPasswordSetV1",String(user().email||"").toLowerCase())}catch(x){}
+          msg.textContent="পাসওয়ার্ড সেট হয়েছে। পরের বার এই পাসওয়ার্ড দিয়েই লগইন করবেন।";
+          pwf.reset(); })
+        .catch(function(){msg.textContent="সেট হয়নি। আবার চেষ্টা করুন।";});
+    });
     var form=body.querySelector("#baInfoForm");
     var ch=body.querySelector("#baInfoChange"); if(ch)ch.addEventListener("click",function(){state.editingInfo=true;paintDrawer();});
     var ca=body.querySelector("#baInfoCancel"); if(ca)ca.addEventListener("click",function(){state.editingInfo=false;paintDrawer();});
@@ -2568,7 +2645,7 @@ var BaProfileCartCore = (function () {
       .then(function (r) { if (kill) clearTimeout(kill); return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, d: d }; }); })
       .then(function (x) {
         if (x.ok) {
-          saveProfileFromForm(fd);
+          saveProfileFromForm(fd, loc);
           var o = (x.d && x.d.order) || {};
           var orderedSlugs = state.items.map(function (it) { return it.slug; });
           state.items = []; state.checkoutStep = 1; state.checkoutDraft = {}; window.BaCoupon.set(null);
@@ -2595,23 +2672,63 @@ var BaProfileCartCore = (function () {
         msg.textContent = "নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।";
       });
   }
-  /* Checkout details are per order. The name typed for one order
-     (a gift, a QA test) must never become the account profile
-     name; that changes only in the profile edit form. Signed in,
-     checkout writes no name or email at all. As a guest it only
-     fills blanks, so the next guest checkout still prefills. */
-  function saveProfileFromForm(fd) {
+  /* Order mobile/address auto-save (29 Dec): signed-in orders save
+     the delivery mobile + address to the profile (local caches +
+     Supabase profiles row + address book) so the next order and
+     profile show them. The recipient name never overwrites the
+     account name (gift/QA orders); it only fills an empty name.
+     Guest orders only fill guest prefill blanks and never touch
+     any account. */
+  function saveProfileFromForm(fd, loc) {
+    var phone = String(fd.get("phone") || "").replace(/[\s-]/g, "");
+    if (phone.indexOf("+880") === 0) phone = "0" + phone.slice(4);
+    else if (phone.indexOf("880") === 0 && phone.length === 13) phone = "0" + phone.slice(3);
+    var address = (loc && loc.address) || (state.location && state.location.address) || "";
+    var location2 = loc || state.location || null;
     var p = Object.assign({}, state.profile);
     if (!user()) {
       if (!p.name) p.name = String(fd.get("name") || "").trim();
       if (!p.email) p.email = String(fd.get("email") || "").trim();
+      if (!p.phone && phone) p.phone = phone;
+      if (address) p.address = address;
+      if (location2) p.location = location2;
+      state.profile = p;
+      save(PROFILE_KEY, state.profile);
+      return;
     }
-    if (!p.phone) p.phone = String(fd.get("phone") || "").trim();
-    p.address = state.location ? state.location.address : (p.address || "");
-    p.location = state.location || p.location || null;
+    if (phone) p.phone = phone;
+    if (address) p.address = address;
+    if (location2) p.location = location2;
+    if (!p.name) p.name = String(fd.get("name") || "").trim();
+    p.email = user().email;
     state.profile = p;
     save(PROFILE_KEY, state.profile);
+    if (location2) { state.location = location2; state.area = location2.delivery_zone || state.area; }
+    /* Address book: one auto-saved default, replaced on next order. */
+    if (address) {
+      var auto = { id: "auto-order", label: "বাসা",
+        name: String(fd.get("name") || "").trim() || p.name || "",
+        phone: phone || p.phone || "", address: address,
+        address_detail: (location2 && location2.address_detail) || "",
+        location: location2, area: (location2 && location2.delivery_zone) || "" };
+      state.addresses = [auto].concat((state.addresses || []).filter(function (a) {
+        return a && a.id !== "auto-order" && a.address !== address;
+      }));
+      save("baShopAddressesV1", state.addresses);
+    }
+    var rec = load("boiAranyaAcct", null);
+    if (rec && rec.user && String(rec.user.email || "").toLowerCase() ===
+        String(user().email || "").toLowerCase()) {
+      if (phone) rec.phone = phone;
+      save("boiAranyaAcct", rec);
+    }
+    persist();
+    fetch(SUPABASE_URL + "/rest/v1/profiles", { method: "POST",
+      headers: authHeaders({ Prefer: "resolution=merge-duplicates,return=minimal" }),
+      body: JSON.stringify({ id: user().id, phone: phone || p.phone || null,
+        address: address || p.address || null }) }).catch(function () {});
   }
+  window.__baSaveCheckoutProfile = saveProfileFromForm;
 
   /* ---------- add to cart from cards/detail ---------- */
   function cartInterestSync(slug) {

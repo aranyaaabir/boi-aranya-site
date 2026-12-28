@@ -1,11 +1,18 @@
-/* Boi Aranya shared account: main site + shop, one Supabase email-code account.
+/* Boi Aranya shared account: main site + shop, one Supabase password account.
+   Password-first (29 Dec): login = email+password (Supabase Auth stores
+   only a hash, never plaintext). Signup = name+email+password, then a
+   one-time email confirmation link while Confirm email is ON in
+   Supabase (mailer_autoconfirm=false, verified 29 Dec). No OTP login:
+   email is used only for confirmation and password reset, so the mail
+   limit is not burned on every sign-in. Existing OTP-only users set
+   their first password through the reset link or signed-in profile.
    Same origin localStorage keys both places:
    baShopAuthV1 = Supabase session (shop), boiAranyaAcct = reader profile/session.
    Legacy Google users keep shelf/positions: reader data is keyed by email in
    Apps Script; first code login with same email links, nothing is deleted.
    Legacy main-site users (reader profile present, no matching Supabase
-   session) get a gentle "verify your profile" prompt: email OTP for the
-   SAME email, then set a password. Same email = shelf, reading position,
+   session) get a gentle "verify your profile" prompt: a password-set link for the
+   SAME email, then password login. Same email = shelf, reading position,
    highlights and orders all stay attached to the one account. */
 (function(){'use strict';if(typeof document==='undefined')return;
 var URL='https://abupzbefkpcwziiponql.supabase.co';
@@ -100,7 +107,7 @@ function adopt(data,opts){
   }).catch(function(){}).then(function(){return true})});
 }
 function setPassword(accessToken,password){
- return fetch(URL+'/auth/v1/user',{method:'PUT',headers:headers(accessToken),body:JSON.stringify({password:password})})
+ return fetch(URL+'/auth/v1/user',{method:'PUT',headers:headers(accessToken),body:JSON.stringify({password:password,data:{ba_password_set:true}})})
   .then(function(r){return r.ok});
 }
 var STYLE='<style>'
@@ -127,9 +134,9 @@ var STYLE='<style>'
 +'.ba-sa button:disabled{opacity:.55;cursor:wait}'
 +'.ba-sa button.ghost{background:#eef2ee;color:#234;margin-top:8px;font-weight:600}'
 +'.ba-sa button.link{background:none;color:#176b3a;width:auto;padding:6px 4px;margin:4px 0 0;font-size:13.5px;text-decoration:underline}'
-+'.ba-sa .otp{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:6px 0}'
-+'.ba-sa .otp input{text-align:center;font-size:20px;padding:11px 2px;margin:0}'
-+'.ba-sa .otp-paste{margin-top:8px;padding:10px}'
++'.ba-sa .ba-pw-wrap{position:relative;display:block}'
++'.ba-sa .ba-pw-wrap input{padding-right:44px}'
++'.ba-sa button.ba-pw-eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:auto;height:32px;margin:0;padding:0 8px;background:#eef4ee;border:none;border-radius:8px;font-size:12.5px;color:#176b3a;cursor:pointer}'
 +'.ba-sa .err{color:#b3261e;font-size:14px;min-height:1.2em}'
 +'.ba-sa .ok{color:#176b3a;font-weight:700;text-align:center;font-size:16px;line-height:1.7}'
 +'.ba-sa .small{font-size:12.5px;color:#567;text-align:center}'
@@ -144,74 +151,144 @@ function shell(headIcon,title,en,bodyHtml,opts){
  return d;
 }
 function rememberPending(opts){
- if(opts&&opts.pending){try{sessionStorage.setItem('baGatePending',JSON.stringify(opts.pending))}catch(e){}}
+ if(opts&&opts.pending){var v=JSON.stringify(Object.assign({ts:Date.now()},opts.pending));
+  try{sessionStorage.setItem('baGatePending',v)}catch(e){}
+  try{localStorage.setItem('baGatePending',v)}catch(e){}}
 }
-function otpBoxes(){return '<div class="otp" aria-label="'+L('যাচাই কোড','Verification code')+'">'+[0,1,2,3,4,5].map(function(i){return '<input maxlength="6" pattern="[0-9]*" inputmode="numeric" aria-label="'+L('কোডের সংখ্যা ','Code digit ')+(i+1)+'" autocomplete="'+(i?'off':'one-time-code')+'">'}).join('')+'</div><button type="button" class="ghost otp-paste">📋 '+L('কোড পেস্ট করুন','Paste code')+'</button><p class="small otp-paste-msg" role="status"></p>'}
-function bindOtp(d){
- var boxes=[].slice.call(d.querySelectorAll('.otp input'));
- function fill(text,start){var t=String(text||'').replace(/\D/g,'').slice(0,6-(start||0));if(!t)return false;for(var j=0;j<t.length;j++)boxes[(start||0)+j].value=t[j];boxes[Math.min((start||0)+t.length,5)].focus();return true}
- boxes.forEach(function(b,i){
-  b.addEventListener('input',function(){var t=b.value.replace(/\D/g,'');if(t.length>1){fill(t,i===0?0:i)}else{b.value=t;if(b.value&&boxes[i+1])boxes[i+1].focus()}});
-  b.addEventListener('keydown',function(e){if(e.key==='Backspace'&&!b.value&&boxes[i-1])boxes[i-1].focus()});
-  b.addEventListener('paste',function(e){var t=((e.clipboardData&&e.clipboardData.getData('text'))||'');if(t.replace(/\D/g,'')){e.preventDefault();fill(t,0)}});
- });
- var pb=d.querySelector('.otp-paste'),pm=d.querySelector('.otp-paste-msg');
- if(pb)pb.addEventListener('click',function(){
-  if(!navigator.clipboard||!navigator.clipboard.readText){if(pm)pm.textContent=L('প্রথম ঘরে চেপে ধরে Paste করুন, পুরো কোড নিজে বসে যাবে।','Long-press the first box and tap Paste; the whole code will fill in.');boxes[0].focus();return}
-  navigator.clipboard.readText().then(function(t){if(fill(t,0)){if(pm)pm.textContent=L('কোড বসানো হয়েছে।','Code pasted.')}else if(pm)pm.textContent=L('কপি করা কোড পাওয়া যায়নি। মেইল থেকে কোডটি কপি করে আবার চাপুন।','No copied code found. Copy the code from your email and tap again.')})
-  .catch(function(){if(pm)pm.textContent=L('অনুমতি পাওয়া যায়নি। প্রথম ঘরে চেপে ধরে Paste করুন, পুরো কোড নিজে বসে যাবে।','Permission was not given. Long-press the first box and tap Paste; the whole code will fill in.');boxes[0].focus()});
- });
- return boxes;
+function authPost(path,body){
+ return fetch(URL+path,{method:'POST',headers:headers(),body:JSON.stringify(body)})
+  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{ok:r.ok,status:r.status,j:j}})});
 }
-function sendOtp(email,name){
- var body={email:email,create_user:true};
- if(cleanName(name))body.data={name:cleanName(name),full_name:cleanName(name)};
- return fetch(URL+'/auth/v1/otp',{method:'POST',headers:headers(),body:JSON.stringify(body)})
-  .then(function(r){if(!r.ok)throw new Error('otp');return true});
+function redirectTo(){return location.origin+'/?auth=1'}
+function loginPassword(email,password){
+ return authPost('/auth/v1/token?grant_type=password',{email:email,password:password});
 }
-function verifyOtp(email,token){
- return fetch(URL+'/auth/v1/verify',{method:'POST',headers:headers(),body:JSON.stringify({type:'email',email:email,token:token})})
-  .then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})});
+function signupPassword(name,email,password){
+ return authPost('/auth/v1/signup?redirect_to='+encodeURIComponent(redirectTo()),
+  {email:email,password:password,data:{name:name,full_name:name}});
 }
-/* ---------- normal sign in (new / returning shared account) ---------- */
+function sendReset(email){
+ return authPost('/auth/v1/recover?redirect_to='+encodeURIComponent(redirectTo()),{email:email});
+}
+function resendConfirm(email){
+ return authPost('/auth/v1/resend',{type:'signup',email:email,
+  options:{email_redirect_to:redirectTo()}});
+}
+function authErrText(x,fallback){
+ var msg=String((x&&x.j&&(x.j.msg||x.j.message||x.j.error_description||x.j.error))||'');
+ if(x&&x.status===429)return L('অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।','Too many tries. Please wait a little and try again.');
+ if(/email not confirmed/i.test(msg))return L('আগে ইমেইলের লিংক দিয়ে অ্যাকাউন্ট নিশ্চিত করুন।','Confirm your account from the email link first.');
+ if(/invalid login credentials/i.test(msg))return L('ইমেইল বা পাসওয়ার্ড মেলেনি। আগে কোড দিয়ে ঢুকতেন আর পাসওয়ার্ড না থাকলে নিচের “পাসওয়ার্ড সেট / ভুলে গেছেন?” থেকে প্রথম পাসওয়ার্ড সেট করুন।','Email or password does not match. If you used a code before and have no password yet, set your first password from the link below.');
+ if(/password/i.test(msg)&&/weak|short|least/i.test(msg))return L('পাসওয়ার্ড আরেকটু শক্ত করুন, কমপক্ষে ৮ অক্ষর দিন।','Use a stronger password, at least 8 characters.');
+ return fallback;
+}
+/* ---------- normal sign in: password first ---------- */
 function open(opts){
  opts=opts||{};rememberPending(opts);
  var old=document.getElementById('baSharedAuth');
  if(old){if(!opts.inline&&!opts.container)return;old.remove()}
+ var view=opts.view||'login';
+ var titles={login:L('লগইন করুন','Log in'),signup:L('অ্যাকাউন্ট খুলুন','Create account'),
+  forgot:L('পাসওয়ার্ড সেট / রিসেট','Set / reset password')};
  var social=(opts.google||window.BaGoogleLogin)?'<div class="social"><p class="small">'+L('অথবা নিজে বেছে নিলে','Or, only if you choose')+'</p><button type="button" class="google" id="baSaGoogle">Google '+L('দিয়ে সাইন ইন','sign in')+'</button></div>':'';
- var d=shell('🌿',L('সাইন ইন / অ্যাকাউন্ট খুলুন','Sign in / Create account'),L('One Boi Aranya account for reading and shopping','পড়া আর কেনাকাটার জন্য একটাই বই অরণ্য অ্যাকাউন্ট'),
-  '<p>'+L('ইমেইলে ৬ সংখ্যার কোড যাবে। এই এক অ্যাকাউন্টেই মূল সাইট আর দোকান, দুই জায়গায় ঢুকতে পারবেন।','A 6-digit code will be sent to your email. This one account works on both the main site and the shop.')+'</p>'
-  +'<form id="baSaEmail"><label>'+L('নাম (নতুন অ্যাকাউন্টে, ঐচ্ছিক)','Name (new account, optional)')+'<input name="name" type="text" autocomplete="name" maxlength="80" placeholder="'+L('আপনার নাম','Your name')+'"></label><label>'+L('ইমেইল','Email')+'<input name="email" type="email" required placeholder="you@example.com" autocomplete="email"></label><button>'+L('কোড পাঠান','Send code')+'</button></form>'
-  +'<form id="baSaOtp" hidden><p id="baSaMsg"></p>'+otpBoxes()+'<button>'+L('যাচাই করে ঢুকুন','Verify and sign in')+'</button></form>'
-  +social+'<p class="err" id="baSaErr" role="alert"></p>'+(opts.inline?'':'<button type="button" class="ghost" id="baSaClose">'+L('বন্ধ করুন','Close')+'</button>'),opts);
- var email='',pendingName='';
+ var pwField=function(name,label,ac){return '<label>'+label+'<input name="'+name+'" type="password" required minlength="8" autocomplete="'+ac+'" placeholder="'+L('কমপক্ষে ৮ অক্ষর','At least 8 characters')+'"></label>'};
+ var body='';
+ if(view==='signup'){
+  body='<p>'+L('নাম, ইমেইল আর পাসওয়ার্ড দিলেই অ্যাকাউন্ট হবে। পাসওয়ার্ড নিরাপদে hash হয়ে থাকে, আমরা দেখতে পাই না।','Name, email and a password create your account. The password is stored only as a secure hash.')+'</p>'
+  +'<form id="baSaForm"><label>'+L('নাম','Name')+'<input name="name" type="text" required autocomplete="name" maxlength="80" placeholder="'+L('আপনার নাম','Your name')+'"></label>'
+  +'<label>'+L('ইমেইল','Email')+'<input name="email" type="email" required autocomplete="email" placeholder="you@example.com"></label>'
+  +pwField('password',L('পাসওয়ার্ড','Password'),'new-password')
+  +pwField('password2',L('পাসওয়ার্ড আবার লিখুন','Type the password again'),'new-password')
+  +'<button>'+L('অ্যাকাউন্ট খুলুন','Create account')+'</button></form>'
+  +'<p class="small">'+L('আগে অ্যাকাউন্ট আছে?','Already have an account?')+' <button type="button" class="link" data-ba-view="login">'+L('লগইন করুন','Log in')+'</button></p>';
+ }else if(view==='forgot'){
+  body='<p>'+L('ইমেইল দিলে পাসওয়ার্ড সেট করার লিংক যাবে। আগে কোড দিয়ে ঢুকতেন আর পাসওয়ার্ড না থাকলেও এখান থেকেই প্রথম পাসওয়ার্ড সেট হবে।','We will email a link to set your password. If you used a code before and have no password yet, this sets your first password.')+'</p>'
+  +'<form id="baSaForm"><label>'+L('ইমেইল','Email')+'<input name="email" type="email" required autocomplete="email" placeholder="you@example.com"></label>'
+  +'<button>'+L('পাসওয়ার্ড সেটের লিংক পাঠান','Send the password link')+'</button></form>'
+  +'<p class="small"><button type="button" class="link" data-ba-view="login">'+L('লগইনে ফিরুন','Back to log in')+'</button></p>';
+ }else{
+  body='<p>'+L('ইমেইল আর পাসওয়ার্ড দিয়ে ঢুকুন। পড়া আর কেনাকাটা, এক অ্যাকাউন্টেই।','Log in with your email and password. One account for reading and shopping.')+'</p>'
+  +'<form id="baSaForm"><label>'+L('ইমেইল','Email')+'<input name="email" type="email" required autocomplete="email" placeholder="you@example.com"></label>'
+  +pwField('password',L('পাসওয়ার্ড','Password'),'current-password')
+  +'<button>'+L('লগইন করুন','Log in')+'</button></form>'
+  +'<p class="small"><button type="button" class="link" data-ba-view="forgot">'+L('পাসওয়ার্ড সেট / ভুলে গেছেন?','Set / forgot password?')+'</button></p>'
+  +'<p class="small">'+L('নতুন এখানে?','New here?')+' <button type="button" class="link" data-ba-view="signup">'+L('ছোট্ট করে অ্যাকাউন্ট খুলুন','Create an account')+'</button></p>';
+ }
+ var d=shell('🌿',titles[view]||titles.login,L('One Boi Aranya account for reading and shopping','পড়া আর কেনাকাটার জন্য একটাই বই অরণ্য অ্যাকাউন্ট'),
+  body+social+'<p class="err" id="baSaErr" role="alert"></p><p class="small" id="baSaMsg" role="status"></p>'
+  +(opts.inline?'':'<button type="button" class="ghost" id="baSaClose">'+L('বন্ধ করুন','Close')+'</button>'),opts);
  function err(t){d.querySelector('#baSaErr').textContent=t||''}
- if(opts.name)d.querySelector('input[name="name"]').value=cleanName(opts.name);
- if(opts.email)d.querySelector('input[name="email"]').value=String(opts.email).trim();
+ function msg(t){d.querySelector('#baSaMsg').textContent=t||''}
+ if(opts.name&&d.querySelector('input[name="name"]'))d.querySelector('input[name="name"]').value=cleanName(opts.name);
+ if(opts.email&&d.querySelector('input[name="email"]'))d.querySelector('input[name="email"]').value=String(opts.email).trim();
+ if(opts.message)msg(opts.message);
  var closeBtn=d.querySelector('#baSaClose');
  if(closeBtn)closeBtn.onclick=function(){d.remove();if(opts.onClose)opts.onClose()};
  var googleBtn=d.querySelector('#baSaGoogle');
  if(googleBtn)googleBtn.onclick=function(){
-  /* Provider login is never the default: this runs only from the
-     reader's own tap on the Google option. */
   if(window.BaGoogleLogin){window.BaGoogleLogin();return}
-  err(L('Google সাইন ইন এখন পাওয়া যাচ্ছে না। ইমেইল কোড দিয়ে ঢুকুন।','Google sign-in is not available right now. Use the email code.'));
+  err(L('Google সাইন ইন এখন পাওয়া যাচ্ছে না। ইমেইল আর পাসওয়ার্ড দিয়ে ঢুকুন।','Google sign-in is not available right now. Use email and password.'));
  };
+ d.querySelectorAll('[data-ba-view]').forEach(function(b){
+  b.onclick=function(){var emailEl=d.querySelector('input[name="email"]');
+   var next=Object.assign({},opts,{view:b.dataset.baView,email:emailEl?emailEl.value:opts.email});
+   d.remove();open(next);};
+ });
  d.addEventListener('click',function(e){if(e.target===d&&!opts.inline){d.remove();if(opts.onClose)opts.onClose()}});
  d.addEventListener('keydown',function(e){if(e.key==='Escape'&&!opts.inline){d.remove();if(opts.onClose)opts.onClose()}});
- d.querySelector('#baSaEmail').onsubmit=function(e){e.preventDefault();var fd=new FormData(e.target);email=String(fd.get('email')||'').trim().toLowerCase();pendingName=cleanName(fd.get('name'));err('');
-  var btn=e.target.querySelector('button');if(btn.disabled)return;btn.disabled=true;
-  sendOtp(email,pendingName).then(function(){
-   e.target.hidden=true;d.querySelector('#baSaOtp').hidden=false;d.querySelector('#baSaMsg').textContent=isEn()?('A code was sent to '+email+'.'):(email+' ঠিকানায় কোড পাঠানো হয়েছে।');d.querySelector('.otp input').focus();
-  }).catch(function(){btn.disabled=false;err(L('কোড পাঠানো যায়নি। আবার চেষ্টা করুন।','The code could not be sent. Please try again.'))})};
- var boxes=bindOtp(d);
- d.querySelector('#baSaOtp').onsubmit=function(e){e.preventDefault();var token=boxes.map(function(b){return b.value}).join('');
-  if(!/^\d{6}$/.test(token)){err(L('৬ সংখ্যার কোডটি পুরো দিন।','Enter the full 6-digit code.'));return}
-  var btn=e.target.querySelector('button:not(.otp-paste)');if(btn.disabled)return;btn.disabled=true;
-  verifyOtp(email,token).then(function(x){
-   if(x.ok)return adopt(x.j,{name:pendingName}).then(function(ok){if(ok)location.reload();else{btn.disabled=false;err(L('ঢোকা যায়নি। আবার চেষ্টা করুন।','Sign-in did not work. Please try again.'))}});
-   btn.disabled=false;err(L('কোড মেলেনি বা মেয়াদ শেষ।','The code does not match or has expired.'));
-  }).catch(function(){btn.disabled=false;err(L('নেটওয়ার্ক সমস্যা।','Network problem.'))})};
+ d.querySelector('#baSaForm').onsubmit=function(e){
+  e.preventDefault();err('');msg('');
+  var fd=new FormData(e.target);
+  var email=String(fd.get('email')||'').trim().toLowerCase();
+  var btn=e.target.querySelector('button');if(btn.disabled)return;
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){err(L('সঠিক ইমেইল দিন।','Enter a correct email.'));return}
+  btn.disabled=true;
+  function done(){btn.disabled=false}
+  if(view==='forgot'){
+   /* Generic answer either way: never reveal whether the
+      account exists. */
+   sendReset(email).then(function(){
+    msg(L('ওই ইমেইলে অ্যাকাউন্ট থাকলে পাসওয়ার্ড সেটের লিংক যাবে। মেইল খুলে লিংকে চাপুন।','If an account uses that email, a password link is on its way. Open the mail and tap the link.'));
+   }).catch(function(){msg(L('ওই ইমেইলে অ্যাকাউন্ট থাকলে পাসওয়ার্ড সেটের লিংক যাবে।','If an account uses that email, a password link is on its way.'))}).then(done);
+   return;
+  }
+  var password=String(fd.get('password')||'');
+  if(password.length<8){done();err(L('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন।','Use a password of at least 8 characters.'));return}
+  if(view==='signup'){
+   var name=cleanName(fd.get('name'));
+   if(name.length<2){done();err(L('নাম ঠিক করে দিন।','Enter your name.'));return}
+   if(password!==String(fd.get('password2')||'')){done();err(L('দুই জায়গার পাসওয়ার্ড মেলেনি।','The two passwords do not match.'));return}
+   signupPassword(name,email,password).then(function(x){
+    if(x.ok&&x.j&&x.j.access_token){
+     return (function(){try{localStorage.setItem('baPasswordSetV1',email)}catch(e){}return adopt(x.j,{name:name})})().then(function(ok){
+      if(ok)location.reload();else{done();err(L('অ্যাকাউন্ট হয়েছে, এখন লগইন করুন।','Account created. Please log in now.'))}});
+    }
+    if(x.ok){
+     /* Confirm email ON (or the email already has an account):
+        same generic message, no enumeration. */
+     done();
+     msg(L('ইমেইলে নিশ্চিত করার লিংক পাঠানো হয়েছে। লিংকে চাপলেই অ্যাকাউন্ট চালু হবে, তারপর পাসওয়ার্ড দিয়ে লগইন করুন। লিংক না পেলে Spam ফোল্ডার দেখুন।','A confirmation link was sent to your email. Tap it to activate the account, then log in with your password. Check Spam if it is missing.'));
+     return;
+    }
+    done();err(authErrText(x,L('অ্যাকাউন্ট খোলা যায়নি। আবার চেষ্টা করুন।','The account could not be created. Please try again.')));
+   }).catch(function(){done();err(L('নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।','Network problem. Please try again.'))});
+   return;
+  }
+  loginPassword(email,password).then(function(x){
+   if(x.ok&&x.j&&x.j.access_token){
+    return adopt(x.j).then(function(ok){
+     if(ok)location.reload();else{done();err(L('ঢোকা যায়নি। আবার চেষ্টা করুন।','Sign-in did not work. Please try again.'))}});
+   }
+   done();
+   err(authErrText(x,L('ঢোকা যায়নি। আবার চেষ্টা করুন।','Sign-in did not work. Please try again.')));
+   if(x.j&&/email not confirmed/i.test(String(x.j.msg||x.j.message||''))){
+    msg(L('নিশ্চিত করার লিংক আবার পাঠানো হচ্ছে…','Resending the confirmation link…'));
+    resendConfirm(email).then(function(){
+     msg(L('নিশ্চিত করার লিংক আবার পাঠানো হয়েছে। মেইলের লিংকে চেপে তারপর লগইন করুন।','Confirmation link resent. Tap the link in your mail, then log in.'));
+    }).catch(function(){msg('')});
+   }
+  }).catch(function(){done();err(L('নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।','Network problem. Please try again.'))});
+ };
  var first=d.querySelector('input');if(first)first.focus();
 }
 /* ---------- legacy profile verification prompt ---------- */
@@ -233,83 +310,105 @@ function snooze(email,days){
  save('baVerifySnoozeV1',{email:email,until:Date.now()+days*24*60*60*1000});
 }
 function openVerify(legacy,opts){
+ /* Existing OTP-only / legacy users: no lockout, no more OTP.
+    They set their first password from the reset link sent to the
+    same email, or log in directly if a password already exists.
+    Same email = shelf, positions, orders all stay attached. */
  opts=opts||{};rememberPending(opts);
  var old=document.getElementById('baSharedAuth');
  if(old){if(!opts.inline&&!opts.container)return;old.remove()}
  var email=legacy.email;
  var first=legacy.name?String(legacy.name).split(' ')[0]:'';
- var d=shell('🌿',L('আপনার বই অরণ্য প্রোফাইলটি যাচাই করুন','Verify your Boi Aranya profile'),L('Please verify your Boi Aranya profile for future improvement','ভবিষ্যতের সুবিধার জন্য আপনার বই অরণ্য প্রোফাইলটি যাচাই করুন'),
-  '<p>'+(first?esc(first)+', ':'')+L('আপনি আগের নিয়মে সাইন ইন করেছেন। এখন বই অরণ্যে একটাই অ্যাকাউন্ট, পড়া আর কেনাকাটা দুটোতেই। একবার যাচাই করে নিলে সব সুবিধা এক জায়গায় পাবেন।','You signed in the old way. Boi Aranya now has one account for both reading and shopping. Verify once and everything stays in one place.')+'</p>'
-  +'<ul><li>'+L('আপনার বইয়ের তাক, পড়ার জায়গা আর হাইলাইট আগের মতোই থাকবে','Your bookshelf, reading position and highlights stay as they are')+'</li><li>'+L('দোকানের অর্ডার আর পছন্দের বই একই অ্যাকাউন্টে মিলবে','Shop orders and wishlist books will be on the same account')+'</li><li>'+L('পাসওয়ার্ড সেট থাকলে পরের বার সহজে ঢুকতে পারবেন','With a password set, signing in next time is easier')+'</li></ul>'
+ var d=shell('🌿',L('পাসওয়ার্ড সেট করে নিন','Set your password'),L('One Boi Aranya account for reading and shopping','পড়া আর কেনাকাটার জন্য একটাই বই অরণ্য অ্যাকাউন্ট'),
+  '<p>'+(first?esc(first)+', ':'')+L('আগে কোড দিয়ে ঢুকতেন। এখন থেকে পাসওয়ার্ড দিয়ে ঢুকবেন, কোড আর লাগবে না। একই ইমেইলে পাসওয়ার্ড সেটের লিংক পাঠাচ্ছি, আপনার তাক আর তথ্য আগের মতোই থাকবে।','You used a code before. From now on you log in with a password, no code needed. We will send a password link to the same email; your shelf and data stay as they are.')+'</p>'
   +'<span class="mail">'+esc(email)+'</span>'
-  +'<form id="baVfStart"><button>'+L('এই ইমেইলে যাচাই কোড পাঠান','Send a verification code to this email')+'</button></form>'
-  +'<form id="baVfForm" hidden><p id="baVfMsg"></p>'+otpBoxes()
-  +'<label>'+L('নতুন পাসওয়ার্ড সেট করুন','Set a new password')+'<input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="'+L('কমপক্ষে ৮ অক্ষর','At least 8 characters')+'"></label>'
-  +'<label>'+L('পাসওয়ার্ডটি আবার লিখুন','Type the password again')+'<input name="password2" type="password" required minlength="8" autocomplete="new-password"></label>'
-  +'<button id="baVfGo">'+L('যাচাই করে পাসওয়ার্ড সেট করুন','Verify and set password')+'</button>'
-  +'<button type="button" class="link" id="baVfResend">'+L('আবার কোড পাঠান','Send the code again')+'</button></form>'
-  +'<p class="err" id="baVfErr" role="alert"></p>'
-  +'<button type="button" class="ghost" id="baVfLater">'+L('পরে করব','Later')+'</button>'
-  +'<p class="small">'+L('একই ইমেইল ব্যবহার হচ্ছে বলে আপনার পুরোনো তথ্য কিছুই হারাবে না।','The same email is used, so none of your old data will be lost.')+'</p>',opts);
- function err(t){d.querySelector('#baVfErr').textContent=t||''}
- function later(){snooze(email,7);d.remove()}
+  +'<form id="baVfStart"><button>'+L('এই ইমেইলে পাসওয়ার্ড সেটের লিংক পাঠান','Send a password link to this email')+'</button></form>'
+  +'<p class="small">'+L('পাসওয়ার্ড আগেই সেট করা আছে?','Already have a password?')+' <button type="button" class="link" id="baVfLogin">'+L('লগইন করুন','Log in')+'</button></p>'
+  +'<p class="err" id="baVfErr" role="alert"></p><p class="small" id="baVfMsg" role="status"></p>'
+  +'<button type="button" class="ghost" id="baVfLater">'+L('পরে করব','Later')+'</button>',opts);
+ function later(){snooze(email,7);d.remove();if(opts.onClose)opts.onClose()}
  d.querySelector('#baVfLater').onclick=later;
+ d.querySelector('#baVfLogin').onclick=function(){
+  d.remove();open(Object.assign({},opts,{view:'login',email:email}));};
+ d.addEventListener('click',function(e){if(e.target===d&&!opts.inline)later()});
+ d.addEventListener('keydown',function(e){if(e.key==='Escape'&&!opts.inline)later()});
+ d.querySelector('#baVfStart').onsubmit=function(e){
+  e.preventDefault();
+  var btn=e.target.querySelector('button');if(btn.disabled)return;btn.disabled=true;
+  sendReset(email).then(function(){
+   d.querySelector('#baVfMsg').textContent=L('লিংক পাঠানো হয়েছে। মেইল খুলে লিংকে চেপে নতুন পাসওয়ার্ড সেট করুন।','Link sent. Open the mail, tap the link and set your new password.');
+  }).catch(function(){
+   d.querySelector('#baVfErr').textContent=L('লিংক পাঠানো যায়নি। আবার চেষ্টা করুন।','The link could not be sent. Please try again.');
+  }).then(function(){btn.disabled=false});
+ };
+}
+/* Existing signed-in users who never set a password (OTP era):
+   one gentle professional popup. Any password they choose, only
+   the 8-character minimum. Later = snooze 3 days, never lockout.
+   Detection: user_metadata.ba_password_set, set whenever a
+   password is set here; password login also marks this device. */
+function pwSnoozed(email){
+ var s=load('baPwSnoozeV1');
+ return !!(s&&s.email===email&&s.until>Date.now());
+}
+function openPasswordSetPopup(email){
+ if(document.getElementById('baSharedAuth'))return;
+ var d=shell('🔐',L('পাসওয়ার্ড সেট করে নিন','Set your password'),'',
+  '<p>'+L('আপনার অ্যাকাউন্টের নিরাপত্তা ও গোপনীয়তার জন্য একটি পাসওয়ার্ড সেট করে নিন। এরপর থেকে লগইনে আর ইমেইল কোড লাগবে না, নিজের পাসওয়ার্ড দিয়েই ঢুকতে পারবেন। আপনার তাক, পড়া বই আর অর্ডার সব আগের মতোই থাকবে।',
+          'For your account security and privacy, please set a password. After this, login needs no email code, just your own password. Your shelf, reading and orders stay exactly as they are.')+'</p>'
+  +'<form id="baPwSetForm"><label>'+L('পছন্দের পাসওয়ার্ড','Your chosen password')
+  +'<span class="ba-pw-wrap"><input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="'+L('কমপক্ষে ৮ অক্ষর, যা ইচ্ছা','At least 8 characters, anything you like')+'"><button type="button" class="ba-pw-eye" data-eye aria-label="'+L('পাসওয়ার্ড দেখুন বা লুকান','Show or hide password')+'">👁</button></span></label>'
+  +'<label>'+L('পাসওয়ার্ড আবার লিখুন','Type it again')
+  +'<span class="ba-pw-wrap"><input name="password2" type="password" required minlength="8" autocomplete="new-password"><button type="button" class="ba-pw-eye" data-eye aria-label="'+L('পাসওয়ার্ড দেখুন বা লুকান','Show or hide password')+'">👁</button></span></label>'
+  +'<button>'+L('পাসওয়ার্ড সেট করুন','Set password')+'</button></form>'
+  +'<p class="err" id="baPwSetErr" role="alert"></p>'
+  +'<div class="links"><button type="button" id="baPwLater" style="background:#eef4ee;color:#176b3a">'+L('পরে করব','Later')+'</button></div>');
+ function later(){save('baPwSnoozeV1',{email:email,until:Date.now()+3*24*60*60*1000});d.remove()}
+ d.querySelector('#baPwLater').onclick=later;
+ var x=d.querySelector('.x');if(x)x.onclick=later;
  d.addEventListener('click',function(e){if(e.target===d)later()});
  d.addEventListener('keydown',function(e){if(e.key==='Escape')later()});
- var boxes=bindOtp(d),sentAt=0,session=null;
- function start(btn){
-  err('');if(btn)btn.disabled=true;
-  return sendOtp(email).then(function(){
-   sentAt=Date.now();
-   d.querySelector('#baVfStart').hidden=true;
-   d.querySelector('#baVfForm').hidden=false;
-   d.querySelector('#baVfMsg').textContent=isEn()?('A 6-digit code was sent to '+email+'. Finish verifying with the code and a new password.'):(email+' ঠিকানায় ৬ সংখ্যার কোড পাঠানো হয়েছে। কোডটি আর নতুন পাসওয়ার্ড দিয়ে যাচাই শেষ করুন।');
-   boxes[0].focus();
-  }).catch(function(){err(L('কোড পাঠানো যায়নি। ইমেইলটি ঠিক আছে কি না দেখে আবার চেষ্টা করুন।','The code could not be sent. Check the email address and try again.'))})
-  .then(function(){if(btn)btn.disabled=false});
- }
- d.querySelector('#baVfStart').onsubmit=function(e){e.preventDefault();start(e.target.querySelector('button'))};
- d.querySelector('#baVfResend').onclick=function(){
-  var left=60-Math.floor((Date.now()-sentAt)/1000);
-  if(sentAt&&left>0){err(isEn()?('Please wait; you can send another code in '+left+' seconds.'):('আরেকটু অপেক্ষা করুন, '+left+' সেকেন্ড পর আবার কোড পাঠানো যাবে।'));return}
-  start(this);
+ d.querySelectorAll('[data-eye]').forEach(function(b){b.onclick=function(){
+  var inp=b.parentElement.querySelector('input');
+  inp.type=inp.type==='password'?'text':'password';b.textContent=inp.type==='password'?L('দেখুন','Show'):L('লুকান','Hide');inp.focus();};});
+ d.querySelector('#baPwSetForm').onsubmit=function(e){
+  e.preventDefault();
+  var fd=new FormData(e.target),pw=String(fd.get('password')||'');
+  var errEl=d.querySelector('#baPwSetErr');
+  if(pw.length<8){errEl.textContent=L('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন।','Use at least 8 characters.');return}
+  if(pw!==String(fd.get('password2')||'')){errEl.textContent=L('দুই জায়গার পাসওয়ার্ড মেলেনি।','The two passwords do not match.');return}
+  var auth=load('baShopAuthV1');
+  if(!auth||!auth.access_token){later();return}
+  var btn=e.target.querySelector('button[type="submit"],button:not([data-eye])');btn.disabled=true;
+  setPassword(auth.access_token,pw).then(function(ok){
+   if(!ok)throw new Error('set');
+   try{localStorage.setItem('baPasswordSetV1',email)}catch(x){}
+   d.querySelector('.ba-sa-body').innerHTML='<p style="text-align:center;font-size:16px">✅ '
+    +L('পাসওয়ার্ড সেট হয়েছে। পরের বার এই পাসওয়ার্ড দিয়েই লগইন করবেন।','Password set. Log in with it next time.')+'</p>';
+   setTimeout(function(){d.remove()},1800);
+  }).catch(function(){btn.disabled=false;
+   errEl.textContent=L('সেট হয়নি। নেট দেখে আবার চেষ্টা করুন, বা পরে প্রোফাইল থেকে সেট করুন।','Could not set it. Check your connection, or set it later from your profile.');});
  };
- d.querySelector('#baVfForm').onsubmit=function(e){
-  e.preventDefault();err('');
-  var fd=new FormData(e.target),pw=String(fd.get('password')||''),pw2=String(fd.get('password2')||'');
-  if(pw.length<8){err(L('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন।','Use a password of at least 8 characters.'));return}
-  if(pw!==pw2){err(L('দুই জায়গার পাসওয়ার্ড মেলেনি।','The two passwords do not match.'));return}
-  var go=d.querySelector('#baVfGo');go.disabled=true;go.textContent=L('যাচাই হচ্ছে…','Verifying…');
-  function finishPassword(token){
-   return setPassword(token,pw).then(function(ok){
-    if(!ok)throw new Error('password');
-    var rec=load('boiAranyaAcct');
-    if(rec&&rec.user&&String(rec.user.email||'').toLowerCase()===email){rec.profileVerified=true;rec.supabase=true;save('boiAranyaAcct',rec)}
-    try{localStorage.removeItem('baVerifySnoozeV1')}catch(x){}
-    d.querySelector('.ba-sa-body').innerHTML='<p class="ok">🎉 '+L('ধন্যবাদ! আপনার প্রোফাইল যাচাই হয়ে গেছে।<br>এখন এক অ্যাকাউন্টেই পড়া আর কেনাকাটা চলবে।','Thank you! Your profile is verified.<br>Reading and shopping now work with one account.')+'</p>';
-    setTimeout(function(){location.reload()},1600);
-   });
-  }
-  var step=session?Promise.resolve(session.access_token)
-   :(function(){
-     var token=boxes.map(function(b){return b.value}).join('');
-     if(!/^\d{6}$/.test(token))return Promise.reject(new Error('otp-short'));
-     return verifyOtp(email,token).then(function(x){
-      if(!x.ok||!x.j||!x.j.access_token)throw new Error('otp-bad');
-      if(String((x.j.user&&x.j.user.email)||'').toLowerCase()!==email)throw new Error('otp-email');
-      session=x.j;
-      return adopt(x.j).then(function(){return x.j.access_token});
-     });
-    })();
-  step.then(finishPassword).catch(function(ex){
-   go.disabled=false;go.textContent=session?L('পাসওয়ার্ড সেট করুন','Set password'):L('যাচাই করে পাসওয়ার্ড সেট করুন','Verify and set password');
-   if(ex&&ex.message==='otp-short')err(L('৬ সংখ্যার কোডটি পুরো দিন।','Enter the full 6-digit code.'));
-   else if(ex&&ex.message==='otp-bad')err(L('কোড মেলেনি বা মেয়াদ শেষ। নতুন কোড নিয়ে আবার চেষ্টা করুন।','The code does not match or has expired. Get a new code and try again.'));
-   else if(ex&&ex.message==='password')err(L('কোড যাচাই হয়েছে, কিন্তু পাসওয়ার্ড সেট হয়নি। আরেকবার চেষ্টা করুন, নতুন কোড লাগবে না।','The code was verified, but the password was not set. Try once more; no new code is needed.'));
-   else err(L('নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।','Network problem. Please try again.'));
-  });
- };
- var goBtn=d.querySelector('#baVfStart button');if(goBtn)goBtn.focus();
+ var first=d.querySelector('input');if(first)first.focus();
+}
+var pwChecked=false;
+function maybePasswordPopup(){
+ if(pwChecked)return;pwChecked=true;
+ var auth=load('baShopAuthV1');
+ if(!auth||!auth.access_token||!auth.user||!auth.user.email)return;
+ var email=String(auth.user.email).toLowerCase();
+ try{if(localStorage.getItem('baPasswordSetV1')===email)return}catch(e){}
+ if(pwSnoozed(email))return;
+ if(location.hash&&location.hash.indexOf('access_token')>=0)return;
+ fetch(URL+'/auth/v1/user',{headers:headers(auth.access_token)})
+  .then(function(r){return r.ok?r.json():null})
+  .then(function(u){
+   if(!u||!u.email)return;
+   if(u.user_metadata&&u.user_metadata.ba_password_set){
+    try{localStorage.setItem('baPasswordSetV1',email)}catch(e){}return;
+   }
+   setTimeout(function(){openPasswordSetPopup(email)},1200);
+  }).catch(function(){});
 }
 function maybePrompt(){
  var legacy=legacyUser();
@@ -320,6 +419,7 @@ function maybePrompt(){
 /* Legacy sign in happens in-page (Google credential, no reload), so watch
    briefly for a legacy profile appearing, then stop. Restored legacy
    sessions are caught by the first checks after load. */
+setTimeout(maybePasswordPopup,2500);
 var checks=0;
 var timer=setInterval(function(){
  checks++;
@@ -342,5 +442,69 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
  if((!shop||!shop.access_token)&&adm&&adm.access_token){
   fetch(URL+'/auth/v1/user',{headers:headers(adm.access_token)}).then(function(r){return r.ok?r.json():null})
   .then(function(u){if(u&&u.email)adopt({access_token:adm.access_token,refresh_token:adm.refresh_token||'',user:u}).then(function(){location.reload()})}).catch(function(){})}})();
-window.BaSharedAuth={open:open,adopt:adopt,saveBasicInfo:saveBasicInfo,verifyLegacy:function(opts){var l=legacyUser();if(l)openVerify(l,opts);return !!l},legacyUser:legacyUser};
+function openResetForm(token,refresh){
+ var old=document.getElementById('baSharedAuth');if(old)old.remove();
+ var d=shell('🌿',L('নতুন পাসওয়ার্ড সেট করুন','Set a new password'),'',
+  '<p>'+L('নতুন পাসওয়ার্ড দিন। এরপর থেকে এই পাসওয়ার্ড দিয়েই লগইন করবেন।','Choose a new password. You will log in with it from now on.')+'</p>'
+  +'<form id="baRsForm"><label>'+L('নতুন পাসওয়ার্ড','New password')+'<input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="'+L('কমপক্ষে ৮ অক্ষর','At least 8 characters')+'"></label>'
+  +'<label>'+L('পাসওয়ার্ড আবার লিখুন','Type it again')+'<input name="password2" type="password" required minlength="8" autocomplete="new-password"></label>'
+  +'<button>'+L('পাসওয়ার্ড সেট করুন','Set password')+'</button></form>'
+  +'<p class="err" id="baRsErr" role="alert"></p>');
+ d.querySelector('#baRsForm').onsubmit=function(e){
+  e.preventDefault();
+  var fd=new FormData(e.target),pw=String(fd.get('password')||'');
+  var errEl=d.querySelector('#baRsErr');
+  if(pw.length<8){errEl.textContent=L('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন।','Use at least 8 characters.');return}
+  if(pw!==String(fd.get('password2')||'')){errEl.textContent=L('দুই জায়গার পাসওয়ার্ড মেলেনি।','The two passwords do not match.');return}
+  var btn=e.target.querySelector('button');btn.disabled=true;
+  setPassword(token,pw).then(function(ok){
+   if(!ok)throw new Error('set');
+   return fetch(URL+'/auth/v1/user',{headers:headers(token)})
+    .then(function(r){return r.ok?r.json():null});
+  }).then(function(u){
+   if(u&&u.email)return adopt({access_token:token,refresh_token:refresh||'',user:u});
+   return false;
+  }).then(function(ok){
+   if(ok){location.reload();return}
+   btn.disabled=false;
+   errEl.textContent=L('পাসওয়ার্ড সেট হয়েছে। এখন লগইন করুন।','Password set. Please log in now.');
+   setTimeout(function(){d.remove();open({view:'login'})},1200);
+  }).catch(function(){
+   btn.disabled=false;
+   errEl.textContent=L('লিংকের মেয়াদ শেষ হতে পারে। আবার পাসওয়ার্ড সেটের লিংক নিন।','The link may have expired. Request a new password link.');
+  });
+ };
+ var first=d.querySelector('input');if(first)first.focus();
+}
+/* Email confirmation / password-reset links land here with a
+   session in the URL hash. Recovery opens the new-password form;
+   signup confirmation adopts the session and resumes pending. */
+(function handleAuthHash(){
+ if(!location.hash||location.hash.length<2)return;
+ var params;
+ try{params=new URLSearchParams(location.hash.slice(1))}catch(e){return}
+ var type=params.get('type')||'';
+ var token=params.get('access_token')||'';
+ var refresh=params.get('refresh_token')||'';
+ var errDesc=params.get('error_description')||'';
+ if(!token&&!errDesc)return;
+ try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+ if(errDesc){
+  setTimeout(function(){open({view:'login',message:L('লিংকের মেয়াদ শেষ বা লিংকটি আগেই ব্যবহার হয়েছে। পাসওয়ার্ড সেট / ভুলে গেছেন থেকে নতুন লিংক নিন।','The link expired or was already used. Request a new one from Set / forgot password.')})},300);
+  return;
+ }
+ if(type==='recovery'){setTimeout(function(){openResetForm(token,refresh)},300);return}
+ fetch(URL+'/auth/v1/user',{headers:headers(token)})
+  .then(function(r){return r.ok?r.json():null})
+  .then(function(u){
+   if(u&&u.email)return adopt({access_token:token,refresh_token:refresh,user:u});
+   return false;
+  }).then(function(ok){if(ok)location.reload()}).catch(function(){});
+})();
+window.BaSharedAuth={open:open,adopt:adopt,saveBasicInfo:saveBasicInfo,
+ setPassword:function(pw){
+  var auth=load('baShopAuthV1');
+  if(!auth||!auth.access_token)return Promise.resolve(false);
+  return setPassword(auth.access_token,pw);
+ },verifyLegacy:function(opts){var l=legacyUser();if(l)openVerify(l,opts);return !!l},legacyUser:legacyUser};
 })();

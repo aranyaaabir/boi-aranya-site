@@ -34,7 +34,7 @@
   "use strict";
   var MAX_CARDS = 10;
   var MAX_TERMS = 22; /* candidates: resolve until 10 unique cards */
-  var CACHE_KEY = "baMostSearchedV11";
+  var CACHE_KEY = "baMostSearchedV12";
   var CACHE_TTL = 30 * 60 * 1000;
   var CURATED = ["সাতকাহন","Tuesdays with Morrie","উপন্যাস সমগ্র ৬ রামপদ চৌধুরী","গোয়েন্দা গার্গী সমগ্র ৫","বর্ণশিল্প রহস্য টিনটিন","সাতগাঁর হাওয়াতাঁতিরা","ঘ্যাচাং সমগ্র","সালাত","হুমায়ূন আহমেদ স্মারকগ্রন্থ","How to Deal with Difficult People","ফেলুদা","শার্লক হোমস","Rich Dad Poor Dad","দেবদাস","শেষের কবিতা","পথের পাঁচালী","চাঁদের পাহাড়","আরণ্যক","নৌকাডুবি","হাজার বছর ধরে"];
   /* Background budget: popular list 2.5s, each resolve 4s,
@@ -210,6 +210,15 @@
         card.aliases = meta.aliases || [];
         card.readTerm = meta.readTerm || "";
         card.readUnavailable = !!meta.readUnavailable;
+        if (card.readUnavailable) {
+          /* Verified no readable copy (ঘ্যাচাং/সালাত): a resolved or
+             cached row must never resurrect a পড়ুন button that then
+             fails with খুলছে না. Button stays অনুরোধ করুন. */
+          card.row = Object.assign({}, card.row, { read: "", dl: "" });
+          card.rows = (card.rows || []).map(function (r) {
+            return Object.assign({}, r, { read: "", dl: "" });
+          });
+        }
         if (!card.isStatic) card.term = meta.term;
       }
       var k = cid;
@@ -543,13 +552,14 @@
       coverBox.appendChild(img);
     } else coverBox.appendChild(ph);
     coverBox.addEventListener("click", function (e) {
-      /* Cover follows পড়ুন/অনুরোধ exactly. It used to chipSearch,
-         which filled the search box and showed no-result/unrelated
-         audio for ঘ্যাচাং/সালাত/স্মারকগ্রন্থ (live round 4). */
-      if (e) { e.preventDefault(); e.stopPropagation(); }
-      var btn = div.querySelector(".ba-ms-read-action");
-      if (btn) btn.click();
-    });
+      /* Cover follows পড়ুন/অনুরোধ exactly, never search. Capture
+         phase + stopImmediatePropagation so no global card/search
+         delegation can also fire (live round 5 still filled the
+         search box from a stale cached build). */
+      if (e) { e.preventDefault(); e.stopPropagation();
+               if (e.stopImmediatePropagation) e.stopImmediatePropagation(); }
+      if (div._baMsPrimary) div._baMsPrimary();
+    }, true);
     div.appendChild(coverBox);
 
     var info = document.createElement("div");
@@ -589,11 +599,11 @@
       var rb = document.createElement("button");
       rb.type = "button";
       rb.className = "read ba-ms-read-action" +
-        (card.readUnavailable && !(row.read || row.dl)
-          ? " ba-ms-request" : "");
-      rb.textContent = card.readUnavailable && !(row.read || row.dl)
+        (card.readUnavailable ? " ba-ms-request" : "");
+      rb.textContent = card.readUnavailable
         ? L("অনুরোধ করুন", "Request")
         : L("পড়ুন", "Read");
+      div._baMsPrimary = function () { rb.click(); };
       rb.addEventListener("click", function (e) {
         /* Never silent: loading at once, exact resolve with variant
            terms and a click-sized timeout, then reader (signed-in)
@@ -603,7 +613,7 @@
            background timeout on a slow phone. */
         if (e) { e.preventDefault(); e.stopPropagation(); }
         if (rb.disabled) return;
-        if (card.readUnavailable && !(row.read || row.dl)) {
+        if (card.readUnavailable) {
           /* Verified no readable copy: honest request path.
              Guest gets login first via baOpenReq, signed-in gets
              the prefilled form. Never search, never fake reader. */
