@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
   <meta name="p:domain_verify" content="ef4c6ec7c25b9d96403f16df4eead5c1"/>
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>বই অরণ্য — Boi Aranya | অরণ্য</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ccircle cx=%2250%22 cy=%2250%22 r=%2248%22 fill=%22%232e5d33%22/%3E%3Ctext x=%2250%22 y=%2272%22 font-size=%2258%22 text-anchor=%22middle%22%3E%F0%9F%8C%B3%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -860,6 +860,7 @@ button,input,textarea,select{font-family:inherit}
 #panelTotal{grid-template-columns:repeat(6,1fr)}
 #results,#allView,#shelfView,#authorView{max-width:720px}
 .community{align-items:start}
+#writerList .chip{content-visibility:auto;contain-intrinsic-size:auto 40px}
 #writerFilter{grid-column:1/-1;width:100%;box-sizing:border-box;padding:10px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
 html{scrollbar-color:#3f5a3c #121c12}
 ::-webkit-scrollbar{width:12px;height:12px}
@@ -867,7 +868,9 @@ html{scrollbar-color:#3f5a3c #121c12}
 ::-webkit-scrollbar-thumb{background:#3f5a3c;border-radius:8px;border:2px solid #121c12}
 @media (max-width:640px){#panelTotal{grid-template-columns:repeat(2,1fr)}#panelTotal .stat-tile:last-child{grid-column:auto}#baShopTile{grid-column:auto}}
   /* Notice ticker: TV-news style running line fixed at the bottom */
-  #noticeBar{position:fixed;left:0;right:0;bottom:0;z-index:55;display:flex !important;align-items:stretch;height:44px;background:#2e5d33;color:#fff;font-size:1rem;box-shadow:0 -2px 14px rgba(34,48,31,.25);}
+  :root{--notice-h:44px;}
+  html{scroll-padding-bottom:calc(var(--notice-h) + env(safe-area-inset-bottom, 0px) + 24px);}
+  #noticeBar{position:fixed;left:0;right:0;bottom:0;z-index:55;display:flex !important;align-items:stretch;height:calc(var(--notice-h) + env(safe-area-inset-bottom, 0px));padding-bottom:env(safe-area-inset-bottom, 0px);box-sizing:border-box;background:#2e5d33;color:#fff;font-size:1rem;box-shadow:0 -2px 14px rgba(34,48,31,.25);}
   #noticeBar .nb-tag{flex:0 0 auto;display:flex;align-items:center;background:#1e4023;padding:0 16px;font-weight:700;position:relative;z-index:2;}
   #noticeBar .nb-tag::after{content:"";position:absolute;right:-12px;top:0;bottom:0;width:12px;background:#1e4023;clip-path:polygon(0 0,100% 50%,0 100%);}
   #noticeBar .nb-wrap{flex:1;overflow:hidden;display:flex;align-items:center;}
@@ -883,8 +886,11 @@ html{scrollbar-color:#3f5a3c #121c12}
   #noticeBar .nb-item a{color:#ffe9a8;font-weight:600;text-decoration:none;}
   #noticeBar .nb-sep{margin:0 26px;opacity:.65;}
   @keyframes nbScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-  body{padding-bottom:44px;}
-  @media (max-width:560px){#noticeBar{height:40px;font-size:.94rem;}body{padding-bottom:40px;}}
+  /* Footer clearance: ticker height + safe area + breathing room,
+     so the fixed ticker never covers the footer at page end. */
+  body{padding-bottom:calc(var(--notice-h) + env(safe-area-inset-bottom, 0px) + 28px);}
+  footer{margin-bottom:8px;}
+  @media (max-width:560px){:root{--notice-h:40px;}#noticeBar{font-size:.94rem;}}
 
   /* Shelf mobile fix 2026-12-14: side category tab must never cover
      shelf chips/headings; empty sections always show honest text. */
@@ -921,7 +927,7 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
    above the always-on notice bar (44px, 40px on small screens) so the
    notice stays visible; z-index 58 keeps it under the reader (60)
    and the chat button (70), above the notice (55). */
-#shelfModal{position:fixed;left:0;right:0;top:0;bottom:44px;z-index:58;display:none;align-items:flex-end;justify-content:center;background:rgba(18,28,18,.55);box-sizing:border-box}
+#shelfModal{position:fixed;left:0;right:0;top:0;bottom:calc(var(--notice-h,44px) + env(safe-area-inset-bottom, 0px));z-index:58;display:none;align-items:flex-end;justify-content:center;background:rgba(18,28,18,.55);box-sizing:border-box}
 #shelfModal.open{display:flex}
 .shelf-modal-sheet{background:var(--bg,#fff);color:inherit;width:min(720px,100%);max-height:100%;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-radius:24px 24px 0 0;padding:18px 18px 26px;box-sizing:border-box;animation:scUp .22s ease}
 @keyframes scUp{from{transform:translateY(28px);opacity:.4}to{transform:none;opacity:1}}
@@ -987,7 +993,7 @@ main.shelf-mode #shelfView{display:flex;flex-direction:column}
     cursor:pointer; background:var(--accent-strong,#2e5d33); color:#fff; font:inherit; font-weight:650;
   }
   #homeContinueOpen:focus-visible{outline:2px solid var(--accent); outline-offset:3px;}
-@media (max-width:640px){#cordWrap{right:-96px;}.hero p{padding-inline:6px;}} .book[data-ba-audio]{content-visibility:visible;contain-intrinsic-size:none;} .book[data-ba-audio] .name{display:block;white-space:normal;overflow:visible;overflow-wrap:break-word;word-break:normal;line-height:1.4;} .book[data-ba-audio] .ba-audio-badge{white-space:nowrap;} @media (max-width:560px){.book[data-ba-audio] .info{min-height:70px;padding-right:64px;box-sizing:border-box;}.book[data-ba-audio] .actions{margin-top:10px;clear:both;}.book[data-ba-audio] .cover{z-index:1;}} #results{padding-bottom:24px;} @media (max-width:560px){body{padding-bottom:40px;}main{padding-bottom:150px;}#results{padding-bottom:110px;}} 
+@media (max-width:640px){#cordWrap{right:-96px;}.hero p{padding-inline:6px;}} .book[data-ba-audio]{content-visibility:visible;contain-intrinsic-size:none;} .book[data-ba-audio] .name{display:block;white-space:normal;overflow:visible;overflow-wrap:break-word;word-break:normal;line-height:1.4;} .book[data-ba-audio] .ba-audio-badge{white-space:nowrap;} @media (max-width:560px){.book[data-ba-audio] .info{min-height:70px;padding-right:64px;box-sizing:border-box;}.book[data-ba-audio] .actions{margin-top:10px;clear:both;}.book[data-ba-audio] .cover{z-index:1;}} #results{padding-bottom:24px;} @media (max-width:560px){main{padding-bottom:150px;}#results{padding-bottom:110px;}} 
 /* Duplicate grouping CSS. Download format chips sit on their own
    row inside .actions (search .book, all/author/category .all-row,
    external .ol-card all share it). */
@@ -1331,12 +1337,13 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
       <div class="stat-tile"><b id="stPdf">…</b><span>PDF</span></div>
       <div class="stat-tile"><b id="stEpub">…</b><span>EPUB</span></div>
       <div class="stat-tile"><b id="stMobi">…</b><span>MOBI</span></div>
-      <div class="stat-tile"><b id="stWriters">…</b><span data-bn="মোট লেখক (সব ভাষা)" data-en="Total writers (all languages)">মোট লেখক (সব ভাষা)</span></div>       <a class="stat-tile" id="baShopTile" href="/shop" style="text-decoration:none;cursor:pointer"><b>Shop</b><span>ছাপা বই কিনুন</span></a>
+      <div class="stat-tile"><b id="stWriters">…</b><span data-bn="মোট লেখক (সব ভাষা)" data-en="Total writers (all languages)">মোট লেখক (সব ভাষা)</span></div>       <a class="stat-tile" id="baShopTile" href="/shop" style="text-decoration:none;cursor:pointer"><b>Shop</b><span data-bn="ছাপা বই কিনুন" data-en="Buy print books">ছাপা বই কিনুন</span></a>
       <span class="chips-label" data-bn="মোট বইয়ের হিসাব সব ভাষার খোঁজযোগ্য বইয়ের; ক্যাটাগরি ব্রাউজারে শুধু বিষয় অনুযায়ী সাজানো বই গোনা হয়।" data-en="The book total covers searchable books in all languages; the category browser counts categorized books only.">মোট বইয়ের হিসাব সব ভাষার খোঁজযোগ্য বইয়ের; ক্যাটাগরি ব্রাউজারে শুধু বিষয় অনুযায়ী সাজানো বই গোনা হয়।</span>
     </div>
 
     <div class="chips browse-panel searchx-home" id="panelCat">
       <span class="chips-label" data-bn="বিষয় অনুযায়ী ঘুরে দেখুন" data-en="Browse by category">বিষয় অনুযায়ী ঘুরে দেখুন</span>
+      <span class="chips-label" data-bn="এই প্যানেলের হিসাব এই সংগ্রহের ফাইলের, বিষয়ের ফোল্ডার অনুযায়ী; একটি ফাইল একাধিক বিষয়ে গোনা হতে পারে। সব ভাষার মোট বই উপরের টাইলে।" data-en="Counts in this panel are files in this collection, by subject folder; one file may count under more than one subject. The all-language book total is in the tile above.">এই প্যানেলের হিসাব এই সংগ্রহের ফাইলের, বিষয়ের ফোল্ডার অনুযায়ী; একটি ফাইল একাধিক বিষয়ে গোনা হতে পারে। সব ভাষার মোট বই উপরের টাইলে।</span>
       <button class="chip" onclick="chipSearch('উপন্যাস')"><span data-bn="উপন্যাস" data-en="Novels">উপন্যাস</span><span class="cnt" data-cnt="উপন্যাস"></span></button>
       <button class="chip" onclick="chipSearch('ছোটগল্প')"><span data-bn="ছোটগল্প" data-en="Short stories">ছোটগল্প</span><span class="cnt" data-cnt="ছোটগল্প"></span></button>
       <button class="chip" onclick="chipSearch('কবিতা')"><span data-bn="কবিতা" data-en="Poetry">কবিতা</span><span class="cnt" data-cnt="কবিতা"></span></button>
@@ -1351,19 +1358,20 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
 
     <div class="chips browse-panel searchx-home" id="panelWriter">
       <span class="chips-label" data-bn="লেখক অনুযায়ী ঘুরে দেখুন" data-en="Browse by writer">লেখক অনুযায়ী ঘুরে দেখুন</span>
+      <span class="chips-label" id="writerScopeNote" data-bn="এই তালিকা এই সংগ্রহের লেখকদের; সব ভাষার মোট লেখক উপরের টাইলে।" data-en="This list is writers in this collection; the all-language writer total is in the tile above.">এই তালিকা এই সংগ্রহের লেখকদের; সব ভাষার মোট লেখক উপরের টাইলে।</span>
       <input id="writerFilter" type="search" data-bn-ph="লেখক খুঁজুন" data-en-ph="Search writers" placeholder="লেখক খুঁজুন" aria-label="Search writers">
 <span id="writerList" style="display:contents"></span>
     </div>
 
     <div class="chips popular searchx-home" id="popularChips">
-      <span class="chips-label"><span class="recent-live-dot" aria-hidden="true"></span><span data-bn="লাইভ রিসেন্ট সার্চ" data-en="Live recent searches">লাইভ রিসেন্ট সার্চ</span></span>
+      <span class="chips-label"><span class="recent-live-dot" aria-hidden="true"></span><span data-bn="আপনার সাম্প্রতিক সার্চ" data-en="Your recent searches">আপনার সাম্প্রতিক সার্চ</span></span>
       <span id="recentSearchList" style="display:contents">
         <button class="chip recent-chip" onclick="chipSearch('সাতকাহন')"><span data-bn="সাতকাহন" data-en="Satkahon">সাতকাহন</span></button>
         <button class="chip recent-chip" onclick="chipSearch('টিনটিন')"><span data-bn="টিনটিন" data-en="Tintin">টিনটিন</span></button>
         <button class="chip recent-chip" onclick="chipSearch('হুমায়ূন আহমেদ')"><span data-bn="হুমায়ূন আহমেদ" data-en="Humayun Ahmed">হুমায়ূন আহমেদ</span></button>
         <button class="chip recent-chip" onclick="chipSearch('ফেলুদা')"><span data-bn="ফেলুদা" data-en="Feluda">ফেলুদা</span></button>
         <button class="chip recent-chip" onclick="chipSearch('শার্লক')"><span data-bn="শার্লক হোমস" data-en="Sherlock Holmes">শার্লক হোমস</span></button>
-      </span></div><section class="ba-ms searchx-home" id="mostSearched" aria-label="সবচেয়ে বেশি খোঁজা বই"><div class="ba-ms-head"><h3 data-bn="সবচেয়ে বেশি খোঁজা বই" data-en="Most searched books">সবচেয়ে বেশি খোঁজা বই</h3><span data-bn="পাঠকদের খোঁজ থেকে" data-en="From reader searches">পাঠকদের খোঁজ থেকে</span></div><div class="ba-ms-wrap"><button type="button" class="ba-ms-nav ba-ms-prev" aria-label="আগের বই" disabled>&#8249;</button><div class="ba-ms-rail" aria-busy="false" tabindex="0" role="region" aria-label="সবচেয়ে বেশি খোঁজা বই, ডানে বামে স্ক্রল করুন"></div><button type="button" class="ba-ms-nav ba-ms-next" aria-label="পরের বই">&#8250;</button></div></section></section><section class="ba-pop-shop searchx-home" id="baPopShop" aria-label="জনপ্রিয় ছাপা বই" hidden><div class="ba-pop-head"><h3 data-bn="জনপ্রিয় ছাপা বই" data-en="Popular print books">জনপ্রিয় ছাপা বই</h3><a href="/shop/" data-bn="সব বই দেখুন ›" data-en="See all books ›">সব বই দেখুন ›</a></div><div class="ba-pop-rail" id="baPopRail"></div></section><section id="allView">
+      </span></div><section class="ba-ms searchx-home" id="mostSearched" aria-label="সবচেয়ে বেশি খোঁজা বই" data-bn-aria="সবচেয়ে বেশি খোঁজা বই" data-en-aria="Most searched books"><div class="ba-ms-head"><h3 data-bn="সবচেয়ে বেশি খোঁজা বই" data-en="Most searched books">সবচেয়ে বেশি খোঁজা বই</h3><span data-bn="পাঠকদের খোঁজ থেকে" data-en="From reader searches">পাঠকদের খোঁজ থেকে</span></div><div class="ba-ms-wrap"><button type="button" class="ba-ms-nav ba-ms-prev" aria-label="আগের বই" data-bn-aria="আগের বই" data-en-aria="Previous books" disabled>&#8249;</button><div class="ba-ms-rail" aria-busy="false" tabindex="0" role="region" aria-label="সবচেয়ে বেশি খোঁজা বই, ডানে বামে স্ক্রল করুন" data-bn-aria="সবচেয়ে বেশি খোঁজা বই, ডানে বামে স্ক্রল করুন" data-en-aria="Most searched books, scroll sideways"></div><button type="button" class="ba-ms-nav ba-ms-next" aria-label="পরের বই" data-bn-aria="পরের বই" data-en-aria="Next books">&#8250;</button></div></section></section><section class="ba-pop-shop searchx-home" id="baPopShop" aria-label="জনপ্রিয় ছাপা বই" data-bn-aria="জনপ্রিয় ছাপা বই" data-en-aria="Popular print books" hidden><div class="ba-pop-head"><h3 data-bn="জনপ্রিয় ছাপা বই" data-en="Popular print books">জনপ্রিয় ছাপা বই</h3><a href="/shop/" data-bn="সব বই দেখুন ›" data-en="See all books ›">সব বই দেখুন ›</a></div><div class="ba-pop-rail" id="baPopRail"></div></section><section id="allView">
     <div class="all-head">
       <h3><span data-bn="📚 সব বই" data-en="📚 All books">📚 সব বই</span> <span id="allCount"></span></h3>
       <button class="all-back" type="button" onclick="exitAllBooks()"><span data-bn="← ফিরে যান" data-en="← Back">← ফিরে যান</span></button>
@@ -1736,18 +1744,21 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
   <span class="foot-mail"><span data-bn="Facebook Page: " data-en="Facebook Page: ">Facebook Page: </span><a href="https://www.facebook.com/profile.php?id=61597190281410" target="_blank" rel="noopener"><span data-bn="বই অরণ্য - Boi Aranya" data-en="বই অরণ্য - Boi Aranya">বই অরণ্য - Boi Aranya</span></a></span>
 <span class="foot-mail"><span data-bn="Telegram Channel: " data-en="Telegram Channel: ">Telegram Channel: </span><a href="https://t.me/BoiAranyaChannel" target="_blank" rel="noopener"><span data-bn="@BoiAranyaChannel" data-en="@BoiAranyaChannel">@BoiAranyaChannel</span></a></span>  
   <span class="foot-mail"><a href="#copyright" data-bn="কপিরাইট ও বই সরানোর অনুরোধ" data-en="Copyright and book removal">কপিরাইট ও বই সরানোর অনুরোধ</a></span>
+  <span class="foot-mail"><a href="/about.html" data-bn="আমাদের সম্পর্কে" data-en="About us">আমাদের সম্পর্কে</a></span>
+  <span class="foot-mail"><a href="/privacy.html" data-bn="গোপনীয়তা নীতি" data-en="Privacy Policy">গোপনীয়তা নীতি</a></span>
+  <span class="foot-mail"><a href="/terms.html" data-bn="শর্তাবলি" data-en="Terms">শর্তাবলি</a></span>
 </footer>
 
-<a id="baShopFab" href="/shop/" aria-label="ছাপা বই কিনুন" title="ছাপা বই কিনুন"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM3 2h3l2.6 12.4a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 2-1.6L22 6H6"/></svg></a>
+<a id="baShopFab" href="/shop/" aria-label="ছাপা বই কিনুন" data-bn-aria="ছাপা বই কিনুন" data-en-aria="Buy print books" title="ছাপা বই কিনুন" data-bn-title="ছাপা বই কিনুন" data-en-title="Buy print books"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM3 2h3l2.6 12.4a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 2-1.6L22 6H6"/></svg></a>
 <button id="chatBtn" type="button" aria-label="Chat">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2h1a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3h1zm3 2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm4 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM8 15h8v2H8v-2z"/></svg>
 </button>
 <div id="chatMenu">
-  <button id="chatMenuSite" type="button">📚 ওয়েবসাইটের সহায়ক</button>
+  <button id="chatMenuSite" type="button" data-bn="📚 ওয়েবসাইটের সহায়ক" data-en="📚 Website assistant">📚 ওয়েবসাইটের সহায়ক</button>
   <div class="cm-sep"></div>
   <a href="https://wa.me/8801623321524" target="_blank" rel="noopener">💬 WhatsApp 01623321524</a>
   <div class="cm-sep"></div>
-  <a href="https://t.me/BoiAranyaChannel" target="_blank" rel="noopener">📢 টেলিগ্রাম চ্যানেল @BoiAranyaChannel</a>
+  <a href="https://t.me/BoiAranyaChannel" target="_blank" rel="noopener" data-bn="📢 টেলিগ্রাম চ্যানেল @BoiAranyaChannel" data-en="📢 Telegram channel @BoiAranyaChannel">📢 টেলিগ্রাম চ্যানেল @BoiAranyaChannel</a>
 </div>
 <div id="chatPanel">
   <div id="chatHead">
@@ -1793,6 +1804,9 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
     });
     document.querySelectorAll("[data-bn-title]").forEach(function(el){
       el.title = (curLang === "bn") ? el.getAttribute("data-bn-title") : el.getAttribute("data-en-title");
+    });
+    document.querySelectorAll("[data-bn-aria]").forEach(function(el){
+      el.setAttribute("aria-label", (curLang === "bn") ? el.getAttribute("data-bn-aria") : el.getAttribute("data-en-aria"));
     });
     document.getElementById("langToggle").textContent = (curLang === "bn") ? "English" : "বাংলা";
     if (typeof updateSearchMessage === "function") updateSearchMessage();
@@ -2484,7 +2498,7 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
     var s = cleanRecentTerm(term);
     if (s.length < 3) return;
     lastLocalRecent = { term: s, at: Date.now() };
-    recentSearchItems = mergeRecentWithLocal(recentSearchItems);
+    recentSearchItems = cleanRecentList([s].concat(recentSearchItems));
     renderRecentSearches(recentSearchItems);
     lastRecentFetchAt = Date.now();
     saveRecentCache(recentSearchItems, lastRecentFetchAt);
@@ -2492,27 +2506,9 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
   function loadRecentSearches(){
     var cached = readRecentCache();
     if (cached && cached.items.length){
-      lastRecentFetchAt = cached.ts;
-      recentSearchItems = mergeRecentWithLocal(cached.items);
+      recentSearchItems = cached.items;
       renderRecentSearches(recentSearchItems);
-      if (Date.now() - cached.ts < RECENT_CACHE_TTL) return;
     }
-    if (recentSearchBusy) return;
-    recentSearchBusy = true;
-    lastRecentFetchAt = Date.now();
-    fetch("/api/search?recent=1")
-      .then(function(r){ return r.ok ? r.json() : null; })
-      .then(function(d){
-        if (!d || !Array.isArray(d.recent) || !d.recent.length) return;
-        var clean = cleanRecentList(d.recent);
-        if (clean.length){
-          recentSearchItems = mergeRecentWithLocal(clean);
-          renderRecentSearches(recentSearchItems);
-          saveRecentCache(recentSearchItems, lastRecentFetchAt);
-        }
-      })
-      .catch(function(){})
-      .finally(function(){ recentSearchBusy = false; });
   }
   loadRecentSearches(); (function(){ var si=document.getElementById("q"); if(si) si.addEventListener("focus",function(){ if(Date.now()-lastRecentFetchAt>=RECENT_CACHE_TTL){ loadRecentSearches(); } }); })();
 
@@ -2559,15 +2555,16 @@ function isComicBook(r){ if(!r) return false; var s=String(r.name||"")+" "+Strin
 function filteredBookTotal(){ if(!statsData) return 0; return (statsData.pdf||0)+(statsData.epub||0)+(statsData.mobi||0); }
 /* Batch 2: category and writer counts from the filtered catalogue */
 var filteredCountsData=null, filteredCountsLoading=false;
-function filterWriterPills(){ var input=document.getElementById("writerFilter"); if(!input) return; var q=input.value.trim().toLowerCase(); document.querySelectorAll("#writerList .chip").forEach(function(el){ el.style.display=(!q||el.textContent.toLowerCase().indexOf(q)!==-1)?"":"none"; }); }
+var writerChipEls=null;
+function filterWriterPills(){ var input=document.getElementById("writerFilter"); if(!input) return; var q=cleanAuthorName(input.value).toLowerCase(); if(!writerChipEls) writerChipEls=document.querySelectorAll("#writerList .chip"); for(var i=0;i<writerChipEls.length;i++){ var el=writerChipEls[i]; el.style.display=(!q||(el.dataset.search||"").indexOf(q)!==-1)?"":"none"; } }
 function applyFilteredCounts(){
-  var _chipN=document.querySelectorAll("#writerList .chip").length; var sw0=document.getElementById("stWriters"); if(sw0&&_chipN) sw0.textContent=fmtNum(_chipN); if(!filteredCountsData) return;
+  if(!filteredCountsData) return;
   var cats=filteredCountsData.cats, chipSum=0;
   document.querySelectorAll("[data-cnt]").forEach(function(el){ var sum=0; el.getAttribute("data-cnt").split(",").forEach(function(k){ sum+=cats[k.trim()]||0; }); if(el.getAttribute("data-cnt")!=="কমিকস") chipSum+=sum; el.textContent=" \u00b7 "+fmtNum(sum); });
   var panel=document.getElementById("panelCat");
-  if(panel){ var note=document.getElementById("catRemainder"); if(!note){ note=document.createElement("div"); note.id="catRemainder"; note.style.cssText="grid-column:1/-1;font-size:.85em;opacity:.85;text-align:center"; panel.appendChild(note); } note.textContent="\u09a4\u09be\u09b2\u09bf\u0995\u09be\u09b0 \u09ac\u09be\u0987\u09b0\u09c7 / Outside listed: "+fmtNum(typeof filteredCountsData.outsideListed==="number"?filteredCountsData.outsideListed:Math.max(0,filteredCountsData.total-chipSum))+" \u00b7 \u098f\u0996\u09be\u09a8\u09c7 \u0997\u09cb\u09a8\u09be \u09ae\u09cb\u099f \u09ab\u09be\u0987\u09b2 / Files counted here: "+fmtNum(filteredCountsData.total); }
-  var sw=document.getElementById("stWriters"); var _cn=document.querySelectorAll("#writerList .chip").length; if(sw&&_cn) sw.textContent=fmtNum(_cn);
-  
+  if(panel){ var note=document.getElementById("catRemainder"); if(!note){ note=document.createElement("div"); note.id="catRemainder"; note.style.cssText="grid-column:1/-1;font-size:.85em;opacity:.85;text-align:center"; panel.appendChild(note); } var _outside=fmtNum(typeof filteredCountsData.outsideListed==="number"?filteredCountsData.outsideListed:Math.max(0,filteredCountsData.total-chipSum));
+    note.textContent=t("তালিকার বাইরে: "+_outside+" · এখানে গোনা মোট ফাইল: "+fmtNum(filteredCountsData.total)+" (এই সংগ্রহের ফাইল; সব ভাষার মোট বই উপরের টাইলে)",
+      "Outside listed: "+_outside+" · Files counted here: "+fmtNum(filteredCountsData.total)+" (files in this collection; the all-language book total is in the tile above)"); }
   filterWriterPills();
 }
 function loadFilteredCounts(){
@@ -2606,36 +2603,53 @@ function renderStats(){
     if (writerChipsKey === key && document.querySelector("#writerList .chip")) return;
     writerChipsKey = key;
     var wl = document.getElementById("writerList");
-    wl.innerHTML = "";
     // The writer panel is the author list: junk entries (format words,
-    // title fragments) are dropped, Bengali/Latin spellings of one
-    // writer are merged with summed counts, the list is alphabetical,
-    // and a chip opens that writer's page instead of a plain search.
+    // title fragments, bare file extensions) are dropped, names are
+    // cleaned ("_শীর্ষেন্দু .pdf" shows as "শীর্ষেন্দু"), Bengali/Latin
+    // spellings of one writer merge with summed counts, the list is
+    // alphabetical, and a chip opens that writer's page.
+    // Perf: one DocumentFragment append and one delegated click
+    // listener for the whole list, not thousands of nodes appended
+    // one by one each carrying its own listener.
     var mergedWriters = {};
     (statsData.writersList || []).forEach(function(w){
       if (!w || !w.name) return;
-      if (JUNK_WRITERS.indexOf(w.name) !== -1) return;
-      if (/\s[-–]\s/.test(w.name)) return;
-      var key = authorKey(w.name);
-      if (!mergedWriters[key]) mergedWriters[key] = { name: authorDisplayName(w.name), count: 0 };
-      mergedWriters[key].count += w.count || 0;
+      var clean = cleanAuthorName(w.name);
+      if (!clean || !/[\u0980-\u09FFA-Za-z]/.test(clean)) return;
+      if (JUNK_WRITERS.indexOf(clean) !== -1 || NON_WRITER.indexOf(clean) !== -1) return;
+      if (/\s[-–]\s/.test(clean)) return;
+      var k = authorKey(clean);
+      if (!k) return;
+      if (!mergedWriters[k]) mergedWriters[k] = { name: authorDisplayName(clean), count: 0 };
+      mergedWriters[k].count += w.count || 0;
     });
+    var frag = document.createDocumentFragment();
     Object.keys(mergedWriters).map(function(k){ return mergedWriters[k]; })
       .sort(function(a, b){ return a.name.localeCompare(b.name, "bn"); })
       .forEach(function(w){
         var b = document.createElement("button");
         b.className = "chip";
         b.type = "button";
+        b.dataset.writer = w.name;
+        b.dataset.search = w.name.toLowerCase();
         b.textContent = w.name;
         var c = document.createElement("span");
         c.className = "cnt";
         c.textContent = " · " + fmtNum(w.count);
         b.appendChild(c);
-        b.addEventListener("click", function(){ showAuthorPage(w.name); });
-        wl.appendChild(b);
+        frag.appendChild(b);
       });
-    var sw2 = document.getElementById("stWriters");
-    if (sw2) sw2.textContent = fmtNum(wl.querySelectorAll(".chip").length);
+    wl.textContent = "";
+    wl.appendChild(frag);
+    writerChipEls = null;
+    if (!wl.dataset.delegated){
+      wl.dataset.delegated = "1";
+      wl.addEventListener("click", function(e){
+        var chip = e.target.closest ? e.target.closest(".chip") : null;
+        if (chip && chip.dataset.writer) showAuthorPage(chip.dataset.writer);
+      });
+    }
+    filterWriterPills();
   }
   /* Perf: paint last known counts instantly, refresh in background.
      No /api/all here: it is 15 MB / ~33 s and was the main lag. */
@@ -5963,12 +5977,25 @@ function adminToggle(token, block, btn){
   var NON_WRITER = ["উপন্যাস","ছোটগল্প","কবিতা","গোয়েন্দা","গোয়েন্দা ও থ্রিলার","শিশু ও কিশোর","জীবনী","প্রবন্ধ ও নন-ফিকশন","নন-ফিকশন","আত্মউন্নয়ন","ইতিহাস","ধর্ম","Islamic","Novel","Short Story","Poetry","Mystery & Thriller","Children & Young Adult","Biography","Non-fiction","Self-development","History","Religion","IELTS","BCS","EPUB","Others","সংকলন","সিরিজ","কাগজপত্র"];
   // Writer-list entries from /api/stats that are not people at all.
   var JUNK_WRITERS = ["EPUB","হিন্দুধর্ম","ভৌতিক","প্রাচীন কবি","জুলাই ২৪ বিপ্লবের শহীদ স্মারক"];
+  // Catalogue junk glued to author names ("_শীর্ষেন্দু .pdf",
+  // "Humayun Ahmed_.epub", "- রবীন্দ্রনাথ -"): strip file extensions
+  // (with any space before the dot), leading/trailing separators and
+  // collapse whitespace, so display is clean and variants merge.
+  function cleanAuthorName(name){
+    return String(name || "").normalize("NFC")
+      .replace(/\s*\.(pdf|epub|mobi)\s*$/i, "")
+      .replace(/^[\s_\-.–—|,:;'"“”‘’()\[\]]+/, "")
+      .replace(/[\s_\-.–—|,:;]+$/, "")
+      .replace(/_+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
   function normName(s){
     // NFC first: the catalogue mixes precomposed য় (U+09DF) with decomposed
     // য + ়, which look identical but compare unequal. Spaces are dropped
     // entirely, so "ত্রিদিব কুমার" and "ত্রিদিবকুমার" (and "H. G. Wells" /
     // "H.G. Wells") share one key. Dots are dropped as before.
-    return String(s || "").normalize("NFC").replace(/\./g, "").replace(/\s+/g, "").trim().toLowerCase();
+    return cleanAuthorName(s).replace(/\./g, "").replace(/\s+/g, "").trim().toLowerCase();
   }
   var AUTHOR_ALIASES = {}, AUTHOR_DISPLAY = {};
   AUTHOR_PAIRS.forEach(function(p){
@@ -5984,7 +6011,7 @@ function adminToggle(token, block, btn){
   }
   function authorDisplayName(name){
     var k = authorKey(name);
-    return AUTHOR_DISPLAY[k] || String(name || "").trim();
+    return AUTHOR_DISPLAY[k] || cleanAuthorName(name);
   }
   // A trailing volume marker is not an author ("Title - Author - খণ্ড ১",
   // "Title - খণ্ড ১", "Title - Author (2000) - Vol 1"): drop it and use the
@@ -11140,7 +11167,7 @@ document.addEventListener("DOMContentLoaded",function(){
 });
 })();
 </script>
-<script src="audio.js?v=20261227-fix3" defer></script>
+<script src="audio.js?v=20261228-countscope1" defer></script>
 <link rel="stylesheet" href="/assets/book-requests.css">
 <script src="/assets/book-requests.js?v=20261228-fix4" defer></script>
 <style>
@@ -11182,7 +11209,7 @@ setTimeout(maybeShow,120000);
 </script>
 <script src="/openlibrary.js?v=20261228-catchips2" defer></script>
 <link rel="stylesheet" href="/assets/shop-buy.css?v=20261228-msbuy1">
-<script src="/assets/shared-auth.js?v=20261228-otp3" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261227-ms10" defer></script>
+<script src="/assets/shared-auth.js?v=20261228-lang1" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261227-ms10" defer></script>
 <style>
 /* Perf 27 Dec: pause decorative infinite animations when hero is
    offscreen or tab hidden; ticker keeps running visibly as before
