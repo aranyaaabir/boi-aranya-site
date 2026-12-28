@@ -7,6 +7,8 @@
   var cachedKey = null;
   var loaded = false;
   var loading = false;
+  var allOrders = [];
+  var activeFilter = "pending"; // default: new, unconfirmed orders
 
   // Reuse the publishable key already shipped in admin.js (no second copy to drift).
   async function publishableKey() {
@@ -41,6 +43,76 @@
     m.textContent = text;
   }
 
+  function statusOf(o) { return String(o.order_status || o.status || "pending").toLowerCase(); }
+  function paymentDone(o) {
+    var pay = String(o.payment_status || "pending").toLowerCase();
+    if (["verified", "paid", "completed", "done"].indexOf(pay) >= 0) return true;
+    var method = String(o.payment_method || "").toLowerCase();
+    return statusOf(o) === "delivered" && (method.indexOf("cod") >= 0 || method.indexOf("cash") >= 0);
+  }
+  function matchesFilter(o, filter) {
+    var st = statusOf(o);
+    if (filter === "pending") return st === "pending";
+    if (filter === "done") return ["confirmed", "processing", "shipped", "delivered"].indexOf(st) >= 0;
+    if (filter === "payment-done") return st !== "cancelled" && paymentDone(o);
+    if (filter === "payment-due") return st !== "cancelled" && !paymentDone(o);
+    return true;
+  }
+  var FILTER_LABELS = { "pending": "Pending (নতুন, confirm হয়নি)", "done": "Done (confirm হয়েছে)", "payment-due": "Payment due", "payment-done": "Payment done" };
+  function render() {
+    var p = panel(); if (!p) return;
+    ["pending", "done", "payment-due", "payment-done"].forEach(function (f) {
+      var c = p.querySelector('[data-order-count="' + f + '"]');
+      if (c) c.textContent = "(" + allOrders.filter(function (o) { return matchesFilter(o, f); }).length + ")";
+      var b = p.querySelector('[data-order-filter="' + f + '"]');
+      if (b) { b.classList.toggle("is-active", f === activeFilter); b.setAttribute("aria-selected", f === activeFilter ? "true" : "false"); }
+    });
+    var list = allOrders.filter(function (o) { return matchesFilter(o, activeFilter); });
+    var table = p.querySelector("table");
+    if (!table) { table = document.createElement("table"); p.appendChild(table); }
+    var rows = list.map(function (o) {
+      var items = (o.order_items || []).map(function (i) { return esc(i.title_snapshot) + " ×" + esc(i.quantity); }).join("<br>") || "-";
+      var pay = esc(o.payment_method || "") + " · " + esc(o.payment_status || "") + (o.payment_reference ? "<br>" + esc(o.payment_reference) : "");
+      var when = o.created_at ? new Date(o.created_at).toLocaleString("bn-BD") : "";
+      var statuses = ["pending", "confirmed", "processing", "shipped", "delivered", "cancelled"];
+      var cur = statusOf(o);
+      var opts = statuses.map(function (x) { return '<option value="' + x + '"' + (x === cur ? " selected" : "") + ">" + x + "</option>"; }).join("");
+      var courier = '<div class="ba-admin-courier" data-order-id="' + esc(o.id) + '">' +
+        '<select data-courier-status aria-label="অর্ডার স্ট্যাটাস">' + opts + "</select>" +
+        '<input data-courier-name placeholder="কুরিয়ার নাম (Steadfast/Pathao/RedX)" value="' + esc(o.courier_name || "") + '">' +
+        '<input data-courier-tracking placeholder="ট্র্যাকিং আইডি" value="' + esc(o.tracking_id || "") + '">' +
+        '<button type="button" data-courier-save>কুরিয়ার সেভ</button>' +
+        (o.courier_status ? "<small>কুরিয়ার: " + esc(o.courier_status) + (o.courier_location ? " · " + esc(o.courier_location) : "") + "</small>" : "") + "</div>";
+      return '<tr data-order-status="' + esc(cur) + '"><td data-label="অর্ডার"><strong>' + esc(o.reference || o.order_number || o.id) + "</strong><br>" + esc(when) +
+        '</td><td data-label="গ্রাহক">' + [o.customer_name, o.customer_phone, o.customer_email, o.customer_address].filter(Boolean).map(esc).join("<br>") +
+        '</td><td data-label="বই">' + items + '</td><td data-label="মোট">' + esc(o.total) + '৳</td><td data-label="পেমেন্ট">' + pay +
+        '</td><td data-label="স্ট্যাটাস">' + esc(o.order_status) + (o.stock_reserved ? "<br>stock reserved" : "") + courier + "</td></tr>";
+    }).join("");
+    table.innerHTML = "<thead><tr><th>অর্ডার</th><th>গ্রাহক</th><th>বই</th><th>মোট</th><th>পেমেন্ট</th><th>স্ট্যাটাস</th></tr></thead><tbody>" +
+      (rows || '<tr><td colspan="6" data-label="">' + FILTER_LABELS[activeFilter] + ' এ কোনো অর্ডার নেই।</td></tr>') + "</tbody>";
+    table.querySelectorAll("[data-courier-save]").forEach(function (btn) {
+      btn.addEventListener("click", async function () {
+        var box = btn.closest("[data-order-id]"); var id = box && box.getAttribute("data-order-id"); if (!id) return;
+        btn.disabled = true; btn.textContent = "সেভ হচ্ছে…";
+        try {
+          var key2 = await publishableKey();
+          var body = { order_status: box.querySelector("[data-courier-status]").value,
+            courier_name: box.querySelector("[data-courier-name]").value.trim() || null,
+            tracking_id: box.querySelector("[data-courier-tracking]").value.trim() || null,
+            courier_updated_at: new Date().toISOString() };
+          var rr = await fetch(SUPABASE_URL + "/rest/v1/orders?id=eq." + encodeURIComponent(id), {
+            method: "PATCH", headers: { apikey: key2, Authorization: "Bearer " + token(), "Content-Type": "application/json", Prefer: "return=representation" },
+            body: JSON.stringify(body) });
+          var rows2 = await rr.json().catch(function () { return null; });
+          if (!rr.ok || !rows2 || !rows2.length) throw new Error((rows2 && rows2.message) || ("HTTP " + rr.status));
+          btn.textContent = "সেভ হয়েছে ✓"; setMsg("কুরিয়ার তথ্য সেভ হয়েছে। ক্রেতা অর্ডার খুঁজুনে দেখতে পাবেন।");
+        } catch (e2) { btn.textContent = "কুরিয়ার সেভ"; setMsg("কুরিয়ার সেভ হয়নি: " + e2.message); }
+        btn.disabled = false;
+      });
+    });
+    setMsg(FILTER_LABELS[activeFilter] + ": " + list.length + "টি অর্ডার (সর্বশেষ " + allOrders.length + "টির মধ্যে)।");
+  }
+
   async function load(force) {
     if (loading || (loaded && !force)) return;
     var p = panel();
@@ -59,70 +131,9 @@
       });
       var data = await r.json().catch(function () { return null; });
       if (!r.ok) throw new Error((data && (data.message || data.hint)) || ("HTTP " + r.status));
-      var table = p.querySelector("table");
-      if (!table) { table = document.createElement("table"); p.appendChild(table); }
-      var rows = (data || []).map(function (o) {
-        var items = (o.order_items || []).map(function (i) {
-          return esc(i.title_snapshot) + " ×" + esc(i.quantity);
-        }).join("<br>") || "-";
-        var pay = esc(o.payment_method || "") + " · " + esc(o.payment_status || "") +
-          (o.payment_reference ? "<br>" + esc(o.payment_reference) : "");
-        var when = o.created_at ? new Date(o.created_at).toLocaleString("bn-BD") : "";
-        var statuses = ["pending", "confirmed", "processing", "shipped", "delivered", "cancelled"];
-        var cur = String(o.order_status || o.status || "pending").toLowerCase();
-        var opts = statuses.map(function (x) {
-          return '<option value="' + x + '"' + (x === cur ? " selected" : "") + ">" + x + "</option>";
-        }).join("");
-        var courier = '<div class="ba-admin-courier" data-order-id="' + esc(o.id) + '">' +
-          '<select data-courier-status aria-label="অর্ডার স্ট্যাটাস">' + opts + "</select>" +
-          '<input data-courier-name placeholder="কুরিয়ার নাম (Steadfast/Pathao/RedX)" value="' + esc(o.courier_name || "") + '">' +
-          '<input data-courier-tracking placeholder="ট্র্যাকিং আইডি" value="' + esc(o.tracking_id || "") + '">' +
-          '<button type="button" data-courier-save>কুরিয়ার সেভ</button>' +
-          (o.courier_status ? "<small>কুরিয়ার: " + esc(o.courier_status) +
-            (o.courier_location ? " · " + esc(o.courier_location) : "") + "</small>" : "") +
-          "</div>";
-        return "<tr><td><strong>" + esc(o.reference || o.order_number || o.id) + "</strong><br>" + esc(when) +
-          "</td><td>" + [o.customer_name, o.customer_phone, o.customer_email, o.customer_address].filter(Boolean).map(esc).join("<br>") + "</td><td>" + items + "</td><td>" + esc(o.total) +
-          "৳</td><td>" + pay + "</td><td>" + esc(o.order_status) +
-          (o.stock_reserved ? "<br>stock reserved" : "") + courier + "</td></tr>";
-      }).join("");
-      table.innerHTML = "<thead><tr><th>অর্ডার</th><th>গ্রাহক</th><th>বই</th><th>মোট</th><th>পেমেন্ট</th><th>স্ট্যাটাস</th></tr></thead><tbody>" +
-        (rows || '<tr><td colspan="6">কোনো অর্ডার নেই।</td></tr>') + "</tbody>";
-      table.querySelectorAll("[data-courier-save]").forEach(function (btn) {
-        btn.addEventListener("click", async function () {
-          var box = btn.closest("[data-order-id]");
-          var id = box && box.getAttribute("data-order-id");
-          if (!id) return;
-          btn.disabled = true; btn.textContent = "সেভ হচ্ছে…";
-          try {
-            var key2 = await publishableKey();
-            var body = {
-              order_status: box.querySelector("[data-courier-status]").value,
-              courier_name: box.querySelector("[data-courier-name]").value.trim() || null,
-              tracking_id: box.querySelector("[data-courier-tracking]").value.trim() || null,
-              courier_updated_at: new Date().toISOString()
-            };
-            var rr = await fetch(SUPABASE_URL + "/rest/v1/orders?id=eq." + encodeURIComponent(id), {
-              method: "PATCH",
-              headers: { apikey: key2, Authorization: "Bearer " + token(),
-                         "Content-Type": "application/json", Prefer: "return=representation" },
-              body: JSON.stringify(body)
-            });
-            var rows2 = await rr.json().catch(function () { return null; });
-            if (!rr.ok || !rows2 || !rows2.length)
-              throw new Error((rows2 && rows2.message) || ("HTTP " + rr.status));
-            btn.textContent = "সেভ হয়েছে ✓";
-            setMsg("কুরিয়ার তথ্য সেভ হয়েছে। ক্রেতা অর্ডার খুঁজুনে দেখতে পাবেন।");
-          } catch (e2) {
-            btn.textContent = "কুরিয়ার সেভ";
-            setMsg("কুরিয়ার সেভ হয়নি: " + e2.message +
-              " (courier কলাম migration 20261227_07 চালানো হয়েছে কিনা দেখুন)");
-          }
-          btn.disabled = false;
-        });
-      });
+      allOrders = data || [];
+      render();
       loaded = true;
-      setMsg("সর্বশেষ " + (data ? data.length : 0) + "টি অর্ডার দেখানো হচ্ছে।");
       var pending = (data || []).filter(function (o) { return String(o.order_status || o.status || "pending").toLowerCase() === "pending"; }).length;
       var ob = document.querySelector('[data-home-count="orders"]');
       if (ob) ob.textContent = pending ? pending + "টি নতুন অর্ডার বাকি" : "নতুন অর্ডার নেই";
@@ -150,13 +161,18 @@
     var btn = document.querySelector('[data-tab="orders"]');
     if (btn) btn.addEventListener("click", function () { load(false); });
     var p = panel();
+    if (p) p.querySelectorAll("[data-order-filter]").forEach(function (b) {
+      b.addEventListener("click", function () { activeFilter = b.getAttribute("data-order-filter"); if (loaded) render(); else load(false); });
+    });
     if (p && !p.querySelector("[data-orders-refresh]")) {
       var b = document.createElement("button");
       b.type = "button";
       b.textContent = "রিফ্রেশ";
       b.setAttribute("data-orders-refresh", "");
+      b.className = "ba-orders-refresh";
       b.addEventListener("click", function () { load(true); });
-      p.appendChild(b);
+      var tabs = p.querySelector(".ba-order-tabs");
+      if (tabs) tabs.insertAdjacentElement("afterend", b); else p.appendChild(b);
     }
     var internal = document.getElementById("baAdminInternal");
     if (internal && window.MutationObserver) {
@@ -208,7 +224,7 @@
       Array.prototype.forEach.call(rows, function (tr) {
         if (tr.querySelector(".ba-order-actions")) return;
         var strong = tr.querySelector("strong"); var ref = strong ? strong.textContent.trim() : "";
-        var o = byRef[ref]; var td = document.createElement("td"); td.className = "ba-order-actions";
+        var o = byRef[ref]; var td = document.createElement("td"); td.className = "ba-order-actions"; td.setAttribute("data-label", "কাজ");
         if (!o) { td.textContent = "—"; tr.appendChild(td); return; }
         ACTIONS.forEach(function (a) {
           var btn = document.createElement("button"); btn.type = "button"; btn.textContent = a.label;
