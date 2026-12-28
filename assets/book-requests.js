@@ -15,10 +15,31 @@
     if(result&&result.error==="stale")return t("অবস্থা বদলে গেছে। আগে রিফ্রেশ করুন।","This request changed. Refresh first.");
     return t("এখন করা যাচ্ছে না। আবার চেষ্টা করুন।","This did not work. Please try again.");
   }
-  function call(body){
+  function bridgeSession(owner){
+    /* Supabase email-code login has no Google ID token. If the legacy
+       reader session was never issued (bridge hiccup at sign-in), issue
+       it now from the stored Supabase token, then retry the call. */
+    try{
+      var shop=JSON.parse(localStorage.getItem("baShopAuthV1")||"null");
+      if(!shop||!shop.access_token||!shop.user||String(shop.user.email||"").toLowerCase()!==owner)return Promise.resolve(false);
+      return window.boiAcctApi({action:"supabaseSessionStart",supabaseToken:shop.access_token})
+        .then(function(j){return !!(j&&j.ok&&window.boiAcctAuthReady&&window.boiAcctAuthReady());})
+        .catch(function(){return false;});
+    }catch(e){return Promise.resolve(false);}
+  }
+  function call(body,retried){
     var owner=mineAccount();
     return Promise.resolve(window.boiAcctAuthReady&&window.boiAcctAuthReady()?true:window.boiAcctWaitAuth(6000))
-      .then(function(ok){return ok&&owner&&owner===mineAccount()?window.boiAcctApi(body):{ok:false,error:"auth"};});
+      .then(function(ok){
+        if(owner&&owner===mineAccount()&&!ok&&!retried)
+          return bridgeSession(owner).then(function(bridged){return bridged?call(body,true):{ok:false,error:"auth"};});
+        if(!(ok&&owner&&owner===mineAccount()))return {ok:false,error:"auth"};
+        return window.boiAcctApi(body).then(function(j){
+          if(j&&!j.ok&&j.error==="auth"&&!retried&&owner===mineAccount())
+            return bridgeSession(owner).then(function(bridged){return bridged?call(body,true):j;});
+          return j;
+        });
+      });
   }
   function adminBookPath(value){
     // Browsers can copy a Bengali slug as Unicode or already escaped.
