@@ -13,7 +13,7 @@
   // Reuse the publishable key already shipped in admin.js (no second copy to drift).
   async function publishableKey() {
     if (cachedKey) return cachedKey;
-    var r = await fetch("/assets/admin.js", { cache: "force-cache" });
+    var r = await fetch("/assets/admin.js", { cache: "no-cache" });
     var text = await r.text();
     var m = text.match(/sb_publishable_[A-Za-z0-9_-]+/);
     cachedKey = m && m[0];
@@ -59,14 +59,18 @@
     return true;
   }
   var FILTER_LABELS = { "pending": "Pending (নতুন, confirm হয়নি)", "done": "Done (confirm হয়েছে)", "payment-due": "Payment due", "payment-done": "Payment done" };
-  function render() {
+  function syncTabs() {
     var p = panel(); if (!p) return;
     ["pending", "done", "payment-due", "payment-done"].forEach(function (f) {
       var c = p.querySelector('[data-order-count="' + f + '"]');
-      if (c) c.textContent = "(" + allOrders.filter(function (o) { return matchesFilter(o, f); }).length + ")";
+      if (c && loaded) c.textContent = "(" + allOrders.filter(function (o) { return matchesFilter(o, f); }).length + ")";
       var b = p.querySelector('[data-order-filter="' + f + '"]');
       if (b) { b.classList.toggle("is-active", f === activeFilter); b.setAttribute("aria-selected", f === activeFilter ? "true" : "false"); }
     });
+  }
+  function render() {
+    var p = panel(); if (!p) return;
+    syncTabs();
     var list = allOrders.filter(function (o) { return matchesFilter(o, activeFilter); });
     var table = p.querySelector("table");
     if (!table) { table = document.createElement("table"); p.appendChild(table); }
@@ -161,9 +165,17 @@
     var btn = document.querySelector('[data-tab="orders"]');
     if (btn) btn.addEventListener("click", function () { load(false); });
     var p = panel();
-    if (p) p.querySelectorAll("[data-order-filter]").forEach(function (b) {
-      b.addEventListener("click", function () { activeFilter = b.getAttribute("data-order-filter"); if (loaded) render(); else load(false); });
-    });
+    if (p && !p.dataset.orderTabsBound) {
+      p.dataset.orderTabsBound = "1";
+      // Delegation: switching still works if the panel content is re-rendered.
+      p.addEventListener("click", function (e) {
+        var b = e.target.closest ? e.target.closest("[data-order-filter]") : null;
+        if (!b || !p.contains(b)) return;
+        activeFilter = b.getAttribute("data-order-filter");
+        syncTabs(); // switch visibly at once, even before orders finish loading
+        if (loaded) render(); else load(false);
+      });
+    }
     if (p && !p.querySelector("[data-orders-refresh]")) {
       var b = document.createElement("button");
       b.type = "button";
