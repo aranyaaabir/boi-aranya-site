@@ -174,7 +174,7 @@ export function rpcReason(data) {
   const coupon = msg.match(/coupon_rejected:([a-z][a-z0-9_]{2,60})/);
   if (coupon) return coupon[1];
   if (code.test(msg.trim())) return msg.trim();
-  if (/permission denied for function create_shop_order|function .*create_shop_order.* does not exist/i.test(msg)) {
+  if (/permission denied for function create_shop_order|function .*create_shop_order.* does not exist|column .* does not exist/i.test(msg) || data?.code === "42703") {
     return "order_backend_not_ready";
   }
   return null;
