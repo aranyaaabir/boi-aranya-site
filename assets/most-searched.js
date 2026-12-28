@@ -146,7 +146,8 @@
     return STATIC_CARDS.map(function (c) {
       var row = { name: c.title, author: c.author };
       return { term: c.term, row: row, rows: [row], variants: [],
-               cover: c.cover, isStatic: true };
+               cover: c.cover, isStatic: true, aliases: c.aliases || [],
+               staticTitle: c.title, staticAuthor: c.author };
     });
   }
   /* Popular/resolved first, then cover-ready curated fill, deduped
@@ -418,10 +419,14 @@
       workers.push(worker());
     return Promise.all(workers).then(function () { return out; });
   }
-  function resolveTerm(term) {
-    /* nocount=1: resolving a popular term must not bump its counter. */
+  function resolveTerm(term, timeoutMs, wantTitles) {
+    /* nocount=1: resolving a popular term must not bump its counter.
+       Click resolves get a longer budget than background ones: the
+       Tuesdays with Morrie search alone took ~3.7s from desktop, so
+       the 4s background timeout aborted on a phone and the click
+       looked dead (29 Dec). */
     return fetchJson("/api/search?q=" + encodeURIComponent(term) +
-      "&nocount=1", RESOLVE_TIMEOUT).then(function (d) {
+      "&nocount=1", timeoutMs || RESOLVE_TIMEOUT).then(function (d) {
       var rows = (d && Array.isArray(d.results)) ? d.results.slice(0, 30) : [];
       if (!rows.length) return null;
       if (typeof window.searchRank === "function") {
@@ -434,9 +439,21 @@
       if (!entries || !entries.length) {
         entries = [{ best: rows[0], rows: [rows[0]], variants: [] }];
       }
-      var entry = entries.filter(function (e) {
+      var readable = entries.filter(function (e) {
         return e.best && (e.best.read || e.best.dl);
-      })[0] || entries[0];
+      });
+      var entry = null;
+      if (wantTitles && wantTitles.length) {
+        var want = {};
+        wantTitles.forEach(function (t) { if (norm(t)) want[norm(t)] = 1; });
+        entry = readable.filter(function (e) {
+          return (e.rows || [e.best]).some(function (r) {
+            return want[norm(parseTitleAuthor(r.name, r.author).title)] ||
+              want[norm(displayTitle(r))];
+          });
+        })[0] || null;
+        if (!entry) return null; /* wrong book is worse than retry */
+      } else entry = readable[0] || entries[0];
       if (!entry || !entry.best) return null;
       return {
         term: term,
@@ -554,51 +571,64 @@
       var rb = document.createElement("button");
       rb.type = "button"; rb.className = "read";
       rb.textContent = L("পড়ুন", "Read");
-      rb.addEventListener("click", function () {
-        var copies = (card.rows || []).filter(function (r) {
-          return r.read || r.dl;
-        }).map(function (r) {
-          return { name: r.name, url: r.read || r.dl, folder: r.folder || "" };
-        });
-        if ((row.read || row.dl) &&
-            typeof window.openReader === "function") {
-          window.openReader(row.name, row.read || row.dl,
-            { folder: row.folder, copies: copies });
-          return;
-        }
-        /* Static instant cards carry no file URL: resolve the exact
-           book first (loading shown), then open the reader / login
-           prompt directly. Never a silent no-op click. */
+      rb.addEventListener("click", function (e) {
+        /* Never silent: loading at once, exact resolve with variant
+           terms and a click-sized timeout, then reader (signed-in)
+           or login prompt (guest) via openReader. Failure stays on
+           the button as retry; no search round-trip, no dead click.
+           Tuesdays with Morrie, 29 Dec: resolve aborted at the 4s
+           background timeout on a slow phone. */
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        if (rb.disabled) return;
         var old = rb.textContent;
         rb.disabled = true;
         rb.textContent = L("খুলছে…", "Opening…");
-        resolveTerm(card.term).then(function (resolved) {
+        function done() { rb.disabled = false; rb.textContent = old; }
+        function fail() {
           rb.disabled = false;
-          rb.textContent = old;
-          var r = resolved && resolved.row;
-          if (r && (r.read || r.dl) &&
-              typeof window.openReader === "function") {
-            var rc = (resolved.rows || []).filter(function (x) {
-              return x.read || x.dl;
-            }).map(function (x) {
-              return { name: x.name, url: x.read || x.dl, folder: x.folder || "" };
-            });
-            window.openReader(r.name, r.read || r.dl,
-              { folder: r.folder, copies: rc });
-            return;
-          }
-          rb.textContent = L("পাওয়া যায়নি", "Not found");
-          setTimeout(function () { rb.textContent = old; }, 2500);
-          if (typeof window.chipSearch === "function") {
-            window.chipSearch(card.term);
-          }
-        }).catch(function () {
-          rb.disabled = false;
-          rb.textContent = old;
-          if (typeof window.chipSearch === "function") {
-            window.chipSearch(card.term);
-          }
-        });
+          rb.textContent = L("খুলছে না, আবার চেষ্টা করুন",
+                             "Did not open, try again");
+          setTimeout(function () {
+            if (!rb.disabled) rb.textContent = old;
+          }, 3500);
+        }
+        function open(row, rows) {
+          if (!row || !(row.read || row.dl) ||
+              typeof window.openReader !== "function") return false;
+          var copies = (rows || [row]).filter(function (r) {
+            return r.read || r.dl;
+          }).map(function (r) {
+            return { name: r.name, url: r.read || r.dl,
+                     folder: r.folder || "" };
+          });
+          try {
+            window.openReader(row.name, row.read || row.dl,
+              { folder: row.folder, copies: copies });
+          } catch (err) { return false; }
+          done();
+          return true;
+        }
+        if ((row.read || row.dl) && open(row, card.rows)) return;
+        var titles = [displayTitle(row), card.staticTitle]
+          .concat(card.aliases || [])
+          .concat((card.rows || []).map(function (r) {
+            return displayTitle(r);
+          })).filter(Boolean);
+        var terms = [], seenT = {};
+        [card.term, card.staticTitle,
+         (card.staticTitle || "") + " " + (card.staticAuthor || ""),
+         displayTitle(row) + " " + author]
+          .concat(card.aliases || []).forEach(function (t) {
+            t = String(t || "").trim();
+            if (t && !seenT[norm(t)]) { seenT[norm(t)] = 1; terms.push(t); }
+          });
+        (function attempt(i) {
+          if (i >= terms.length) { fail(); return; }
+          resolveTerm(terms[i], 12000, titles).then(function (resolved) {
+            if (resolved && open(resolved.row, resolved.rows)) return;
+            attempt(i + 1);
+          }).catch(function () { attempt(i + 1); });
+        })(0);
       });
       actions.appendChild(rb);
     }
