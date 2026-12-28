@@ -46,3 +46,28 @@
 .ba-pop-price-long{font-size:.8rem}
 .ba-pop-price-long del{font-size:.72rem}
 .ba-pop-buy{flex:none;background:#1d6b45;color:#fff!important;text-decoration:none;font-weight:800;font-size:.92rem;border-radius:9px;padding:8px 9px;min-height:38px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;white-space:nowrap}
+/* Most-searched cards: one locked size on every screen (28 Dec).
+   Title/author/format rows reserve fixed space, actions pin to the
+   bottom, so chips or a missing শুনুন never change card height.
+   Mobile কিনুন gets its own full-width row: half a card cannot fit
+   "কিনুন ৳ ৭৬৪" and the price was wrapping and clipping. */
+#mostSearched .ba-ms-rail{align-items:stretch}
+#mostSearched .ba-ms-card{height:470px;box-sizing:border-box}
+#mostSearched .ba-ms-card .cover.ba-ms-cover{height:240px;max-height:240px;aspect-ratio:auto;overflow:hidden;border-radius:10px}
+#mostSearched .ba-ms-card .info{min-height:92px}
+#mostSearched .ba-ms-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;height:2.7em}
+#mostSearched .ba-ms-author{height:1.3em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mostSearched .ba-ms-fmts{flex-wrap:nowrap;height:22px;overflow:hidden}
+#mostSearched .ba-ms-fmts .fmt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mostSearched .ba-ms-card .actions.ba-ms-actions{margin-top:auto;min-height:94px;align-content:flex-end}
+#mostSearched .ba-ms-actions>*{height:44px;min-height:44px;box-sizing:border-box}
+@media (max-width:640px){
+  #mostSearched .ba-ms-card{height:420px}
+  #mostSearched .ba-ms-card .cover.ba-ms-cover{height:190px;max-height:190px}
+  #mostSearched .ba-ms-actions>.read{order:1;flex:1 1 0!important}
+  #mostSearched .ba-ms-actions>.ba-ms-listen{order:2;flex:1 1 0!important}
+  #mostSearched .ba-ms-actions>.ba-buy-btn{
+    order:3;flex:1 1 100%!important;width:100%;
+    white-space:nowrap;font-size:.9rem;padding:6px 4px!important;
+  }
+}
