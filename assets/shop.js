@@ -1363,11 +1363,20 @@ var BaProfileCartCore = (function () {
     profile: load(PROFILE_KEY, {}) || {},
     location: load("baShopLocationV1", null) || (load(PROFILE_KEY, {}) || {}).location || null,
     area: "",
-    tab: "profile", orders: null, ordersState: "idle", authMethod: "email", otpEmail: "", otpSentAt: 0, orderFilter: "all", orderQuery: "", lookup: { state: "idle", result: null, error: "", number: "", phone: "" }, addresses: load("baShopAddressesV1", []) || [], wishlist: load("baShopWishlistV1", []) || [], editingInfo: false
+    tab: "profile", orders: null, ordersState: "idle", authMethod: "email", otpEmail: "", otpSentAt: 0, orderFilter: "all", orderQuery: "", lookup: { state: "idle", result: null, error: "", number: "", phone: "" }, addresses: load("baShopAddressesV1", []) || [], wishlist: load("baShopWishlistV1", []) || [], editingInfo: false, role: null, roleFor: null
   };
   state.area = state.location ? BaLocationCore.zoneForDistrict(state.location.district_id) : "";
   if (window.BaCart && window.BaCart.auth && window.BaCart.auth()) state.auth = window.BaCart.auth();
   function user() { return state.auth && state.auth.user ? state.auth.user : null; }
+  function isAdmin(){ return !!(user() && state.roleFor===user().id && state.role==="admin"); }
+  function fetchAdminRole(){
+    var u=user(); if(!u||!u.id||state.roleFor===u.id) return;
+    state.roleFor=u.id; state.role=null;
+    fetch(SUPABASE_URL+"/rest/v1/profiles?select=role&id=eq."+encodeURIComponent(u.id),{headers:authHeaders()})
+      .then(function(r){return r.ok?r.json():[];})
+      .then(function(rows){ if(user()&&user().id===u.id){state.role=rows&&rows[0]&&rows[0].role||null; if(state.tab==="profile")paintDrawer();} })
+      .catch(function(){});
+  }
   function legacyUser() {
     var rec = load("boiAranyaAcct", null);
     return rec && rec.user && rec.user.email ? rec.user : null;
@@ -1651,7 +1660,7 @@ var BaProfileCartCore = (function () {
     document.getElementById("baProfileDrawer").hidden = false;
     document.getElementById("baDrawerOverlay").hidden = false;
     document.body.classList.add("ba-drawer-open");
-    paintDrawer();
+    paintDrawer(); fetchAdminRole();
     if (state.tab === "orders") loadOrders();
   }
   function closeDrawer() {
@@ -1715,6 +1724,7 @@ var BaProfileCartCore = (function () {
       html += '</section>';
     } else html += '<p class="ba-drawer-note">' + esc(u.email) + ' হিসেবে সাইন ইন করা আছে।</p>';
     html += '<div class="ba-account-groups">' +
+      (isAdmin() ? '<section><h3>অ্যাডমিন</h3><div class="ba-drawer-menu"><a class="ba-admin-card" id="baAdminCard" href="/admin/"><span class="ba-menu-icon" aria-hidden="true">🛠️</span><span class="ba-menu-label">অ্যাডমিন ড্যাশবোর্ড<small>বই, স্টক, অর্ডার ও সেটিংস পরিচালনা করুন</small></span><span aria-hidden="true">›</span></a></div></section>' : '') +
       '<section><h3>কেনাকাটা</h3><div class="ba-drawer-menu ba-account-grid">' +
         '<button type="button" data-go="orders"><span class="ba-menu-icon" aria-hidden="true">📦</span><span class="ba-menu-label">আমার অর্ডার</span></button>' +
         '<button type="button" data-go="cart"><span class="ba-menu-icon" aria-hidden="true">🛒</span><span class="ba-menu-label">কার্ট<small>' + (t.count ? bnum(t.count) + "টি বই · " + bn(t.subtotal) : "খালি") + '</small></span></button>' +
@@ -1758,6 +1768,7 @@ var BaProfileCartCore = (function () {
     var form=body.querySelector("#baAuthForm"); if(form)form.addEventListener("submit",function(e){e.preventDefault();emailAuth((e.submitter&&e.submitter.dataset.mode)||"login",new FormData(form));});
     var rb=body.querySelector("#baResetBtn"); if(rb)rb.addEventListener("click",function(){var email=form&&form.elements.email.value;if(email)passwordReset(email);});
     var so=body.querySelector("#baSignOut"); if(so)so.addEventListener("click",signOut);
+    var ac=body.querySelector("#baAdminCard"); if(ac)ac.addEventListener("click",function(){ try{ if(state.auth&&state.auth.access_token)localStorage.setItem("ba_admin_session",JSON.stringify({access_token:state.auth.access_token,refresh_token:state.auth.refresh_token||null,expires_at:Math.floor(Date.now()/1000)+3600})); }catch(e){} });
   }
   function sendEmailOtp(email) {
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){authMsg("সঠিক ইমেইল দিন।");return;}
@@ -1787,7 +1798,8 @@ var BaProfileCartCore = (function () {
       if (state.auth.user.name && !state.profile.name) state.profile.name = state.auth.user.name;
       save(PROFILE_KEY, state.profile);
     }
-    state.orders = null; state.ordersState = "idle";
+    state.orders = null; state.ordersState = "idle"; state.role=null; state.roleFor=null;
+    fetchAdminRole();
     fetchAccountCartMerge().then(paintDrawer);
     paintDrawer();
     return true;
@@ -1822,7 +1834,8 @@ var BaProfileCartCore = (function () {
   }
   function signOut() {
     state.auth = null; save(AUTH_KEY, null); try{localStorage.removeItem("boiAranyaAcct")}catch(e){}
-    state.orders = null; state.ordersState = "idle";
+    state.orders = null; state.ordersState = "idle"; state.role=null; state.roleFor=null;
+    try{localStorage.removeItem("ba_admin_session")}catch(e){}
     paintDrawer(); paintBadges();
   }
   function adoptHashSession() {
