@@ -412,8 +412,9 @@
       try { data = JSON.parse(data); } catch (err) { return; }
     }
     if (!data) return;
-    if (data.event === "onReady") { ytHandshake(); return; }
+    if (data.event === "onReady") { markPlayerAlive(); ytHandshake(); return; }
     if (data.event !== "infoDelivery" || !data.info) return;
+    markPlayerAlive();
     var info = data.info;
     if (typeof info.currentTime === "number") lastTime = info.currentTime;
     if (typeof info.duration === "number" && info.duration > 0) lastDuration = info.duration;
@@ -732,6 +733,86 @@
 
   /* ---------- Player sheet ---------- */
   var sheet, frameWrap, titleEl, metaEl, toggleBtn, mode = "video";
+  var playerWatchdog = null, playerAlive = false;
+  /* Cover + title behind the iframe: a slow, blocked or blank
+     embed used to show a pure black rectangle with no clue what
+     was playing. The fallback stays visible until the real
+     player proves it is alive, and returns with a retry if it
+     never does. In audio-only mode it is the visual card. */
+  function makePlayerFallback(entry) {
+    var fb = document.createElement("div");
+    fb.className = "ba-player-fallback";
+    var cov = coverUrl(entry);
+    if (cov) {
+      var img = document.createElement("img");
+      img.src = cov; img.alt = "";
+      img.onerror = function () {
+        var icon = document.createElement("div");
+        icon.className = "ba-fb-icon"; icon.textContent = "🎧";
+        if (img.parentNode) img.parentNode.replaceChild(icon, img);
+      };
+      fb.appendChild(img);
+    } else {
+      var icon2 = document.createElement("div");
+      icon2.className = "ba-fb-icon"; icon2.textContent = "🎧";
+      fb.appendChild(icon2);
+    }
+    var text = document.createElement("div");
+    text.className = "ba-fb-text";
+    var t = document.createElement("div");
+    t.className = "ba-fb-title";
+    t.textContent = curLangIsEn() ? (entry.title || "") : bnNum(entry.title || "");
+    var a = document.createElement("div");
+    a.className = "ba-fb-author";
+    a.textContent = curLangIsEn() ? (entry.author || "") : bnNum(entry.author || "");
+    var st = document.createElement("div");
+    st.className = "ba-fb-status"; st.setAttribute("role", "status");
+    st.textContent = L("🎧 অডিও খুলছে…", "🎧 Opening audio…");
+    text.appendChild(t); text.appendChild(a); text.appendChild(st);
+    fb.appendChild(text);
+    return fb;
+  }
+  function markPlayerAlive() {
+    playerAlive = true;
+    if (playerWatchdog) { clearTimeout(playerWatchdog); playerWatchdog = null; }
+    if (!frameWrap) return;
+    var st = frameWrap.querySelector(".ba-fb-status");
+    if (st) st.textContent = L("🎧 চলছে", "🎧 Playing");
+    var retry = frameWrap.querySelector(".ba-fb-retry");
+    if (retry) retry.remove();
+  }
+  function armPlayerWatchdog(entry, iframe) {
+    playerAlive = false;
+    if (playerWatchdog) clearTimeout(playerWatchdog);
+    playerWatchdog = setTimeout(function () {
+      playerWatchdog = null;
+      if (playerAlive || current !== entry || !frameWrap) return;
+      var fb = frameWrap.querySelector(".ba-player-fallback");
+      if (!fb) return;
+      /* Bring the cover card back over the blank frame with a
+         retry; controls below the frame stay usable either way. */
+      fb.style.zIndex = "3";
+      var st = fb.querySelector(".ba-fb-status");
+      if (st) st.textContent = L("অডিও খুলতে দেরি হচ্ছে। নেট দেখে আবার চেষ্টা করুন।",
+        "Audio is taking long to open. Check your connection and retry.");
+      if (!fb.querySelector(".ba-fb-retry")) {
+        var btn = document.createElement("button");
+        btn.type = "button"; btn.className = "ba-fb-retry";
+        btn.textContent = L("আবার চেষ্টা করুন", "Try again");
+        btn.addEventListener("click", function () {
+          fb.style.zIndex = "1";
+          if (st) st.textContent = L("🎧 অডিও খুলছে…", "🎧 Opening audio…");
+          btn.remove();
+          if (iframe && iframe.parentNode) {
+            var src = iframe.src; iframe.src = "about:blank";
+            setTimeout(function () { iframe.src = src; }, 60);
+          }
+          armPlayerWatchdog(entry, iframe);
+        });
+        fb.querySelector(".ba-fb-text").appendChild(btn);
+      }
+    }, 10000);
+  }
   function buildSheet() {
     if (sheet) return;
     var style = document.createElement("style");
@@ -748,8 +829,20 @@
       ".ba-player-count .ba-listen-count{margin:0}" +
       ".ba-resume-note{color:var(--accent,#2e7d32);font-size:.9rem;font-weight:600;margin:0 0 10px;display:none}" +
       ".ba-resume-note.show{display:block}" +
-      ".ba-audio-frame{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}" +
-      ".ba-audio-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}" +
+      ".ba-audio-frame{position:relative;width:100%;aspect-ratio:16/9;background:linear-gradient(150deg,#2e5d33,#17351d);border-radius:12px;overflow:hidden}" +
+      ".ba-audio-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:2;background:transparent}" +
+      ".ba-player-fallback{position:absolute;inset:0;z-index:1;display:flex;align-items:center;gap:14px;padding:16px;box-sizing:border-box;color:#fff}" +
+      ".ba-player-fallback img{width:92px;height:128px;object-fit:cover;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35);flex:0 0 auto;background:#24492a}" +
+      ".ba-player-fallback .ba-fb-icon{width:92px;height:128px;border-radius:10px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;font-size:2.6rem;flex:0 0 auto}" +
+      ".ba-player-fallback .ba-fb-text{min-width:0}" +
+      ".ba-player-fallback .ba-fb-title{font-weight:800;font-size:1.05rem;line-height:1.35;margin-bottom:4px}" +
+      ".ba-player-fallback .ba-fb-author{opacity:.85;font-size:.92rem;margin-bottom:8px}" +
+      ".ba-player-fallback .ba-fb-status{font-size:.92rem;font-weight:700}" +
+      ".ba-player-fallback .ba-fb-retry{margin-top:10px;border:1.5px solid #fff;background:transparent;color:#fff;border-radius:10px;padding:8px 14px;font:inherit;font-weight:700;cursor:pointer}" +
+      ".ba-audio-frame.audio-only .ba-player-fallback{position:static;width:100%;color:var(--ink,#22301f)}" +
+      ".ba-audio-frame.audio-only .ba-player-fallback img{width:64px;height:90px}" +
+      ".ba-audio-frame.audio-only .ba-player-fallback .ba-fb-icon{width:64px;height:90px;font-size:2rem;background:rgba(46,93,51,.12)}" +
+      ".ba-audio-frame.audio-only .ba-player-fallback .ba-fb-retry{border-color:var(--accent,#2e7d32);color:var(--accent,#2e7d32)}" +
       ".ba-audio-frame.audio-only{aspect-ratio:auto;height:auto;min-height:0;background:var(--bg,#f4f6f1);display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:8px;padding:12px;box-sizing:border-box}" +
       ".ba-audio-frame.audio-only iframe{opacity:0;pointer-events:none}" +
       ".ba-audio-frame audio{width:100%;display:block}" +
@@ -1114,6 +1207,10 @@
       audio.addEventListener("ended", function () {
         clearPos(posKey(entry)); lastTime = 0; advancePart();
       });
+      var streamFb = makePlayerFallback(entry);
+      var streamSt = streamFb.querySelector(".ba-fb-status");
+      if (streamSt) streamSt.textContent = L("🎧 শুনুন", "🎧 Listen");
+      frameWrap.appendChild(streamFb);
       frameWrap.appendChild(playBtn);
       frameWrap.appendChild(audio);
       mode = "audio"; applyMode();
@@ -1129,7 +1226,10 @@
       iframe.src = entry.embed_url; iframe.title = entry.title;
       iframe.allow = "autoplay; encrypted-media; picture-in-picture"; iframe.allowFullscreen = true;
       iframe.style.width="100%"; iframe.style.minHeight="180px"; iframe.style.border="0";
-      frameWrap.appendChild(iframe); applyMode(); paintPartNav(); saveSeries(false); sheet.classList.add("show");
+      frameWrap.appendChild(makePlayerFallback(entry));
+      iframe.addEventListener("load", markPlayerAlive);
+      frameWrap.appendChild(iframe); armPlayerWatchdog(entry, iframe);
+      applyMode(); paintPartNav(); saveSeries(false); sheet.classList.add("show");
       track("listen_book", { book_name: entry.title }); logListen(entry, token); return;
     }
     var origin = "";
@@ -1146,7 +1246,9 @@
       setTimeout(ytHandshake, 800);
       setTimeout(ytHandshake, 2500);
     });
+    frameWrap.appendChild(makePlayerFallback(entry));
     frameWrap.appendChild(iframe);
+    armPlayerWatchdog(entry, iframe);
     applyMode();
     paintPartNav(); saveSeries(false); sheet.classList.add("show");
     track("listen_book", { book_name: entry.title });
@@ -1164,6 +1266,7 @@
   }
   function closePlayer() {
     if (!sheet) return;
+    if (playerWatchdog) { clearTimeout(playerWatchdog); playerWatchdog = null; }
     flushCurrentPos();
     sheet.classList.remove("show");
     frameWrap.innerHTML = "";
