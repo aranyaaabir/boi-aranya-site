@@ -4375,8 +4375,7 @@ function baReaderCopies(entry, fallback){
       }).catch(function(e){
         if (mySearchSeq !== searchSeq) return;
         results.dataset.searchState = "empty";
-        if (e.name === "AbortError") setSearchMessage("খুঁজতে সময় বেশি লাগছে।","The search took too long.",null,true);
-        else setSearchMessage("এখন বই খোঁজা যাচ্ছে না।","Search is temporarily unavailable.",null,true);
+  setSearchMessage("","");
         results.innerHTML = "";
         var errCard = document.createElement("div");
         errCard.className = "search-empty-card";
@@ -4410,10 +4409,7 @@ function baReaderCopies(entry, fallback){
       var filesNote = cards !== shown.length
         ? " (" + fmtNum(shown.length) + t(" টি ফাইল", " files") + ")" : "";
       if (!rows.length) {
-        if (catKeys) setSearchMessage("এই বিষয়ে কোনো বই পাওয়া যায়নি।","No books found in this category.");
-        else if (comics) setSearchMessage("কোনো কমিকস পাওয়া যায়নি।","No comics found.");
-        else setSearchMessage("কোনো বই পাওয়া যায়নি। অন্য বানানে খুঁজুন বা বইটির অনুরোধ করুন।",
-          "No books found. Try a different spelling or request this book.",null,false,query);
+        setSearchMessage("","");
       } else if (state === "checking") {
         setSearchMessage(shown.length ? " টি বই পাওয়া গেছে" + filesNote + "। আরও ফল খুঁজছি…" : "এই ফরম্যাটে আরও ফল খুঁজছি…",
           shown.length ? (cards === 1 ? " book found so far" : " books found so far") + filesNote + ". Checking for more…" : "Checking for more files in this format…",shown.length ? cards : null);
@@ -4421,7 +4417,7 @@ function baReaderCopies(entry, fallback){
         setSearchMessage(" টি বই দেখাচ্ছি" + filesNote + "। পুরো অনুসন্ধান এখন করা যাচ্ছে না।",
           (cards === 1 ? " book shown" : " books shown") + filesNote + ". Live search is temporarily unavailable.",cards,true);
       } else if (!shown.length){
-        setSearchMessage("এই ফরম্যাটে কোনো বই পাওয়া যায়নি।", "No books found in this format.");
+            setSearchMessage("","");
       } else if (catKeys) {
         var capNoteBn = cards > 300 ? "। প্রথম ৩০০টি কার্ড দেখানো হচ্ছে, ফরম্যাট ফিল্টারে তালিকা ছোট করুন" : "";
         var capNoteEn = cards > 300 ? ". Showing the first 300 cards, narrow the list with the format filter" : "";
