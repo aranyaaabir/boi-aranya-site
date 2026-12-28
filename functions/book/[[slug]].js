@@ -27,7 +27,7 @@ async function loadIndex(context, slug) {
   return map;
 }
 
-function renderBook(row, slug) {
+function renderBook(row, slug, related = []) {
   const [, title, author, genre, lang, year, formats] = row;
   const url = `${SITE}/book/${encodeURIComponent(slug)}/`;
   const desc = `${title}${author ? ` — ${author}` : ""}। বই অরণ্যে বইটি খুঁজুন, অনলাইনে পড়ুন ও ডাউনলোড করুন (${formats})।`;
@@ -38,7 +38,7 @@ function renderBook(row, slug) {
     isPartOf: { "@type": "WebSite", name: "বই অরণ্য — Boi Aranya", url: `${SITE}/` }
   };
   if (year) ld.datePublished = year;
-  return `<!DOCTYPE html>\n<html lang="${esc(lang || "bn")}">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width, initial-scale=1.0">\n<title>${esc(title)}${author ? ` — ${esc(author)}` : ""} | বই অরণ্য</title>\n<meta name="description" content="${esc(desc)}">\n<link rel="canonical" href="${url}">\n<meta property="og:type" content="book">\n<meta property="og:site_name" content="বই অরণ্য — Boi Aranya">\n<meta property="og:title" content="${esc(title)}${author ? ` — ${esc(author)}` : ""}">\n<meta property="og:description" content="${esc(desc)}">\n<meta property="og:url" content="${url}">\n<meta property="og:image" content="${SITE}/icon-512.png">\n<meta name="twitter:card" content="summary">\n<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c").replace(/</g, "\\u003c")}</script>\n<style>body{font-family:"Noto Sans Bengali",Georgia,serif;background:#f4f6f1;color:#22301f;margin:0;line-height:1.7}main{max-width:680px;margin:0 auto;padding:48px 22px}a{color:#2e5d33}h1{line-height:1.35}.card{background:#fff;border:1px solid #d8e0d2;border-radius:16px;padding:28px}.btn{display:inline-block;background:#2e5d33;color:#fff;text-decoration:none;padding:10px 20px;border-radius:999px;margin-top:14px}</style>\n</head>\n<body>\n<main>\n<p><a href="/">বই অরণ্য — Boi Aranya</a></p>\n<div class="card">\n<h1>${esc(title)}</h1>\n${author ? `<p>লেখক: ${esc(author)}</p>\n` : ""}<p>${genre ? `ধরন: ${esc(genre)} · ` : ""}ফরম্যাট: ${esc(formats)}</p>\n<p>${esc(desc)}</p>\n<a class="btn" href="/?q=${encodeURIComponent(title)}">বই অরণ্যে পড়ুন</a>\n</div>\n</main>\n</body>\n</html>\n`;
+  return `<!DOCTYPE html>\n<html lang="${esc(lang || "bn")}">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width, initial-scale=1.0">\n<title>${esc(title)}${author ? ` — ${esc(author)}` : ""} | বই অরণ্য</title>\n<meta name="description" content="${esc(desc)}">\n<link rel="canonical" href="${url}">\n<meta property="og:type" content="book">\n<meta property="og:site_name" content="বই অরণ্য — Boi Aranya">\n<meta property="og:title" content="${esc(title)}${author ? ` — ${esc(author)}` : ""}">\n<meta property="og:description" content="${esc(desc)}">\n<meta property="og:url" content="${url}">\n<meta property="og:image" content="${SITE}/icon-512.png">\n<meta name="twitter:card" content="summary">\n<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c").replace(/</g, "\\u003c")}</script>\n<style>body{font-family:"Noto Sans Bengali",Georgia,serif;background:#f4f6f1;color:#22301f;margin:0;line-height:1.7}main{max-width:680px;margin:0 auto;padding:48px 22px}a{color:#2e5d33}h1{line-height:1.35}.card{background:#fff;border:1px solid #d8e0d2;border-radius:16px;padding:28px}.btn{display:inline-block;background:#2e5d33;color:#fff;text-decoration:none;padding:10px 20px;border-radius:999px;margin-top:14px}</style>\n</head>\n<body>\n<main>\n<p><a href="/">বই অরণ্য — Boi Aranya</a></p>\n<div class="card">\n<h1>${esc(title)}</h1>\n${author ? `<p>লেখক: ${esc(author)}</p>\n` : ""}<p>${genre ? `ধরন: ${esc(genre)} · ` : ""}ফরম্যাট: ${esc(formats)}</p>\n<p>${esc(desc)}</p>\n<a class="btn" href="/?q=${encodeURIComponent(title)}">বই অরণ্যে পড়ুন</a>\n${related.length ? `<h2>আরো বই</h2>\n<ul>${related.map(r => `<li><a href="/book/${encodeURIComponent(r[0])}/">${esc(r[1])}${r[2] ? ` — ${esc(r[2])}` : ""}</a></li>`).join("")}</ul>\n` : ""}</div>\n</main>\n</body>\n</html>\n`;
 }
 
 function notFound() {
@@ -92,9 +92,9 @@ export async function onRequest(context) {
   const cached = await cache.match(cacheKey);
   if (cached) return request.method === "HEAD" ? new Response(null, cached) : cached;
 
-  let row = null;
+  let row = null, map = new Map();
   try {
-    const map = await loadIndex(context, slug);
+    map = await loadIndex(context, slug);
     row = map.get(slug) || null;
   } catch (_) {
     // A transient asset error is not evidence that the book was removed.
@@ -102,7 +102,13 @@ export async function onRequest(context) {
   }
   if (!row) return (await staticFallback(context, slug)) || notFound();
 
-  const res = new Response(renderBook(row, slug), {
+  // Internal links help Google crawl between book pages instead of
+  // relying on the sitemap alone: same author first, then same genre.
+  const related = [...map.values()]
+    .filter(r => r[0] !== slug && ((row[2] && r[2] === row[2]) || (row[3] && r[3] === row[3])))
+    .sort((a, b) => Number(b[2] === row[2]) - Number(a[2] === row[2]))
+    .slice(0, 8);
+  const res = new Response(renderBook(row, slug, related), {
     status: 200,
     headers: {
       "content-type": "text/html; charset=utf-8",
