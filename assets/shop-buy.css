@@ -71,3 +71,41 @@
     white-space:nowrap;font-size:.9rem;padding:6px 4px!important;
   }
 }
+/* Mobile most-searched hardening (29 Dec): user screenshot showed
+   unequal cards, stacked chips and a clipped কিনুন price when this
+   file was stale/missing. Every card is the same box; chip row
+   space is reserved even with no chips; actions pin to the bottom. */
+@media (max-width:640px){
+  #mostSearched .ba-ms-rail{align-items:stretch}
+  #mostSearched .ba-ms-card,#mostSearched .ba-ms-skel{
+    flex:0 0 46vw;width:46vw;max-width:196px;height:420px;
+    min-height:420px;max-height:420px;box-sizing:border-box;
+    overflow:hidden;
+  }
+  #mostSearched .ba-ms-card .cover.ba-ms-cover{
+    flex:0 0 190px;height:190px;max-height:190px;width:100%;
+  }
+  #mostSearched .ba-ms-card .info{
+    flex:0 0 92px;height:92px;min-height:92px;overflow:hidden;
+    display:flex;flex-direction:column;
+  }
+  #mostSearched .ba-ms-fmts{
+    display:flex;flex-wrap:nowrap;height:22px;min-height:22px;
+    margin-top:auto;overflow:hidden;
+  }
+  #mostSearched .ba-ms-fmts .fmt{
+    flex:1 1 0;min-width:0;text-align:center;padding:1px 2px;
+    font-size:.68rem;white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  #mostSearched .ba-ms-card .actions.ba-ms-actions{
+    margin-top:auto;min-height:94px;width:100%;box-sizing:border-box;
+    align-content:flex-end;
+  }
+  #mostSearched .ba-ms-actions>.read{order:1;flex:1 1 0!important;min-width:0}
+  #mostSearched .ba-ms-actions>.ba-ms-listen{order:2;flex:1 1 0!important;min-width:0}
+  #mostSearched .ba-ms-actions>.ba-buy-btn{
+    order:3;flex:1 1 100%!important;width:100%;min-width:0;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+}

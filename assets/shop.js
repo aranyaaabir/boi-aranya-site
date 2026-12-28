@@ -706,11 +706,43 @@ var BaLocationCore = (function () {
     var label = on ? "পছন্দের বই থেকে সরান" : "পছন্দের বইয়ে রাখুন";
     return '<button type="button" class="ba-wish-btn'+(detail?' ba-wish-btn-detail':'')+(on?' is-active':'')+'" data-ba-wish="'+esc(b.slug)+'" data-title="'+esc(b.title)+'" data-author="'+esc(b.author)+'" data-cover="'+esc(coverFor(b))+'" data-price="'+sale(b)+'" data-stock="'+(Number(b.stock)||0)+'" data-copy-type="'+esc(b.copy_type||"new")+'" aria-pressed="'+on+'" aria-label="'+label+'" title="'+label+'"><span class="ba-wish-heart" aria-hidden="true">'+(detail||on?"❤️":"🤍")+'</span>'+'</button>';
   }
+  /* Business number: shop-only and signed-in only (owner order
+     29 Dec). Guest DOM gets empty slots; sync fills them after
+     login and clears them on sign-out. */
+  function shopSignedIn() {
+    try {
+      var a = JSON.parse(localStorage.getItem("baShopAuthV1") || "null");
+      return !!(a && a.access_token && a.user);
+    } catch (e) { return false; }
+  }
+  function numSlot(kind) {
+    return '<span class="ba-num-slot" style="display:contents" data-ba-num="' + kind + '"></span>';
+  }
+  function syncShopContact() {
+    var on = shopSignedIn();
+    var wa = "https://wa.me/8801623321524";
+    var html = {
+      trust: '<a href="' + wa + '" target="_blank" rel="noopener">WhatsApp 01623321524</a>',
+      menuWa: '<a class="ba-menu-item" href="' + wa + '" target="_blank" rel="noopener"><span>💬 WhatsApp 01623321524</span></a>',
+      menuCall: '<a class="ba-menu-item" href="tel:+8801623321524"><span>📞 কল করুন 01623321524</span></a>',
+      footSocial: '<a href="' + wa + '" target="_blank" rel="noopener">WhatsApp 01623321524</a>',
+      footHelp: '<a href="' + wa + '" target="_blank" rel="noopener">WhatsApp 01623321524</a><br><a href="tel:+8801623321524">কল 01623321524</a><br>'
+    };
+    document.querySelectorAll(".ba-num-slot").forEach(function (el) {
+      el.innerHTML = on ? (html[el.getAttribute("data-ba-num")] || "") : "";
+    });
+  }
+  if (typeof window !== "undefined") {
+    window.__baSyncShopContact = syncShopContact;
+    window.addEventListener("storage", function (e) {
+      if (!e || e.key === "baShopAuthV1") syncShopContact();
+    });
+  }
   function trustHtml() {
     return '<div class="ba-shop-trust" aria-label="অর্ডারের তথ্য">' +
       '<span>ক্যাশ অন ডেলিভারি (COD)</span><span>Bangla QR পেমেন্ট</span>' +
       '<span>ডেলিভারি ঢাকায় ৳ ৬০ · বাইরে ৳ ১২০</span>' +
-      '<a href="https://wa.me/8801623321524" target="_blank" rel="noopener">WhatsApp 01623321524</a>' +
+      numSlot('trust') +
       '<a href="https://t.me/BoiAranyaChannel" target="_blank" rel="noopener">প্রশ্ন থাকলে Telegram</a>' +
       '<a href="https://www.facebook.com/profile.php?id=61597190281410" target="_blank" rel="noopener">Facebook Page</a></div>';
   }
@@ -826,7 +858,7 @@ function typeOptions(){return [['all','সব'],['new','নতুন'],['used','
 function sortLabel(){return shopSort==='price-low'?'দাম কম → বেশি':shopSort==='price-high'?'দাম বেশি → কম':'নতুন আগে';}
 function sortOptions(){return [['latest','নতুন আগে'],['price-low','দাম কম → বেশি'],['price-high','দাম বেশি → কম']].map(function(x){return '<button type="button" class="ba-dd-item'+(shopSort===x[0]?' is-active':'')+'" data-dd-sort="'+x[0]+'"><span>'+x[1]+'</span></button>';}).join('');}
 function dd(key,title,selected,body){return '<div class="ba-dd" data-dd-wrap="'+key+'"><button type="button" class="ba-dd-btn'+(selected?' is-active':'')+'" data-dd-toggle="'+key+'" aria-expanded="false" aria-haspopup="true"><span>'+(selected?esc(selected):title)+'</span><span aria-hidden="true">▾</span></button><div class="ba-dd-panel" hidden>'+body+'</div></div>';}
-var menuHtml='<div class="ba-menu-overlay" id="baMenuOverlay" hidden></div><aside class="ba-menu-panel" id="baMenuPanel" aria-label="শপ মেনু" aria-hidden="true"><div class="ba-menu-head"><strong>বই অরণ্য</strong><button type="button" class="ba-menu-close" id="baMenuClose" aria-label="মেনু বন্ধ করুন">✕</button></div><nav class="ba-menu-nav"><button type="button" class="ba-menu-item" data-menu-action="all"><span>📚 সব বই</span><span class="ba-menu-count">'+bn(BOOKS.length).replace('৳ ','')+'</span></button><button type="button" class="ba-menu-item" data-menu-action="deals"><span>🏷️ ছাড়ের বই</span></button><button type="button" class="ba-menu-item" data-menu-action="popular"><span>⭐ জনপ্রিয় বই</span></button>'+menuDrop('বিষয়','cat',cats,catCounts,'বিষয় খুঁজুন')+menuDrop('লেখক','author',authors,authorCounts,'লেখক খুঁজুন')+'<h3>আমার অ্যাকাউন্ট</h3><button type="button" class="ba-menu-item" data-menu-open="orders"><span>📦 আমার অর্ডার / অর্ডার খুঁজুন</span></button><button type="button" class="ba-menu-item" data-menu-open="cart"><span>🛒 কার্ট</span></button><button type="button" class="ba-menu-item" data-menu-open="wishlist"><span>❤️ পছন্দের বই</span></button><button type="button" class="ba-menu-item" data-menu-open="profile"><span>👤 প্রোফাইল</span></button><h3>আরো</h3><a class="ba-menu-item" href="/"><span>📖 মূল সাইট / বই পড়ুন</span></a><a class="ba-menu-item" href="https://wa.me/8801623321524" target="_blank" rel="noopener"><span>💬 WhatsApp 01623321524</span></a><a class="ba-menu-item" href="tel:+8801623321524"><span>📞 কল করুন 01623321524</span></a><a class="ba-menu-item" href="https://t.me/BoiAranyaChannel" target="_blank" rel="noopener"><span>✈️ Telegram চ্যানেল</span></a><a class="ba-menu-item" href="https://www.facebook.com/profile.php?id=61597190281410" target="_blank" rel="noopener"><span>📘 Facebook Page</span></a></nav></aside>';app.innerHTML=''
+var menuHtml='<div class="ba-menu-overlay" id="baMenuOverlay" hidden></div><aside class="ba-menu-panel" id="baMenuPanel" aria-label="শপ মেনু" aria-hidden="true"><div class="ba-menu-head"><strong>বই অরণ্য</strong><button type="button" class="ba-menu-close" id="baMenuClose" aria-label="মেনু বন্ধ করুন">✕</button></div><nav class="ba-menu-nav"><button type="button" class="ba-menu-item" data-menu-action="all"><span>📚 সব বই</span><span class="ba-menu-count">'+bn(BOOKS.length).replace('৳ ','')+'</span></button><button type="button" class="ba-menu-item" data-menu-action="deals"><span>🏷️ ছাড়ের বই</span></button><button type="button" class="ba-menu-item" data-menu-action="popular"><span>⭐ জনপ্রিয় বই</span></button>'+menuDrop('বিষয়','cat',cats,catCounts,'বিষয় খুঁজুন')+menuDrop('লেখক','author',authors,authorCounts,'লেখক খুঁজুন')+'<h3>আমার অ্যাকাউন্ট</h3><button type="button" class="ba-menu-item" data-menu-open="orders"><span>📦 আমার অর্ডার / অর্ডার খুঁজুন</span></button><button type="button" class="ba-menu-item" data-menu-open="cart"><span>🛒 কার্ট</span></button><button type="button" class="ba-menu-item" data-menu-open="wishlist"><span>❤️ পছন্দের বই</span></button><button type="button" class="ba-menu-item" data-menu-open="profile"><span>👤 প্রোফাইল</span></button><h3>আরো</h3><a class="ba-menu-item" href="/"><span>📖 মূল সাইট / বই পড়ুন</span></a>'+numSlot('menuWa')+numSlot('menuCall')+'<a class="ba-menu-item" href="https://t.me/BoiAranyaChannel" target="_blank" rel="noopener"><span>✈️ Telegram চ্যানেল</span></a><a class="ba-menu-item" href="https://www.facebook.com/profile.php?id=61597190281410" target="_blank" rel="noopener"><span>📘 Facebook Page</span></a></nav></aside>';app.innerHTML=''
 +'<div class="ba-shop-tools"><div class="ba-shop-stickybar"><div class="ba-shop-search"><input id="baShopSearch" type="search" placeholder="বই বা লেখক খুঁজুন…" value="'+esc(shopQ)+'" aria-label="বই বা লেখক খুঁজুন"><button type="button" id="baShopSearchBtn">খুঁজুন</button></div>'
 +'<button type="button" class="ba-shop-cart-btn ba-shop-sticky-cart" id="baStickyCart" aria-label="কার্ট দেখুন"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.6"/><circle cx="17" cy="20" r="1.6"/><path d="M2 3h3l2.6 12.5a1.5 1.5 0 0 0 1.5 1.2h7.9a1.5 1.5 0 0 0 1.5-1.2L20.5 7H6"/></svg><span class="ba-shop-count" id="baStickyCartCount" hidden></span></button>'
 +'</div><div class="ba-shop-filterbar" role="group" aria-label="বই ফিল্টার ও সাজানো"><button type="button" data-tab="all" class="ba-dd-all '+(shopTab==='all'&&!shopCat&&!shopAuthor?'is-active':'')+'">সব বই</button>'
@@ -835,7 +867,7 @@ var menuHtml='<div class="ba-menu-overlay" id="baMenuOverlay" hidden></div><asid
 +dd('type','ধরন',typeLabel(),typeOptions())
 +dd('sort','সাজান',sortLabel(),sortOptions())
 +'</div></div>'
-+'<div id="baShopGrid"></div><footer class="ba-shop-foot"><div class="ba-foot-grid"><div class="ba-foot-col ba-foot-brand"><strong>বই অরণ্য</strong><p>বইয়ের এক সবুজ বন থেকে বেছে নিন আপনার পছন্দের বই।</p><p class="ba-foot-social"><a href="https://wa.me/8801623321524" target="_blank" rel="noopener">WhatsApp 01623321524</a><a href="https://www.facebook.com/profile.php?id=61597190281410" target="_blank" rel="noopener">Facebook Page</a><a href="https://t.me/BoiAranyaChannel" target="_blank" rel="noopener">Telegram চ্যানেল</a></p></div><nav class="ba-foot-col" aria-label="কেনাকাটা"><h3>কেনাকাটা</h3><a href="/shop/">সব ছাপা বই</a><button type="button" data-foot-open="orders">অর্ডার খুঁজুন</button><button type="button" data-foot-open="cart">আমার কার্ট</button><button type="button" data-foot-open="wishlist">পছন্দের বই</button></nav><div class="ba-foot-col"><h3>ডেলিভারি ও পেমেন্ট</h3><p>ঢাকার ভিতরে ডেলিভারি ৳ ৬০<br>ঢাকার বাইরে ডেলিভারি ৳ ১২০</p><p>ক্যাশ অন ডেলিভারি<br>Bangla QR পেমেন্ট</p></div><div class="ba-foot-col"><h3>সাহায্য</h3><p>অর্ডার বা বই নিয়ে প্রশ্ন থাকলে WhatsApp করুন বা কল করুন। ছেঁড়া বা ভুল বই পেলে ছবিসহ জানান, বদলি বা ফেরতের ব্যবস্থা করা হবে।</p><p><a href="https://wa.me/8801623321524" target="_blank" rel="noopener">WhatsApp 01623321524</a><br><a href="tel:+8801623321524">কল 01623321524</a><br><a href="mailto:boiaranyabd@gmail.com">boiaranyabd@gmail.com</a></p><p><a href="/about.html">আমাদের সম্পর্কে</a><br><a href="/privacy.html">গোপনীয়তা নীতি</a><br><a href="/terms.html">শর্তাবলি</a></p></div></div><div class="ba-foot-bottom">© ২০২৬ বই অরণ্য · বইয়ের এক সবুজ বন</div></footer>'+menuHtml;placeHeadSearch();
++'<div id="baShopGrid"></div><footer class="ba-shop-foot"><div class="ba-foot-grid"><div class="ba-foot-col ba-foot-brand"><strong>বই অরণ্য</strong><p>বইয়ের এক সবুজ বন থেকে বেছে নিন আপনার পছন্দের বই।</p><p class="ba-foot-social">'+numSlot('footSocial')+'<a href="https://www.facebook.com/profile.php?id=61597190281410" target="_blank" rel="noopener">Facebook Page</a><a href="https://t.me/BoiAranyaChannel" target="_blank" rel="noopener">Telegram চ্যানেল</a></p></div><nav class="ba-foot-col" aria-label="কেনাকাটা"><h3>কেনাকাটা</h3><a href="/shop/">সব ছাপা বই</a><button type="button" data-foot-open="orders">অর্ডার খুঁজুন</button><button type="button" data-foot-open="cart">আমার কার্ট</button><button type="button" data-foot-open="wishlist">পছন্দের বই</button></nav><div class="ba-foot-col"><h3>ডেলিভারি ও পেমেন্ট</h3><p>ঢাকার ভিতরে ডেলিভারি ৳ ৬০<br>ঢাকার বাইরে ডেলিভারি ৳ ১২০</p><p>ক্যাশ অন ডেলিভারি<br>Bangla QR পেমেন্ট</p></div><div class="ba-foot-col"><h3>সাহায্য</h3><p>অর্ডার বা বই নিয়ে প্রশ্ন থাকলে যোগাযোগ করুন। ছেঁড়া বা ভুল বই পেলে ছবিসহ জানান, বদলি বা ফেরতের ব্যবস্থা করা হবে।</p><p>'+numSlot('footHelp')+'<a href="mailto:boiaranyabd@gmail.com">boiaranyabd@gmail.com</a></p><p><a href="/about.html">আমাদের সম্পর্কে</a><br><a href="/privacy.html">গোপনীয়তা নীতি</a><br><a href="/terms.html">শর্তাবলি</a></p></div></div><div class="ba-foot-bottom">© ২০২৬ বই অরণ্য · বইয়ের এক সবুজ বন</div></footer>'+menuHtml;placeHeadSearch();syncShopContact();
 /* sajano24: paint books BEFORE binding menu/dropdown handlers.
    Root cause of empty grid with 65 in dropdown: closeMenu/menuOverlay
    were referenced but never defined, so catalogue() threw a
@@ -942,6 +974,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
 
     BaReaderReviews.mount(book.slug);
     bindReviewToggle(book);
+    syncShopContact();
     app.querySelectorAll("[data-select]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         if (btn.dataset.select === "new") {
@@ -952,6 +985,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
             price: copy.price, label: "পুরান বই (" + copy.condition + ")" };
         }
         document.getElementById("baCheckoutWrap").innerHTML = checkout(book);
+        syncShopContact();
         bindCheckout(book);
         document.getElementById("baCheckoutWrap").scrollIntoView({ behavior: "smooth" });
       });
@@ -1887,7 +1921,7 @@ var BaProfileCartCore = (function () {
         '<a href="/"><span class="ba-menu-icon" aria-hidden="true">📚</span><span class="ba-menu-label">আমার তাক</span></a>' +
         '<a href="/shop/"><span class="ba-menu-icon" aria-hidden="true">📖</span><span class="ba-menu-label">সব ছাপা বই</span></a></div></section>' +
       '<section><h3>সাহায্য</h3><div class="ba-drawer-menu ba-account-grid">' +
-        '<a href="https://wa.me/8801623321524" target="_blank" rel="noopener"><span class="ba-menu-icon" aria-hidden="true">💬</span><span class="ba-menu-label">WhatsApp 01623321524</span></a>' +
+        (u ? '<a href="https://wa.me/8801623321524" target="_blank" rel="noopener"><span class="ba-menu-icon" aria-hidden="true">💬</span><span class="ba-menu-label">WhatsApp 01623321524</span></a>' : '') +
         '<a href="mailto:boiaranyabd@gmail.com"><span class="ba-menu-icon" aria-hidden="true">✉️</span><span class="ba-menu-label">ইমেইলে যোগাযোগ</span></a>' +
         (u ? '<button type="button" id="baSignOut"><span class="ba-menu-icon" aria-hidden="true">🚪</span><span class="ba-menu-label">সাইন আউট</span></button>' : '') + '</div></section></div>';
     return html;
@@ -1983,6 +2017,7 @@ var BaProfileCartCore = (function () {
     paintWishButtons();
     fetchAccountCartMerge().then(paintDrawer);
     paintDrawer();
+    if (window.__baSyncShopContact) window.__baSyncShopContact();
     return true;
   }
   function emailAuth(mode, fd) {
@@ -2024,6 +2059,7 @@ var BaProfileCartCore = (function () {
     try{localStorage.removeItem("ba_admin_session")}catch(e){}
     paintWishButtons();
     paintDrawer(); paintBadges();
+    if (window.__baSyncShopContact) window.__baSyncShopContact();
   }
   function adoptHashSession() {
     if (!location.hash || location.hash.indexOf("access_token=") < 0) return;
