@@ -242,6 +242,26 @@
   .profile-app-update p{margin:0}
   .profile-app-update button{flex:none;padding:12px 18px;border:0;border-radius:14px;background:var(--accent);color:#fff;font:inherit;font-weight:800;cursor:pointer}
   #profileBtn{display:none}
+
+  /* App search sheet: bottom খুঁজুন opens this popup, distinct from হোম. */
+  #baSearchSheet{position:fixed;inset:0;z-index:120;display:none}
+  #baSearchSheet.open{display:block}
+  #baSearchSheet .bss-dim{position:absolute;inset:0;background:rgba(20,35,20,.45);animation:bssFade .2s ease both}
+  #baSearchSheet .bss-card{position:absolute;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;background:var(--card);border-radius:26px 26px 0 0;padding:10px 20px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -12px 40px rgba(34,48,31,.28);animation:bssUp .28s cubic-bezier(.2,.9,.3,1) both;max-height:88vh;overflow:auto}
+  @keyframes bssUp{from{transform:translateY(46px);opacity:.4}to{transform:none;opacity:1}}
+  @keyframes bssFade{from{opacity:0}to{opacity:1}}
+  #baSearchSheet .bss-grab{width:44px;height:5px;border-radius:99px;background:var(--border);margin:2px auto 14px}
+  #baSearchSheet .bss-head{display:flex;align-items:center;gap:10px}
+  #baSearchSheet .bss-head h3{flex:1;margin:0;color:var(--accent);font-size:1.25rem}
+  #baSearchSheet .bss-close{width:38px;height:38px;border-radius:50%;border:1px solid var(--border);background:var(--bg);color:var(--ink);font-size:1rem;cursor:pointer}
+  #baSearchSheet form{display:flex;gap:8px;margin-top:14px}
+  #baSearchSheet input{flex:1;min-width:0;padding:15px 16px;border:2px solid var(--accent);border-radius:16px;background:var(--bg);color:var(--ink);font:inherit;font-size:1.02rem;outline:none}
+  #baSearchSheet form button{flex:none;padding:0 22px;border:0;border-radius:16px;background:var(--accent);color:#fff;font:inherit;font-weight:800;cursor:pointer}
+  #baSearchSheet .bss-hint{color:var(--muted);font-size:.88rem;margin:10px 2px 0}
+  #baSearchSheet .bss-label{color:var(--muted);font-size:.85rem;font-weight:700;margin:18px 0 8px}
+  #baSearchSheet .bss-chips{display:flex;flex-wrap:wrap;gap:8px}
+  #baSearchSheet .bss-chips button{border:1px solid var(--border);background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 15px;font:inherit;font-size:.92rem;cursor:pointer}
+  #baSearchSheet .bss-chips button:active{background:var(--accent-soft);border-color:var(--accent)}
   @media(max-width:640px){#profileView{width:100%;max-width:100%;box-sizing:border-box}.profile-grid,.profile-actions{grid-template-columns:1fr}}
   #shelfView{max-width:760px; margin:26px auto 0; text-align:left; display:none;}
   main.shelf-mode #shelfView{display:block;}
@@ -1624,6 +1644,27 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
       <p id="ctStatus"></p>
     </div>
   </section>
+
+<div id="baSearchSheet" role="dialog" aria-modal="true" aria-label="বই খুঁজুন" hidden>
+  <div class="bss-dim" data-bss-close></div>
+  <div class="bss-card">
+    <div class="bss-grab" aria-hidden="true"></div>
+    <div class="bss-head"><h3 data-bn="বই খুঁজুন" data-en="Search books">বই খুঁজুন</h3>
+      <button type="button" class="bss-close" data-bss-close aria-label="বন্ধ করুন">✕</button></div>
+    <form id="baSearchSheetForm">
+      <input id="baSearchSheetInput" type="search" autocomplete="off" enterkeyhint="search"
+        data-bn-ph="বই বা লেখকের নাম লিখুন… (বাংলা বা English)"
+        data-en-ph="Type a book or author name… (Bengali or English)"
+        placeholder="বই বা লেখকের নাম লিখুন… (বাংলা বা English)">
+      <button type="submit" data-bn="খুঁজুন" data-en="Search">খুঁজুন</button>
+    </form>
+    <p class="bss-hint" data-bn="বাংলা নাম ইংরেজি শব্দে লিখলেও চলবে — যেমন satkahon, tintin" data-en="You can type a Bengali name in English letters too — e.g. satkahon, tintin">বাংলা নাম ইংরেজি শব্দে লিখলেও চলবে — যেমন satkahon, tintin</p>
+    <p class="bss-label" id="baSearchSheetRecentLabel" data-bn="সাম্প্রতিক খোঁজ" data-en="Recent searches">সাম্প্রতিক খোঁজ</p>
+    <div class="bss-chips" id="baSearchSheetRecent"></div>
+    <p class="bss-label" data-bn="জনপ্রিয়" data-en="Popular">জনপ্রিয়</p>
+    <div class="bss-chips" id="baSearchSheetPopular"></div>
+  </div>
+</div>
 </main>
 
 <div id="revModal" role="dialog" aria-modal="true">
@@ -6086,6 +6127,64 @@ function adminToggle(token, block, btn){
   window.exitProfile = exitProfile;
   window.baAppOpenProfile = showProfile;
   window.baAppOpenShelf = function(){ showShelf(); };
+
+  /* Bottom খুঁজুন sheet (app): popup search, distinct from হোম. */
+  var baSearchPopular = ["সাতকাহন","টিনটিন","হুমায়ূন আহমেদ","ফেলুদা","শার্লক হোমস","উপন্যাস","ইসলামিক","কমিকস"];
+  function baSearchSheetChips(holder, terms){
+    if (!holder) return;
+    holder.textContent = "";
+    (terms || []).slice(0, 8).forEach(function(term){
+      var b = document.createElement("button");
+      b.type = "button"; b.textContent = term;
+      b.addEventListener("click", function(){ baCloseSearchSheet(); chipSearch(term); });
+      holder.appendChild(b);
+    });
+  }
+  function baOpenSearchSheet(){
+    var sheet = document.getElementById("baSearchSheet");
+    if (!sheet) return;
+    var recent = (typeof recentSearchItems !== "undefined" && recentSearchItems.length)
+      ? recentSearchItems : [];
+    document.getElementById("baSearchSheetRecentLabel").style.display = recent.length ? "" : "none";
+    baSearchSheetChips(document.getElementById("baSearchSheetRecent"), recent);
+    baSearchSheetChips(document.getElementById("baSearchSheetPopular"), baSearchPopular);
+    sheet.hidden = false;
+    sheet.classList.add("open");
+    document.body.style.overflow = "hidden";
+    var input = document.getElementById("baSearchSheetInput");
+    var q = document.getElementById("q");
+    if (input && q && q.value) input.value = q.value;
+    setTimeout(function(){ if (input){ input.focus(); input.select(); } }, 60);
+  }
+  function baCloseSearchSheet(){
+    var sheet = document.getElementById("baSearchSheet");
+    if (!sheet) return;
+    sheet.classList.remove("open");
+    sheet.hidden = true;
+    document.body.style.overflow = "";
+  }
+  window.baAppOpenSearch = baOpenSearchSheet;
+  window.baAppCloseSearch = baCloseSearchSheet;
+  document.addEventListener("DOMContentLoaded", function(){
+    var sheet = document.getElementById("baSearchSheet");
+    if (!sheet) return;
+    sheet.querySelectorAll("[data-bss-close]").forEach(function(el){
+      el.addEventListener("click", baCloseSearchSheet);
+    });
+    document.addEventListener("keydown", function(e){
+      if (e.key === "Escape" && sheet.classList.contains("open")) baCloseSearchSheet();
+    });
+    document.getElementById("baSearchSheetForm").addEventListener("submit", function(e){
+      e.preventDefault();
+      var term = document.getElementById("baSearchSheetInput").value.trim();
+      if (!term) return;
+      baCloseSearchSheet();
+      chipSearch(term);
+    });
+    try {
+      if (new URLSearchParams(location.search).get("search") === "1") baOpenSearchSheet();
+    } catch(e){}
+  });
   /* Google is available only as an explicit option inside the
      premium form; nothing calls this automatically. */
   window.BaGoogleLogin = function(){ baAcctSignInClick(); };
