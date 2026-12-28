@@ -138,6 +138,9 @@
   .stat-tile b{display:block; font-size:1.1rem; color:var(--accent); line-height:1.15;}
   .stat-tile span{font-size:.76rem; color:var(--muted);}
   .chip .cnt{color:var(--muted); font-size:.82rem;}
+  #olCatExtra{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;}
+  #olCatExtra[hidden]{display:none;}
+  #panelCat .chip{min-width:0;overflow-wrap:anywhere;line-height:1.3;}
   .tab-btn .cnt{opacity:.75; font-size:.82rem;}
   #panelWriter{max-height:320px; overflow-y:auto;}
   .searchbox .search-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
@@ -338,6 +341,7 @@
   @media (max-width:900px){
     .chips{grid-template-columns:repeat(3,1fr);}
     .chips.popular{grid-template-columns:repeat(3,1fr);}
+    #olCatExtra{grid-template-columns:repeat(3,minmax(0,1fr));}
     .hero h1{font-size:2.2rem;}
     main{padding:10px 18px 50px;}
   }
@@ -1059,6 +1063,10 @@ header,main,footer{width:100%;max-width:980px;margin-inline:auto;box-sizing:bord
   .stat-tile b{font-size:clamp(1rem,5.4vw,1.3rem);white-space:nowrap;}
   .chips,.chips.popular{grid-template-columns:repeat(2,minmax(0,1fr));max-width:100%;}
   .chip{min-width:0;}
+  #panelCat{gap:8px;}
+  #panelCat .chip{padding:9px 6px;font-size:.9rem;}
+  #panelCat .chip .cnt{font-size:.78rem;white-space:nowrap;}
+  #olCatExtra{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
   /* Side category tab covered the hero card edge on phones; the
      বিষয় tab already opens the same browsing, so hide it here. */
   .catbrowse-tab{display:none !important;}
@@ -11215,9 +11223,9 @@ if(p){
 setTimeout(maybeShow,120000);
 })();
 </script>
-<script src="/openlibrary.js?v=20261227-fix3" defer></script>
+<script src="/openlibrary.js?v=20261228-catchips2" defer></script>
 <link rel="stylesheet" href="/assets/shop-buy.css?v=20261228-shopvis1">
-<script src="/assets/shared-auth.js?v=20261228-sharedauth1" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261227-ms10" defer></script>
+<script src="/assets/shared-auth.js?v=20261228-verify1" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261227-ms10" defer></script>
 <style>
 /* Perf 27 Dec: pause decorative infinite animations when hero is
    offscreen or tab hidden; ticker keeps running visibly as before

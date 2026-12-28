@@ -521,35 +521,18 @@ function olGroupExternal(books, localBooks) {
       }
     });
   }
-  var olRulesFlight = null, olRulesFetchedAt = 0;
   function olRulesFetch() {
-    if (document.hidden) return Promise.resolve();
-    if (olRulesFlight) return olRulesFlight;
-    if (Date.now() - olRulesFetchedAt < 15000) return Promise.resolve();
-    olRulesFetchedAt = Date.now();
-    var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
-    var kill = ctl ? setTimeout(function () { ctl.abort(); }, 8000) : 0;
-    olRulesFlight = fetch(OL_ACCOUNTS_ENDPOINT, {
+    fetch(OL_ACCOUNTS_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: "getBlocked" }),
-      signal: ctl ? ctl.signal : undefined
+      body: JSON.stringify({ action: "getBlocked" })
     }).then(function (r) { return r.json(); }).then(function (j) {
       if (j && j.ok && Array.isArray(j.rules)) {
         olBlockRules = j.rules;
         try { localStorage.setItem(OL_RULES_KEY, JSON.stringify(j.rules)); } catch (e) {}
         paintOlDlButtons();
       }
-    }).catch(function () { /* keep localStorage seed */ })
-      .then(function () {
-        clearTimeout(kill);
-        olRulesFlight = null;
-      }, function (error) {
-        clearTimeout(kill);
-        olRulesFlight = null;
-        throw error;
-      });
-    return olRulesFlight;
+    }).catch(function () { /* keep localStorage seed */ });
   }
   olRulesLoadLocal();
   function readExt(book) {
@@ -1146,7 +1129,7 @@ function olGroupExternal(books, localBooks) {
     if (!panel || !input || document.getElementById("olWriterExtra")) return;
     var box = el("div");
     box.id = "olWriterExtra";
-    box.style.cssText = "grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px";
+    box.style.cssText = "grid-column:1/-1";
     box.hidden = true;
     var list = document.getElementById("writerList");
     if (list && list.parentNode === panel) panel.insertBefore(box, list);
@@ -1216,7 +1199,7 @@ function olGroupExternal(books, localBooks) {
     if (!panel || document.getElementById("olCatExtra")) return;
     var box = el("div");
     box.id = "olCatExtra";
-    box.style.cssText = "grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px";
+    box.style.cssText = "grid-column:1/-1";
     box.hidden = true;
     panel.appendChild(box);
     var maybeLoad = function () {
