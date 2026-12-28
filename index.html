@@ -1111,11 +1111,19 @@ header,main,footer{width:100%;max-width:980px;margin-inline:auto;box-sizing:bord
 #mostSearched .ba-ms-next{right:2px}
 }
 @media(max-width:640px){#mostSearched .ba-ms-card,#mostSearched .ba-ms-skel{flex-basis:46vw}}
+
+.ba-buy-header{display:inline-flex;align-items:center;gap:6px;margin-left:auto;margin-right:108px;background:#1d6b45;color:#fff!important;text-decoration:none;font-weight:800;border-radius:999px;padding:9px 16px;min-height:40px;box-sizing:border-box;white-space:nowrap;box-shadow:0 4px 14px rgba(29,107,69,.35)}
+.ba-buy-header svg{width:19px;height:19px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#baShopFab{position:fixed;right:24px;bottom:132px;width:48px;height:48px;border-radius:50%;background:#1d6b45;z-index:70;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+#baShopFab svg{width:25px;height:25px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:640px){.ba-buy-header{margin-right:96px;padding:8px 12px;font-size:.92rem}.brand{padding-right:0}}
+@media(max-width:420px){.ba-buy-header span{display:none}.ba-buy-header{padding:9px 11px;margin-right:92px}}
 </style></head>
 <body>
 <div id="cordWrap" aria-hidden="false"><canvas id="cordCanvas" width="280" height="180"></canvas><button id="cordKnob" type="button" aria-pressed="false" data-bn-title="টান দিন, রাত/দিন বদলান" data-en-title="Pull to switch night/day" title="টান দিন, রাত/দিন বদলান"><svg viewBox="0 0 28 42" aria-hidden="true"><circle class="bulb-glow" cx="14" cy="27" r="13"/><rect class="bulb-socket" x="9" y="0" width="10" height="8" rx="2"/><path class="bulb-glass" d="M10 8h8c0 3.2 5 5.2 5 11a9 9 0 1 1-18 0c0-5.8 5-7.8 5-11z"/><path class="bulb-filament" fill="none" d="M11.6 25l1.2-3.2 1.2 3.2 1.2-3.2 1.2 3.2"/></svg></button></div>
 <header>
   <a class="brand" href="./"><span data-bn="বই অরণ্য" data-en="Boi Aranya">বই অরণ্য</span><small data-bn="বইয়ের এক সবুজ বন" data-en="BOI ARANYA — A FOREST OF BOOKS">বইয়ের এক সবুজ বন</small></a>
+  <a class="ba-buy-header" href="/shop/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM3 2h3l2.6 12.4a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 2-1.6L22 6H6"/></svg><span data-bn="বই কিনুন" data-en="Buy books">বই কিনুন</span></a>
   <button class="lang-toggle" id="langToggle" onclick="toggleLang()">English</button>
   <div id="acctBox" hidden>
     <button id="acctSignIn" class="acct-btn" type="button" data-bn="সাইন ইন" data-en="Sign in">সাইন ইন</button>
@@ -1294,7 +1302,7 @@ header,main,footer{width:100%;max-width:980px;margin-inline:auto;box-sizing:bord
         <button class="chip recent-chip" onclick="chipSearch('হুমায়ূন আহমেদ')"><span data-bn="হুমায়ূন আহমেদ" data-en="Humayun Ahmed">হুমায়ূন আহমেদ</span></button>
         <button class="chip recent-chip" onclick="chipSearch('ফেলুদা')"><span data-bn="ফেলুদা" data-en="Feluda">ফেলুদা</span></button>
         <button class="chip recent-chip" onclick="chipSearch('শার্লক')"><span data-bn="শার্লক হোমস" data-en="Sherlock Holmes">শার্লক হোমস</span></button>
-      </span></div><section class="ba-ms searchx-home" id="mostSearched" aria-label="সবচেয়ে বেশি খোঁজা বই"><div class="ba-ms-head"><h3 data-bn="সবচেয়ে বেশি খোঁজা বই" data-en="Most searched books">সবচেয়ে বেশি খোঁজা বই</h3><span data-bn="পাঠকদের খোঁজ থেকে" data-en="From reader searches">পাঠকদের খোঁজ থেকে</span></div><div class="ba-ms-wrap"><button type="button" class="ba-ms-nav ba-ms-prev" aria-label="আগের বই" disabled>&#8249;</button><div class="ba-ms-rail" aria-busy="false" tabindex="0" role="region" aria-label="সবচেয়ে বেশি খোঁজা বই, ডানে বামে স্ক্রল করুন"></div><button type="button" class="ba-ms-nav ba-ms-next" aria-label="পরের বই">&#8250;</button></div></section></section><section id="allView">
+      </span></div><section class="ba-ms searchx-home" id="mostSearched" aria-label="সবচেয়ে বেশি খোঁজা বই"><div class="ba-ms-head"><h3 data-bn="সবচেয়ে বেশি খোঁজা বই" data-en="Most searched books">সবচেয়ে বেশি খোঁজা বই</h3><span data-bn="পাঠকদের খোঁজ থেকে" data-en="From reader searches">পাঠকদের খোঁজ থেকে</span></div><div class="ba-ms-wrap"><button type="button" class="ba-ms-nav ba-ms-prev" aria-label="আগের বই" disabled>&#8249;</button><div class="ba-ms-rail" aria-busy="false" tabindex="0" role="region" aria-label="সবচেয়ে বেশি খোঁজা বই, ডানে বামে স্ক্রল করুন"></div><button type="button" class="ba-ms-nav ba-ms-next" aria-label="পরের বই">&#8250;</button></div></section></section><section class="ba-pop-shop searchx-home" id="baPopShop" aria-label="জনপ্রিয় ছাপা বই" hidden><div class="ba-pop-head"><h3 data-bn="জনপ্রিয় ছাপা বই" data-en="Popular print books">জনপ্রিয় ছাপা বই</h3><a href="/shop/" data-bn="সব বই দেখুন ›" data-en="See all books ›">সব বই দেখুন ›</a></div><div class="ba-pop-rail" id="baPopRail"></div></section><section id="allView">
     <div class="all-head">
       <h3><span data-bn="📚 সব বই" data-en="📚 All books">📚 সব বই</span> <span id="allCount"></span></h3>
       <button class="all-back" type="button" onclick="exitAllBooks()"><span data-bn="← ফিরে যান" data-en="← Back">← ফিরে যান</span></button>
@@ -1675,6 +1683,7 @@ header,main,footer{width:100%;max-width:980px;margin-inline:auto;box-sizing:bord
   <span class="foot-mail"><a href="#copyright" data-bn="কপিরাইট ও বই সরানোর অনুরোধ" data-en="Copyright and book removal">কপিরাইট ও বই সরানোর অনুরোধ</a></span>
 </footer>
 
+<a id="baShopFab" href="/shop/" aria-label="ছাপা বই কিনুন" title="ছাপা বই কিনুন"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM3 2h3l2.6 12.4a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 2-1.6L22 6H6"/></svg></a>
 <button id="chatBtn" type="button" aria-label="Chat">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2h1a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3h1zm3 2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm4 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM8 15h8v2H8v-2z"/></svg>
 </button>
@@ -7709,7 +7718,7 @@ function adminToggle(token, block, btn){
     st.synced = false;
     baAcctPaintDob();
     baAcctPaintGender();
-    if (!fromStorage) try { localStorage.removeItem(BA_SESS_KEY); } catch(e){}
+    if (!fromStorage) try { localStorage.removeItem(BA_SESS_KEY); localStorage.removeItem("baShopAuthV1"); } catch(e){}
     if (!fromStorage) try {
       if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
     } catch(e){}
@@ -11207,8 +11216,8 @@ setTimeout(maybeShow,120000);
 })();
 </script>
 <script src="/openlibrary.js?v=20261227-fix3" defer></script>
-<link rel="stylesheet" href="/assets/shop-buy.css?v=20261225-shop1">
-<script src="/assets/shop-buy.js?v=20261227-fix3" defer></script><script src="/assets/most-searched.js?v=20261227-ms10" defer></script>
+<link rel="stylesheet" href="/assets/shop-buy.css?v=20261228-shopvis1">
+<script src="/assets/shared-auth.js?v=20261228-sharedauth1" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261227-ms10" defer></script>
 <style>
 /* Perf 27 Dec: pause decorative infinite animations when hero is
    offscreen or tab hidden; ticker keeps running visibly as before
