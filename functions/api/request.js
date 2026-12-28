@@ -6,8 +6,13 @@ import { sendOfficialMail, OFFICIAL_MAIL } from "../_lib/official-mail.mjs";
 // when it is a valid email address, with a fixed subject and a fixed
 // body that never echoes the caller's note.
 import { relayJson, oneLine, multiLine } from "../_shared.js";
+import { isLoggedIn, loginRequired } from "../_authgate.js";
 
 export async function onRequestPost(context) {
+  // Login gate (2026-12-29, owner order): book requests need the
+  // shared account, same as reading/downloading. Reject before any
+  // relay or mail work so a direct POST cannot bypass the UI gate.
+  if (!(await isLoggedIn(context.request, context.env))) return loginRequired();
   return relayJson(context, 64 * 1024, function (b) {
     const title = oneLine(b.title, 200);
     const author = oneLine(b.author, 150);
