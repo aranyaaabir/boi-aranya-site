@@ -7485,7 +7485,7 @@ function adminToggle(token, block, btn){
     userBox.hidden = false;
     // Signed in, the header shows ONLY the round avatar; the name and
     // email live in the menu it opens.
-    var first = st.user.given || String(st.user.name || "?").split(" ")[0] || "?";
+    var first = st.user.given || String(st.user.name || "").split(" ")[0] || String(st.user.email || "ব").split("@")[0] || "ব";
     document.getElementById("acctMenuName").textContent = st.user.name || first;
     document.getElementById("acctMenuEmail").textContent = st.user.email || "";
     // Admin entry: visible only to an admin (the server re-checks on
@@ -7708,7 +7708,7 @@ function adminToggle(token, block, btn){
     st.synced = false;
     baAcctPaintDob();
     baAcctPaintGender();
-    if (!fromStorage) try { localStorage.removeItem(BA_SESS_KEY); localStorage.removeItem("baShopAuthV1"); } catch(e){}
+    if (!fromStorage) try { localStorage.removeItem(BA_SESS_KEY); localStorage.removeItem("baShopAuthV1"); localStorage.removeItem("ba_admin_session"); localStorage.removeItem("ba_admin_role"); } catch(e){}
     if (!fromStorage) try {
       if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
     } catch(e){}
@@ -11209,7 +11209,7 @@ setTimeout(maybeShow,120000);
 </script>
 <script src="/openlibrary.js?v=20261228-catchips2" defer></script>
 <link rel="stylesheet" href="/assets/shop-buy.css?v=20261228-mscard1">
-<script src="/assets/shared-auth.js?v=20261228-lang1" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261227-ms10" defer></script>
+<script src="/assets/shared-auth.js?v=20261228-sharedlogin1" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261227-ms10" defer></script>
 <style>
 /* Perf 27 Dec: pause decorative infinite animations when hero is
    offscreen or tab hidden; ticker keeps running visibly as before
