@@ -1947,13 +1947,55 @@ var BaProfileCartCore = (function () {
   }
 
   /* ---------- orders (truthful, Supabase only) ---------- */
+  var refreshingSession = null;
+  function refreshSession() {
+    if (refreshingSession) return refreshingSession;
+    var rt = state.auth && state.auth.refresh_token;
+    if (!rt) return Promise.resolve(false);
+    refreshingSession = fetch(SUPABASE_URL + "/auth/v1/token?grant_type=refresh_token",
+      { method: "POST", headers: { apikey: PUBLISHABLE, "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: rt }) })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        refreshingSession = null;
+        if (!d || !d.access_token) return false;
+        var prevUser = user();
+        state.auth = { access_token: d.access_token,
+          refresh_token: d.refresh_token || rt,
+          user: d.user ? { id: d.user.id, email: d.user.email,
+            name: (d.user.user_metadata && (d.user.user_metadata.name || d.user.user_metadata.full_name)) || (prevUser && prevUser.name) || "" } : prevUser };
+        save(AUTH_KEY, state.auth);
+        return true;
+      })
+      .catch(function () { refreshingSession = null; return false; });
+    return refreshingSession;
+  }
+  function fetchMyOrders() {
+    return fetch(SUPABASE_URL + "/rest/v1/rpc/ba_my_orders",
+      { method: "POST", headers: authHeaders(), body: "{}" })
+      .then(function (r) {
+        if (r.ok) return r.json();
+        var err = new Error("orders " + r.status); err.status = r.status;
+        throw err;
+      });
+  }
   function loadOrders() {
     if (!user()) { state.ordersState = "guest"; if (state.tab === "orders") paintDrawer(); return; }
     if (state.ordersState === "loading" || state.ordersState === "done") return;
     state.ordersState = "loading";
-    fetch(SUPABASE_URL + "/rest/v1/orders?select=*&order=created_at.desc&limit=30",
-      { headers: authHeaders(), })
-      .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error("orders " + r.status)); })
+    fetchMyOrders()
+      .catch(function (err) {
+        /* Stale access token: refresh once and retry. The direct
+           orders table is admin/salesman RLS only, so customers
+           must use ba_my_orders (own email match, sanitized). */
+        if (err && err.status === 401) {
+          return refreshSession().then(function (ok) {
+            if (!ok) throw err;
+            return fetchMyOrders();
+          });
+        }
+        throw err;
+      })
       .then(function (rows) {
         state.orders = Array.isArray(rows) ? rows : [];
         state.ordersState = "done";
