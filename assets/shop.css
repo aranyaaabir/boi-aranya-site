@@ -814,3 +814,19 @@ body.ba-menu-open{overflow:hidden}
 @keyframes baCountPop{0%{transform:scale(1)}40%{transform:scale(1.45)}100%{transform:scale(1)}}
 .ba-shop-count.ba-count-pop{animation:baCountPop .35s ease}
 @media (max-width:560px){.ba-cart-toast{bottom:76px}}
+
+/* checkout steps: cart -> address -> coupon -> payment */
+.ba-checkout-steps{display:flex;gap:4px;list-style:none;margin:4px 0 16px;padding:0}
+.ba-checkout-steps li{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:.8rem;font-weight:750;color:var(--ba-muted);text-align:center;position:relative}
+.ba-checkout-steps li span{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--ba-green-soft);border:2px solid var(--ba-border);font-weight:850;z-index:1}
+.ba-checkout-steps li::before{content:"";position:absolute;top:15px;left:-50%;width:100%;height:2px;background:var(--ba-border)}
+.ba-checkout-steps li:first-child::before{display:none}
+.ba-checkout-steps li.is-active{color:var(--ba-green-dark)}
+.ba-checkout-steps li.is-active span{background:var(--ba-green);border-color:var(--ba-green);color:#fff}
+.ba-checkout-steps li.is-done{color:var(--ba-green-dark)}
+.ba-checkout-steps li.is-done span{background:var(--ba-green-soft);border-color:var(--ba-green);color:var(--ba-green-dark)}
+.ba-checkout-title{margin:0 0 12px;font-size:1.1rem}
+.ba-checkout-nav{display:flex;justify-content:space-between;gap:10px;margin-top:16px}
+.ba-checkout-nav .ba-shop-btn{min-height:48px;padding:11px 18px}
+.ba-checkout-error{color:#b91c1c;font-weight:750;min-height:1.2em;margin:8px 0 0}
+[data-ba-checkout-step] .ba-cart-lines,[data-ba-single-step] .ba-cart-lines{background:var(--ba-green-soft);border-radius:12px;padding:12px 14px;margin:14px 0}

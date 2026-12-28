@@ -838,11 +838,20 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
     var price = selected.price;
     return '<section class="ba-shop-card"><h2>অর্ডার করুন</h2>' + trustHtml() +
       '<p class="ba-shop-muted">নির্বাচিত: <strong>' + esc(selected.label) + '</strong> · ' + bn(price) +
-      ' · মাত্র ১ কপি</p><form class="ba-shop-form" id="baCheckout">' +
+      ' · মাত্র ১ কপি</p><form class="ba-shop-form" id="baCheckout" novalidate>' +
+      '<ol class="ba-checkout-steps" aria-label="অর্ডারের ধাপ"><li class="is-active" data-ba-step-dot="1"><span>১</span>ঠিকানা</li><li data-ba-step-dot="2"><span>২</span>কুপন</li><li data-ba-step-dot="3"><span>৩</span>পেমেন্ট</li></ol>' +
+      '<section data-ba-single-step="1"><h3 class="ba-checkout-title">ডেলিভারির ঠিকানা</h3>' +
       '<label>নাম<input name="name" required autocomplete="name"></label>' +
       '<label>মোবাইল<input name="phone" required inputmode="tel" placeholder="01XXXXXXXXX"></label>' +
       '<label>ইমেইল (গেস্ট অর্ডারে লাগবে)<input name="email" type="email" autocomplete="email"></label>' +
-      window.BaLocation.html() + window.BaCoupon.html() +
+      window.BaLocation.html() +
+      '<p class="ba-checkout-error" data-ba-single-error role="alert"></p>' +
+      '<div class="ba-checkout-nav"><span></span><button type="button" class="ba-shop-btn" data-ba-single-go="2">কুপনে যান →</button></div></section>' +
+      '<section data-ba-single-step="2" hidden><h3 class="ba-checkout-title">কুপন থাকলে বসান</h3>' +
+      (window.BaCoupon.html() || '<p class="ba-shop-muted">এখন কোনো কুপন চালু নেই।</p>') +
+      '<p class="ba-shop-muted">কুপন না থাকলে সরাসরি পেমেন্টে যান।</p>' +
+      '<div class="ba-checkout-nav"><button type="button" class="ba-shop-btn secondary" data-ba-single-go="1">← পেছনে</button><button type="button" class="ba-shop-btn" data-ba-single-go="3">পেমেন্টে যান →</button></div></section>' +
+      '<section data-ba-single-step="3" hidden><h3 class="ba-checkout-title">পেমেন্ট ও অর্ডার</h3>' +
       '<label>পেমেন্ট<select name="payment_method">' +
       (selected.source_type === "broker" || baSet("cod_enabled") === false
         ?  '<option value="bkash">Bangla QR স্ক্যান করে পেমেন্ট</option>'
@@ -854,7 +863,8 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       '<label id="baTrxField" hidden>Transaction ID (QR পেমেন্ট হলে লাগবে)<input name="payment_reference" aria-required="false"><small class="ba-field-error" data-error-for="payment_reference"></small></label>' +
       '<p class="ba-shop-muted">অর্ডার নিশ্চিত করার আগেই ডেলিভারি চার্জসহ মোট দেখতে পাবেন।</p><p class="ba-shop-total" id="baTotal"></p><p id="baOrderMsg" role="status"></p>' +
       '<button class="ba-shop-btn" type="submit" ' + (saleEnabled ? "" : "disabled") + '>' +
-      (saleEnabled ? "অর্ডার নিশ্চিত করুন" : "বিক্রি এখনো চালু হয়নি") + '</button></form></section>';
+      (saleEnabled ? "অর্ডার নিশ্চিত করুন" : "বিক্রি এখনো চালু হয়নি") + '</button>' +
+      '<div class="ba-checkout-nav"><button type="button" class="ba-shop-btn secondary" data-ba-single-go="2">← পেছনে</button><span></span></div></section></form></section>';
   }
 
   function titlePage(book) {
@@ -955,6 +965,32 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
         (hasZone ? " = মোট " + bn(selected.price + d - disc) : "");
     }
     window.BaLocation.bind(form, { onChange: paint }); paint();
+    var singleStep = 1;
+    function showSingle(to) {
+      singleStep = to;
+      form.querySelectorAll("[data-ba-single-step]").forEach(function (x) { x.hidden = Number(x.dataset.baSingleStep) !== to; });
+      form.querySelectorAll("[data-ba-step-dot]").forEach(function (x) {
+        var n = Number(x.dataset.baStepDot);
+        x.classList.toggle("is-active", n === to); x.classList.toggle("is-done", n < to);
+        x.querySelector("span").textContent = n < to ? "✓" : ["", "১", "২", "৩"][n];
+      });
+      form.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    form.querySelectorAll("[data-ba-single-go]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var to = Number(b.dataset.baSingleGo);
+        if (to > singleStep && singleStep === 1) {
+          var err = form.querySelector("[data-ba-single-error]");
+          var nm = String(form.elements.name.value || "").trim();
+          var ph = String(form.elements.phone.value || "").replace(/\D/g, "");
+          if (ph.indexOf("880") === 0) ph = ph.slice(2);
+          if (nm.length < 2) { if (err) err.textContent = "নাম ঠিক করে দিন।"; form.elements.name.focus(); return; }
+          if (!/^01[3-9]\d{8}$/.test(ph)) { if (err) err.textContent = "সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।"; form.elements.phone.focus(); return; }
+          if (!window.BaLocation.validate(form).ok) { if (err) err.textContent = "বিভাগ, জেলা, থানা ও বিস্তারিত ঠিকানা দিন।"; return; }
+        }
+        showSingle(to);
+      });
+    });
     var pay = form.elements.payment_method, qrBox = document.getElementById("baQrBox");
     function paintQr() { var hide = !pay || pay.value === "cod"; if (qrBox) { qrBox.hidden = hide; qrBox.style.display = hide ? "none" : ""; } var trx = document.getElementById("baTrxField"); if (trx) { trx.hidden = hide; trx.style.display = hide ? "none" : ""; var inp = trx.querySelector("input"); if (inp) { inp.required = !hide; inp.setAttribute("aria-required", hide ? "false" : "true"); } } }
     if (pay) pay.addEventListener("change", paintQr);
@@ -1388,7 +1424,7 @@ var BaProfileCartCore = (function () {
     profile: load(PROFILE_KEY, {}) || {},
     location: load("baShopLocationV1", null) || (load(PROFILE_KEY, {}) || {}).location || null,
     area: "",
-    tab: "profile", orders: null, ordersState: "idle", authMethod: "email", otpEmail: "", otpSentAt: 0, orderFilter: "all", orderQuery: "", lookup: { state: "idle", result: null, error: "", number: "", phone: "" }, addresses: load("baShopAddressesV1", []) || [], wishlist: load("baShopWishlistV1", []) || [], editingInfo: false, role: null, roleFor: null
+    tab: "profile", orders: null, ordersState: "idle", authMethod: "email", otpEmail: "", otpSentAt: 0, orderFilter: "all", orderQuery: "", lookup: { state: "idle", result: null, error: "", number: "", phone: "" }, addresses: load("baShopAddressesV1", []) || [], wishlist: load("baShopWishlistV1", []) || [], editingInfo: false, role: null, roleFor: null, checkoutStep: 1, checkoutDraft: {}
   };
   state.area = state.location
     ? (BaLocationCore.zoneForDistrict(state.location.district_id) ||
@@ -2078,19 +2114,42 @@ var BaProfileCartCore = (function () {
         '<button type="button" class="ba-cart-remove" data-remove="' + esc(k) + '">বাদ দিন</button></div>' +
         '</div><strong>' + bn(it.price_snapshot * it.qty) + '</strong></article>';
     }).join("");
-    var p = state.profile, legacy = legacyUser();
-    return items +
-      '<div class="ba-cart-foot">' +
-      '<p class="ba-cart-lines" id="baCartLines">বই ' + bn(t.subtotal) + '<br>ডেলিভারি ' + (t.delivery ? bn(t.delivery) : "জেলা সিলেক্ট করলে বসবে") + (t.discount ? '<br>কুপন ছাড় −' + bn(t.discount) : "") +
-      '<br><strong>মোট ' + bn(t.total) + '</strong></p>' +
-      '<p class="ba-drawer-note">কার্টে রাখলে স্টক আটকে থাকে না, অর্ডার করলেই নিশ্চিত।' +
-      (t.cod_allowed ? "" : " এই কার্টে পুরান বই আছে, টাকা আগে Bangla QR এ পাঠাতে হবে, COD হবে না।") + '</p>' +
-      '<form class="ba-drawer-form" id="baCartCheckoutForm">' +
+    var p = Object.assign({}, state.profile, state.checkoutDraft || {}), legacy = legacyUser();
+    var step = Math.min(4, Math.max(1, state.checkoutStep || 1));
+    var labels = ["কার্ট", "ঠিকানা", "কুপন", "পেমেন্ট"];
+    var progress = '<ol class="ba-checkout-steps" aria-label="অর্ডারের ধাপ">' + labels.map(function (x, i) {
+      var n = i + 1;
+      return '<li class="' + (n === step ? "is-active" : n < step ? "is-done" : "") + '"' +
+        (n === step ? ' aria-current="step"' : "") + '><span>' + (n < step ? "✓" : bnum(n)) + '</span>' + x + '</li>';
+    }).join("") + '</ol>';
+    var lines = '<p class="ba-cart-lines" data-ba-cart-lines>বই ' + bn(t.subtotal) + '<br>ডেলিভারি ' + (t.delivery ? bn(t.delivery) : "জেলা সিলেক্ট করলে বসবে") + (t.discount ? '<br>কুপন ছাড় −' + bn(t.discount) : "") +
+      '<br><strong>মোট ' + bn(t.total) + '</strong></p>';
+    function nav(back, next, nextLabel) {
+      return '<div class="ba-checkout-nav">' +
+        (back ? '<button type="button" class="ba-shop-btn secondary" data-ba-step-go="' + back + '">← পেছনে</button>' : '<span></span>') +
+        (next ? '<button type="button" class="ba-shop-btn" data-ba-step-go="' + next + '">' + nextLabel + ' →</button>' : '') + '</div>';
+    }
+    return progress +
+      '<section data-ba-checkout-step="1"' + (step === 1 ? "" : " hidden") + '>' + items +
+      '<div class="ba-cart-foot"><p class="ba-cart-lines">বই ' + bn(t.subtotal) + '</p>' +
+      '<p class="ba-drawer-note">কার্টে রাখলে স্টক আটকে থাকে না, অর্ডার করলেই নিশ্চিত।</p>' +
+      nav(0, 2, "ঠিকানা দিন") + '</div></section>' +
+      '<form class="ba-drawer-form" id="baCartCheckoutForm" novalidate>' +
+      '<section data-ba-checkout-step="2"' + (step === 2 ? "" : " hidden") + '>' +
+      '<h3 class="ba-checkout-title">ডেলিভারির ঠিকানা</h3>' +
       '<label>নাম<input name="name" required autocomplete="name" value="' + esc(p.name || displayName() || "") + '"></label>' +
       '<label>মোবাইল<input name="phone" required inputmode="tel" placeholder="01XXXXXXXXX" value="' + esc(p.phone || "") + '"></label>' +
       '<label>ইমেইল<input name="email" type="email" autocomplete="email" value="' +
         esc(p.email || (user() && user().email) || (legacy && legacy.email) || "") + '"></label>' +
-      window.BaLocation.html(state.location || undefined) + window.BaCoupon.html() +
+      window.BaLocation.html(state.location ? Object.assign({}, state.location, { address_detail: (state.checkoutDraft && state.checkoutDraft.address_detail) || state.location.address_detail }) : (state.checkoutDraft && state.checkoutDraft.address_detail ? { address_detail: state.checkoutDraft.address_detail } : undefined)) + lines +
+      '<p class="ba-checkout-error" data-ba-step-error role="alert"></p>' + nav(1, 3, "কুপনে যান") + '</section>' +
+      '<section data-ba-checkout-step="3"' + (step === 3 ? "" : " hidden") + '>' +
+      '<h3 class="ba-checkout-title">কুপন থাকলে বসান</h3>' +
+      (window.BaCoupon.html() || '<p class="ba-drawer-note">এখন কোনো কুপন চালু নেই।</p>') + lines +
+      '<p class="ba-drawer-note">কুপন না থাকলে সরাসরি পেমেন্টে যান।</p>' + nav(2, 4, "পেমেন্টে যান") + '</section>' +
+      '<section data-ba-checkout-step="4"' + (step === 4 ? "" : " hidden") + '>' +
+      '<h3 class="ba-checkout-title">পেমেন্ট ও অর্ডার</h3>' + lines +
+      (t.cod_allowed ? "" : '<p class="ba-drawer-note">এই কার্টে পুরান বই আছে, টাকা আগে Bangla QR এ পাঠাতে হবে, COD হবে না।</p>') +
       '<label>পেমেন্ট<select name="payment_method">' +
       (t.cod_allowed ? '<option value="cod">ক্যাশ অন ডেলিভারি (COD)</option>' : "") +
       ((window.__baShopSettings || {}).qr_enabled === false && t.cod_allowed ? "" :
@@ -2099,7 +2158,8 @@ var BaProfileCartCore = (function () {
       '<p class="ba-drawer-note">QR স্ক্যান করে মোট টাকা পাঠান, তারপর Transaction ID দিন।</p></div>' +
       '<label id="baCartTrx" hidden>Transaction ID<input name="payment_reference" aria-required="false"><small class="ba-field-error" data-error-for="payment_reference"></small></label>' +
       '<button type="submit" class="ba-shop-btn ba-drawer-wide" id="baCartOrderBtn">অর্ডার করুন · ' + bn(t.total) + '</button>' +
-      '<p id="baCartMsg" role="status"></p></form></div>';
+      nav(3, 0, "") +
+      '<p id="baCartMsg" role="status"></p></section></form>';
   }
   function bindCart(body) {
     body.querySelectorAll("[data-inc]").forEach(function (b) {
@@ -2127,10 +2187,37 @@ var BaProfileCartCore = (function () {
       state.area = loc.delivery_zone ||
         BaLocationCore.zoneForDistrict(loc.district_id) || "";
       persist();
-      var t = core.totals(state.items, state.area), lines = body.querySelector("#baCartLines"), btn = body.querySelector("#baCartOrderBtn");
-      if (lines) lines.innerHTML = "বই " + bn(t.subtotal) + "<br>ডেলিভারি " + (t.delivery ? bn(t.delivery) : "জেলা সিলেক্ট করলে বসবে") + (t.discount ? "<br>কুপন ছাড় −" + bn(t.discount) : "") + "<br><strong>মোট " + bn(t.total) + "</strong>";
+      var t = core.totals(state.items, state.area), btn = body.querySelector("#baCartOrderBtn");
+      body.querySelectorAll("[data-ba-cart-lines]").forEach(function (lines) {
+        lines.innerHTML = "বই " + bn(t.subtotal) + "<br>ডেলিভারি " + (t.delivery ? bn(t.delivery) : "জেলা সিলেক্ট করলে বসবে") + (t.discount ? "<br>কুপন ছাড় −" + bn(t.discount) : "") + "<br><strong>মোট " + bn(t.total) + "</strong>";
+      });
       if (btn) btn.textContent = "অর্ডার করুন · " + bn(t.total);
     } });
+    function captureDraft() {
+      var f = body.querySelector("#baCartCheckoutForm"); if (!f) return;
+      var detail = f.querySelector('[data-ba-loc="address_detail"]');
+      state.checkoutDraft = { name: f.elements.name.value, phone: f.elements.phone.value,
+        email: f.elements.email.value, address_detail: detail ? detail.value : "" };
+    }
+    body.querySelectorAll("[data-ba-step-go]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var to = Number(b.dataset.baStepGo), from = state.checkoutStep || 1;
+        if (to > from && from === 2) {
+          var f2 = body.querySelector("#baCartCheckoutForm");
+          var err = body.querySelector("[data-ba-step-error]");
+          var name = String(f2.elements.name.value || "").trim();
+          var phone = String(f2.elements.phone.value || "").replace(/\D/g, "");
+          if (phone.indexOf("880") === 0) phone = phone.slice(2);
+          if (name.length < 2) { if (err) err.textContent = "নাম ঠিক করে দিন।"; f2.elements.name.focus(); return; }
+          if (!/^01[3-9]\d{8}$/.test(phone)) { if (err) err.textContent = "সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।"; f2.elements.phone.focus(); return; }
+          var locCheck = window.BaLocation.validate(f2);
+          if (!locCheck.ok) { if (err) err.textContent = "বিভাগ, জেলা, থানা ও বিস্তারিত ঠিকানা দিন।"; return; }
+          state.location = locCheck; state.area = locCheck.delivery_zone; persist();
+        }
+        captureDraft(); state.checkoutStep = to; paintDrawer();
+        var db = document.getElementById("baDrawerBody"); if (db) db.scrollTop = 0;
+      });
+    });
     var form = body.querySelector("#baCartCheckoutForm");
     if (!form) return;
     var pay = form.elements.payment_method;
@@ -2151,7 +2238,7 @@ var BaProfileCartCore = (function () {
           window.BaCoupon.set({ code: r.code, discount_type: r.discount_type,
             discount_value: r.discount_value, max_discount: r.max_discount,
             min_subtotal: r.min_subtotal });
-          paintDrawer();
+          captureDraft(); paintDrawer();
         } else {
           window.BaCoupon.set(null);
           if (cmsg) cmsg.textContent = window.BaCoupon.errorText(r, t.subtotal);
@@ -2218,7 +2305,7 @@ var BaProfileCartCore = (function () {
           saveProfileFromForm(fd);
           var o = (x.d && x.d.order) || {};
           var orderedSlugs = state.items.map(function (it) { return it.slug; });
-          state.items = []; window.BaCoupon.set(null);
+          state.items = []; state.checkoutStep = 1; state.checkoutDraft = {}; window.BaCoupon.set(null);
           orderedSlugs.forEach(function (slug) { cartInterestSync(slug); });
           persist();
           state.orders = null; state.ordersState = "idle";
