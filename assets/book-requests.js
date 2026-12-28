@@ -18,14 +18,41 @@
   function bridgeSession(owner){
     /* Supabase email-code login has no Google ID token. If the legacy
        reader session was never issued (bridge hiccup at sign-in), issue
-       it now from the stored Supabase token, then retry the call. */
-    try{
-      var shop=JSON.parse(localStorage.getItem("baShopAuthV1")||"null");
-      if(!shop||!shop.access_token||!shop.user||String(shop.user.email||"").toLowerCase()!==owner)return Promise.resolve(false);
-      return window.boiAcctApi({action:"supabaseSessionStart",supabaseToken:shop.access_token})
+       it now from the stored Supabase token, then retry the call.
+       The stored access token expires after about an hour and main
+       site never refreshes it, so on bridge failure refresh the
+       Supabase session once and try the bridge again. */
+    function stored(){
+      try{
+        var shop=JSON.parse(localStorage.getItem("baShopAuthV1")||"null");
+        if(!shop||!shop.user||String(shop.user.email||"").toLowerCase()!==owner)return null;
+        return shop;
+      }catch(e){return null;}
+    }
+    function attempt(token){
+      if(!token)return Promise.resolve(false);
+      return window.boiAcctApi({action:"supabaseSessionStart",supabaseToken:token})
         .then(function(j){return !!(j&&j.ok&&window.boiAcctAuthReady&&window.boiAcctAuthReady());})
         .catch(function(){return false;});
-    }catch(e){return Promise.resolve(false);}
+    }
+    var shop=stored();
+    if(!shop)return Promise.resolve(false);
+    return attempt(shop.access_token).then(function(ok){
+      if(ok||!shop.refresh_token)return ok;
+      return fetch("https://abupzbefkpcwziiponql.supabase.co/auth/v1/token?grant_type=refresh_token",{
+        method:"POST",
+        headers:{apikey:"sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS","Content-Type":"application/json"},
+        body:JSON.stringify({refresh_token:shop.refresh_token})
+      }).then(function(r){return r.ok?r.json():null;}).then(function(d){
+        if(!d||!d.access_token||!d.user||String(d.user.email||"").toLowerCase()!==owner)return false;
+        var cur=stored();
+        if(!cur)return false;
+        cur.access_token=d.access_token;
+        if(d.refresh_token)cur.refresh_token=d.refresh_token;
+        try{localStorage.setItem("baShopAuthV1",JSON.stringify(cur));}catch(e){}
+        return attempt(d.access_token);
+      }).catch(function(){return false;});
+    });
   }
   function call(body,retried){
     var owner=mineAccount();
