@@ -1,5 +1,5 @@
 import { sendOrderMails } from "../../_lib/order-mail.mjs";
-import { validateCartOrder, asciiDigits } from "../../_lib/shop-core.mjs";
+import { validateCartOrder, asciiDigits, rpcReason } from "../../_lib/shop-core.mjs";
 import { fetchShopSettings, shopSettingsGate } from "../../_lib/shop-settings.mjs";
 
 function json(body, status = 200) {
@@ -39,19 +39,29 @@ export async function onRequestPost({ request, env }) {
     ...customer,
     customer,
     mode: input.mode === "account" ? "account" : "guest",
-    items: input.items.map((it) => ({
-      slug: it.slug,
-      copy_type: it.copy_type === "used" && it.used_copy_id ? "used" : "new",
-      option_type: it.copy_type === "used" && it.used_copy_id ? "used" : "new",
-      book_copy_type: it.copy_type === "used" ? "used" : "new",
-      used_copy_id: it.used_copy_id || null,
-      quantity: Math.floor(Number(it.quantity) || 1),
-      source_type: it.source_type === "broker" ? "broker" : "own_stock",
-    })),
+    // Merge duplicate lines for the same copy (e.g. slug x1 + slug x1
+    // from a stale cart) into one quantity line: base RPCs reserve
+    // per item row and a repeated slug can be rejected or double
+    // counted. Used copies stay separate (validateCartOrder already
+    // rejects a repeated used slug).
+    items: Object.values(input.items.reduce((acc, it) => {
+      const item = {
+        slug: it.slug,
+        copy_type: it.copy_type === "used" && it.used_copy_id ? "used" : "new",
+        option_type: it.copy_type === "used" && it.used_copy_id ? "used" : "new",
+        book_copy_type: it.copy_type === "used" ? "used" : "new",
+        used_copy_id: it.used_copy_id || null,
+        quantity: Math.floor(Number(it.quantity) || 1),
+        source_type: it.source_type === "broker" ? "broker" : "own_stock",
+      };
+      const k = [item.slug, item.copy_type, item.used_copy_id || "", item.source_type].join("|");
+      if (acc[k]) acc[k].quantity += item.quantity; else acc[k] = item;
+      return acc;
+    }, {})),
     payment_method: input.payment_method,
     payment_reference: input.payment_method !== "cod" && input.payment_reference
       ? String(input.payment_reference).trim().slice(0, 80) : null,
-    idempotency_key: input.idempotency_key ? String(input.idempotency_key).slice(0, 80) : null,
+    idempotency_key: input.idempotency_key ? String(input.idempotency_key).slice(0, 80) : crypto.randomUUID(),
     cart_id: input.cart_id || null,
     coupon_code: input.coupon_code ? String(input.coupon_code).trim().toUpperCase().slice(0, 32) : null,
   };
@@ -68,7 +78,8 @@ export async function onRequestPost({ request, env }) {
     });
     const data = await res.json().catch(() => null);
     if (!res.ok || !data || data.ok === false) {
-      return json({ ok: false, error: "order_rejected", reason: data?.error || null }, 409);
+      console.error("Order RPC rejected", res.status, data?.code || "", rpcReason(data) || "");
+      return json({ ok: false, error: "order_rejected", reason: rpcReason(data) }, 409);
     }
     if (data.message_key === "order_exists" || data.duplicate) {
       return json({ ok: true, order: data, duplicate: true }, 200);
