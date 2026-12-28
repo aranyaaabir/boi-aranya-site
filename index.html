@@ -1224,7 +1224,6 @@ header,main,footer{width:100%;max-width:980px;margin-inline:auto;box-sizing:bord
   gtag("js", new Date());
   gtag("config", "G-NETG4V8BWY");
 </script>
-<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>#mostSearched .ba-ms-cover{aspect-ratio:2/3;overflow:hidden} #mostSearched .ba-ms-cover img{width:100%;height:100%;object-fit:cover;display:block} #mostSearched .ba-ms-rail{content-visibility:auto}
 #mostSearched .ba-ms-wrap{position:relative}
 #mostSearched .ba-ms-rail{display:flex;overflow-x:auto;scroll-snap-type:x proximity;padding:2px 2px 10px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
@@ -1354,7 +1353,6 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
         <button id="acctSignOut" class="acct-signout" type="button"><span class="acct-card-icon" aria-hidden="true">🚪</span><span data-bn="সাইন আউট" data-en="Sign out">সাইন আউট</span></button>
       </div>
     </span>
-    <div id="acctGsiHidden" style="display:none"></div>
   </div>
   <button id="profileBtn" type="button" tabindex="-1" aria-hidden="true"></button>
 </header>
@@ -1753,11 +1751,11 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
       </div>
       <button class="comm-btn" id="rqSubmit" type="button" data-bn="অনুরোধ পাঠান" data-en="Send request">অনুরোধ পাঠান</button>
       <section id="rqSignupOffer" aria-labelledby="rqSignupTitle" tabindex="-1" hidden>
-        <h4 id="rqSignupTitle" data-bn="দুই ক্লিকে Google দিয়ে অ্যাকাউন্ট করুন" data-en="Create an account in two clicks with Google">দুই ক্লিকে Google দিয়ে অ্যাকাউন্ট করুন</h4>
+        <h4 id="rqSignupTitle" data-bn="অ্যাকাউন্ট খুলুন" data-en="Create an account">অ্যাকাউন্ট খুলুন</h4>
         <p data-bn="আপনার প্রোফাইল থেকেই অনুরোধ করা বইয়ের আপডেট জানুন। বই যোগ হলে ইমেইল ও ‘বইটি দেখুন’ লিংক পাবেন।" data-en="Track your book request right from your profile. When the book is added, get an email and a View Book link.">আপনার প্রোফাইল থেকেই অনুরোধ করা বইয়ের আপডেট জানুন। বই যোগ হলে ইমেইল ও ‘বইটি দেখুন’ লিংক পাবেন।</p>
         <p data-bn="এছাড়াও বইয়ের তাক, পড়ার অগ্রগতি আর হাইলাইট সেভ করতে পারবেন।" data-en="You can also save your bookshelf, reading progress, and highlights.">এছাড়াও বইয়ের তাক, পড়ার অগ্রগতি আর হাইলাইট সেভ করতে পারবেন।</p>
         <div class="rq-signup-actions">
-          <button class="comm-btn" id="rqSignupGoogle" type="button" data-bn="Google দিয়ে অ্যাকাউন্ট করুন" data-en="Create account with Google">Google দিয়ে অ্যাকাউন্ট করুন</button>
+          <button class="comm-btn" id="rqSignupAccount" type="button" data-bn="অ্যাকাউন্ট খুলুন" data-en="Create account">অ্যাকাউন্ট খুলুন</button>
           <button class="tool-btn" id="rqContinueGuest" type="button" data-bn="অ্যাকাউন্ট ছাড়াই পাঠান" data-en="Send without an account">অ্যাকাউন্ট ছাড়াই পাঠান</button>
         </div>
       </section>
@@ -2160,19 +2158,16 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     var tries = 0;
     (function openPremium(){
       if (window.BaSharedAuth){
-        /* Default is always our premium password form. Legacy
-           profile verification is the same form family; Google is
-           only an option inside it, never an automatic redirect. */
+        /* Premium password/code form only. Google sign-in is off. */
         if (window.BaSharedAuth.legacyUser && window.BaSharedAuth.legacyUser()){
           window.BaSharedAuth.verifyLegacy({ pending: pending });
           return;
         }
-        window.BaSharedAuth.open({ pending: pending, google: true });
+        window.BaSharedAuth.open({ pending: pending });
         return;
       }
       if (++tries < 40){ setTimeout(openPremium, 125); return; }
-      /* Shared form failed to load: land on the real profile page
-         (which retries the inline form) instead of Google. */
+      /* Shared form failed to load: land on the real profile page. */
       if (typeof window.baAppOpenProfile === "function") window.baAppOpenProfile();
     })();
   }
@@ -5594,7 +5589,6 @@ function adminRenderBlocked(){
   // adminAttemptToggle resolves at once; the setBlocked call goes out
   // with a live credential). NO usable token: do NOT spend this click
   // on the silent refresh. That refresh is a
-  // google.accounts.id.prompt() — One Tap is suppressed in this
   // browser (live failure 2026-12-07: the refresh waited out its 6 s
   // watchdog and the toggle died at the offer), and a refresh started
   // at boot may still be stuck behind that prompt, queueing this
@@ -6155,7 +6149,7 @@ function adminToggle(token, block, btn){
           var holder = document.createElement("div");
           guest.appendChild(holder);
           if (legacy) window.BaSharedAuth.verifyLegacy({ container: holder, inline: true, pending: { type: "profile" } });
-          else window.BaSharedAuth.open({ container: holder, inline: true, pending: { type: "profile" }, google: true });
+          else window.BaSharedAuth.open({ container: holder, inline: true, pending: { type: "profile" } });
           return;
         }
         if (++tries < 40){ setTimeout(mountPremium, 125); return; }
@@ -6262,9 +6256,6 @@ function adminToggle(token, block, btn){
       if (new URLSearchParams(location.search).get("search") === "1") baOpenSearchSheet();
     } catch(e){}
   });
-  /* Google is available only as an explicit option inside the
-     premium form; nothing calls this automatically. */
-  window.BaGoogleLogin = function(){ baAcctSignInClick(); };
   document.addEventListener("DOMContentLoaded", function(){
     var compat = document.getElementById("profileBtn");
     if (compat) compat.addEventListener("click", showProfile);
@@ -8132,20 +8123,18 @@ function adminToggle(token, block, btn){
         // menu-open retry inside that window could never deliver.
         if (Date.now() - (st.refreshStartedAt || 0) > 3000){
           st.refreshStartedAt = Date.now();
-          try { google.accounts.id.prompt(); } catch(e){}
         }
         return;
       }
       st.refreshing = true;
       st.refreshStartedAt = Date.now();
-      try { google.accounts.id.prompt(); } catch(e){}
       setTimeout(function(){
         if (!st.refreshing) return;
         st.refreshing = false;
         var w = st.tokenWaiters || []; st.tokenWaiters = [];
         var ok = !!(baAcctAuthUsable());
         w.forEach(function(fn){ fn(ok); });
-      }, 6000);
+      }, 300);
     });
   }
   function baAcctTokenFromUrl(url){
@@ -8279,33 +8268,17 @@ function adminToggle(token, block, btn){
     document.getElementById("readerPosGo").addEventListener("click", baAcctJumpToSaved);
     document.getElementById("readerPosClose").addEventListener("click", baAcctHideNotice);
     baAcctRestoreSession(false);
-    var tries = 0;
-    (function waitGsi(){
-      if (window.google && google.accounts && google.accounts.id){
-        try {
-          google.accounts.id.initialize({ client_id: BOI_OAUTH_CLIENT_ID, callback: baAcctOnCredential, auto_select: true });
-          google.accounts.id.renderButton(document.getElementById("acctGsiHidden"),
-            { type: "standard", theme: "outline", size: "medium", text: "signin" });
-          baAcctState().gsiReady = true;
-          box.hidden = false; // reveal only once sign-in can actually work
-          // Session was already restored/painted before GSI loaded;
-          // this only kicks silent renewal for records that have no
-          // usable long-lived session token yet.
-          baAcctRestoreSession(true);
-        } catch(e){}
-        return;
-      }
-      if (++tries < 40) setTimeout(waitGsi, 250);
-    })();
+    box.hidden = false;
   }
   function baAcctSignInClick(){
-    if (!baAcctState().gsiReady) return;
-    // Our visible button is bilingual (t()/data-bn); the real GSI button
-    // sits hidden next to it and receives the click.
-    var hidden = document.getElementById("acctGsiHidden");
-    var btn = hidden && hidden.querySelector("div[role=button]");
-    if (btn){ btn.click(); return; }
-    try { google.accounts.id.prompt(); } catch(e){}
+    /* Google sign-in off (29 Dec): password / email-code form only. */
+    if (window.BaSharedAuth){
+      if (window.BaSharedAuth.legacyUser && window.BaSharedAuth.legacyUser()){
+        window.BaSharedAuth.verifyLegacy({}); return;
+      }
+      window.BaSharedAuth.open({}); return;
+    }
+    if (typeof window.baAppOpenProfile === "function") window.baAppOpenProfile();
   }
   function baAcctDecodeJwt(tok){
     try {
@@ -8620,9 +8593,6 @@ function adminToggle(token, block, btn){
     baAcctPaintDob();
     baAcctPaintGender();
     if (!fromStorage) try { localStorage.removeItem(BA_SESS_KEY); localStorage.removeItem("baShopAuthV1"); localStorage.removeItem("ba_admin_session"); localStorage.removeItem("ba_admin_role"); } catch(e){}
-    if (!fromStorage) try {
-      if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
-    } catch(e){}
     baAcctPaintUser();
 
   }
@@ -12120,7 +12090,7 @@ document.addEventListener("DOMContentLoaded",function(){
 </script>
 <script src="audio.js?v=20261229-listen2" defer></script>
 <link rel="stylesheet" href="/assets/book-requests.css">
-<script src="/assets/book-requests.js?v=20261228-reqauth2" defer></script>
+<script src="/assets/book-requests.js?v=20261229-pass3" defer></script>
 <style>
 #donationPopup{position:fixed;left:16px;right:16px;bottom:58px;z-index:57;max-width:420px;margin:0 auto;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:16px;box-shadow:0 12px 36px rgba(0,0,0,.22);padding:18px;display:none;}
 #donationPopup.show{display:block;}
@@ -12160,7 +12130,7 @@ setTimeout(maybeShow,120000);
 </script>
 <script src="/openlibrary.js?v=20261229-logingate1" defer></script>
 <link rel="stylesheet" href="/assets/shop-buy.css?v=20261229-mscard2">
-<script src="/assets/shared-auth.js?v=20261229-pass2" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261229-read5" defer></script>
+<script src="/assets/shared-auth.js?v=20261229-pass3" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261229-read5" defer></script>
 <style>
 /* Perf 27 Dec: pause decorative infinite animations when hero is
    offscreen or tab hidden; ticker keeps running visibly as before
