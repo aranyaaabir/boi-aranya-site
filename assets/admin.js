@@ -6,7 +6,8 @@
   var SUPABASE_ANON_KEY = "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS";
   var SESSION_KEY = "ba_admin_session";
 
-  function isAdminRole(role) { return role === "admin"; }
+  function isAdminRole(role) { return ["admin","salesman","inventory"].indexOf(role) >= 0; }
+  function panelsForRole(role,isSuper){ if(isSuper||role==="admin") return ["books","add-stock","orders","broker","settings","sections"].concat(isSuper?["roles"]:[]); if(role==="salesman") return ["orders"]; if(role==="inventory") return ["books","add-stock"]; return []; }
   function parseHash(hash) {
     var out = {};
     String(hash || "").replace(/^#/, "").split("&").forEach(function (part) {
@@ -16,7 +17,7 @@
     });
     return out;
   }
-  if (typeof globalThis !== "undefined") globalThis.BaAdminAuth = { isAdminRole: isAdminRole, parseHash: parseHash };
+  if (typeof globalThis !== "undefined") globalThis.BaAdminAuth = { isAdminRole: isAdminRole, panelsForRole: panelsForRole, parseHash: parseHash };
   if (typeof document === "undefined") return;
 
   var tabs = document.querySelectorAll(".ba-admin-tabs button");
@@ -121,10 +122,18 @@
     return api("/auth/v1/user", { token: session.access_token }).then(function (user) {
       var id = user && user.id;
       if (!id) throw new Error("no user");
-      return api("/rest/v1/profiles?select=role&id=eq." + encodeURIComponent(id), { token: session.access_token })
+      return api("/rest/v1/profiles?select=role,is_super_admin&id=eq." + encodeURIComponent(id), { token: session.access_token })
         .then(function (rows) {
           var role = rows && rows[0] && rows[0].role;
-          if (isAdminRole(role)) { unlock(); return true; }
+          var isSuper = !!(rows && rows[0] && rows[0].is_super_admin) || String(user.email||"").toLowerCase()==="itsmbillah@gmail.com";
+          if (isSuper) role = "admin";
+          if (isAdminRole(role)) {
+            var allowed = panelsForRole(role,isSuper);
+            document.querySelectorAll("[data-open-panel]").forEach(function(c){ c.hidden = allowed.indexOf(c.getAttribute("data-open-panel")) < 0; });
+            document.querySelectorAll("[data-super-only]").forEach(function(c){ c.hidden = !isSuper; });
+            try{localStorage.setItem("ba_admin_role",JSON.stringify({role:role,is_super_admin:isSuper,email:user.email||""}));}catch(e){}
+            unlock(); return true;
+          }
           lock("এই অ্যাকাউন্টের অ্যাডমিন অনুমোদন এখনো হয়নি।");
           return false;
         });
