@@ -90,13 +90,30 @@
     if (!s || !s.access_token) return;
     s.expires_at = Math.floor(Date.now() / 1000) + (Number(s.expires_in) || 3600);
     try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch (e) {}
+    /* Shared login: admin sign-in is shop + main sign-in too. */
+    try {
+      var prev = JSON.parse(localStorage.getItem("baShopAuthV1") || "null");
+      var usr = s.user || (prev && prev.user) || null;
+      localStorage.setItem("baShopAuthV1", JSON.stringify({ access_token: s.access_token, refresh_token: s.refresh_token || "", user: usr }));
+      if (usr && usr.email) {
+        var em = String(usr.email).toLowerCase();
+        var old = JSON.parse(localStorage.getItem("boiAranyaAcct") || "null");
+        var same = old && old.user && String(old.user.email || "").toLowerCase() === em;
+        var nm = (usr.user_metadata && (usr.user_metadata.name || usr.user_metadata.full_name)) || usr.name || (same && old.user.name) || em.split("@")[0];
+        localStorage.setItem("boiAranyaAcct", JSON.stringify({ user: { email: em, name: nm, given: nm.split(" ")[0], picture: (same && old.user.picture) || "" },
+          dob: same ? (old.dob || "") : "", gender: same ? (old.gender || "") : "", savedAt: Date.now(),
+          sessionToken: same ? (old.sessionToken || "") : "", sessionExp: same ? (old.sessionExp || 0) : 0,
+          sessionIssuedAt: same ? (old.sessionIssuedAt || 0) : 0, supabase: true, profileVerified: same ? !!old.profileVerified : false }));
+      }
+    } catch (e) {}
     if (logoutBtn) logoutBtn.hidden = false;
   }
   function loadSession() {
     try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch (e) { return null; }
   }
-  function clearSession() {
-    try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+  function clearSession(all) {
+    try { localStorage.removeItem(SESSION_KEY); localStorage.removeItem("ba_admin_role");
+      if (all) { localStorage.removeItem("baShopAuthV1"); localStorage.removeItem("boiAranyaAcct"); } } catch (e) {}
     if (logoutBtn) logoutBtn.hidden = true;
   }
   function api(path, options) {
@@ -131,6 +148,7 @@
           var role = rows && rows[0] && rows[0].role;
           var isSuper = !!(rows && rows[0] && rows[0].is_super_admin) || String(user.email||"").toLowerCase()==="itsmbillah@gmail.com";
           if (isSuper) role = "admin";
+          saveSession(Object.assign({}, session, { user: user }));
           if (isAdminRole(role)) {
             var allowed = panelsForRole(role,isSuper);
             allowedPanels = allowed;
@@ -165,6 +183,7 @@
       history.replaceState(null, "", location.pathname + location.search);
     }
     var session = loadSession();
+    if ((!session || !session.access_token)) { try { var sh = JSON.parse(localStorage.getItem("baShopAuthV1") || "null"); if (sh && sh.access_token) { saveSession(sh); session = loadSession(); } } catch (e) {} }
     if (!session || !SUPABASE_ANON_KEY) { lock(); return; }
     if (logoutBtn) logoutBtn.hidden = false;
     refresh(session).then(checkRole).catch(function () { clearSession(); lock(); });
@@ -214,7 +233,7 @@
   });
   if (logoutBtn) logoutBtn.addEventListener("click", function () {
     var session = loadSession();
-    clearSession(); lock("লগআউট হয়েছে।");
+    clearSession(true); lock("লগআউট হয়েছে।");
     // Reload so loaded orders and customer details leave the page.
     var done = function () { location.reload(); };
     if (session && SUPABASE_ANON_KEY) {

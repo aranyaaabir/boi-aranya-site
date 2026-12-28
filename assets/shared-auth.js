@@ -20,7 +20,7 @@ function headers(t){var h={apikey:KEY,'Content-Type':'application/json'};if(t)h.
 function adopt(data){
  if(!data||!data.access_token||!data.user||!data.user.email)return Promise.resolve(false);
  var email=String(data.user.email).toLowerCase();
- var name=(data.user.user_metadata&&(data.user.user_metadata.name||data.user.user_metadata.full_name))||'';
+ var name=(data.user.user_metadata&&(data.user.user_metadata.name||data.user.user_metadata.full_name))||email.split('@')[0];
  save('baShopAuthV1',{access_token:data.access_token,refresh_token:data.refresh_token||'',user:{id:data.user.id,email:email,name:name}});
  var old=load('boiAranyaAcct');var same=old&&old.user&&String(old.user.email||'').toLowerCase()===email;
  save('boiAranyaAcct',{user:{email:email,name:name||(same&&old.user.name)||'',given:(same&&old.user.given)||'',picture:(same&&old.user.picture)||''},dob:same?(old.dob||''):'',gender:same?(old.gender||''):'',savedAt:Date.now(),sessionToken:same?(old.sessionToken||''):'',sessionExp:same?(old.sessionExp||0):0,sessionIssuedAt:same?(old.sessionIssuedAt||0):0,supabase:true,profileVerified:same?!!old.profileVerified:false});
@@ -235,5 +235,13 @@ window.addEventListener('storage',function(e){
  if(e.key==='boiAranyaAcct'||e.key===null)maybePrompt();
 });
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('#acctSignIn');if(b){e.preventDefault();e.stopImmediatePropagation();open()}},true);
+/* Shop/admin sign-in must appear on main too: adopt stored session. */
+(function(){var shop=load('baShopAuthV1');var acct=load('boiAranyaAcct');
+ if(shop&&shop.access_token&&shop.user&&shop.user.email&&(!acct||!acct.user||String(acct.user.email||'').toLowerCase()!==String(shop.user.email).toLowerCase())){
+  adopt({access_token:shop.access_token,refresh_token:shop.refresh_token||'',user:shop.user}).then(function(){location.reload()});return}
+ var adm=load('ba_admin_session');
+ if((!shop||!shop.access_token)&&adm&&adm.access_token){
+  fetch(URL+'/auth/v1/user',{headers:headers(adm.access_token)}).then(function(r){return r.ok?r.json():null})
+  .then(function(u){if(u&&u.email)adopt({access_token:adm.access_token,refresh_token:adm.refresh_token||'',user:u}).then(function(){location.reload()})}).catch(function(){})}})();
 window.BaSharedAuth={open:open,adopt:adopt,verifyLegacy:function(){var l=legacyUser();if(l)openVerify(l);return !!l},legacyUser:legacyUser};
 })();

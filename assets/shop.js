@@ -1887,6 +1887,17 @@ var BaProfileCartCore = (function () {
       user: data.user ? { id: data.user.id, email: data.user.email,
         name: (data.user.user_metadata && (data.user.user_metadata.name || data.user.user_metadata.full_name)) || "" } : null };
     save(AUTH_KEY, state.auth);
+    /* Shared login: shop sign-in is main-site sign-in too (same origin). */
+    if (state.auth.user && state.auth.user.email) {
+      var em = String(state.auth.user.email).toLowerCase();
+      var old = load("boiAranyaAcct", null);
+      var same = old && old.user && String(old.user.email || "").toLowerCase() === em;
+      var nm = state.auth.user.name || (same && old.user.name) || em.split("@")[0];
+      save("boiAranyaAcct", { user: { email: em, name: nm, given: (same && old.user.given) || nm.split(" ")[0], picture: (same && old.user.picture) || "" },
+        dob: same ? (old.dob || "") : "", gender: same ? (old.gender || "") : "", savedAt: Date.now(),
+        sessionToken: same ? (old.sessionToken || "") : "", sessionExp: same ? (old.sessionExp || 0) : 0,
+        sessionIssuedAt: same ? (old.sessionIssuedAt || 0) : 0, supabase: true, profileVerified: same ? !!old.profileVerified : false });
+    }
     if (state.auth.user && !state.profile.email) {
       state.profile.email = state.auth.user.email;
       if (state.auth.user.name && !state.profile.name) state.profile.name = state.auth.user.name;
@@ -2528,6 +2539,12 @@ var BaProfileCartCore = (function () {
   if (!window.BaCart) window.BaCart = window.BaProfileCart;
 
   function init() { ensureHeader(); ensureDrawer(); paintBadges(); adoptHashSession();
+    if (user()) fetchAdminRole();
+    else { var adm = load("ba_admin_session", null);
+      if (adm && adm.access_token) fetch(SUPABASE_URL + "/auth/v1/user", { headers: { apikey: PUBLISHABLE, Authorization: "Bearer " + adm.access_token } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (u) { if (u && u.email) adoptSession({ access_token: adm.access_token, refresh_token: adm.refresh_token || "", user: u }); })
+        .catch(function () {}); }
     BaInterest.syncPresent("cart", state.items.map(function (x) { return x.slug; }));
     BaInterest.syncPresent("wish", state.wishlist.map(function (w) { return w && w.slug; })); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
