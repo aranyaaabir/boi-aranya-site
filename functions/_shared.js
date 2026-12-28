@@ -145,7 +145,7 @@ export function multiLine(v, max) {
 
 // Shared POST relay: parse + validate via pick(body), forward ONLY the
 // rebuilt payload. pick returns { payload } or { error }.
-export async function relayJson(context, maxBytes, pick) {
+export async function relayJson(context, maxBytes, pick, onSuccess) {
   const headers = {
     "Content-Type": "application/json; charset=utf-8",
     "Access-Control-Allow-Origin": "*"
@@ -184,6 +184,8 @@ export async function relayJson(context, maxBytes, pick) {
       redirect: "follow"
     });
     const text = await up.text();
+    let data=null; try{data=JSON.parse(text);}catch{}
+    if(onSuccess && data && data.ok!==false){try{await onSuccess(picked.payload,context.env);}catch{}}
     return new Response(text, { status: 200, headers });
   } catch (e) {
     return fail(200, "relay failed");
