@@ -1136,19 +1136,32 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
     });
   }
 
+  var catalogueSlow = false, catalogueLoadSeq = 0;
+  function clearShopStatus() {
+    if (!status) return;
+    status.innerHTML = "";
+    status.removeAttribute("aria-label");
+    status.hidden = true;
+  }
   function render() {
     BaInterest.load();
-    if (status) status.innerHTML = "";
+    clearShopStatus();
     if (catalogueState === "loading") {
       /* sajano17: skeleton cards only, no loading text */
-      app.innerHTML = '<div role="status" aria-label="বই আসছে"><div class="ba-shop-skeleton-grid">' + '<div class="ba-shop-skeleton" aria-hidden="true"><div class="ba-shop-skel cover"></div><div class="ba-shop-skel line"></div><div class="ba-shop-skel line short"></div><div class="ba-shop-skel btn"></div></div>'.repeat(10) + '</div></div>';
+      app.innerHTML = '<div role="status" aria-label="বই আসছে"><div class="ba-shop-skeleton-grid">' + '<div class="ba-shop-skeleton" aria-hidden="true"><div class="ba-shop-skel cover"></div><div class="ba-shop-skel line"></div><div class="ba-shop-skel line short"></div><div class="ba-shop-skel btn"></div></div>'.repeat(10) + '</div></div>' +
+        (catalogueSlow
+          ? '<p class="ba-shop-note" role="status">বই আসতে সময় লাগছে। নেটওয়ার্ক ধীর হতে পারে।</p>' +
+            '<button class="ba-shop-btn" type="button" id="baShopRetrySlow">আবার চেষ্টা করুন</button>'
+          : "");
+      var slowRetry = document.getElementById("baShopRetrySlow");
+      if (slowRetry) slowRetry.addEventListener("click", function () { startCatalogueLoad(); });
       return;
     }
     if (catalogueState === "error") {
       app.innerHTML = '<p class="ba-shop-note" role="alert">বইয়ের তালিকা লোড হয়নি। নেটওয়ার্ক দেখে আবার চেষ্টা করুন।</p>' +
         '<button class="ba-shop-btn" type="button" id="baShopRetry">আবার চেষ্টা করুন</button>';
       var retry = document.getElementById("baShopRetry");
-      if (retry) retry.addEventListener("click", function () { location.reload(); });
+      if (retry) retry.addEventListener("click", function () { startCatalogueLoad(); });
       return;
     }
     if (!slug) { catalogue(); return; }
@@ -1178,8 +1191,9 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
     }, function (e) { if (kill) clearTimeout(kill); throw e; });
   }
   function loadAvailability() {
-    return fetchJsonTimeout("/api/shop/availability", { credentials: "same-origin" }, 6000)
-      .catch(function () { return fetchJsonTimeout("/api/shop/availability", { credentials: "same-origin" }, 6000); })
+    /* One short try: availability only gates ordering, it must
+       never hold the catalogue skeleton hostage. */
+    return fetchJsonTimeout("/api/shop/availability", { credentials: "same-origin" }, 4000)
       .catch(function () { return { enabled: false, items: [] }; });
   }
   function loadBooks() {
@@ -1192,10 +1206,14 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       "slug,title,author,cover_url,price,list_price,discount_percent,stock,status"
     ];
     function attempt(i, tries) {
-      return fetchJsonTimeout(base + selects[i] + tail, head, 8000).catch(function (e) {
-        if (i + 1 < selects.length) return attempt(i + 1, 0);
-        if (tries < 2) return new Promise(function (res) { setTimeout(res, 700 * (tries + 1)); })
-          .then(function () { return attempt(0, tries + 1); });
+      return fetchJsonTimeout(base + selects[i] + tail, head, 6000).catch(function (e) {
+        /* Column-shape errors (400) fall back to a smaller select;
+           network/timeout retries the SAME select once. The old
+           loop could chain 9 fetches x 8s of skeleton. */
+        if (/^http 4/.test(e && e.message || "") && i + 1 < selects.length)
+          return attempt(i + 1, tries);
+        if (tries < 1) return new Promise(function (res) { setTimeout(res, 600); })
+          .then(function () { return attempt(i, tries + 1); });
         throw e;
       });
     }
@@ -1206,28 +1224,65 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       rows.forEach(function(r){ var o = old[r.slug] || {}; BOOKS.push({ slug: r.slug, title: r.title, author: (r.authors && r.authors.name) || r.author || o.author || "", author_id: r.author_id || o.author_id || null, author_bio: (r.authors && r.authors.bio) || o.author_bio || "", author_photo: (r.authors && r.authors.photo_url) || o.author_photo || "", meta: o.meta || "", note: o.note || "", category: r.category || o.category || "", list_price: Number(r.list_price || r.price), sale_price: Number(r.discount_price || 0), discount_percent: Number(r.discount_percent || 0), stock: Number(r.stock || 0), copy_type: r.copy_type || "new", condition: r.condition || r.condition_grade || o.condition || "", created_at: r.created_at || o.created_at || "", description: r.description || o.description || "", aliases: o.aliases || "", cover: r.cover_url || o.cover || "" }); });
   }
   baLoadSections();
-  Promise.all([loadAvailability(), loadBooks()]).then(function (d) {
-      var rows = Array.isArray(d[1]) ? d[1] : [];
+  function cachedRows() {
+    try {
+      var c = JSON.parse(localStorage.getItem(BOOKS_CACHE_KEY) || "null");
+      return Array.isArray(c) && c.length ? c : null;
+    } catch (e) { return null; }
+  }
+  function startCatalogueLoad() {
+    var seq = ++catalogueLoadSeq;
+    catalogueSlow = false;
+    var cached = cachedRows();
+    if (cached) {
+      /* Stale-while-revalidate: returning visitors see books at
+         once; fresh rows replace them when they land. */
+      applyRows(cached);
+      catalogueState = "ready";
+    } else {
+      catalogueState = "loading";
+    }
+    render();
+    var slowTimer = setTimeout(function () {
+      if (seq !== catalogueLoadSeq || catalogueState !== "loading") return;
+      catalogueSlow = true;
+      render();
+    }, 6000);
+    /* Books and availability race independently: whichever lands
+       first paints. Availability only flips ordering on/off. */
+    loadAvailability().then(function (a) {
+      if (seq !== catalogueLoadSeq) return;
+      var was = saleEnabled;
+      saleEnabled = !!(a && a.enabled === true);
+      if (catalogueState === "ready" && was !== saleEnabled) render();
+    });
+    loadBooks().then(function (rows) {
+      if (seq !== catalogueLoadSeq) return;
+      clearTimeout(slowTimer);
+      catalogueSlow = false;
+      rows = Array.isArray(rows) ? rows : [];
       applyRows(rows);
       try { localStorage.setItem(BOOKS_CACHE_KEY, JSON.stringify(rows)); } catch (e) {}
-      saleEnabled = !!(d[0] && d[0].enabled === true);
       catalogueState = "ready";
-      if (status) status.textContent = "";
+      clearShopStatus();
       render();
-    })
-    .catch(function () {
-      var cached = null;
-      try { cached = JSON.parse(localStorage.getItem(BOOKS_CACHE_KEY) || "null"); } catch (e) {}
-      saleEnabled = false;
-      if (Array.isArray(cached) && cached.length) {
-        applyRows(cached);
+    }).catch(function () {
+      if (seq !== catalogueLoadSeq) return;
+      clearTimeout(slowTimer);
+      catalogueSlow = false;
+      if (cachedRows()) {
+        /* Keep the cached catalogue on screen; ordering stays as
+           availability last reported. */
         catalogueState = "ready";
       } else {
+        saleEnabled = false;
         catalogueState = "error";
       }
-      if (status) status.textContent = "";
+      clearShopStatus();
       render();
     });
+  }
+  startCatalogueLoad();
 })();
 
 /* ===== Profile + cart (27 Dec user order) =====
