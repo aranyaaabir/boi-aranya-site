@@ -143,4 +143,35 @@ th,td{padding:10px;border-bottom:1px solid var(--ba-border);text-align:left}th{b
 
 .ba-sales-tools{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:22px 0 6px}.ba-sales-tools label{display:grid;gap:6px;font-weight:700}.ba-sales-tools input{padding:10px;border:1px solid var(--ba-border);border-radius:10px;font:inherit}.ba-sales-tools button{padding:11px 14px;border:1px solid var(--ba-border);border-radius:10px;background:#fff;font:inherit;font-weight:700;cursor:pointer}.ba-sales-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:760px}.ba-sales-card{display:grid;gap:4px;padding:14px;border:1px solid var(--ba-border);border-radius:14px;background:#fff}.ba-sales-card span{color:var(--ba-muted);font-weight:700}.ba-sales-card strong{font-size:1.45rem}.ba-sales-card small{color:var(--ba-muted)}@media(max-width:640px){.ba-sales-grid{grid-template-columns:1fr}}
 
-.ba-admin-back{margin-left:auto;display:flex;gap:8px;flex:none}.ba-admin-back a{display:inline-flex;align-items:center;min-height:36px;padding:6px 12px;border:1px solid var(--ba-green);border-radius:999px;color:var(--ba-green);font-size:.9rem;font-weight:700;text-decoration:none;background:#fff}.ba-admin-back a:hover{background:#eef7f0}@media(max-width:560px){.ba-admin-top{flex-wrap:wrap}.ba-admin-back{order:3;margin-left:0}.ba-admin-brand span{display:block}}
+/* Header right column: logout on top, compact site links under it */
+.ba-admin-actions{margin-left:auto;flex:none;display:grid;justify-items:end;gap:6px}
+.ba-admin-actions #baLogout{width:100%}
+.ba-admin-site-links{display:flex;gap:6px}
+.ba-admin-site-links a{display:inline-flex;align-items:center;min-height:30px;padding:3px 10px;border:1px solid #bfe0cd;border-radius:999px;color:var(--ba-green);font-size:.84rem;font-weight:750;line-height:1;text-decoration:none;background:var(--ba-soft);white-space:nowrap}
+.ba-admin-site-links a:hover{background:#d8ecdf}
+@media(max-width:560px){.ba-admin-top{padding:12px;gap:8px}.ba-admin-brand span{display:block;font-size:.88rem}}
+
+/* Orders: easy tabs + mobile cards, no left-right scroll */
+.ba-order-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0 10px}
+.ba-order-tabs button{min-height:48px;padding:9px 8px;border:1.5px solid var(--ba-green);border-radius:12px;background:#fff;color:var(--ba-green);font:inherit;font-weight:850;cursor:pointer}
+.ba-order-tabs button.is-active{background:var(--ba-green);color:#fff}
+.ba-order-tabs span{font-weight:800;opacity:.85}
+.ba-orders-refresh{min-height:42px;padding:8px 16px;margin:0 0 10px;border:1.5px solid var(--ba-border);border-radius:999px;background:#fff;font:inherit;font-weight:800;cursor:pointer}
+.ba-order-action{display:block;width:100%;min-height:44px;margin:6px 0;padding:9px 12px;border:1.5px solid var(--ba-green);border-radius:10px;background:#fff;color:var(--ba-green);font:inherit;font-weight:800;cursor:pointer;text-align:left}
+.ba-order-action:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:720px){
+  .ba-admin-wrap{padding:10px}
+  .ba-admin-card{padding:12px;border-radius:13px}
+  .ba-order-tabs{grid-template-columns:1fr 1fr}
+  .ba-order-tabs button{min-height:52px;font-size:.98rem}
+  [data-panel="orders"] .ba-admin-tablewrap{overflow:visible}
+  [data-panel="orders"] table{min-width:0;width:100%}
+  [data-panel="orders"] thead{display:none}
+  [data-panel="orders"] tbody tr{display:block;margin:0 0 14px;padding:6px 12px;border:1.5px solid var(--ba-border);border-radius:14px;background:#fff;box-shadow:0 2px 8px rgba(34,48,31,.06)}
+  [data-panel="orders"] td{display:block;padding:9px 0;border-bottom:1px solid var(--ba-border);overflow-wrap:anywhere;word-break:break-word}
+  [data-panel="orders"] td:last-child{border-bottom:0}
+  [data-panel="orders"] td::before{content:attr(data-label);display:block;margin-bottom:4px;color:var(--ba-muted);font-size:.8rem;font-weight:850}
+  [data-panel="orders"] td[data-label=""]::before{content:none}
+  .ba-admin-courier{display:grid;gap:8px;margin-top:8px}
+  .ba-admin-courier select,.ba-admin-courier input,.ba-admin-courier button{width:100%;min-height:44px}
+}
