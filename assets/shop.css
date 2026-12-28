@@ -790,6 +790,14 @@ body.ba-menu-open{overflow:hidden}
 .ba-coupon{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:10px 0}
 .ba-coupon label{flex:1 1 160px}
 .ba-coupon-msg{flex-basis:100%;margin:0;color:#14532d;font-weight:700}.ba-coupon-msg.is-error{color:#b91c1c}
+/* Coupon verdict must be unmistakable: green only on success, red
+   tinted box on error, in day and night alike. */
+.ba-coupon .ba-coupon-msg.is-success{color:#14532d}
+.ba-coupon .ba-coupon-msg.is-error{color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:8px 10px}
+:root[data-night="1"] .ba-coupon .ba-coupon-msg.is-success{color:#8fce74}
+:root[data-night="1"] .ba-coupon .ba-coupon-msg.is-error{color:#ff9d8a;background:#3a2323;border-color:#7a3b3b}
+.ba-order-coupon{color:var(--ba-green-dark);font-weight:700}
+.ba-order-lines{line-height:1.6}
 
 .ba-admin-card{display:flex!important;align-items:center;gap:12px;background:linear-gradient(135deg,#3b2d63,#6d28d9)!important;color:#fff!important;border-color:#6d28d9!important}.ba-admin-card .ba-menu-label{flex:1}.ba-admin-card .ba-menu-label small{color:#e9e2ff}.ba-admin-card .ba-menu-icon{background:rgba(255,255,255,.18)}
 

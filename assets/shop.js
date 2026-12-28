@@ -570,7 +570,7 @@ var BaLocationCore = (function () {
         '<input name="coupon_code" autocomplete="off" placeholder="কোড লিখুন" value="' +
         (c ? esc(c.code) : "") + '"></label>' +
         '<button type="button" class="ba-shop-btn secondary" data-ba-coupon-apply>কুপন বসান</button>' +
-        '<p class="ba-coupon-msg" role="status">' +
+        '<p class="ba-coupon-msg' + (c ? " is-success" : "") + '" role="status">' +
         (c ? "কুপন বসানো আছে: " + esc(c.code) : "") + "</p></div>";
     }
     function errorText(r, subtotal) {
@@ -1032,10 +1032,14 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
           window.BaCoupon.set({ code: r.code, discount_type: r.discount_type,
             discount_value: r.discount_value, max_discount: r.max_discount,
             min_subtotal: r.min_subtotal });
-          if (cmsg) cmsg.textContent = "কুপন বসেছে, ছাড় " + bn(r.discount);
+          if (cmsg) { cmsg.textContent = "কুপন বসেছে, ছাড় " + bn(r.discount);
+            cmsg.classList.remove("is-error"); cmsg.classList.add("is-success");
+            cmsg.setAttribute("role", "status"); }
         } else {
           window.BaCoupon.set(null);
-          if (cmsg) { cmsg.textContent = window.BaCoupon.errorText(r, selected.price); cmsg.classList.add("is-error"); cmsg.classList.add("is-error"); }
+          if (cmsg) { cmsg.textContent = window.BaCoupon.errorText(r, selected.price);
+            cmsg.classList.remove("is-success"); cmsg.classList.add("is-error");
+            cmsg.setAttribute("role", "alert"); }
         }
         paint();
       });
@@ -1275,6 +1279,18 @@ var BaOrderLookup = (function () {
         (i < step ? "✓" : bnum(i + 1)) + '</span><span>' + label + '</span></li>';
     }).join("") + '</ol>';
   }
+  /* Coupon line only when a discount was actually given, so
+     subtotal - coupon + delivery = total reconciles on screen.
+     Older RPC rows without coupon fields simply show no line. */
+  function couponLineHtml(o) {
+    var disc = Math.max(0, Number(o && (o.coupon_discount != null
+      ? o.coupon_discount : o.discount)) || 0);
+    if (!disc) return "";
+    var code = String((o && o.coupon_code) || "").trim();
+    return '<p class="ba-order-coupon"><span>কুপন ছাড়' +
+      (code ? " (" + esc(code) + ")" : "") + '</span><strong>−' +
+      bn(disc) + '</strong></p>';
+  }
   function resultHtml(o, phone) {
     if (!o) return "";
     var items = (o.items || []).map(function (i) {
@@ -1319,6 +1335,7 @@ var BaOrderLookup = (function () {
       (items ? '<ul class="ba-lookup-items">' + items + '</ul>' : '') +
       '<div class="ba-lookup-lines">' +
       '<p><span>বইয়ের দাম</span><strong>' + bn(o.subtotal) + '</strong></p>' +
+      couponLineHtml(o) +
       '<p><span>ডেলিভারি চার্জ</span><strong>' + bn(o.delivery_charge) + '</strong></p>' +
       '<p class="is-total"><span>সব মিলিয়ে</span><strong>' + bn(o.total) + '</strong></p>' +
       '<p><span>পেমেন্ট</span><strong>' + esc(paymentLabel(o)) + '</strong></p>' +
@@ -1349,6 +1366,7 @@ var BaOrderLookup = (function () {
            stepFor: stepFor, statusLabel: statusLabel,
            paymentLabel: paymentLabel, trackingLink: trackingLink,
            timelineHtml: timelineHtml, resultHtml: resultHtml,
+           couponLineHtml: couponLineHtml,
            lookup: lookup, STEPS: STEPS };
 })();
 if (typeof window !== "undefined") window.BaOrderLookup = BaOrderLookup;
@@ -1438,6 +1456,11 @@ var BaProfileCartCore = (function () {
   var SUPABASE_URL = "https://abupzbefkpcwziiponql.supabase.co";
   var PUBLISHABLE = "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS";
   var CART_KEY = "baShopCartV1", AUTH_KEY = "baShopAuthV1", PROFILE_KEY = "baShopProfileV1";
+  /* Which account the local profile/cart/wishlist/addresses belong
+     to. Guest state has no owner, so a guest cart still merges into
+     the account on first login; a different account never inherits
+     the previous account's local state. */
+  var OWNER_KEY = "baShopOwnerV1";
   var core = BaProfileCartCore;
   function load(k, fb) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? fb : v; } catch (e) { return fb; } }
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -1459,6 +1482,7 @@ var BaProfileCartCore = (function () {
        state.location.delivery_zone || state.location.area || "")
     : "";
   if (window.BaCart && window.BaCart.auth && window.BaCart.auth()) state.auth = window.BaCart.auth();
+  reconcileOwner();
   function user() { return state.auth && state.auth.user ? state.auth.user : null; }
   function isAdmin(){ return !!(user() && state.roleFor===user().id && state.role==="admin"); }
   function fetchAdminRole(){
@@ -1474,9 +1498,45 @@ var BaProfileCartCore = (function () {
     return rec && rec.user && rec.user.email ? rec.user : null;
   }
   function displayName() {
-    var em = (user() && user().email) || state.profile.email || (legacyUser() && legacyUser().email) || "";
-    return state.profile.name || (user() && user().name) ||
+    var stale = !user() && ownerEmail();
+    var em = (user() && user().email) || (stale ? "" : state.profile.email) ||
+      (legacyUser() && legacyUser().email) || "";
+    return (stale ? "" : state.profile.name) || (user() && user().name) ||
       (legacyUser() && legacyUser().name) || (em ? em.split("@")[0] : "");
+  }
+  function ownerEmail() {
+    return String(load(OWNER_KEY, "") || "").toLowerCase();
+  }
+  function clearAccountState(keepCart) {
+    state.profile = {}; state.addresses = []; state.wishlist = [];
+    state.location = null; state.area = "";
+    state.checkoutDraft = {}; state.checkoutStep = 1;
+    state.lookup = { state: "idle", result: null, error: "", number: "", phone: "" };
+    state.otpEmail = ""; state.editingInfo = false;
+    if (!keepCart) state.items = [];
+    [PROFILE_KEY, "baShopAddressesV1", "baShopWishlistV1",
+     "baShopLocationV1", "baShopCouponV1"].forEach(function (k) {
+      try { localStorage.removeItem(k); } catch (e) {}
+    });
+    if (!keepCart) { try { localStorage.removeItem(CART_KEY); } catch (e) {} }
+    if (window.BaCoupon) window.BaCoupon.set(null);
+  }
+  /* Reconcile local state with the signed-in account on load: this
+     covers sign-in that happened on the main site or in admin,
+     where this drawer never saw adoptSession. */
+  function reconcileOwner() {
+    var u = user();
+    if (!u || !u.email) return;
+    var em = String(u.email).toLowerCase(), owner = ownerEmail();
+    if (owner && owner !== em) clearAccountState(false);
+    else if (!owner && state.profile.email &&
+             String(state.profile.email).toLowerCase() !== em)
+      /* No owner marker: identity saved under another email (guest
+         checkout or pre-fix logout) must not show as this account.
+         Cart is kept here because a guest cart is meant to merge
+         on login and the two cases cannot be told apart. */
+      clearAccountState(true);
+    save(OWNER_KEY, em);
   }
   function authHeaders(extra) {
     var h = { apikey: PUBLISHABLE, "Content-Type": "application/json" };
@@ -1883,6 +1943,10 @@ var BaProfileCartCore = (function () {
   function authMsg(text) { var el = document.getElementById("baAuthMsg"); if (el) el.textContent = text; }
   function adoptSession(data) {
     if (!data || !data.access_token) return false;
+    /* Capture who the local state belonged to before replacing the
+       session, so a different account cannot inherit it. */
+    var prevOwner = ownerEmail() ||
+      (user() && user().email ? String(user().email).toLowerCase() : "");
     state.auth = { access_token: data.access_token, refresh_token: data.refresh_token || null,
       user: data.user ? { id: data.user.id, email: data.user.email,
         name: (data.user.user_metadata && (data.user.user_metadata.name || data.user.user_metadata.full_name)) || "" } : null };
@@ -1898,13 +1962,25 @@ var BaProfileCartCore = (function () {
         sessionToken: same ? (old.sessionToken || "") : "", sessionExp: same ? (old.sessionExp || 0) : 0,
         sessionIssuedAt: same ? (old.sessionIssuedAt || 0) : 0, supabase: true, profileVerified: same ? !!old.profileVerified : false });
     }
-    if (state.auth.user && !state.profile.email) {
-      state.profile.email = state.auth.user.email;
-      if (state.auth.user.name && !state.profile.name) state.profile.name = state.auth.user.name;
-      save(PROFILE_KEY, state.profile);
+    if (state.auth.user && state.auth.user.email) {
+      var newEm = String(state.auth.user.email).toLowerCase();
+      if (prevOwner && prevOwner !== newEm) clearAccountState(false);
+      else if (!prevOwner && state.profile.email &&
+               String(state.profile.email).toLowerCase() !== newEm)
+        clearAccountState(true);
+      save(OWNER_KEY, newEm);
+      if (String(state.profile.email || "").toLowerCase() !== newEm) {
+        state.profile.email = state.auth.user.email;
+        if (state.auth.user.name) state.profile.name = state.auth.user.name;
+        save(PROFILE_KEY, state.profile);
+      } else if (state.auth.user.name && !state.profile.name) {
+        state.profile.name = state.auth.user.name;
+        save(PROFILE_KEY, state.profile);
+      }
     }
     state.orders = null; state.ordersState = "idle"; state.role=null; state.roleFor=null;
     fetchAdminRole();
+    paintWishButtons();
     fetchAccountCartMerge().then(paintDrawer);
     paintDrawer();
     return true;
@@ -1938,9 +2014,15 @@ var BaProfileCartCore = (function () {
       .catch(function () { authMsg("নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।"); });
   }
   function signOut() {
+    /* Explicit logout: nothing account-bound stays on this browser.
+       The account cart itself is safe on the server and merges back
+       on the next sign-in with the same account. */
+    clearAccountState(false);
     state.auth = null; save(AUTH_KEY, null); try{localStorage.removeItem("boiAranyaAcct")}catch(e){}
+    try{localStorage.removeItem(OWNER_KEY)}catch(e){}
     state.orders = null; state.ordersState = "idle"; state.role=null; state.roleFor=null;
     try{localStorage.removeItem("ba_admin_session")}catch(e){}
+    paintWishButtons();
     paintDrawer(); paintBadges();
   }
   function adoptHashSession() {
@@ -2041,7 +2123,12 @@ var BaProfileCartCore = (function () {
     var rows=(state.orders||[]).filter(function(o){ var st=orderStatus(o), code=String(o.order_code||o.code||o.id||""); return (state.orderFilter==="all"||st.indexOf(state.orderFilter)>=0)&&(!state.orderQuery||code.toLowerCase().indexOf(state.orderQuery.toLowerCase())>=0); });
     if(!rows.length) return head+'<div class="ba-auth-empty"><strong>এই অবস্থায় কোনো অর্ডার নেই</strong><p>পছন্দের বই কিনলে অর্ডারের হিসাব এখানে থাকবে।</p><a class="ba-shop-btn ba-drawer-wide" href="/shop/">বই দেখুন</a></div>';
     return head+rows.map(function(o){ var code=o.order_code||o.code||o.id||"", total=o.total!=null?o.total:(o.grand_total!=null?o.grand_total:o.total_amount), when=o.created_at?new Date(o.created_at).toLocaleDateString("bn-BD"):"";
-      return '<article class="ba-order-card"><div><strong>'+esc(code)+'</strong>'+(when?'<small>'+esc(when)+'</small>':'')+'</div><span class="ba-shop-badge">'+esc(orderStatus(o))+'</span>'+(total!=null?'<strong>'+bn(total)+'</strong>':'')+'</article>';}).join("");
+      /* Show the coupon line when there is one, with subtotal and
+         delivery, so the total visibly reconciles. Rows from an
+         older RPC without coupon fields show no breakdown. */
+      var disc=Math.max(0,Number(o.coupon_discount!=null?o.coupon_discount:o.discount)||0);
+      var lines=(disc>0&&o.subtotal!=null)?'<small class="ba-order-lines">বই '+bn(o.subtotal)+'<br><span class="ba-order-coupon">কুপন ছাড়'+(o.coupon_code?' ('+esc(o.coupon_code)+')':'')+' −'+bn(disc)+'</span>'+(o.delivery_charge!=null?'<br>ডেলিভারি '+bn(o.delivery_charge):'')+'</small>':'';
+      return '<article class="ba-order-card"><div><strong>'+esc(code)+'</strong>'+(when?'<small>'+esc(when)+'</small>':'')+lines+'</div><span class="ba-shop-badge">'+esc(orderStatus(o))+'</span>'+(total!=null?'<strong>'+bn(total)+'</strong>':'')+'</article>';}).join("");
   }
   function bindOrders(body) {
     var lf=body.querySelector("#baLookupForm");
@@ -2147,7 +2234,7 @@ var BaProfileCartCore = (function () {
       var wasDefault=!removed||state.profile.address===removed.address;
       if(wasDefault){
         var next=state.addresses[0]||null;
-        if(next){state.profile=Object.assign({},state.profile,{name:next.name||state.profile.name,phone:next.phone||state.profile.phone,address:next.address,location:next.location||null});state.location=next.location||null;state.area=next.area||(next.location&&next.location.delivery_zone)||"";}
+        if(next){state.profile=Object.assign({},state.profile,{phone:next.phone||state.profile.phone,address:next.address,location:next.location||null});state.location=next.location||null;state.area=next.area||(next.location&&next.location.delivery_zone)||"";}
         else{state.profile=Object.assign({},state.profile,{address:"",location:null});state.location=null;state.area="";}
         save(PROFILE_KEY,state.profile);
       }
@@ -2165,8 +2252,10 @@ var BaProfileCartCore = (function () {
       if(bad)return;
       var ix=state.addresses.findIndex(function(x){return x.id===a.id;}); if(ix>=0)state.addresses[ix]=a;else state.addresses.push(a);
       save("baShopAddressesV1",state.addresses);
-      state.profile=Object.assign({},state.profile,{name:a.name,phone:a.phone,address:a.address,location:loc}); state.location=loc; state.area=loc.delivery_zone; save(PROFILE_KEY,state.profile);persist();
-      if(user())fetch(SUPABASE_URL+"/rest/v1/profiles?id=eq."+encodeURIComponent(user().id),{method:"PATCH",headers:authHeaders({Prefer:"return=minimal"}),body:JSON.stringify({full_name:a.name,phone:a.phone,address:a.address})}).catch(function(){});
+      /* Address name is the recipient for that address, not the
+         account name: keep it in the address book only. */
+      state.profile=Object.assign({},state.profile,{phone:a.phone,address:a.address,location:loc}); state.location=loc; state.area=loc.delivery_zone; save(PROFILE_KEY,state.profile);persist();
+      if(user())fetch(SUPABASE_URL+"/rest/v1/profiles?id=eq."+encodeURIComponent(user().id),{method:"PATCH",headers:authHeaders({Prefer:"return=minimal"}),body:JSON.stringify({phone:a.phone,address:a.address})}).catch(function(){});
       paintDrawer();
     });
   }
@@ -2321,7 +2410,9 @@ var BaProfileCartCore = (function () {
           captureDraft(); paintDrawer();
         } else {
           window.BaCoupon.set(null);
-          if (cmsg) cmsg.textContent = window.BaCoupon.errorText(r, t.subtotal); cmsg.classList.add("is-error");
+          if (cmsg) { cmsg.textContent = window.BaCoupon.errorText(r, t.subtotal);
+            cmsg.classList.remove("is-success"); cmsg.classList.add("is-error");
+            cmsg.setAttribute("role", "alert"); }
         }
       });
     });
@@ -2409,12 +2500,21 @@ var BaProfileCartCore = (function () {
         msg.textContent = "নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।";
       });
   }
+  /* Checkout details are per order. The name typed for one order
+     (a gift, a QA test) must never become the account profile
+     name; that changes only in the profile edit form. Signed in,
+     checkout writes no name or email at all. As a guest it only
+     fills blanks, so the next guest checkout still prefills. */
   function saveProfileFromForm(fd) {
-    state.profile = { name: String(fd.get("name") || "").trim(),
-      phone: String(fd.get("phone") || "").trim(),
-      email: String(fd.get("email") || "").trim(),
-      address: state.location ? state.location.address : "",
-      location: state.location };
+    var p = Object.assign({}, state.profile);
+    if (!user()) {
+      if (!p.name) p.name = String(fd.get("name") || "").trim();
+      if (!p.email) p.email = String(fd.get("email") || "").trim();
+    }
+    if (!p.phone) p.phone = String(fd.get("phone") || "").trim();
+    p.address = state.location ? state.location.address : (p.address || "");
+    p.location = state.location || p.location || null;
+    state.profile = p;
     save(PROFILE_KEY, state.profile);
   }
 
@@ -2537,7 +2637,7 @@ var BaProfileCartCore = (function () {
     auth: function () { return state.auth; }, core: core };
   if (!window.BaCart) window.BaCart = window.BaProfileCart;
 
-  function init() { ensureHeader(); ensureDrawer(); paintBadges(); adoptHashSession();
+  function init() { ensureHeader(); ensureDrawer(); paintBadges(); paintWishButtons(); adoptHashSession();
     if (user()) fetchAdminRole();
     else { var adm = load("ba_admin_session", null);
       if (adm && adm.access_token) fetch(SUPABASE_URL + "/auth/v1/user", { headers: { apikey: PUBLISHABLE, Authorization: "Bearer " + adm.access_token } })

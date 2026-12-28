@@ -20,6 +20,12 @@ function headers(t){var h={apikey:KEY,'Content-Type':'application/json'};if(t)h.
 function adopt(data){
  if(!data||!data.access_token||!data.user||!data.user.email)return Promise.resolve(false);
  var email=String(data.user.email).toLowerCase();
+ /* A different account signing in here must not inherit the
+    previous account's shop profile/cart/wishlist on this browser.
+    Guest state (no previous account) is kept so it can merge. */
+ var prevShop=load('baShopAuthV1');
+ var prevEmail=(prevShop&&prevShop.user&&prevShop.user.email)?String(prevShop.user.email).toLowerCase():String(load('baShopOwnerV1')||'').toLowerCase();
+ if(prevEmail&&prevEmail!==email){['baShopProfileV1','baShopCartV1','baShopWishlistV1','baShopAddressesV1','baShopLocationV1','baShopCouponV1','baShopOwnerV1'].forEach(function(k){try{localStorage.removeItem(k)}catch(x){}})}
  var name=(data.user.user_metadata&&(data.user.user_metadata.name||data.user.user_metadata.full_name))||email.split('@')[0];
  save('baShopAuthV1',{access_token:data.access_token,refresh_token:data.refresh_token||'',user:{id:data.user.id,email:email,name:name}});
  var old=load('boiAranyaAcct');var same=old&&old.user&&String(old.user.email||'').toLowerCase()===email;
