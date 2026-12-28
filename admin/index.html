@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <title>বই অরণ্য অ্যাডমিন</title>
-<link rel="stylesheet" href="/assets/admin.css?v=20261228-logout1">
+<link rel="stylesheet" href="/assets/admin.css?v=20261228-roles1">
 </head>
 <body>
 <header class="ba-admin-top"><div class="ba-admin-brand"><strong>বই অরণ্য অ্যাডমিন</strong><span>প্রাইভেট · পাবলিক ওয়েবসাইট থেকে লিংক নেই</span></div><button class="ba-admin-btn" id="baLogout" type="button" hidden>লগআউট</button></header>
@@ -42,6 +42,7 @@
     <button data-tab="broker">ব্রোকার ডিল</button>
     <button data-tab="settings">সেটিংস ও বিক্রি</button>
     <button data-tab="sections">সেকশন, ব্যানার ও কুপন</button>
+    <button data-tab="roles" data-super-only hidden>টিম ও রোল</button>
   </nav>
 
   <section id="baAdminHome" aria-label="অ্যাডমিন ড্যাশবোর্ড">
@@ -88,6 +89,12 @@
         <span class="ba-home-label">পুরান বইয়ের ডিল</span>
         <span class="ba-home-desc">ব্রোকারের পুরান বইয়ের হিসাব</span>
         <span class="ba-home-badge">ডিল দেখুন</span>
+      </button>
+      <button type="button" class="ba-home-card" data-open-panel="roles" data-super-only hidden data-keywords="টিম রোল অ্যাডমিন সেলসম্যান ইনভেন্টরি team role admin salesman inventory">
+        <span class="ba-home-icon" aria-hidden="true">👥</span>
+        <span class="ba-home-label">টিম ও রোল</span>
+        <span class="ba-home-desc">Admin, salesman ও inventory maintainer যোগ করুন</span>
+        <span class="ba-home-badge">Super admin</span>
       </button>
     </div>
     <p id="baHomeNoResult" class="ba-admin-muted" hidden>এই নামে কোনো কাজ পাওয়া যায়নি। অন্য শব্দ লিখুন।</p>
@@ -190,8 +197,26 @@
     <h2>সেকশন, ব্যানার ও কুপন</h2>
     <p class="ba-admin-muted">নিজের কালেকশন সেকশন বানান, বই বেছে on/off করুন। বিশেষ বইয়ের ব্যানার আর তারিখসহ কুপন অফারও এখান থেকে চলবে।</p>
   </section>
+  <section class="ba-admin-card ba-admin-panel" data-panel="roles" hidden>
+    <button type="button" class="ba-admin-back" data-back-home>← ড্যাশবোর্ড</button>
+    <h2>টিম ও রোল</h2>
+    <p class="ba-admin-muted">শুধু super admin রোল বদলাতে পারবেন। আগে ওই ইমেইল দিয়ে অ্যাকাউন্ট খুলতে হবে, তারপর এখানে রোল দিন।</p>
+    <form class="ba-admin-form" id="baRoleForm">
+      <label>টিম সদস্যের ইমেইল<input name="email" type="email" required placeholder="name@example.com"></label>
+      <label>রোল<select name="role">
+        <option value="admin">Admin, সব পরিচালনা (রোল বদল ছাড়া)</option>
+        <option value="salesman">Salesman, অর্ডার ও ডেলিভারি</option>
+        <option value="inventory">Inventory maintainer, বই ও স্টক</option>
+        <option value="customer">Customer, সব স্টাফ অনুমতি বন্ধ</option>
+      </select></label>
+      <button class="ba-admin-btn" type="submit">রোল সেভ করুন</button>
+      <p id="baRoleMsg" role="status"></p>
+    </form>
+    <h3>বর্তমান টিম</h3>
+    <div id="baRoleList" aria-live="polite">লোড হচ্ছে…</div>
+  </section>
 </div></main>
-<script src="/assets/admin-cover.js?v=20261227-author1" defer></script><script src="/assets/admin.js?v=20261227-sajano32" defer></script>
-<script src="/assets/admin-orders.js?v=20261227-courier1" defer></script><script src="/assets/admin-bulk-import.js?v=20261227-bulk1" defer></script><script src="/assets/admin-sections.js?v=20261227-sections1" defer></script><script src="/assets/admin-settings.js?v=20261227-sajano32" defer></script></body>
+<script src="/assets/admin-cover.js?v=20261227-author1" defer></script><script src="/assets/admin.js?v=20261228-roles1" defer></script>
+<script src="/assets/admin-orders.js?v=20261227-courier1" defer></script><script src="/assets/admin-bulk-import.js?v=20261227-bulk1" defer></script><script src="/assets/admin-sections.js?v=20261227-sections1" defer></script><script src="/assets/admin-settings.js?v=20261227-sajano32" defer></script><script src="/assets/admin-roles.js?v=20261228-roles1" defer></script></body>
 </html>
 
