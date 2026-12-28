@@ -111,7 +111,8 @@ export function validateOrder(input, { manualConfigured = false } = {}) {
   const deliveryZone = deliveryZoneForLocation(x);
   if (!/^[a-z0-9][a-z0-9-]{0,120}$/.test(String(x.slug || ""))) errors.push("slug");
   if (!["new", "used"].includes(x.option_type)) errors.push("option_type");
-  if (x.option_type === "used" && !String(x.used_copy_id || "").trim()) errors.push("used_copy_id");
+  // Simplified used model: each used copy is its own books row (slug),
+  // so used_copy_id is optional; stock reserve is atomic on that row.
   if (String(x.name || "").trim().length < 2) errors.push("name");
   if (!/^01[3-9]\d{8}$/.test(asciiDigits(x.phone).replace(/[\s-]/g, ""))) errors.push("phone");
   if (String(x.address || "").trim().length < 8) errors.push("address");
@@ -172,7 +173,12 @@ export function validateCartOrder(input, { manualConfigured = false } = {}) {
   const items = Array.isArray(x.items) ? x.items : [];
   if (!items.length || items.length > 50) errors.push("items");
   let broker = false;
+  const seenUsed = new Set();
   for (const it of items) {
+    if (it?.copy_type === "used") {
+      if (seenUsed.has(it.slug)) errors.push("items");
+      seenUsed.add(it.slug);
+    }
     if (!/^[a-z0-9][a-z0-9-]{0,120}$/.test(String(it?.slug || ""))) errors.push("slug");
     const q = Math.floor(Number(it?.quantity) || 0);
     if (q < 1 || q > 99) errors.push("quantity");
