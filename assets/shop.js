@@ -2203,7 +2203,6 @@ var BaProfileCartCore = (function () {
     return progress +
       '<section data-ba-checkout-step="1"' + (step === 1 ? "" : " hidden") + '>' + items +
       '<div class="ba-cart-foot"><p class="ba-cart-lines">বই ' + bn(t.subtotal) + '</p>' +
-      '<p class="ba-drawer-note">কার্টে রাখলে স্টক আটকে থাকে না, অর্ডার করলেই নিশ্চিত।</p>' +
       nav(0, 2, "ঠিকানা দিন") + '</div></section>' +
       '<form class="ba-drawer-form" id="baCartCheckoutForm" novalidate>' +
       '<section data-ba-checkout-step="2"' + (step === 2 ? "" : " hidden") + '>' +
