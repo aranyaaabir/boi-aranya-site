@@ -157,6 +157,15 @@
   #results:empty{padding-bottom:0;}
   #results[data-search-state="empty"]{min-height:0; padding-bottom:0;}
   #results[data-search-state="loading"]{min-height:180px; box-sizing:border-box;}
+  .search-empty-card{text-align:center;background:var(--card);border:1px solid var(--border);
+    border-radius:16px;padding:28px 18px;margin:6px 0 18px;}
+  .search-empty-card h3{margin:0 0 8px;color:var(--accent);font-size:1.15rem;}
+  .search-empty-card p{margin:0 0 16px;color:var(--muted);line-height:1.6;overflow-wrap:anywhere;}
+  .search-empty-card button{padding:11px 20px;border:0;border-radius:999px;background:var(--accent);
+    color:#fff;font:inherit;font-weight:800;cursor:pointer;min-height:44px;}
+  /* External/audio merge may still add cards after an empty local
+     render; the empty card must never sit above real results. */
+  #results:has(.book) .search-empty-card{display:none;}
   .book{
     background:var(--card); border:1px solid var(--border); border-radius:14px;
     padding:16px 18px; display:flex; justify-content:space-between; align-items:center; gap:14px;
@@ -4373,6 +4382,21 @@ function baReaderCopies(entry, fallback){
         results.dataset.searchState = "empty";
         if (e.name === "AbortError") setSearchMessage("খুঁজতে সময় বেশি লাগছে।","The search took too long.",null,true);
         else setSearchMessage("এখন বই খোঁজা যাচ্ছে না।","Search is temporarily unavailable.",null,true);
+        results.innerHTML = "";
+        var errCard = document.createElement("div");
+        errCard.className = "search-empty-card";
+        errCard.setAttribute("role", "alert");
+        var errTitle = document.createElement("h3");
+        errTitle.textContent = t("খোঁজা যায়নি", "Search failed");
+        var errText = document.createElement("p");
+        errText.textContent = t("নেটওয়ার্ক ধীর বা সার্ভার ব্যস্ত থাকতে পারে। আবার চেষ্টা করুন।",
+          "The network may be slow or the server busy. Please try again.");
+        var errBtn = document.createElement("button");
+        errBtn.type = "button";
+        errBtn.textContent = t("আবার চেষ্টা করুন", "Retry");
+        errBtn.addEventListener("click", function(){ runSearch(query); });
+        errCard.appendChild(errTitle); errCard.appendChild(errText); errCard.appendChild(errBtn);
+        results.appendChild(errCard);
       }).finally(function(){
         if (mySearchSeq === searchSeq && results.dataset.searchState === "loading")
           results.dataset.searchState = results.children.length ? "results" : "empty";
@@ -4445,6 +4469,33 @@ function baReaderCopies(entry, fallback){
       results.dataset.cardCount = String(entries.length);
       results.dataset.fileCount = String(shownRows.length);
       results.dataset.bookQuery = catKeys ? "" : (searchFmt === "all" ? query : "");
+      if (!entries.length) {
+        /* Clear empty state inside the results area itself: the
+           status line alone read as "homepage, nothing happened"
+           when it sat above the fold. Request stays login-gated
+           through openReq. */
+        var emptyCard = document.createElement("div");
+        emptyCard.className = "search-empty-card";
+        emptyCard.setAttribute("role", "status");
+        var emptyTitle = document.createElement("h3");
+        emptyTitle.textContent = t("কোনো বই পাওয়া যায়নি", "No books found");
+        var emptyText = document.createElement("p");
+        emptyText.textContent = searchLastResults.length
+          ? t("এই ফরম্যাটে কোনো বই পাওয়া যায়নি। অন্য ফরম্যাটে দেখুন।",
+              "No books in this format. Try another format.")
+          : t("“" + query + "” নামে কোনো বই পাওয়া যায়নি। অন্য বানানে খুঁজুন, অথবা বইটির অনুরোধ করুন।",
+              "No book found for \u201c" + query + "\u201d. Try a different spelling, or request this book.");
+        emptyCard.appendChild(emptyTitle);
+        emptyCard.appendChild(emptyText);
+        if (!catKeys && !comics && !searchLastResults.length) {
+          var reqBtn = document.createElement("button");
+          reqBtn.type = "button";
+          reqBtn.textContent = t("বইটির অনুরোধ করুন", "Request this book");
+          reqBtn.addEventListener("click", function(){ openReq(query, reqBtn); });
+          emptyCard.appendChild(reqBtn);
+        }
+        results.appendChild(emptyCard);
+      }
       // Chunked card building: first screenful paints now, the rest
       // follow across idle frames. Building hundreds of cards (plus
       // audio/shop decoration per card) in one task froze the page
