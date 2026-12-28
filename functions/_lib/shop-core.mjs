@@ -161,6 +161,25 @@ export function stockAfterCancel(stock, quantity = 1) {
   return Math.max(0, Math.floor(Number(stock) || 0)) + Math.max(0, Math.floor(Number(quantity) || 0));
 }
 
+// Safe machine reason from a Supabase RPC response. Business failures
+// arrive as HTTP 200 {ok:false,error:'out_of_stock'}; SQL exceptions
+// (coupon wrapper raises 'coupon_rejected:coupon_phone_limit') arrive
+// as PostgREST {code,message} with no error field. Reading only
+// data.error dropped every exception reason, so the shop could only
+// show a generic failure. Never return raw message text to clients.
+export function rpcReason(data) {
+  const code = /^[a-z][a-z0-9_]{2,80}$/;
+  if (data && typeof data.error === "string" && code.test(data.error)) return data.error;
+  const msg = String(data?.message || "");
+  const coupon = msg.match(/coupon_rejected:([a-z][a-z0-9_]{2,60})/);
+  if (coupon) return coupon[1];
+  if (code.test(msg.trim())) return msg.trim();
+  if (/permission denied for function create_shop_order|function .*create_shop_order.* does not exist/i.test(msg)) {
+    return "order_backend_not_ready";
+  }
+  return null;
+}
+
 export function validateCartOrder(input, { manualConfigured = false } = {}) {
   const errors = []; const x = input || {}; const c = x.customer || {};
   const deliveryZone = deliveryZoneForLocation(c);
