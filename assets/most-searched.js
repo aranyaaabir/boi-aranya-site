@@ -619,30 +619,41 @@
       b.type = "button";
       b.className = "ba-ms-listen";
       b.textContent = L("শুনুন", "Listen");
-      b.addEventListener("click", function () {
-        /* One click plays: audio.js finds and opens the player
-           directly, no search round-trip, no second click. */
+      b.addEventListener("click", function (e) {
+        /* One click plays, NEVER search: live round 2 (29 Dec) still
+           filled the search box from this button, so the chipSearch
+           fallback is gone for good. If audio.js has not defined the
+           player yet (slow/stale load), load it here and retry; if
+           that still fails, say so on the button. No search, ever. */
+        if (e) { e.preventDefault(); e.stopPropagation(); }
         var title = displayTitle(card.row);
         var author = cleanAuthor(authorOfRow(card.row));
         if (typeof window.baPlayAudioForTitle === "function") {
-          window.baPlayAudioForTitle(title, author, b);
+          window.baPlayAudioForTitle(title, author, b, titles);
           return;
         }
-        var old = b.textContent, tries = 0;
+        var old = b.textContent, tries = 0, injected = false;
         b.disabled = true;
         b.textContent = L("খুলছে…", "Opening…");
         (function waitAudio() {
           if (typeof window.baPlayAudioForTitle === "function") {
             b.disabled = false; b.textContent = old;
-            window.baPlayAudioForTitle(title, author, b);
-          } else if (++tries < 30) {
-            setTimeout(waitAudio, 100);
-          } else {
-            b.disabled = false; b.textContent = old;
-            if (typeof window.chipSearch === "function") {
-              window.chipSearch(title);
-            }
+            window.baPlayAudioForTitle(title, author, b, titles);
+            return;
           }
+          if (!injected && tries >= 10 &&
+              typeof document !== "undefined" && document.head) {
+            injected = true;
+            var s = document.createElement("script");
+            s.src = "audio.js?v=20261229-listen2";
+            s.defer = true;
+            document.head.appendChild(s);
+          }
+          if (++tries < 100) { setTimeout(waitAudio, 100); return; }
+          b.disabled = false;
+          b.textContent = L("অডিও খুলছে না, আবার চেষ্টা করুন",
+                            "Audio did not open, try again");
+          setTimeout(function () { b.textContent = old; }, 3000);
         })();
       });
       el.querySelector(".actions").appendChild(b);

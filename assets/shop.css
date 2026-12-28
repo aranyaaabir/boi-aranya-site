@@ -898,3 +898,18 @@ body.ba-menu-open{overflow:hidden}
   .ba-shop-detail .ba-shop-add-cart-detail{width:52px;min-height:52px}
   .ba-shop-detail .ba-shop-detail-actions .ba-wish-btn-detail{width:52px;height:52px;min-height:52px}
 }
+
+/* Native app only: bottom menu has দোকান + প্রোফাইল, hide duplicate
+   top cart/profile. Sticky cart stays for cart drawer access.
+   Website and standalone PWA unchanged. */
+html.ba-native-app .ba-shop-top #baHeaderCart,html.ba-native-app .ba-shop-top #baProfileBtn{display:none!important}
+/* Compact app shop header: reclaim bottom-menu space from top,
+   tagline stays one neat line under the brand. Web/PWA untouched. */
+@media(max-width:760px){
+  html.ba-native-app .ba-shop-top{min-height:60px;padding:5px 10px 22px}
+  html.ba-native-app .ba-shop-brand small{top:43px}
+}
+@media(max-width:380px){
+  html.ba-native-app .ba-shop-top{min-height:58px;padding:5px 8px 21px}
+  html.ba-native-app .ba-shop-brand small{top:42px}
+}
