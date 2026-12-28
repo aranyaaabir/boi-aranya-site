@@ -113,10 +113,10 @@
   body.searchx-on .searchx-home{display:none !important;}
   .hint{text-align:center; color:var(--muted); font-size:.9rem;}
   .chips{
-    display:grid; grid-template-columns:repeat(4,1fr); gap:10px;
+    display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px;
     max-width:680px; margin:22px auto 4px;
   }
-  .chips.popular{grid-template-columns:repeat(4,1fr);}
+  .chips.popular{grid-template-columns:repeat(4,minmax(0,1fr));}
   .chips.popular .chips-label{display:flex;align-items:center;justify-content:center;gap:6px;}
   .recent-live-dot{width:7px;height:7px;border-radius:50%;background:#4ade80;display:inline-block;flex:0 0 auto;animation:recentPulse 1.8s ease-in-out infinite;}
   @keyframes recentPulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.45;transform:scale(.85);}}
@@ -860,7 +860,8 @@ button,input,textarea,select{font-family:inherit}
 #panelTotal{grid-template-columns:repeat(6,1fr)}
 #results,#allView,#shelfView,#authorView{max-width:720px}
 .community{align-items:start}
-#writerList .chip{content-visibility:auto;contain-intrinsic-size:auto 40px}
+#writerList .chip{content-visibility:auto;contain-intrinsic-size:auto 40px;min-width:0;overflow-wrap:anywhere;line-height:1.3}
+  #olSubjectNote{order:98;} #catRemainder{order:100;}
 #writerFilter{grid-column:1/-1;width:100%;box-sizing:border-box;padding:10px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
 html{scrollbar-color:#3f5a3c #121c12}
 ::-webkit-scrollbar{width:12px;height:12px}
@@ -1235,7 +1236,7 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
 <main>
   <section class="hero">
     <div class="tree" aria-hidden="true">
-      <svg class="tree-svg" viewBox="0 0 260 214" role="img" aria-label="বনসাই বটগাছ">
+      <svg class="tree-svg" viewBox="0 0 260 214" role="img" data-bn-aria="বনসাই বটগাছ" data-en-aria="Bonsai banyan tree" aria-label="বনসাই বটগাছ">
         <ellipse cx="130" cy="210" rx="58" ry="5" fill="#2e5d33" opacity=".13"/>
         <path d="M92 66 C90 96 90 122 92 148" stroke="#7a5a35" stroke-width="2" fill="none" opacity=".75"/>
         <path d="M112 62 C111 84 111 104 112 124" stroke="#7a5a35" stroke-width="2" fill="none" opacity=".75"/>
@@ -1339,21 +1340,23 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
       <div class="stat-tile"><b id="stMobi">…</b><span>MOBI</span></div>
       <div class="stat-tile"><b id="stWriters">…</b><span data-bn="মোট লেখক (সব ভাষা)" data-en="Total writers (all languages)">মোট লেখক (সব ভাষা)</span></div>       <a class="stat-tile" id="baShopTile" href="/shop" style="text-decoration:none;cursor:pointer"><b>Shop</b><span data-bn="ছাপা বই কিনুন" data-en="Buy print books">ছাপা বই কিনুন</span></a>
       <span class="chips-label" data-bn="মোট বইয়ের হিসাব সব ভাষার খোঁজযোগ্য বইয়ের; ক্যাটাগরি ব্রাউজারে শুধু বিষয় অনুযায়ী সাজানো বই গোনা হয়।" data-en="The book total covers searchable books in all languages; the category browser counts categorized books only.">মোট বইয়ের হিসাব সব ভাষার খোঁজযোগ্য বইয়ের; ক্যাটাগরি ব্রাউজারে শুধু বিষয় অনুযায়ী সাজানো বই গোনা হয়।</span>
+      <span class="chips-label" data-bn="অডিও বই ট্যাবের সংখ্যা সব অডিও এন্ট্রির। ভেতরের তালিকায় একই বইয়ের কপি এক কার্ডে আর প্রতি ভাষায় একটি অডিও দেখানো হয়, তাই সেখানে বই ও অডিওর সংখ্যা কম হতে পারে।" data-en="The Audio Books tab count covers every audio entry. Inside, copies of one book share one card and one audio per language is shown, so the book and audio counts there can be lower.">অডিও বই ট্যাবের সংখ্যা সব অডিও এন্ট্রির। ভেতরের তালিকায় একই বইয়ের কপি এক কার্ডে আর প্রতি ভাষায় একটি অডিও দেখানো হয়, তাই সেখানে বই ও অডিওর সংখ্যা কম হতে পারে।</span>
     </div>
 
     <div class="chips browse-panel searchx-home" id="panelCat">
       <span class="chips-label" data-bn="বিষয় অনুযায়ী ঘুরে দেখুন" data-en="Browse by category">বিষয় অনুযায়ী ঘুরে দেখুন</span>
       <span class="chips-label" data-bn="এই প্যানেলের হিসাব এই সংগ্রহের ফাইলের, বিষয়ের ফোল্ডার অনুযায়ী; একটি ফাইল একাধিক বিষয়ে গোনা হতে পারে। সব ভাষার মোট বই উপরের টাইলে।" data-en="Counts in this panel are files in this collection, by subject folder; one file may count under more than one subject. The all-language book total is in the tile above.">এই প্যানেলের হিসাব এই সংগ্রহের ফাইলের, বিষয়ের ফোল্ডার অনুযায়ী; একটি ফাইল একাধিক বিষয়ে গোনা হতে পারে। সব ভাষার মোট বই উপরের টাইলে।</span>
-      <button class="chip" onclick="chipSearch('উপন্যাস')"><span data-bn="উপন্যাস" data-en="Novels">উপন্যাস</span><span class="cnt" data-cnt="উপন্যাস"></span></button>
-      <button class="chip" onclick="chipSearch('ছোটগল্প')"><span data-bn="ছোটগল্প" data-en="Short stories">ছোটগল্প</span><span class="cnt" data-cnt="ছোটগল্প"></span></button>
-      <button class="chip" onclick="chipSearch('কবিতা')"><span data-bn="কবিতা" data-en="Poetry">কবিতা</span><span class="cnt" data-cnt="কবিতা"></span></button>
-      <button class="chip" onclick="chipSearch('গোয়েন্দা')"><span data-bn="গোয়েন্দা ও থ্রিলার" data-en="Detective & thriller">গোয়েন্দা ও থ্রিলার</span><span class="cnt" data-cnt="গোয়েন্দা"></span></button>
-      <button class="chip" onclick="chipSearch('ইতিহাস')"><span data-bn="ইতিহাস" data-en="History">ইতিহাস</span><span class="cnt" data-cnt="ইতিহাস"></span></button>
-      <button class="chip" onclick="chipSearch('Islamic')"><span data-bn="ইসলামিক" data-en="Islamic">Islamic</span><span class="cnt" data-cnt="Islamic"></span></button>
-      <button class="chip" onclick="chipSearch('শিশু ও কিশোর')"><span data-bn="শিশু ও কিশোর" data-en="Children & teens">শিশু ও কিশোর</span><span class="cnt" data-cnt="শিশু ও কিশোর"></span></button>
-      <button class="chip" onclick="chipSearch('কমিকস')"><span data-bn="কমিকস" data-en="Comics">কমিকস</span><span class="cnt" data-cnt="কমিকস"></span></button>
-      <button class="chip" onclick="chipSearch('জীবনী')"><span data-bn="জীবনী" data-en="Biography">জীবনী</span><span class="cnt" data-cnt="জীবনী"></span></button>
-      <button class="chip" onclick="boiOpenEduCat()"><span data-bn="শিক্ষা ও ক্যারিয়ার" data-en="Education & career">শিক্ষা ও ক্যারিয়ার</span><span class="cnt" data-cnt="চাকরি, BCS, IELTS"></span></button>
+      <button class="chip" onclick="chipSearch('উপন্যাস','উপন্যাস','Novels')"><span data-bn="উপন্যাস" data-en="Novels">উপন্যাস</span><span class="cnt" data-cnt="উপন্যাস"></span></button>
+      <button class="chip" onclick="chipSearch('ছোটগল্প','ছোটগল্প','Short stories')"><span data-bn="ছোটগল্প" data-en="Short stories">ছোটগল্প</span><span class="cnt" data-cnt="ছোটগল্প"></span></button>
+      <button class="chip" onclick="chipSearch('কবিতা','কবিতা','Poetry')"><span data-bn="কবিতা" data-en="Poetry">কবিতা</span><span class="cnt" data-cnt="কবিতা"></span></button>
+      <button class="chip" onclick="chipSearch('গোয়েন্দা ও থ্রিলার','গোয়েন্দা','Detective &amp; thriller')"><span data-bn="গোয়েন্দা ও থ্রিলার" data-en="Detective & thriller">গোয়েন্দা ও থ্রিলার</span><span class="cnt" data-cnt="গোয়েন্দা"></span></button>
+      <button class="chip" onclick="chipSearch('ইতিহাস','ইতিহাস','History')"><span data-bn="ইতিহাস" data-en="History">ইতিহাস</span><span class="cnt" data-cnt="ইতিহাস"></span></button>
+      <button class="chip" onclick="chipSearch('ইসলামিক','Islamic','Islamic')"><span data-bn="ইসলামিক" data-en="Islamic">Islamic</span><span class="cnt" data-cnt="Islamic"></span></button>
+      <button class="chip" onclick="chipSearch('শিশু ও কিশোর','শিশু ও কিশোর','Children &amp; teens')"><span data-bn="শিশু ও কিশোর" data-en="Children & teens">শিশু ও কিশোর</span><span class="cnt" data-cnt="শিশু ও কিশোর"></span></button>
+      <button class="chip" onclick="chipSearch('কমিকস','কমিকস','Comics')"><span data-bn="কমিকস" data-en="Comics">কমিকস</span><span class="cnt" data-cnt="কমিকস"></span></button>
+      <button class="chip" onclick="chipSearch('জীবনী','জীবনী','Biography')"><span data-bn="জীবনী" data-en="Biography">জীবনী</span><span class="cnt" data-cnt="জীবনী"></span></button>
+      <button class="chip" onclick="chipSearch('শিক্ষা ও ক্যারিয়ার','চাকরি, BCS, IELTS','Education &amp; career')"><span data-bn="শিক্ষা ও ক্যারিয়ার" data-en="Education & career">শিক্ষা ও ক্যারিয়ার</span><span class="cnt" data-cnt="চাকরি, BCS, IELTS"></span></button>
+      <span class="chips-label" id="olSubjectNote" data-bn="নিচের English বিষয়ের চিপগুলোর সংখ্যা পুরো সংগ্রহে ওই বিষয়ের মোট বইয়ের। চিপে চাপ দিলে প্রথম মিলগুলো দেখানো হয়, পুরো তালিকা একবারে নয়।" data-en="Counts on the English subject chips below are the subject total in the whole collection. Tapping a chip shows the first matches, not the full list at once.">নিচের English বিষয়ের চিপগুলোর সংখ্যা পুরো সংগ্রহে ওই বিষয়ের মোট বইয়ের। চিপে চাপ দিলে প্রথম মিলগুলো দেখানো হয়, পুরো তালিকা একবারে নয়।</span>
     </div>
 
     <div class="chips browse-panel searchx-home" id="panelWriter">
@@ -1587,8 +1590,8 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
   <div id="readerBar">
     <span id="readerTitle"></span>
     <span id="readerProgress" hidden></span>
-    <button class="rbtn" aria-label="ছোট করুন / Zoom out" onclick="zoomPages(-0.2)">−</button>
-    <button class="rbtn" aria-label="বড় করুন / Zoom in" onclick="zoomPages(0.2)">+</button>
+    <button class="rbtn" data-bn-aria="ছোট করুন" data-en-aria="Zoom out" aria-label="ছোট করুন" onclick="zoomPages(-0.2)">−</button>
+    <button class="rbtn" data-bn-aria="বড় করুন" data-en-aria="Zoom in" aria-label="বড় করুন" onclick="zoomPages(0.2)">+</button>
     <button id="readerPageCard" class="rbtn" type="button" hidden data-bn="🖼️ পেজ কার্ড" data-en="🖼️ Page card">🖼️ পেজ কার্ড</button>
     <button id="readerNight" onclick="toggleNight()" data-bn="🌙 রাতের মোড" data-en="🌙 Night mode">🌙 রাতের মোড</button>
     <button id="readerClose" onclick="closeReader()" data-bn="বন্ধ করুন" data-en="Close">বন্ধ করুন</button>
@@ -1658,14 +1661,14 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
     <div id="adminGenderAge"></div>
     <p id="adminGenderAgeNote" class="admin-stats-note"></p>
 <div id="adminUserPanel" style="display:none">
-<h4 class="admin-sec">ইউজার তালিকা <span id="adminUserPanelTitle"></span></h4>
+<h4 class="admin-sec"><span data-bn="ইউজার তালিকা" data-en="User list">ইউজার তালিকা</span> <span id="adminUserPanelTitle"></span></h4>
 <div class="admin-user-filters" id="adminUserFilters">
-<button class="catbrowse-fmt on" type="button" data-filter="all" onclick="adminUserFilterSet('all', this)">সব</button>
-<button class="catbrowse-fmt" type="button" data-filter="today" onclick="adminUserFilterSet('today', this)">আজকে</button>
-<button class="catbrowse-fmt" type="button" data-filter="7d" onclick="adminUserFilterSet('7d', this)">গত ৭ দিন</button>
-<button class="catbrowse-fmt" type="button" data-filter="30d" onclick="adminUserFilterSet('30d', this)">গত ৩০ দিন</button>
+<button class="catbrowse-fmt on" type="button" data-filter="all" onclick="adminUserFilterSet('all', this)" data-bn="সব" data-en="All">সব</button>
+<button class="catbrowse-fmt" type="button" data-filter="today" onclick="adminUserFilterSet('today', this)" data-bn="আজকে" data-en="Today">আজকে</button>
+<button class="catbrowse-fmt" type="button" data-filter="7d" onclick="adminUserFilterSet('7d', this)" data-bn="গত ৭ দিন" data-en="Last 7 days">গত ৭ দিন</button>
+<button class="catbrowse-fmt" type="button" data-filter="30d" onclick="adminUserFilterSet('30d', this)" data-bn="গত ৩০ দিন" data-en="Last 30 days">গত ৩০ দিন</button>
 </div>
-<input id="adminUserSearch" type="search" autocomplete="off" placeholder="নাম বা ইমেইল খুঁজুন" oninput="adminUserSearchInput(this.value)">
+<input id="adminUserSearch" type="search" autocomplete="off" data-bn-ph="নাম বা ইমেইল খুঁজুন" data-en-ph="Search name or email" placeholder="নাম বা ইমেইল খুঁজুন" oninput="adminUserSearchInput(this.value)">
 <div id="adminUserPanelList"></div>
 <p id="adminUserStatus" class="admin-status"></p>
 </div>
@@ -1691,21 +1694,21 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
     <h4 class="admin-sec" data-bn="বন্ধ আছে" data-en="Currently blocked">বন্ধ আছে</h4>
     <div id="adminBlocked"></div>
     <p id="adminStatus" class="admin-status"></p>
-<h4 class="admin-sec">ডাউনলোড নিয়ন্ত্রণ</h4>
-<div class="admin-sub">লেখক অনুযায়ী বন্ধ</div>
-<input id="adminAuthorPick" list="adminAuthorList" type="text" autocomplete="off" placeholder="লেখকের নাম লিখুন বা বেছে নিন">
+<h4 class="admin-sec" data-bn="ডাউনলোড নিয়ন্ত্রণ" data-en="Download control">ডাউনলোড নিয়ন্ত্রণ</h4>
+<div class="admin-sub" data-bn="লেখক অনুযায়ী বন্ধ" data-en="Block by writer">লেখক অনুযায়ী বন্ধ</div>
+<input id="adminAuthorPick" list="adminAuthorList" type="text" autocomplete="off" data-bn-ph="লেখকের নাম লিখুন বা বেছে নিন" data-en-ph="Type or pick a writer name" placeholder="লেখকের নাম লিখুন বা বেছে নিন">
 <datalist id="adminAuthorList"></datalist>
-<button class="tool-btn" type="button" onclick="adminBlockAuthor()">লেখকের সব বই বন্ধ</button>
-<div class="admin-sub">বিভাগ অনুযায়ী বন্ধ</div>
+<button class="tool-btn" type="button" onclick="adminBlockAuthor()" data-bn="লেখকের সব বই বন্ধ" data-en="Block all books by this writer">লেখকের সব বই বন্ধ</button>
+<div class="admin-sub" data-bn="বিভাগ অনুযায়ী বন্ধ" data-en="Block by category">বিভাগ অনুযায়ী বন্ধ</div>
 <select id="adminCategoryPick"></select>
-<button class="tool-btn" type="button" onclick="adminBlockCategory()">বিভাগের সব বই বন্ধ</button>
-<div class="admin-sub">সব বই</div>
-<button id="bookReqBlockAll" class="tool-btn" type="button" onclick="adminBlockAllArm()">সব বইয়ের ডাউনলোড বন্ধ</button>
+<button class="tool-btn" type="button" onclick="adminBlockCategory()" data-bn="বিভাগের সব বই বন্ধ" data-en="Block all books in this category">বিভাগের সব বই বন্ধ</button>
+<div class="admin-sub" data-bn="সব বই" data-en="All books">সব বই</div>
+<button id="bookReqBlockAll" class="tool-btn" type="button" onclick="adminBlockAllArm()" data-bn="সব বইয়ের ডাউনলোড বন্ধ" data-en="Block downloads for all books">সব বইয়ের ডাউনলোড বন্ধ</button>
 <div id="adminAllConfirm" style="display:none">
   <p id="bookReqImpact" class="admin-warn"></p>
   <label><input type="checkbox" id="bookReqConfirmCheck"> <span data-bn="বুঝেছি, এই নিয়ম সব বইয়ের ডাউনলোডে প্রযোজ্য হবে" data-en="I understand this applies to downloads for every book">বুঝেছি, এই নিয়ম সব বইয়ের ডাউনলোডে প্রযোজ্য হবে</span></label>
-<button class="tool-btn" type="button" id="bookReqConfirmButton" onclick="adminBlockAllConfirm()" disabled>হ্যাঁ, সব বন্ধ করুন</button>
-<button class="tool-btn" type="button" onclick="adminBlockAllCancel()">বাতিল</button>
+<button class="tool-btn" type="button" id="bookReqConfirmButton" onclick="adminBlockAllConfirm()" disabled data-bn="হ্যাঁ, সব বন্ধ করুন" data-en="Yes, block all">হ্যাঁ, সব বন্ধ করুন</button>
+<button class="tool-btn" type="button" onclick="adminBlockAllCancel()" data-bn="বাতিল" data-en="Cancel">বাতিল</button>
 </div>
 <p class="admin-status" id="adminRuleStatus"></p>
 <h4 class="admin-sec" data-bn="ডাউনলোড নিয়মের ইতিহাস" data-en="Download rule history">ডাউনলোড নিয়মের ইতিহাস</h4>
@@ -1714,10 +1717,10 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
 <p class="admin-note" data-bn="বন্ধ থাকলে ওয়েবসাইটে donation অংশ, QR আর popup কিছুই দেখাবে না। চালু করলে সবার জন্য দেখাবে।" data-en="When off, the donation section, QR and popup are hidden for everyone. When on, they show for everyone.">বন্ধ থাকলে ওয়েবসাইটে donation অংশ, QR আর popup কিছুই দেখাবে না। চালু করলে সবার জন্য দেখাবে।</p>
 <label style="display:flex;align-items:center;gap:10px;font-weight:700;cursor:pointer;"><input type="checkbox" id="adminDonationToggle" onchange="adminSaveDonationToggle()"> <span data-bn="Donation QR দেখান" data-en="Show donation QR">Donation QR দেখান</span></label>
 <p class="admin-status" id="adminDonationStatus"></p>
-<h4 class="admin-sec">নোটিশ লাইন</h4>
-<p class="admin-note">প্রতি লাইনে একটা করে নোটিশ লিখুন। সেভ করলে সাইটের নিচের চলন্ত লাইনে সবার আগে এগুলো দেখাবে। খালি রাখলে শুধু সাধারণ নোটিশগুলো চলবে।</p>
-<textarea id="adminNotices" rows="4" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:10px;font-family:inherit;" placeholder="এক লাইনে একটা নোটিশ"></textarea>
-<button class="tool-btn" type="button" onclick="adminSaveNotices()">নোটিশ সেভ করুন</button>
+<h4 class="admin-sec" data-bn="নোটিশ লাইন" data-en="Notice lines">নোটিশ লাইন</h4>
+<p class="admin-note" data-bn="প্রতি লাইনে একটা করে নোটিশ লিখুন। সেভ করলে সাইটের নিচের চলন্ত লাইনে সবার আগে এগুলো দেখাবে। খালি রাখলে শুধু সাধারণ নোটিশগুলো চলবে।" data-en="Write one notice per line. After saving, these show first in the moving line at the bottom of the site. Leave it empty to run only the general notices.">প্রতি লাইনে একটা করে নোটিশ লিখুন। সেভ করলে সাইটের নিচের চলন্ত লাইনে সবার আগে এগুলো দেখাবে। খালি রাখলে শুধু সাধারণ নোটিশগুলো চলবে।</p>
+<textarea id="adminNotices" rows="4" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:10px;font-family:inherit;" data-bn-ph="এক লাইনে একটা নোটিশ" data-en-ph="One notice per line" placeholder="এক লাইনে একটা নোটিশ"></textarea>
+<button class="tool-btn" type="button" onclick="adminSaveNotices()" data-bn="নোটিশ সেভ করুন" data-en="Save notices">নোটিশ সেভ করুন</button>
 <p class="admin-status" id="adminNoticeStatus"></p>
     </section>
   </div>
@@ -2425,9 +2428,10 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
       on ? t("☀️ দিনের মোড", "☀️ Day mode") : t("🌙 রাতের মোড", "🌙 Night mode");
   }
 
-  function chipSearch(term){
+  function chipSearch(term, catKeysCsv, labelEn){
     document.getElementById("q").value = term;
-    runSearch(term);
+    if (catKeysCsv) runSearch(term, { catKeys: catKeysCsv.split(",").map(function(k){ return k.trim(); }).filter(Boolean), labelEn: labelEn || term });
+    else runSearch(term);
   }
 
   // --- Live public recent searches (instant optimistic + polling) ---
@@ -2514,17 +2518,6 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
 
   // --- Live counts: totals / categories / writers ---
   var statsData = null;
-  var CATMAP = {
-    "উপন্যাস": ["উপন্যাস", "Novel"],
-    "ছোটগল্প": ["ছোটগল্প", "Short Stories", "Short Story"],
-    "কবিতা": ["কবিতা", "Poetry"],
-    "গোয়েন্দা": ["গোয়েন্দা ও থ্রিলার", "Detective & Thriller"],
-    "ইতিহাস": ["ইতিহাস", "History"],
-    "Islamic": ["Islamic"],
-    "শিশু ও কিশোর": ["শিশু ও কিশোর", "Children & Young Adult", "Children"],
-    "জীবনী": ["জীবনী", "Biography"],
-    "চাকরি, BCS, IELTS": ["চাকরি", "BCS", "IELTS"]
-  };
   function fmtNum(n){
     var lang = "bn";
     try { lang = localStorage.getItem("boiAranyaLang") || "bn"; } catch(e){}
@@ -2552,6 +2545,7 @@ function filterDisplayBooks(list){ return (list||[]).filter(isDisplayBook); }
    Comic authors/series in index: Herge (Tintin), Pran Kumar Sharma (Chacha Chaudhary),
    Narayan Debnath (Nonte Fonte), Lee Falk (Phantom), plus any title/folder saying comics. */
 function isComicBook(r){ if(!r) return false; var s=String(r.name||"")+" "+String(r.folder||""); return /comic|graphic novel|কমিক|কার্টুন|cartoon|manga|টিনটিন|tintin|asterix|চাচা চৌধুরী|ফ্যান্টম|নন্টে ফন্টে|হাঁদা ভোঁদা|বাঁটুল/i.test(s) || s.indexOf("/ Hergé")!==-1 || s.indexOf("প্রাণ কুমার শর্মা")!==-1 || s.indexOf("নারায়ণ দেবনাথ")!==-1; }
+function categoryRowMatch(r, keys){ var f=String((r&&r.folder)||""); return (keys||[]).some(function(k){ return k==="কমিকস" ? isComicBook(r) : f.indexOf(k)!==-1; }); }
 function filteredBookTotal(){ if(!statsData) return 0; return (statsData.pdf||0)+(statsData.epub||0)+(statsData.mobi||0); }
 /* Batch 2: category and writer counts from the filtered catalogue */
 var filteredCountsData=null, filteredCountsLoading=false;
@@ -2560,7 +2554,7 @@ function filterWriterPills(){ var input=document.getElementById("writerFilter");
 function applyFilteredCounts(){
   if(!filteredCountsData) return;
   var cats=filteredCountsData.cats, chipSum=0;
-  document.querySelectorAll("[data-cnt]").forEach(function(el){ var sum=0; el.getAttribute("data-cnt").split(",").forEach(function(k){ sum+=cats[k.trim()]||0; }); if(el.getAttribute("data-cnt")!=="কমিকস") chipSum+=sum; el.textContent=" \u00b7 "+fmtNum(sum); });
+  document.querySelectorAll("[data-cnt]").forEach(function(el){ var spec=el.getAttribute("data-cnt"); var sum=(filteredCountsData.chipCounts&&typeof filteredCountsData.chipCounts[spec]==="number")?filteredCountsData.chipCounts[spec]:0; if(spec!=="কমিকস") chipSum+=sum; el.textContent=" \u00b7 "+fmtNum(sum); });
   var panel=document.getElementById("panelCat");
   if(panel){ var note=document.getElementById("catRemainder"); if(!note){ note=document.createElement("div"); note.id="catRemainder"; note.style.cssText="grid-column:1/-1;font-size:.85em;opacity:.85;text-align:center"; panel.appendChild(note); } var _outside=fmtNum(typeof filteredCountsData.outsideListed==="number"?filteredCountsData.outsideListed:Math.max(0,filteredCountsData.total-chipSum));
     note.textContent=t("তালিকার বাইরে: "+_outside+" · এখানে গোনা মোট ফাইল: "+fmtNum(filteredCountsData.total)+" (এই সংগ্রহের ফাইল; সব ভাষার মোট বই উপরের টাইলে)",
@@ -2576,7 +2570,9 @@ function loadFilteredCounts(){
     var cntKeys=[]; document.querySelectorAll("[data-cnt]").forEach(function(el){ el.getAttribute("data-cnt").split(",").forEach(function(k){ k=k.trim(); if(k&&cntKeys.indexOf(k)===-1) cntKeys.push(k); }); });
     list.forEach(function(r){ var f=String(r.folder||""); var inListed=isComicBook(r); if(inListed) cats["কমিকস"]=(cats["কমিকস"]||0)+1; cntKeys.forEach(function(k){ if(k!=="কমিকস"&&f.indexOf(k)!==-1){ cats[k]=(cats[k]||0)+1; inListed=true; } }); if(inListed) listedFiles++; var a=(typeof authorOf==="function")?authorOf(r):""; if(a) wmap[a]=(wmap[a]||0)+1; });
     var writers=Object.keys(wmap).map(function(name){ return {name:name,count:wmap[name]}; }).sort(function(a,b){ return b.count-a.count||a.name.localeCompare(b.name); });
-    filteredCountsData={cats:cats,writers:writers,total:list.length,outsideListed:list.length-listedFiles};
+    var chipCounts={}; var specs=[]; document.querySelectorAll("[data-cnt]").forEach(function(el){ var s=el.getAttribute("data-cnt"); if(specs.indexOf(s)===-1) specs.push(s); });
+    specs.forEach(function(spec){ var keys=spec.split(",").map(function(k){ return k.trim(); }).filter(Boolean); chipCounts[spec]=list.filter(function(r){ return categoryRowMatch(r,keys); }).length; });
+    filteredCountsData={cats:cats,chipCounts:chipCounts,writers:writers,total:list.length,outsideListed:list.length-listedFiles};
     applyFilteredCounts();
   }).catch(function(){}).then(function(){ filteredCountsLoading=false; });
 }
@@ -2588,12 +2584,9 @@ function renderStats(){
     document.getElementById("stEpub").textContent = fmtNum(statsData.epub);
     document.getElementById("stMobi").textContent = fmtNum(statsData.mobi);
     document.getElementById("stWriters").textContent = fmtNum(statsData.writers);
-    document.querySelectorAll("[data-cnt]").forEach(function(el){
-      var keys = CATMAP[el.getAttribute("data-cnt")] || [el.getAttribute("data-cnt")];
-      var sum = 0;
-      keys.forEach(function(k){ sum += (statsData.categories && statsData.categories[k]) || 0; });
-      el.textContent = sum ? " · " + fmtNum(sum) : "";
-    });
+    /* Category chip counts come only from applyFilteredCounts(),
+       the same /api/all folder rule the chip click lists. The stats
+       category segments counted a different scope and overwrote it. */
     if (document.getElementById("panelWriter").classList.contains("show")) renderWriterChips();
   }
   var writerChipsKey = "";
@@ -3798,8 +3791,9 @@ function baReaderCopies(entry, fallback){
   document.getElementById("searchRequestBook").addEventListener("click",function(){
     if (searchMessage && searchMessage.requestTitle) openReq(searchMessage.requestTitle, this);
   });
-  function runSearch(query){
+  function runSearch(query, catOpt){
     query = String(query || "").trim();
+    var catKeys = (catOpt && Array.isArray(catOpt.catKeys) && catOpt.catKeys.length) ? catOpt.catKeys : null;
     // Double Enter / double chip tap on the same query must not
     // restart (and re-block on) a search already in flight.
     if (query && query === searchInFlightQuery) return;
@@ -3824,13 +3818,47 @@ function baReaderCopies(entry, fallback){
     results.dataset.searchState = "loading";
     setSearchMessage("খুঁজছি…", "Searching…");
     searchxOn();
-    track("search", { search_term: query });
-    pushRecentSearchLocal(query);
     var comics = query === "কমিকস" || query.toLowerCase() === "comics";
-    if (comics && Array.isArray(allBooks) && allBooks.length){
-      renderResults({results:allBooks.filter(isComicBook)});
+    if (comics && !catKeys) catKeys = ["কমিকস"];
+    if (catKeys){
+      /* Category chip: list exactly the files its count counted
+         (same folder rule), not keyword matches for the label.
+         Clearing the box and bookQuery keeps the external search
+         hook from appending a different scope to this list. */
+      document.getElementById("q").value = "";
+      track("category_browse", { category: query });
+      var renderCat = function(rows){
+        if (mySearchSeq !== searchSeq) return;
+        renderResults({results: rows}, "");
+      };
+      if (Array.isArray(allBooks) && allBooks.length){
+        renderCat(allBooks.filter(function(r){ return categoryRowMatch(r, catKeys); }));
+        return;
+      }
+      searchInFlightQuery = query;
+      var catCtl = new AbortController();
+      searchRequest = catCtl;
+      var catTimer = setTimeout(function(){ catCtl.abort(); }, 20000);
+      fetch("/api/all", {signal: catCtl.signal}).then(function(res){
+        if (!res.ok) throw new Error("catalogue unavailable");
+        return res.json();
+      }).then(function(data){
+        allBooks = filterDisplayBooks(data && data.results);
+        renderCat(allBooks.filter(function(r){ return categoryRowMatch(r, catKeys); }));
+      }).catch(function(){
+        if (mySearchSeq !== searchSeq) return;
+        results.dataset.searchState = "empty";
+        setSearchMessage("এই বিষয়ের তালিকা এখন আনা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।",
+          "This category list could not be loaded. Please try again shortly.");
+      }).finally(function(){
+        clearTimeout(catTimer);
+        if (searchRequest === catCtl) searchRequest = null;
+        if (mySearchSeq === searchSeq) searchInFlightQuery = "";
+      });
       return;
     }
+    track("search", { search_term: query });
+    pushRecentSearchLocal(query);
     var cacheKey = query.normalize("NFC").toLowerCase().replace(/\s+/g," ");
     var cached = !comics && searchCache.get(cacheKey);
     if (cached && Date.now() - cached.at < 300000){ renderResults({results:cached.rows}); return; }
@@ -3904,7 +3932,8 @@ function baReaderCopies(entry, fallback){
       var filesNote = cards !== shown.length
         ? " (" + fmtNum(shown.length) + t(" টি ফাইল", " files") + ")" : "";
       if (!rows.length) {
-        if (comics) setSearchMessage("কোনো কমিকস পাওয়া যায়নি।","No comics found.");
+        if (catKeys) setSearchMessage("এই বিষয়ে কোনো বই পাওয়া যায়নি।","No books found in this category.");
+        else if (comics) setSearchMessage("কোনো কমিকস পাওয়া যায়নি।","No comics found.");
         else setSearchMessage("কোনো বই পাওয়া যায়নি। অন্য বানানে খুঁজুন বা বইটির অনুরোধ করুন।",
           "No books found. Try a different spelling or request this book.",null,false,query);
       } else if (state === "checking") {
@@ -3915,6 +3944,11 @@ function baReaderCopies(entry, fallback){
           (cards === 1 ? " book shown" : " books shown") + filesNote + ". Live search is temporarily unavailable.",cards,true);
       } else if (!shown.length){
         setSearchMessage("এই ফরম্যাটে কোনো বই পাওয়া যায়নি।", "No books found in this format.");
+      } else if (catKeys) {
+        var capNoteBn = cards > 300 ? "। প্রথম ৩০০টি কার্ড দেখানো হচ্ছে, ফরম্যাট ফিল্টারে তালিকা ছোট করুন" : "";
+        var capNoteEn = cards > 300 ? ". Showing the first 300 cards, narrow the list with the format filter" : "";
+        setSearchMessage(" টি বই" + filesNote + " · বিষয়: " + query + capNoteBn,
+          (cards === 1 ? " book" : " books") + filesNote + " · Category: " + ((catOpt && catOpt.labelEn) || query) + capNoteEn, cards);
       } else {
         setSearchMessage(" টি বই পাওয়া গেছে" + filesNote,
           (cards === 1 ? " book found" : " books found") + filesNote, cards);
@@ -3951,7 +3985,7 @@ function baReaderCopies(entry, fallback){
       results.dataset.searchState = entries.length ? "results" : "empty";
       results.dataset.cardCount = String(entries.length);
       results.dataset.fileCount = String(shownRows.length);
-      results.dataset.bookQuery = searchFmt === "all" ? query : "";
+      results.dataset.bookQuery = catKeys ? "" : (searchFmt === "all" ? query : "");
       // Chunked card building: first screenful paints now, the rest
       // follow across idle frames. Building hundreds of cards (plus
       // audio/shop decoration per card) in one task froze the page
@@ -3960,10 +3994,11 @@ function baReaderCopies(entry, fallback){
       var myRender = ++searchRenderToken;
       searchClearToken++;
       var entryIdx = 0, firstChunk = true;
+      var entryLimit = catKeys ? Math.min(entries.length, 300) : entries.length;
       function appendChunk(){
         if (myRender !== searchRenderToken) return;
         var frag = document.createDocumentFragment();
-        var end = Math.min(entries.length, entryIdx + 24);
+        var end = Math.min(entryLimit, entryIdx + 24);
         for (; entryIdx < end; entryIdx++)
           frag.appendChild(buildSearchCard(entries[entryIdx].best, entries[entryIdx]));
         results.appendChild(frag);
@@ -3971,10 +4006,17 @@ function baReaderCopies(entry, fallback){
         // an empty render with no child mutation to observe. Fire on
         // the first chunk (starts audio/shop decoration early) and
         // again at the end (external merge appends after all cards).
-        if (firstChunk || entryIdx >= entries.length)
+        if (firstChunk || entryIdx >= entryLimit)
           results.dispatchEvent(new Event("bookresults"));
         firstChunk = false;
-        if (entryIdx < entries.length) searchYield(appendChunk);
+        if (entryIdx < entryLimit) searchYield(appendChunk);
+        else if (catKeys && entries.length > entryLimit) {
+          var moreNote = document.createElement("p");
+          moreNote.className = "hint";
+          moreNote.textContent = t("প্রথম ৩০০টি কার্ড দেখানো হচ্ছে। ফরম্যাট ফিল্টার দিয়ে তালিকা ছোট করুন।",
+            "Showing the first 300 cards. Narrow the list with the format filter.");
+          results.appendChild(moreNote);
+        }
       }
       appendChunk();
       if (!skipScroll) searchxScroll();
@@ -4402,6 +4444,11 @@ function baReaderCopies(entry, fallback){
   });
 
   applyLang();
+  /* Elements after this script (category tab, notice bar, donation
+     popup) are not parsed yet, so English first load kept their
+     Bangla text until a manual toggle. Re-apply once parsed. */
+  if (document.readyState === "loading")
+    document.addEventListener("DOMContentLoaded", applyLang);
   try { localStorage.removeItem("boiRecentCacheV1"); } catch(e){}
 
   // --- All books view ---
@@ -5983,12 +6030,14 @@ function adminToggle(token, block, btn){
   // collapse whitespace, so display is clean and variants merge.
   function cleanAuthorName(name){
     return String(name || "").normalize("NFC")
-      .replace(/\s*\.(pdf|epub|mobi)\s*$/i, "")
-      .replace(/^[\s_\-.–—|,:;'"“”‘’()\[\]]+/, "")
-      .replace(/[\s_\-.–—|,:;]+$/, "")
+      .replace(/\s*\.(pdf|epub|mobi)\b/gi, " ")
+      .replace(/\s*\(\s*(pdf|epub|mobi)\s*\)/gi, " ")
       .replace(/_+/g, " ")
+      .replace(/^[\s\-.–—|,:;'"“”‘’()\[\]]+/, "")
+      .replace(/[\s\-.–—|,:;]+$/, "")
       .replace(/\s+/g, " ")
-      .trim();
+      .trim()
+      .replace(/^(pdf|epub|mobi)$/i, "");
   }
   function normName(s){
     // NFC first: the catalogue mixes precomposed য় (U+09DF) with decomposed
@@ -6061,7 +6110,7 @@ function adminToggle(token, block, btn){
   }
   function authorOf(r){
     if (!r) return "";
-    return parseFileAuthor(r.name) || folderWriter(r.folder);
+    return cleanAuthorName(parseFileAuthor(r.name) || folderWriter(r.folder));
   }
   function appendAuthorLine(infoEl, r, hideAuthor){
     if (hideAuthor) return;
@@ -6073,7 +6122,7 @@ function adminToggle(token, block, btn){
     var b = document.createElement("button");
     b.type = "button"; b.className = "author-link";
     b.textContent = authorDisplayName(a);
-    b.addEventListener("click", function(){ showAuthorPage(a); });
+    b.addEventListener("click", function(){ showAuthorPage(authorDisplayName(a)); });
     line.appendChild(b);
     infoEl.appendChild(line);
   }
@@ -6101,7 +6150,7 @@ function adminToggle(token, block, btn){
       return s + "।";
     }
     var s2 = currentAuthorName + " has " + n + " books in Boi Aranya" + filesNote;
-    if (top.length) s2 += " — mostly " + top.join(", ");
+    if (top.length) s2 += ", mostly " + top.join(", ");
     return s2 + ".";
   }
   var authorCache = null, currentAuthorKey = "", currentAuthorName = "";
@@ -9454,7 +9503,7 @@ function adminToggle(token, block, btn){
   })();
 </script>
 <!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "8c1dc04b94a74ad6952769a917bbfc42"}'></script><!-- End Cloudflare Web Analytics -->
-<button class="catbrowse-tab" id="catBrowseTab" type="button" aria-label="বইয়ের রকম — Browse by category" title="বইয়ের রকম — Browse by category">
+<button class="catbrowse-tab" id="catBrowseTab" type="button" data-bn-aria="বইয়ের রকম" data-en-aria="Browse by category" data-bn-title="বইয়ের রকম" data-en-title="Browse by category" aria-label="বইয়ের রকম" title="বইয়ের রকম">
   <span class="catbrowse-tab-inner">
     <svg width="34" height="57" viewBox="0 0 44 74" aria-hidden="true" focusable="false">
       <path class="cb-branch" stroke-width="3.4" d="M25 3 C22 18 27 30 24 46 C22 57 23 65 24 71"/>
@@ -10161,7 +10210,7 @@ function cbParse(b){
     if(w!=="Others"&&w!=="EPUB"&&w.length<=60&&!/^\(/.test(w)&&!/\.(pdf|epub|mobi)$/i.test(w)) writer=w;
   }
   if(!writer) writer=cbNameAuthor(b.name);
-  return {book:b,lang:lang,country:country,cat:cat,writer:writer||"",sub:null};
+  return {book:b,lang:lang,country:country,cat:cat,writer:(typeof cleanAuthorName==="function"?cleanAuthorName(writer||""):(writer||"")),sub:null};
 }
 function cbTag(p){
   var gen=CB_GEN[p.lang], rules=CB_SUBRULES[p.cat];
@@ -10478,16 +10527,16 @@ if(typeof toggleLang==="function"){
     var cb=document.getElementById("adminDonationToggle"), st=document.getElementById("adminDonationStatus");
     if(!cb||typeof baAcctApi!=="function") return;
     var want=!!cb.checked;
-    if(st) st.textContent="সেভ হচ্ছে…";
+    if(st) st.textContent=noticeLang()==="en"?"Saving…":"সেভ হচ্ছে…";
     baAcctApi({action:"adminSetDonationVisible",visible:want}).then(function(j){
       if(j&&j.ok){
         window.boiApplyDonationVisibility(!!j.donationVisible);
-        if(st) st.textContent=j.donationVisible?"Donation QR এখন সবার জন্য দেখাচ্ছে।":"Donation QR এখন সবার জন্য লুকানো আছে।";
+        if(st) st.textContent=noticeLang()==="en"?(j.donationVisible?"Donation QR is now visible to everyone.":"Donation QR is now hidden from everyone."):(j.donationVisible?"Donation QR এখন সবার জন্য দেখাচ্ছে।":"Donation QR এখন সবার জন্য লুকানো আছে।");
       } else {
         cb.checked=!want;
-        if(st) st.textContent="সেভ হয়নি, আবার চেষ্টা করুন।";
+        if(st) st.textContent=noticeLang()==="en"?"Could not save. Please try again.":"সেভ হয়নি, আবার চেষ্টা করুন।";
       }
-    }).catch(function(){ cb.checked=!want; if(st) st.textContent="সেভ হয়নি, আবার চেষ্টা করুন।"; });
+    }).catch(function(){ cb.checked=!want; if(st) st.textContent=noticeLang()==="en"?"Could not save. Please try again.":"সেভ হয়নি, আবার চেষ্টা করুন।"; });
   };
   // Donation QR is hidden by default. It only appears after the
   // server setting says visible, so there is no flash of QR and a
@@ -10504,10 +10553,10 @@ if(typeof toggleLang==="function"){
     var ta=document.getElementById("adminNotices"), st=document.getElementById("adminNoticeStatus");
     if(!ta||typeof baAcctApi!=="function") return;
     var list=ta.value.split("\n").map(function(s){return s.trim();}).filter(Boolean);
-    if(st) st.textContent="সেভ হচ্ছে…";
+    if(st) st.textContent=noticeLang()==="en"?"Saving…":"সেভ হচ্ছে…";
     baAcctApi({action:"adminSetNotices",notices:list}).then(function(j){
-      if(st) st.textContent=(j&&j.ok)?"সেভ হয়েছে। পেজ রিলোড করলে নতুন নোটিশ দেখাবে।":"সেভ হয়নি, আবার চেষ্টা করুন।";
-    }).catch(function(){ if(st) st.textContent="সেভ হয়নি, আবার চেষ্টা করুন।"; });
+      if(st) st.textContent=(j&&j.ok)?(noticeLang()==="en"?"Saved. Reload the page to see the new notices.":"সেভ হয়েছে। পেজ রিলোড করলে নতুন নোটিশ দেখাবে।"):(noticeLang()==="en"?"Could not save. Please try again.":"সেভ হয়নি, আবার চেষ্টা করুন।");
+    }).catch(function(){ if(st) st.textContent=noticeLang()==="en"?"Could not save. Please try again.":"সেভ হয়নি, আবার চেষ্টা করুন।"; });
   };
   // Notice ticker always shows: no close option. Clear any old
   // closed flag from the earlier version so it comes back for all.
@@ -11209,7 +11258,7 @@ setTimeout(maybeShow,120000);
 </script>
 <script src="/openlibrary.js?v=20261228-catchips2" defer></script>
 <link rel="stylesheet" href="/assets/shop-buy.css?v=20261228-mscard1">
-<script src="/assets/shared-auth.js?v=20261228-sharedlogin1" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261227-ms10" defer></script>
+<script src="/assets/shared-auth.js?v=20261228-fullscan1" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261227-ms10" defer></script>
 <style>
 /* Perf 27 Dec: pause decorative infinite animations when hero is
    offscreen or tab hidden; ticker keeps running visibly as before

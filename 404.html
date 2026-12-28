@@ -1,4 +1,64 @@
 <!doctype html>
-<html lang="bn"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex"><title>পাতাটি পাওয়া যায়নি | বই অরণ্য</title>
-<main><h1>পাতাটি পাওয়া যায়নি</h1><a href="/">বই অরণ্যে ফিরে যান</a></main></html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>পাতাটি পাওয়া যায়নি | বই অরণ্য</title>
+<script>try{ if (localStorage.getItem("boiAranyaNight") === "1") document.documentElement.setAttribute("data-night", "1"); }catch(e){}</script>
+<style>
+  :root{
+    --bg:#f4f6f1; --card:#ffffff; --ink:#22301f; --muted:#5c6b58;
+    --accent:#2e5d33; --accent-soft:#e3edde; --border:#d8e0d2;
+  }
+  :root[data-night="1"]{
+    --bg:#141a13; --card:#1e261d; --ink:#e8efe4; --muted:#a9b8a2;
+    --accent:#8fce96; --accent-soft:#27351f; --border:#37452f;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    font-family:"Hind Siliguri","Noto Sans Bengali","Noto Serif Bengali",Georgia,serif;
+    background:linear-gradient(180deg,var(--accent-soft),var(--bg) 340px);
+    color:var(--ink); line-height:1.65; min-height:100vh;
+    display:flex; align-items:center; justify-content:center; padding:20px 14px;
+  }
+  main{
+    width:100%; max-width:560px; min-width:0; text-align:center;
+    background:var(--card); border:1px solid var(--border); border-radius:20px;
+    box-shadow:0 10px 34px rgba(46,93,51,.10); padding:36px 26px 30px;
+  }
+  .brand{font-size:1.35rem; font-weight:700; color:var(--accent); text-decoration:none; overflow-wrap:anywhere;}
+  .brand small{display:block; font-size:.9rem; color:var(--muted); font-weight:400; letter-spacing:.04em;}
+  .tree{font-size:3rem; line-height:1.2; margin:14px 0 4px;}
+  h1{font-size:clamp(1.4rem,6vw,1.9rem); color:var(--accent); line-height:1.35; overflow-wrap:anywhere;}
+  p{color:var(--muted); margin:10px 0 4px; overflow-wrap:anywhere;}
+  .links{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:22px;}
+  .links a{
+    flex:1 1 140px; min-width:0; max-width:100%; padding:11px 14px; border-radius:999px;
+    border:1.5px solid var(--accent); color:var(--accent); background:var(--card);
+    text-decoration:none; font-weight:600; overflow-wrap:anywhere;
+  }
+  .links a.primary{background:var(--accent); color:#fff;}
+  .links a:hover{background:var(--accent-soft);}
+  .links a.primary:hover{background:var(--accent); opacity:.92;}
+  @media (max-width:400px){
+    main{padding:28px 16px 24px;}
+    .links a{flex-basis:100%;}
+  }
+</style>
+</head>
+<body>
+<main>
+  <a class="brand" href="/">🌳 বই অরণ্য<small>Boi Aranya</small></a>
+  <div class="tree" aria-hidden="true">🌿</div>
+  <h1>পাতাটি পাওয়া যায়নি</h1>
+  <p>আপনি যে পাতাটি খুঁজছেন সেটি এখানে নেই। লিংকটি বদলে গিয়ে থাকতে পারে, অথবা বইটি সরিয়ে দেওয়া হয়েছে।</p>
+  <p lang="en">This page could not be found. The link may have changed, or the book may have been removed.</p>
+  <nav class="links" aria-label="বই অরণ্যের লিংক">
+    <a class="primary" href="/">বই অরণ্যে ফিরে যান<br><span lang="en">Go to Boi Aranya home</span></a>
+    <a href="/">বই খুঁজুন<br><span lang="en">Search books</span></a>
+    <a href="/shop/">ছাপা বই কিনুন<br><span lang="en">Buy print books</span></a>
+  </nav>
+</main>
+</body>
+</html>
