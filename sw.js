@@ -108,7 +108,7 @@ self.addEventListener("fetch", (e) => {
   // homepage shell cache. Admin is network-only/no-store; shop is
   // network-only so stock and sale flag changes apply immediately.
   if (sameOrigin && (url.pathname === "/admin" || url.pathname.startsWith("/admin/") ||
-      url.pathname.startsWith("/assets/admin."))) return;
+      url.pathname.startsWith("/assets/admin"))) return;
   if (sameOrigin && (url.pathname === "/shop" || url.pathname.startsWith("/shop/"))) return;
 
   if (e.request.mode === "navigate") {
