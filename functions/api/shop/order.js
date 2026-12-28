@@ -37,8 +37,11 @@ export async function onRequestPost({ request, env }) {
   // and margin must be recalculated inside the RPC from database rows.
   const payload = {
     slug: input.slug,
-    option_type: input.option_type,
-    used_copy_id: input.option_type === "used" ? String(input.used_copy_id) : null,
+    // Used books are separate books rows; base RPC reserves that slug's
+    // stock atomically. Keep a real used_copy_id only if one was supplied.
+    option_type: input.option_type === "used" && input.used_copy_id ? "used" : "new",
+    copy_type: input.option_type,
+    used_copy_id: input.option_type === "used" && input.used_copy_id ? String(input.used_copy_id) : null,
     mode: input.mode === "account" ? "account" : "guest",
     name: String(input.name).trim(),
     phone: asciiDigits(input.phone).replace(/[\s-]/g, ""),

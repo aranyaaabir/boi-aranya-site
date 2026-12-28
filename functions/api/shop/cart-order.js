@@ -41,8 +41,9 @@ export async function onRequestPost({ request, env }) {
     mode: input.mode === "account" ? "account" : "guest",
     items: input.items.map((it) => ({
       slug: it.slug,
-      copy_type: it.copy_type === "used" ? "used" : "new",
-      option_type: it.copy_type === "used" ? "used" : "new",
+      copy_type: it.copy_type === "used" && it.used_copy_id ? "used" : "new",
+      option_type: it.copy_type === "used" && it.used_copy_id ? "used" : "new",
+      book_copy_type: it.copy_type === "used" ? "used" : "new",
       used_copy_id: it.used_copy_id || null,
       quantity: Math.floor(Number(it.quantity) || 1),
       source_type: it.source_type === "broker" ? "broker" : "own_stock",
