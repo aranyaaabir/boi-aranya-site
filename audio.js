@@ -234,11 +234,15 @@
       play.type = "button"; play.className = "ba-listen-btn";
       play.textContent = L("🎧 শুনুন","🎧 Listen");
       play.addEventListener("click", function () {
-        loadRegistry().then(function () {
-          var e = registry && registry.find(function (x) {
-            return entryKey(x) === laterKey(item);
-          });
-          openPlayer(e || item);
+        play.disabled = true;
+        play.textContent = L("খুলছে…","Opening…");
+        loadFullEntry(item).then(function (full) {
+          openPlayer(full || item);
+        }).catch(function () {
+          openPlayer(item);
+        }).then(function () {
+          play.disabled = false;
+          play.textContent = L("🎧 শুনুন","🎧 Listen");
         });
       });
       var del = document.createElement("button");
@@ -894,18 +898,49 @@
   }
 
   function openPlayer(entry, token) {
-    /* Signed in and server positions not pulled yet: pull first
-       (max ~1.8s) so resume uses the account position from any
-       device. Guest or backend-not-live: open immediately, local. */
+    /* One click must play: open inside the tap gesture so YouTube /
+       stream autoplay is allowed. Server resume positions pull in
+       the background for the next open; delaying here ate the
+       gesture and forced a second play click. */
     if (signedIn() && !serverPosLoaded && !serverPosDead) {
-      var opened = false;
-      var go = function () { if (!opened) { opened = true; openPlayerNow(entry, token); } };
-      setTimeout(go, 1800);
-      pullServerPos().then(go).catch(go);
-      return;
+      pullServerPos().catch(function () {});
     }
     openPlayerNow(entry, token);
   }
+  /* Public one-click play by title (most-searched শুনুন): find the
+     audio, load its full entry and open the player playing, all
+     from the first click. Never routes through search. */
+  function playAudioForTitle(title, author, btn) {
+    var old = btn ? btn.textContent : "";
+    if (btn) { btn.disabled = true; btn.textContent = L("খুলছে…","Opening…"); }
+    function done(ok) {
+      if (!btn) return ok;
+      btn.disabled = false;
+      btn.textContent = ok ? old : L("অডিও পাওয়া যায়নি","No audio found");
+      if (!ok) setTimeout(function () { btn.textContent = old; }, 2500);
+      return ok;
+    }
+    return loadSearchRegistry().then(function () {
+      var entry = findForBookName(title);
+      if (!entry && author) entry = findForBookName(title + " " + author);
+      if (!entry) {
+        var n = norm(title);
+        entry = (registry || []).find(function (e) {
+          return norm(e.matched_name) === n || norm(e.title) === n ||
+            norm(e.title).indexOf(n + " ") === 0;
+        });
+      }
+      if (!entry) return done(false);
+      return loadFullEntry(entry).then(function (full) {
+        openPlayer(full);
+        return done(true);
+      });
+    }).catch(function (error) {
+      console.error("Could not play audiobook", error);
+      return done(false);
+    });
+  }
+  window.baPlayAudioForTitle = playAudioForTitle;
   function openPlayerNow(entry, token, opts) {
     buildSheet();
     saveCurrentPos();
@@ -1435,13 +1470,17 @@
     btn.textContent = L("🎧 শুনুন","🎧 Listen") +
       (langLabel ? " (" + langLabel + ")" : "");
     btn.addEventListener("click", function () {
+      var old = btn.textContent;
       btn.disabled = true;
+      btn.textContent = L("খুলছে…", "Opening…");
       loadFullEntry(entry).then(function (full) {
         openPlayer(full, token);
+        btn.textContent = old;
       }).catch(function (error) {
         btn.textContent = L("অডিও লোড হয়নি", "Audio unavailable");
         btn.title = error && error.message ? error.message : "Audio unavailable";
         console.error("Could not load audiobook", error);
+        setTimeout(function () { btn.textContent = old; }, 2500);
       }).then(function () { btn.disabled = false; });
     });
     return btn;
@@ -2407,7 +2446,11 @@ function audioReadEntry(entry) {
     });
     function attempt(idx) {
       if (idx >= queries.length) return Promise.resolve(null);
-      return fetch("/api/search?q=" + encodeURIComponent(queries[idx]))
+      var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      var kill = ctl ? setTimeout(function () { ctl.abort(); }, 8000) : null;
+      return fetch("/api/search?q=" + encodeURIComponent(queries[idx]),
+        { signal: ctl ? ctl.signal : undefined })
+        .then(function (r) { if (kill) clearTimeout(kill); return r; })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) {
           var rec = pickRecord(entry, d && d.results);
@@ -2515,7 +2558,16 @@ function audioReadEntry(entry) {
             }
           } catch (e) {}
           track("download_book", { book_name: rec.name });
-          window.open(rec.dl, "_blank", "noopener");
+          if (typeof window.baGateDownload === "function") {
+            if (window.baGateToken && !window.baGateToken() &&
+                window.baGatePrompt) {
+              window.baGatePrompt({ type: "dl", url: rec.dl, name: rec.name });
+            } else {
+              window.baGateDownload(rec.dl, rec.name);
+            }
+          } else {
+            window.open(rec.dl, "_blank", "noopener");
+          }
           return true;
         });
       });

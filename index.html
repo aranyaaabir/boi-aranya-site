@@ -1923,8 +1923,9 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
     if (!readerLibraries[key]) readerLibraries[key] = new Promise(function(resolve,reject){
       var script = document.createElement("script");
       script.src = "https://cdnjs.cloudflare.com/ajax/libs/" + src;
-      script.onload = function(){ if (window[key]) resolve(); else reject(); };
-      script.onerror = reject;
+      var libKill = setTimeout(function(){ reject(new Error("reader library timeout")); }, 15000);
+      script.onload = function(){ clearTimeout(libKill); if (window[key]) resolve(); else reject(); };
+      script.onerror = function(e){ clearTimeout(libKill); reject(e); };
       document.head.appendChild(script);
     }).catch(function(e){ delete readerLibraries[key]; throw e; });
     return readerLibraries[key];
@@ -1980,9 +1981,11 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
       return Promise.resolve(true);
     if (!s.refresh_token) return Promise.resolve(true);
     if (baGateRefreshing) return baGateRefreshing;
+    var gateCtl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var gateKill = gateCtl ? setTimeout(function(){ gateCtl.abort(); }, 4000) : null;
     baGateRefreshing = fetch(
       "https://abupzbefkpcwziiponql.supabase.co/auth/v1/token?grant_type=refresh_token",
-      { method: "POST",
+      { method: "POST", signal: gateCtl ? gateCtl.signal : undefined,
         headers: { apikey: "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS",
                    "Content-Type": "application/json" },
         body: JSON.stringify({ refresh_token: s.refresh_token }) })
@@ -1997,7 +2000,7 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
         return true;
       })
       .catch(function(){ return true; })
-      .then(function(v){ baGateRefreshing = null; return v; });
+      .then(function(v){ if (gateKill) clearTimeout(gateKill); baGateRefreshing = null; return v; });
     return baGateRefreshing;
   }
   function baGatePrompt(pending){
@@ -2046,6 +2049,7 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
     });
   }
   window.baGateDownload = baGateDownload;
+  window.baGatePrompt = baGatePrompt;
   /* Every download chip (own + Open Library) goes through the gate.
      Blocked chips keep their existing ডাউনলোড বন্ধ আছে behaviour. */
   document.addEventListener("click", function(e){
@@ -2067,8 +2071,42 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
     track("download_book", { book_name: nm });
     baGateDownload(href, nm);
   }, true);
+  function baFetchTimeout(url, opts, ms){
+    opts = opts || {};
+    if (typeof AbortController === "undefined") return fetch(url, opts);
+    var ctl = new AbortController();
+    var kill = setTimeout(function(){ ctl.abort(); }, ms || 20000);
+    opts.signal = ctl.signal;
+    return fetch(url, opts).then(function(r){
+      /* Keep timer alive while body streams in via arrayBuffer by
+         caller wrappers that clear on settle; here headers only. */
+      return r;
+    }).catch(function(e){ clearTimeout(kill); throw e; });
+  }
+  window.baFetchTimeout = baFetchTimeout;
+  function baReaderShell(name){
+    document.getElementById("readerTitle").textContent = name || t("বই","Book");
+    document.getElementById("readerOverlay").classList.add("open");
+    document.body.style.overflow = "hidden";
+    var box = document.getElementById("readerPages");
+    box.innerHTML = "";
+    var msg = document.createElement("p");
+    msg.id = "readerMsg";
+    msg.innerHTML = '<span class="dlspin"></span>' +
+      t("খুলছে… অপেক্ষা করুন…", "Opening… please wait…");
+    box.appendChild(msg);
+  }
   function openReader(name, readUrl, opts){
-    if (!readUrl) return false;
+    if (!readUrl){
+      baReaderShell(name);
+      var emptyBox = document.getElementById("readerPages");
+      emptyBox.innerHTML = "";
+      var ep = document.createElement("p");
+      ep.textContent = t("এই বইয়ের ফাইল পাওয়া যায়নি। আবার খুঁজে চেষ্টা করুন।",
+        "No file was found for this book. Please search and try again.");
+      emptyBox.appendChild(ep);
+      return false;
+    }
     if (!baGateToken()){
       baGatePrompt({ type: "read", name: name, url: String(readUrl),
         folder: (opts && opts.folder) || "",
@@ -2077,9 +2115,10 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
         autoDownload: !!(opts && opts.autoDownload) });
       return false;
     }
+    baReaderShell(name);
     baGateEnsureFresh().then(function(){
       baOpenReaderNow(name, readUrl, opts);
-    });
+    }).catch(function(){ baOpenReaderNow(name, readUrl, opts); });
     return true;
   }
   window.openReader = openReader;
@@ -2197,8 +2236,11 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
         // the magic bytes instead of telling the reader to download.
         copies[copyIdx].sniffed = true;
         var sniffSeq = mySeq;
-        fetch(readUrl, { headers: baGateHeaders({ Range: "bytes=0-3", "X-Boi-Reader": "1" }) })
-          .then(function(r){ return r.arrayBuffer(); })
+        baFetchTimeout(readUrl, { headers: baGateHeaders({ Range: "bytes=0-3", "X-Boi-Reader": "1" }) }, 15000)
+          .then(function(r){
+            if (r.status === 401){ baGatePrompt({ type:"read", name:name, url:readUrl, folder:(opts&&opts.folder)||"", copies:copies }); throw new Error("login_required"); }
+            return r.arrayBuffer();
+          })
           .then(function(buf){
             if (sniffSeq !== readerOpenSeq) return;
             var b = new Uint8Array(buf);
@@ -2227,7 +2269,11 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
     // so pdf.js default 64 KB chunks made big scans take minutes.
     // 1 MB is also the server cap for download-blocked PDFs.
     function fetchRangeRetry(begin, end, tries){
-      return fetch(readUrl, {headers:baGateHeaders({Range:"bytes="+begin+"-"+end})}).then(function(r){
+      return baFetchTimeout(readUrl, {headers:baGateHeaders({Range:"bytes="+begin+"-"+end})}, 25000).then(function(r){
+        if (r.status === 401){
+          baGatePrompt({ type:"read", name:name, url:readUrl, folder:(opts&&opts.folder)||"", copies:copies });
+          throw new Error("login_required");
+        }
         if ((r.status === 206 || r.status === 200) && r.ok) return r;
         throw new Error("range "+r.status);
       }).catch(function(e){
@@ -2295,12 +2341,18 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
         if (mySeq !== readerOpenSeq) return;
         failCopy();
       });
-    // Watchdog: first page still not up after 75s -> next copy.
+    // Watchdog: slow note at 12s, next copy/fail at 45s, no hang.
     var pdfSeq = mySeq;
     setTimeout(function(){
       if (pdfSeq === readerOpenSeq && msg && msg.parentNode &&
+          !box.querySelector("canvas"))
+        msg.innerHTML = '<span class="dlspin"></span>' +
+          t("নেট ধীর, বই খুলছে… অপেক্ষা করুন…", "Slow network, opening… please wait…");
+    }, 12000);
+    setTimeout(function(){
+      if (pdfSeq === readerOpenSeq && msg && msg.parentNode &&
           !box.querySelector("canvas")) failCopy();
-    }, 75000);
+    }, 45000);
     }
     attemptCopy();
   }
@@ -2374,10 +2426,15 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
     fetch(readUrl, { headers: baGateHeaders({ "X-Boi-Reader": "1" }),
                      signal: epubCtl ? epubCtl.signal : undefined })
       .then(function (res) {
-        if (epubKill) clearTimeout(epubKill);
+        if (res.status === 401){
+          if (epubKill) clearTimeout(epubKill);
+          if (window.baGatePrompt) window.baGatePrompt({ type:"read", name:name, url:readUrl });
+          throw new Error("login_required");
+        }
         if (!res.ok) throw new Error("epub http " + res.status);
         return res.arrayBuffer();
       })
+      .then(function(buf){ if (epubKill) clearTimeout(epubKill); return buf; })
       .then(function (buf) {
         if (!buf || buf.byteLength < 100) throw new Error("epub empty");
         return JSZip.loadAsync(buf);
@@ -2579,10 +2636,15 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-
     fetch(readUrl, { headers: baGateHeaders({ "X-Boi-Reader": "1" }),
                      signal: mobiCtl ? mobiCtl.signal : undefined })
       .then(function(res){
-        if (mobiKill) clearTimeout(mobiKill);
+        if (res.status === 401){
+          if (mobiKill) clearTimeout(mobiKill);
+          if (window.baGatePrompt) window.baGatePrompt({ type:"read", name:name, url:readUrl });
+          throw new Error("login_required");
+        }
         if (!res.ok) throw new Error("mobi http " + res.status);
         return res.arrayBuffer();
       })
+      .then(function(buf){ if (mobiKill) clearTimeout(mobiKill); return buf; })
       .then(function(buf){
         if (mySeq !== readerOpenSeq) return;
         var parsed = mobiParse(new Uint8Array(buf));
@@ -11600,7 +11662,7 @@ document.addEventListener("DOMContentLoaded",function(){
 });
 })();
 </script>
-<script src="audio.js?v=20261228-countscope1" defer></script>
+<script src="audio.js?v=20261229-readlisten1" defer></script>
 <link rel="stylesheet" href="/assets/book-requests.css">
 <script src="/assets/book-requests.js?v=20261228-reqauth2" defer></script>
 <style>
@@ -11642,7 +11704,7 @@ setTimeout(maybeShow,120000);
 </script>
 <script src="/openlibrary.js?v=20261229-logingate1" defer></script>
 <link rel="stylesheet" href="/assets/shop-buy.css?v=20261229-mscard2">
-<script src="/assets/shared-auth.js?v=20261229-basicinfo1" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261227-ms10" defer></script>
+<script src="/assets/shared-auth.js?v=20261229-basicinfo1" defer></script><script src="/assets/shop-buy.js?v=20261228-shopvis1" defer></script><script src="/assets/most-searched.js?v=20261229-readlisten1" defer></script>
 <style>
 /* Perf 27 Dec: pause decorative infinite animations when hero is
    offscreen or tab hidden; ticker keeps running visibly as before
