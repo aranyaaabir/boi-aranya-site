@@ -42,7 +42,7 @@
     var session = null;
     try { session = JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch (e) {}
     if (!session || !session.access_token) { badge.textContent = "লগইন লাগবে"; return; }
-    fetch(SUPABASE_URL + "/rest/v1/app_devices?select=platform,last_seen", {
+    fetch(SUPABASE_URL + "/rest/v1/app_devices?select=*&order=last_seen.desc&limit=500", {
       headers: { apikey: SUPABASE_ANON_KEY, Authorization: "Bearer " + session.access_token }
     }).then(function (r) { return r.ok ? r.json() : null; }).then(function (rows) {
       if (!rows) { badge.textContent = "হিসাব আসেনি"; return; }
@@ -50,7 +50,27 @@
       var pwa = rows.length - app;
       var week = Date.now() - 7 * 24 * 3600 * 1000;
       var active = rows.filter(function (x) { return Date.parse(x.last_seen) > week; }).length;
-      badge.textContent = "মোট " + rows.length + " জন · অ্যাপ " + app + " · PWA " + pwa + " · ৭ দিনে সক্রিয় " + active;
+      badge.textContent = "মোট " + rows.length + " জন · অ্যাপ " + app + " · PWA " + pwa + " · ৭ দিনে সক্রিয় " + active + " · বিস্তারিত দেখতে ক্লিক করুন";
+      var card = badge.closest(".home-card") || badge.parentElement;
+      if (card && !card.dataset.appUsersBound) { card.dataset.appUsersBound = "1"; card.style.cursor = "pointer";
+        card.addEventListener("click", function () {
+          var esc = function (v) { return String(v == null ? "" : v).replace(/[&<>"]/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); };
+          var fmt = function (v) { return v ? new Date(v).toLocaleString("bn-BD") : "-"; };
+          var html = rows.map(function (x, i) {
+            return "<div style='border-bottom:1px solid #ddd;padding:10px 0'><b>" + (i + 1) + ". " + esc(x.email || "লগইন করা নেই") + "</b><br>" +
+              (x.platform === "android-app" ? "Android অ্যাপ" : "PWA") + " · version " + esc(x.version || "-") + "<br>" +
+              "এলাকা: " + esc([x.city, x.country].filter(Boolean).join(", ") || "জানা নেই") + "<br>" +
+              "প্রথম: " + fmt(x.first_seen) + " · শেষ: " + fmt(x.last_seen) + "<br>" +
+              "<small style='color:#666'>" + esc(x.ua || "") + "</small></div>";
+          }).join("") || "এখনো কোনো app user নেই";
+          var d = document.createElement("div");
+          d.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px";
+          d.innerHTML = "<div style='background:#fff;color:#111;max-width:640px;width:100%;max-height:85vh;overflow:auto;border-radius:16px;padding:18px'><div style='display:flex;justify-content:space-between;align-items:center'><h3 style='margin:0'>📱 অ্যাপ ব্যবহারকারী (" + rows.length + ")</h3><button style='font-size:20px;background:none;border:0;cursor:pointer'>✕</button></div>" + html + "</div>";
+          d.querySelector("button").onclick = function () { d.remove(); };
+          d.onclick = function (e) { if (e.target === d) d.remove(); };
+          document.body.appendChild(d);
+        });
+      }
     }).catch(function () { badge.textContent = "হিসাব আসেনি"; });
   }
   var allowedPanels = null; // set by checkRole; null = not checked yet
