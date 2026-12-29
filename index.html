@@ -1562,6 +1562,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
           <button type="button" id="profileShelfBtn">📚 <span data-bn="আমার তাক" data-en="My shelf">আমার তাক</span></button>
           <a href="/shop/?open=orders">📦 <span data-bn="আমার অর্ডার" data-en="My orders">আমার অর্ডার</span></a>
           <a href="/shop/?open=cart">🛒 <span data-bn="আমার কার্ট" data-en="My cart">আমার কার্ট</span></a>
+          <a href="/admin/" id="profileAdminBtn" hidden>🛠️ <span data-bn="অ্যাডমিন প্যানেল" data-en="Admin panel">অ্যাডমিন প্যানেল</span></a>
           <button type="button" class="profile-signout" id="profileSignOutBtn">🚪 <span data-bn="সাইন আউট" data-en="Sign out">সাইন আউট</span></button>
         </div>
       </div>
@@ -2299,6 +2300,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     return true;
   }
   window.openReader = openReader;
+  setInterval(function(){ try{ var b=document.getElementById("profileAdminBtn"); if(!b) return; var a=JSON.parse(localStorage.getItem("boiAranyaAcct")||"{}"); var e=(a.email||"").toLowerCase(); b.hidden = !(e==="itsmbillah@gmail.com"||a.role==="admin"); }catch(e){} },2000);
   try { baGateEnsureFresh(); setInterval(function(){ baGateEnsureFresh(); }, 30*60*1000); } catch(e){}
   /* Resume the intended book/download after the login reload. */
   setTimeout(function(){
