@@ -34,6 +34,24 @@
     tabs.forEach(function (x) { x.classList.remove("on"); });
     if (home) home.hidden = false;
     window.scrollTo({ top: 0 });
+    loadAppUsers();
+  }
+  function loadAppUsers() {
+    var badge = document.querySelector('[data-home-count="appusers"]');
+    if (!badge) return;
+    var session = null;
+    try { session = JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch (e) {}
+    if (!session || !session.access_token) { badge.textContent = "লগইন লাগবে"; return; }
+    fetch(SUPABASE_URL + "/rest/v1/app_devices?select=platform,last_seen", {
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: "Bearer " + session.access_token }
+    }).then(function (r) { return r.ok ? r.json() : null; }).then(function (rows) {
+      if (!rows) { badge.textContent = "হিসাব আসেনি"; return; }
+      var app = rows.filter(function (x) { return x.platform === "android-app"; }).length;
+      var pwa = rows.length - app;
+      var week = Date.now() - 7 * 24 * 3600 * 1000;
+      var active = rows.filter(function (x) { return Date.parse(x.last_seen) > week; }).length;
+      badge.textContent = "মোট " + rows.length + " জন · অ্যাপ " + app + " · PWA " + pwa + " · ৭ দিনে সক্রিয় " + active;
+    }).catch(function () { badge.textContent = "হিসাব আসেনি"; });
   }
   var allowedPanels = null; // set by checkRole; null = not checked yet
   function openPanel(name) {
