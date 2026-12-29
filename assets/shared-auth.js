@@ -106,9 +106,43 @@ function adopt(data,opts){
    if(j&&j.ok&&j.sessionToken){var rec=load('boiAranyaAcct');if(rec&&rec.user&&String(rec.user.email||'').toLowerCase()===email){rec.sessionToken=j.sessionToken;rec.sessionExp=j.sessionExpiresAt||0;rec.sessionIssuedAt=Date.now();save('boiAranyaAcct',rec)}}
   }).catch(function(){}).then(function(){return true})});
 }
-function setPassword(accessToken,password){
- return fetch(URL+'/auth/v1/user',{method:'PUT',headers:headers(accessToken),body:JSON.stringify({password:password,data:{ba_password_set:true}})})
-  .then(function(r){return r.ok});
+function authJson(r){return r.json().catch(function(){return{}}).then(function(j){return{ok:r.ok,status:r.status,j:j}})}
+function refreshSession(refresh){
+ if(!refresh)return Promise.resolve(null);
+ return fetch(URL+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:headers(),body:JSON.stringify({refresh_token:refresh})})
+  .then(authJson).then(function(x){return x.ok&&x.j&&x.j.access_token?x.j:null}).catch(function(){return null});
+}
+/* Password update must not be reported as code expiry for every
+   Supabase error. Update password alone first (metadata is best
+   effort), refresh once on an expired JWT, and return the real
+   status/message for mapping. */
+function setPassword(accessToken,password,refreshToken){
+ function attempt(token){
+  return fetch(URL+'/auth/v1/user',{method:'PUT',headers:headers(token),body:JSON.stringify({password:password})}).then(authJson);
+ }
+ return attempt(accessToken).then(function(x){
+  var msg=String((x.j&&(x.j.msg||x.j.message||x.j.error_description||x.j.error))||'');
+  if(x.ok||!(x.status===401||/jwt|session|token/i.test(msg)&&/expired|invalid/i.test(msg)))return{x:x,token:accessToken,refresh:refreshToken||''};
+  return refreshSession(refreshToken).then(function(s){
+   if(!s)return{x:x,token:accessToken,refresh:refreshToken||''};
+   return attempt(s.access_token).then(function(y){return{x:y,token:s.access_token,refresh:s.refresh_token||refreshToken||''}});
+  });
+ }).then(function(out){
+  if(out.x.ok){
+   fetch(URL+'/auth/v1/user',{method:'PUT',headers:headers(out.token),body:JSON.stringify({data:{ba_password_set:true}})}).catch(function(){});
+   try{localStorage.setItem('baPasswordSetV1','1')}catch(e){}
+  }
+  return out;
+ });
+}
+function resetErrText(x){
+ var msg=String((x&&x.j&&(x.j.msg||x.j.message||x.j.error_description||x.j.error))||'');
+ if(x&&x.status===429)return L('অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।','Too many tries. Please wait a little and try again.');
+ if(/same password|different from.*old|should be different/i.test(msg))return L('আগের পাসওয়ার্ডই দেওয়া হয়েছে। নতুন আলাদা পাসওয়ার্ড দিন।','That is the old password. Choose a different new password.');
+ if(/weak|pwned|compromised|password.*(short|least|characters|requirements)/i.test(msg))return L('এই পাসওয়ার্ড চলবে না। কমপক্ষে ৮ অক্ষরের আরেকটু শক্ত পাসওয়ার্ড দিন।','That password will not work. Use a stronger password of at least 8 characters.');
+ if(/nonce|reauth|re-auth/i.test(msg))return L('নিরাপত্তার জন্য আবার কোড দিয়ে যাচাই করে পাসওয়ার্ড সেট করুন।','For security, verify with a new code and set the password again.');
+ if(x&&x.status===401||/jwt|session|token/i.test(msg)&&/expired|invalid/i.test(msg))return L('সেশনের মেয়াদ শেষ। আবার কোড নিয়ে পাসওয়ার্ড সেট করুন।','The session expired. Request a new code and set the password again.');
+ return L('পাসওয়ার্ড সেট হয়নি। আবার চেষ্টা করুন।','The password was not set. Please try again.');
 }
 var STYLE='<style>'
 +'#baSharedAuth{position:fixed;inset:0;z-index:9999;background:rgba(10,35,22,.52);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:16px}'
@@ -431,8 +465,8 @@ function openPasswordSetPopup(email){
   var auth=load('baShopAuthV1');
   if(!auth||!auth.access_token){later();return}
   var btn=e.target.querySelector('button[type="submit"],button:not([data-eye])');btn.disabled=true;
-  setPassword(auth.access_token,pw).then(function(ok){
-   if(!ok)throw new Error('set');
+  setPassword(auth.access_token,pw,auth.refresh_token).then(function(out){
+   if(!out.x.ok){btn.disabled=false;errEl.textContent=resetErrText(out.x);return}
    try{localStorage.setItem('baPasswordSetV1',email);localStorage.removeItem('baPwPopupAfterOtp')}catch(x){}
    d.querySelector('.ba-sa-body').innerHTML='<p style="text-align:center;font-size:16px">✅ '
     +L('পাসওয়ার্ড সেট হয়েছে। পরের বার এই পাসওয়ার্ড দিয়েই লগইন করবেন।','Password set. Log in with it next time.')+'</p>';
@@ -507,21 +541,24 @@ function openResetForm(token,refresh){
   if(pw.length<8){errEl.textContent=L('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন।','Use at least 8 characters.');return}
   if(pw!==String(fd.get('password2')||'')){errEl.textContent=L('দুই জায়গার পাসওয়ার্ড মেলেনি।','The two passwords do not match.');return}
   var btn=e.target.querySelector('button');btn.disabled=true;
-  setPassword(token,pw).then(function(ok){
-   if(!ok)throw new Error('set');
+  setPassword(token,pw,refresh).then(function(out){
+   if(!out.x.ok){btn.disabled=false;errEl.textContent=resetErrText(out.x);return null}
+   token=out.token;refresh=out.refresh;
    return fetch(URL+'/auth/v1/user',{headers:headers(token)})
     .then(function(r){return r.ok?r.json():null});
   }).then(function(u){
+   if(u===null)return null;
    if(u&&u.email)return adopt({access_token:token,refresh_token:refresh||'',user:u});
    return false;
   }).then(function(ok){
+   if(ok===null)return;
    if(ok){location.reload();return}
    btn.disabled=false;
    errEl.textContent=L('পাসওয়ার্ড সেট হয়েছে। এখন লগইন করুন।','Password set. Please log in now.');
    setTimeout(function(){d.remove();open({view:'login'})},1200);
   }).catch(function(){
    btn.disabled=false;
-   errEl.textContent=L('কোড বা লিংকের মেয়াদ শেষ হতে পারে। আবার কোড নিন।','The code or link may have expired. Request a new code.');
+   errEl.textContent=L('নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।','Network problem. Please try again.');
   });
  };
  var first=d.querySelector('input');if(first)first.focus();
@@ -551,10 +588,10 @@ function openResetForm(token,refresh){
    return false;
   }).then(function(ok){if(ok)location.reload()}).catch(function(){});
 })();
-window.BaSharedAuth={version:"20261229-round7",open:open,adopt:adopt,saveBasicInfo:saveBasicInfo,
+window.BaSharedAuth={version:"20261229-resetfix1",open:open,adopt:adopt,saveBasicInfo:saveBasicInfo,
  setPassword:function(pw){
   var auth=load('baShopAuthV1');
   if(!auth||!auth.access_token)return Promise.resolve(false);
-  return setPassword(auth.access_token,pw);
+  return setPassword(auth.access_token,pw,auth.refresh_token).then(function(out){return out.x.ok});
  },verifyLegacy:function(opts){var l=legacyUser();if(l)openVerify(l,opts);return !!l},legacyUser:legacyUser};
 })();

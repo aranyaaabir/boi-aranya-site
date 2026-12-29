@@ -2070,12 +2070,12 @@ var BaProfileCartCore = (function () {
       if(pw.length<8){authMsg("পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন।");return;}
       if(pw!==String(fd.get("password2")||"")){authMsg("দুই জায়গার পাসওয়ার্ড মেলেনি।");return;}
       authMsg("পাসওয়ার্ড সেট হচ্ছে…");
-      fetch(SUPABASE_URL+"/auth/v1/user",{method:"PUT",headers:authHeaders(),
-        body:JSON.stringify({password:pw,data:{ba_password_set:true}})})
-        .then(function(r){if(!r.ok)throw new Error("set");
+      updatePassword(state.auth.access_token,state.auth.refresh_token,pw)
+        .then(function(out){if(!out.x.ok){authMsg(resetErrText(out.x));return;}
+          state.auth.access_token=out.token;state.auth.refresh_token=out.refresh;save(AUTH_KEY,state.auth);
           try{localStorage.setItem("baPasswordSetV1",String(user().email||"").toLowerCase());localStorage.removeItem("baPwPopupAfterOtp");}catch(x){}
           state.authView="login";paintDrawer();})
-        .catch(function(){authMsg("সেট হয়নি। নেট দেখে আবার চেষ্টা করুন।");});
+        .catch(function(){authMsg("নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।");});
     });
     var setPwLater=body.querySelector("#baSetPwLater");
     if(setPwLater)setPwLater.addEventListener("click",function(){
@@ -2087,17 +2087,15 @@ var BaProfileCartCore = (function () {
       if(pw.length<8){authMsg("পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন।");return;}
       if(pw!==String(fd.get("password2")||"")){authMsg("দুই জায়গার পাসওয়ার্ড মেলেনি।");return;}
       authMsg("পাসওয়ার্ড সেট হচ্ছে…");
-      fetch(SUPABASE_URL+"/auth/v1/user",{method:"PUT",
-        headers:{apikey:PUBLISHABLE,"Content-Type":"application/json",Authorization:"Bearer "+state.recoveryToken},
-        body:JSON.stringify({password:pw,data:{ba_password_set:true}})})
-        .then(function(r){ if(!r.ok)throw new Error("set"); return r.json(); })
-        .then(function(u){
-          var tok=state.recoveryToken,ref=state.recoveryRefresh;
+      updatePassword(state.recoveryToken,state.recoveryRefresh,pw)
+        .then(function(out){
+          if(!out.x.ok){authMsg(resetErrText(out.x));return;}
+          var tok=out.token,ref=out.refresh,u=out.x.d;
           state.recoveryToken="";state.recoveryRefresh="";state.authView="login";
           if(u&&u.email&&adoptSession({access_token:tok,refresh_token:ref,user:u}))return;
           paintDrawer();authMsg("পাসওয়ার্ড সেট হয়েছে। এখন লগইন করুন।");
         })
-        .catch(function(){authMsg("কোড বা লিংকের মেয়াদ শেষ হতে পারে। আবার কোড নিন।");});
+        .catch(function(){authMsg("নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।");});
     });
     var so=body.querySelector("#baSignOut"); if(so)so.addEventListener("click",signOut);
     var ac=body.querySelector("#baAdminCard"); if(ac)ac.addEventListener("click",function(){ try{ if(state.auth&&state.auth.access_token)localStorage.setItem("ba_admin_session",JSON.stringify({access_token:state.auth.access_token,refresh_token:state.auth.refresh_token||null,expires_at:Math.floor(Date.now()/1000)+3600})); }catch(e){} });
@@ -2236,6 +2234,38 @@ var BaProfileCartCore = (function () {
   function authPost(path, body) {
     return fetch(SUPABASE_URL + path, { method: "POST", headers: authHeaders(), body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function(){return {};}).then(function (d) { return { ok: r.ok, status: r.status, d: d }; }); });
+  }
+
+  function resetErrText(x) {
+    var msg = String((x && x.d && (x.d.msg || x.d.message || x.d.error_description || x.d.error)) || "");
+    if (x && x.status === 429) return "অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।";
+    if (/same password|different from.*old|should be different/i.test(msg)) return "আগের পাসওয়ার্ডই দেওয়া হয়েছে। নতুন আলাদা পাসওয়ার্ড দিন।";
+    if (/weak|pwned|compromised|password.*(short|least|characters|requirements)/i.test(msg)) return "এই পাসওয়ার্ড চলবে না। কমপক্ষে ৮ অক্ষরের আরেকটু শক্ত পাসওয়ার্ড দিন।";
+    if (/nonce|reauth|re-auth/i.test(msg)) return "নিরাপত্তার জন্য আবার কোড দিয়ে যাচাই করে পাসওয়ার্ড সেট করুন।";
+    if ((x && x.status === 401) || (/jwt|session|token/i.test(msg) && /expired|invalid/i.test(msg))) return "সেশনের মেয়াদ শেষ। আবার কোড নিয়ে পাসওয়ার্ড সেট করুন।";
+    return "পাসওয়ার্ড সেট হয়নি। আবার চেষ্টা করুন।";
+  }
+  function updatePassword(token, refresh, pw) {
+    function attempt(t) {
+      return fetch(SUPABASE_URL+"/auth/v1/user",{method:"PUT",
+        headers:{apikey:PUBLISHABLE,"Content-Type":"application/json",Authorization:"Bearer "+t},
+        body:JSON.stringify({password:pw})})
+        .then(function(r){return r.json().catch(function(){return {};}).then(function(d){return{ok:r.ok,status:r.status,d:d};});});
+    }
+    return attempt(token).then(function(x){
+      var msg=String((x.d&&(x.d.msg||x.d.message||x.d.error_description||x.d.error))||"");
+      if(x.ok||!(x.status===401||(/jwt|session|token/i.test(msg)&&/expired|invalid/i.test(msg))))return{x:x,token:token,refresh:refresh||""};
+      if(!refresh)return{x:x,token:token,refresh:""};
+      return authPost("/auth/v1/token?grant_type=refresh_token",{refresh_token:refresh}).then(function(y){
+        if(!(y.ok&&y.d&&y.d.access_token))return{x:x,token:token,refresh:refresh};
+        return attempt(y.d.access_token).then(function(z){return{x:z,token:y.d.access_token,refresh:y.d.refresh_token||refresh};});
+      });
+    }).then(function(out){
+      if(out.x.ok)fetch(SUPABASE_URL+"/auth/v1/user",{method:"PUT",
+        headers:{apikey:PUBLISHABLE,"Content-Type":"application/json",Authorization:"Bearer "+out.token},
+        body:JSON.stringify({data:{ba_password_set:true}})}).catch(function(){});
+      return out;
+    });
   }
   function sendAuthCode(mode, email) {
     email = String(email || "").trim().toLowerCase();
@@ -2515,14 +2545,13 @@ var BaProfileCartCore = (function () {
       var auth=load(AUTH_KEY,null);
       if(!auth||!auth.access_token){msg.textContent="আগে লগইন করুন।";return;}
       msg.textContent="সেট হচ্ছে…";
-      fetch(SUPABASE_URL+"/auth/v1/user",{method:"PUT",
-        headers:{apikey:PUBLISHABLE,"Content-Type":"application/json",Authorization:"Bearer "+auth.access_token},
-        body:JSON.stringify({password:pw,data:{ba_password_set:true}})})
-        .then(function(r){ if(!r.ok)throw new Error("set");
+      updatePassword(auth.access_token,auth.refresh_token,pw)
+        .then(function(out){ if(!out.x.ok){msg.textContent=resetErrText(out.x);return;}
+          auth.access_token=out.token;auth.refresh_token=out.refresh;save(AUTH_KEY,auth);state.auth=auth;
           try{localStorage.setItem("baPasswordSetV1",String(user().email||"").toLowerCase())}catch(x){}
           msg.textContent="পাসওয়ার্ড সেট হয়েছে। পরের বার এই পাসওয়ার্ড দিয়েই লগইন করবেন।";
           pwf.reset(); })
-        .catch(function(){msg.textContent="সেট হয়নি। আবার চেষ্টা করুন।";});
+        .catch(function(){msg.textContent="নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।";});
     });
     var form=body.querySelector("#baInfoForm");
     var ch=body.querySelector("#baInfoChange"); if(ch)ch.addEventListener("click",function(){state.editingInfo=true;paintDrawer();});
