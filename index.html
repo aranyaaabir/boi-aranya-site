@@ -232,8 +232,8 @@
   .boi-counts{font-size:.85em; opacity:.8; margin-top:4px;}
   main.shelf-mode > *:not(#shelfView){display:none !important;}
   main.profile-mode > *:not(#profileView){display:none !important;}
-  body:has(main.profile-mode) footer,body:has(main.profile-mode) .copyright-note,body:has(main.profile-mode) #noticeBar{display:none !important;}
-  body:has(main.profile-mode){padding-bottom:28px;}
+  body:has(main.profile-mode) footer,body:has(main.profile-mode) .copyright-note,body:has(main.profile-mode) #noticeBar,body:has(main.shelf-mode) footer,body:has(main.shelf-mode) .copyright-note,body:has(main.shelf-mode) #noticeBar{display:none !important;}
+  body:has(main.profile-mode),body:has(main.shelf-mode){padding-bottom:28px;}
   #profileView{max-width:760px;margin:26px auto 0;text-align:left;display:none}
   main.profile-mode #profileView{display:block}
   .profile-card{background:var(--card);border:1px solid var(--border);border-radius:22px;padding:20px;box-shadow:0 8px 24px rgba(34,48,31,.08);margin:0 0 16px}
@@ -1469,7 +1469,6 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
 
     <div class="chips browse-panel searchx-home" id="panelCat">
       <span class="chips-label" data-bn="বিষয় অনুযায়ী ঘুরে দেখুন" data-en="Browse by category">বিষয় অনুযায়ী ঘুরে দেখুন</span>
-      <span class="chips-label" data-bn="এই প্যানেলের হিসাব এই সংগ্রহের ফাইলের, বিষয়ের ফোল্ডার অনুযায়ী; একটি ফাইল একাধিক বিষয়ে গোনা হতে পারে। সব ভাষার মোট বই উপরের টাইলে।" data-en="Counts in this panel are files in this collection, by subject folder; one file may count under more than one subject. The all-language book total is in the tile above.">এই প্যানেলের হিসাব এই সংগ্রহের ফাইলের, বিষয়ের ফোল্ডার অনুযায়ী; একটি ফাইল একাধিক বিষয়ে গোনা হতে পারে। সব ভাষার মোট বই উপরের টাইলে।</span>
       <button class="chip" onclick="chipSearch('উপন্যাস','উপন্যাস','Novels')"><span data-bn="উপন্যাস" data-en="Novels">উপন্যাস</span><span class="cnt" data-cnt="উপন্যাস"></span></button>
       <button class="chip" onclick="chipSearch('ছোটগল্প','ছোটগল্প','Short stories')"><span data-bn="ছোটগল্প" data-en="Short stories">ছোটগল্প</span><span class="cnt" data-cnt="ছোটগল্প"></span></button>
       <button class="chip" onclick="chipSearch('কবিতা','কবিতা','Poetry')"><span data-bn="কবিতা" data-en="Poetry">কবিতা</span><span class="cnt" data-cnt="কবিতা"></span></button>
@@ -1480,14 +1479,12 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
       <button class="chip" onclick="chipSearch('কমিকস','কমিকস','Comics')"><span data-bn="কমিকস" data-en="Comics">কমিকস</span><span class="cnt" data-cnt="কমিকস"></span></button>
       <button class="chip" onclick="chipSearch('জীবনী','জীবনী','Biography')"><span data-bn="জীবনী" data-en="Biography">জীবনী</span><span class="cnt" data-cnt="জীবনী"></span></button>
       <button class="chip" onclick="chipSearch('শিক্ষা ও ক্যারিয়ার','চাকরি, BCS, IELTS','Education &amp; career')"><span data-bn="শিক্ষা ও ক্যারিয়ার" data-en="Education & career">শিক্ষা ও ক্যারিয়ার</span><span class="cnt" data-cnt="চাকরি, BCS, IELTS"></span></button>
-      <span class="chips-label" id="olSubjectNote" data-bn="নিচের English বিষয়ের চিপগুলোর সংখ্যা পুরো সংগ্রহে ওই বিষয়ের মোট বইয়ের। চিপে চাপ দিলে প্রথম মিলগুলো দেখানো হয়, পুরো তালিকা একবারে নয়।" data-en="Counts on the English subject chips below are the subject total in the whole collection. Tapping a chip shows the first matches, not the full list at once.">নিচের English বিষয়ের চিপগুলোর সংখ্যা পুরো সংগ্রহে ওই বিষয়ের মোট বইয়ের। চিপে চাপ দিলে প্রথম মিলগুলো দেখানো হয়, পুরো তালিকা একবারে নয়।</span>
     </div>
 
     <div class="chips browse-panel searchx-home" id="panelWriter">
       <span class="chips-label" data-bn="লেখক অনুযায়ী ঘুরে দেখুন" data-en="Browse by writer">লেখক অনুযায়ী ঘুরে দেখুন</span>
-      <span class="chips-label" id="writerScopeNote" data-bn="এই তালিকা এই সংগ্রহের লেখকদের; সব ভাষার মোট লেখক উপরের টাইলে।" data-en="This list is writers in this collection; the all-language writer total is in the tile above.">এই তালিকা এই সংগ্রহের লেখকদের; সব ভাষার মোট লেখক উপরের টাইলে।</span>
       <input id="writerFilter" type="search" data-bn-ph="লেখক খুঁজুন" data-en-ph="Search writers" placeholder="লেখক খুঁজুন" aria-label="Search writers">
-<span id="writerList" style="display:contents"></span>
+<span id="writerList" style="display:contents"></span><button type="button" class="chip" id="writerMore" style="grid-column:1/-1">আরও লেখক দেখুন</button>
     </div>
 
     <div class="chips popular searchx-home" id="popularChips">
@@ -3018,14 +3015,14 @@ function filteredBookTotal(){ if(!statsData) return 0; return (statsData.pdf||0)
 /* Batch 2: category and writer counts from the filtered catalogue */
 var filteredCountsData=null, filteredCountsLoading=false;
 var writerChipEls=null;
-function filterWriterPills(){ var input=document.getElementById("writerFilter"); if(!input) return; var q=cleanAuthorName(input.value).toLowerCase(); if(!writerChipEls) writerChipEls=document.querySelectorAll("#writerList .chip"); for(var i=0;i<writerChipEls.length;i++){ var el=writerChipEls[i]; el.style.display=(!q||(el.dataset.search||"").indexOf(q)!==-1)?"":"none"; } }
+function filterWriterPills(){ var input=document.getElementById("writerFilter"); if(!input) return; var q=cleanAuthorName(input.value).toLowerCase(); if(!writerChipEls) writerChipEls=document.querySelectorAll("#writerList .chip"); for(var i=0;i<writerChipEls.length;i++){ var el=writerChipEls[i]; var show=q?(el.dataset.search||"").indexOf(q)!==-1:(!el.dataset.extra||window.__writerExpanded); el.style.display=show?"":"none"; } var mb=document.getElementById("writerMore"); if(mb) mb.style.display=q||window.__writerExpanded?"none":""; }
 function applyFilteredCounts(){
   if(!filteredCountsData) return;
   var cats=filteredCountsData.cats, chipSum=0;
   document.querySelectorAll("[data-cnt]").forEach(function(el){ var spec=el.getAttribute("data-cnt"); var sum=(filteredCountsData.chipCounts&&typeof filteredCountsData.chipCounts[spec]==="number")?filteredCountsData.chipCounts[spec]:0; if(spec!=="কমিকস") chipSum+=sum; el.textContent=" \u00b7 "+fmtNum(sum); });
   var panel=document.getElementById("panelCat");
   if(panel){ var note=document.getElementById("catRemainder"); if(!note){ note=document.createElement("div"); note.id="catRemainder"; note.style.cssText="grid-column:1/-1;font-size:.85em;opacity:.85;text-align:center"; panel.appendChild(note); } var _outside=fmtNum(typeof filteredCountsData.outsideListed==="number"?filteredCountsData.outsideListed:Math.max(0,filteredCountsData.total-chipSum));
-    note.textContent=t("তালিকার বাইরে: "+_outside+" · এখানে গোনা মোট ফাইল: "+fmtNum(filteredCountsData.total)+" (এই সংগ্রহের ফাইল; সব ভাষার মোট বই উপরের টাইলে)",
+    note.style.display="none";note.textContent=t("তালিকার বাইরে: "+_outside+" · এখানে গোনা মোট ফাইল: "+fmtNum(filteredCountsData.total)+" (এই সংগ্রহের ফাইল; সব ভাষার মোট বই উপরের টাইলে)",
       "Outside listed: "+_outside+" · Files counted here: "+fmtNum(filteredCountsData.total)+" (files in this collection; the all-language book total is in the tile above)"); }
   filterWriterPills();
 }
@@ -3045,6 +3042,7 @@ function loadFilteredCounts(){
   }).catch(function(){}).then(function(){ filteredCountsLoading=false; });
 }
 var writerFilterEl=document.getElementById("writerFilter"); if(writerFilterEl) writerFilterEl.addEventListener("input",filterWriterPills);
+var writerMoreEl=document.getElementById("writerMore"); if(writerMoreEl) writerMoreEl.addEventListener("click",function(){ window.__writerExpanded=true; filterWriterPills(); });
 function renderStats(){
     if (!statsData) return;
     document.getElementById("stTotal").textContent = fmtNum(filteredBookTotal());
@@ -3086,9 +3084,10 @@ function renderStats(){
     });
     var frag = document.createDocumentFragment();
     Object.keys(mergedWriters).map(function(k){ return mergedWriters[k]; })
-      .sort(function(a, b){ return a.name.localeCompare(b.name, "bn"); })
-      .forEach(function(w){
+      .sort(function(a, b){ return b.count-a.count||a.name.localeCompare(b.name, "bn"); })
+      .forEach(function(w, wi){
         var b = document.createElement("button");
+        if (wi >= 60) { b.dataset.extra = "1"; if (!window.__writerExpanded) b.style.display = "none"; }
         b.className = "chip";
         b.type = "button";
         b.dataset.writer = w.name;
