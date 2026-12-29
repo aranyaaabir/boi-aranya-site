@@ -1257,6 +1257,14 @@ header>.lang-toggle{position:static;order:4;flex:0 0 auto}
 .ba-buy-header svg{width:19px;height:19px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #baShopFab{position:fixed;right:24px;bottom:132px;width:48px;height:48px;border-radius:50%;background:#1d6b45;z-index:70;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 #baShopFab svg{width:25px;height:25px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#baAppFab{position:fixed;right:20px;bottom:192px;width:56px;height:56px;border-radius:50%;z-index:70;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.35);background:var(--card);border:2px solid #1d6b45;overflow:visible;text-decoration:none}
+#baAppFab img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+#baAppFab .ba-app-fab-label{position:absolute;left:50%;transform:translateX(-50%);bottom:-9px;background:#1d6b45;color:#fff;font-size:.68rem;font-weight:800;line-height:1;padding:3px 8px;border-radius:999px;white-space:nowrap}
+#baFabToggle{position:fixed;right:34px;bottom:258px;width:28px;height:28px;border-radius:50%;z-index:71;border:1px solid var(--border);background:var(--card);color:var(--accent);font-size:1rem;font-weight:800;line-height:1;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center}
+body.ba-fab-min #chatBtn,body.ba-fab-min #baShopFab{display:none!important}
+body.ba-fab-min #baAppFab{bottom:64px}
+body.ba-fab-min #baFabToggle{bottom:130px}
+html.ba-native-app #baAppFab,html.ba-native-app #baFabToggle,body.ba-in-app #baAppFab,body.ba-in-app #baFabToggle{display:none!important}
 /* Mobile header: cart + profile on the top row, language select
    below them. Right padding reserves the pull cord's column, so
    the cord and bulb hang exactly where they always have. */
@@ -1954,7 +1962,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
 </script>
 <footer>
   <nav class="foot-links" aria-label="Footer"><div class="foot-col foot-col-left"><a href="#copyright" data-bn="কপিরাইট ও বই সরানোর অনুরোধ" data-en="Copyright and book removal">কপিরাইট ও বই সরানোর অনুরোধ</a><a href="/privacy.html" data-bn="গোপনীয়তা নীতি" data-en="Privacy Policy">গোপনীয়তা নীতি</a></div><div class="foot-col foot-col-right"><a href="/about.html" data-bn="আমাদের সম্পর্কে" data-en="About us">আমাদের সম্পর্কে</a><a href="/terms.html" data-bn="শর্তাবলি" data-en="Terms">শর্তাবলি</a></div></nav>
-  <div class="foot-contact"><span data-bn="যোগাযোগ:" data-en="Contact:">যোগাযোগ:</span><a class="foot-icon" href="mailto:boiaranyabd@gmail.com" aria-label="Email: boiaranyabd@gmail.com" title="boiaranyabd@gmail.com"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg></a><a class="foot-icon" href="https://www.facebook.com/boiaranyabd" target="_blank" rel="noopener" aria-label="Facebook Page" title="Facebook Page"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2-.1-2 0-3.4 1.2-3.4 3.5V11H8.5v3H11v7h2.5z"/></svg></a><a class="foot-icon" href="https://t.me/BoiAranyaChannel" target="_blank" rel="noopener" aria-label="Telegram channel" title="Telegram channel"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M21.9 4.6 19 19.3c-.2 1-.8 1.2-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.4-4.7L18.4 7c.4-.3-.1-.5-.6-.2L7.3 13.4 2.8 12c-1-.3-1-1 .2-1.4l17.6-6.8c.8-.3 1.5.2 1.3.8z"/></svg></a><a class="foot-app" href="https://boiaranyabd.github.io/app/" aria-label="অ্যাপ ডাউনলোড করুন" title="অ্যাপ ডাউনলোড করুন"><img src="/icon-192.png" alt="" width="56" height="56" loading="lazy"></a></div>
+  <div class="foot-contact"><span data-bn="যোগাযোগ:" data-en="Contact:">যোগাযোগ:</span><a class="foot-icon" href="mailto:boiaranyabd@gmail.com" aria-label="Email: boiaranyabd@gmail.com" title="boiaranyabd@gmail.com"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg></a><a class="foot-icon" href="https://www.facebook.com/boiaranyabd" target="_blank" rel="noopener" aria-label="Facebook Page" title="Facebook Page"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2-.1-2 0-3.4 1.2-3.4 3.5V11H8.5v3H11v7h2.5z"/></svg></a><a class="foot-icon" href="https://t.me/BoiAranyaChannel" target="_blank" rel="noopener" aria-label="Telegram channel" title="Telegram channel"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M21.9 4.6 19 19.3c-.2 1-.8 1.2-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.4-4.7L18.4 7c.4-.3-.1-.5-.6-.2L7.3 13.4 2.8 12c-1-.3-1-1 .2-1.4l17.6-6.8c.8-.3 1.5.2 1.3.8z"/></svg></a></div>
   <div class="foot-line"><span data-bn="বই অরণ্য © ২০২৬" data-en="Boi Aranya © 2026">বই অরণ্য © ২০২৬</span></div>
 </footer>
 <div id="baAppPopup" role="dialog" aria-label="বই অরণ্য অ্যাপ">
@@ -1976,13 +1984,19 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
   function hide(){pop.classList.remove("show");try{localStorage.setItem(KEY,String(Date.now()));}catch(e){}}
   pop.querySelector(".ba-app-close").addEventListener("click",hide);
   pop.querySelector(".ba-app-dl").addEventListener("click",hide);
-  var footApp=document.querySelector(".foot-app");
+  var footApp=document.getElementById("baAppFab");
   if(footApp)footApp.addEventListener("click",function(e){e.preventDefault();pop.classList.add("show");var dl=pop.querySelector(".ba-app-dl");if(dl)dl.focus();});
+  var fabToggle=document.getElementById("baFabToggle");
+  function fabMin(v){document.body.classList.toggle("ba-fab-min",v);if(fabToggle){fabToggle.textContent=v?"+":"−";fabToggle.title=v?"বাটন দেখান":"ছোট করুন";fabToggle.setAttribute("aria-label",v?"বাটন দেখান":"বাটন ছোট করুন");}try{localStorage.setItem("baFabMin",v?"1":"0");}catch(e){}}
+  try{fabMin(localStorage.getItem("baFabMin")==="1");}catch(e){}
+  if(fabToggle)fabToggle.addEventListener("click",function(){fabMin(!document.body.classList.contains("ba-fab-min"));});
   if(!dismissed())setTimeout(function(){if(!dismissed())pop.classList.add("show");},4000);
 })();
 </script>
 
 
+<a id="baAppFab" href="https://boiaranyabd.github.io/app/" aria-label="অ্যাপ ডাউনলোড করুন" title="অ্যাপ ডাউনলোড করুন"><img src="/icon-192.png" alt="" width="56" height="56"><span class="ba-app-fab-label" data-bn="অ্যাপ" data-en="App">অ্যাপ</span></a>
+<button id="baFabToggle" type="button" aria-label="বাটন ছোট করুন" title="ছোট করুন">−</button>
 <a id="baShopFab" href="/shop/" aria-label="ছাপা বই কিনুন" data-bn-aria="ছাপা বই কিনুন" data-en-aria="Buy print books" title="ছাপা বই কিনুন" data-bn-title="ছাপা বই কিনুন" data-en-title="Buy print books"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM3 2h3l2.6 12.4a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 2-1.6L22 6H6"/></svg></a>
 <button id="chatBtn" type="button" aria-label="Chat">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2h1a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3h1zm3 2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm4 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM8 15h8v2H8v-2z"/></svg>
