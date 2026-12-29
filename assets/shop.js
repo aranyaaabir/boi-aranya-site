@@ -2278,8 +2278,7 @@ var BaProfileCartCore = (function () {
       state.authCodeType = "recovery";
       state.authResendAt = Date.now() + 60000; state.authView = "code"; paintDrawer();
     }).catch(function () {
-      state.authCodeType = "recovery";
-      state.authResendAt = Date.now() + 60000; state.authView = "code"; paintDrawer();
+      authMsg("কোড পাঠানো যায়নি। নেট দেখে আবার চেষ্টা করুন।");
     });
   }
   function resendAuthCode() {
@@ -2380,6 +2379,13 @@ var BaProfileCartCore = (function () {
       })
       .catch(function () { refreshingSession = null; return false; });
     return refreshingSession;
+  }
+  function freshSession() {
+    var t = state.auth && state.auth.access_token, exp = 0;
+    if (!t) return Promise.resolve();
+    try { exp = JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).exp * 1000; } catch (e) {}
+    if (!exp || exp - Date.now() > 120000) return Promise.resolve();
+    return Promise.race([refreshSession(), new Promise(function (res) { setTimeout(res, 4000); })]);
   }
   function fetchMyOrders() {
     return fetch(SUPABASE_URL + "/rest/v1/rpc/ba_my_orders",
@@ -2823,10 +2829,13 @@ var BaProfileCartCore = (function () {
     };
     btn.disabled = true; msg.textContent = "অর্ডার পাঠানো হচ্ছে…";
     var headers = { "Content-Type": "application/json" };
-    if (state.auth && state.auth.access_token) headers.Authorization = "Bearer " + state.auth.access_token;
-    var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
-    var kill = ctl ? setTimeout(function () { ctl.abort(); }, 10000) : null;
-    fetch("/api/shop/cart-order", { method: "POST", headers: headers, body: JSON.stringify(payload), signal: ctl ? ctl.signal : undefined })
+    var kill = null;
+    freshSession().then(function () {
+      if (state.auth && state.auth.access_token) headers.Authorization = "Bearer " + state.auth.access_token;
+      var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      kill = ctl ? setTimeout(function () { ctl.abort(); }, 10000) : null;
+      return fetch("/api/shop/cart-order", { method: "POST", headers: headers, body: JSON.stringify(payload), signal: ctl ? ctl.signal : undefined });
+    })
       .then(function (r) { if (kill) clearTimeout(kill); return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, d: d }; }); })
       .then(function (x) {
         if (x.ok) {

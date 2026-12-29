@@ -25,7 +25,7 @@ function L(bn,en){return isEn()?en:bn}
 function esc(s){return String(s||'').replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function headers(t){var h={apikey:KEY,'Content-Type':'application/json'};if(t)h.Authorization='Bearer '+t;return h}
 function cleanName(v){return String(v||'').trim().replace(/\s+/g,' ').slice(0,80)}
-function metaName(u){return cleanName(u&&u.user_metadata&&(u.user.user_metadata.name||u.user.user_metadata.full_name))}
+function metaName(u){return cleanName(u&&u.user_metadata&&(u.user_metadata.name||u.user_metadata.full_name))}
 function profileFetch(token,id){
  return fetch(URL+'/rest/v1/profiles?select=full_name,phone,dob,gender&id=eq.'+encodeURIComponent(id),{headers:headers(token)})
   .then(function(r){return r.ok?r.json():[]}).then(function(rows){return rows&&rows[0]||null}).catch(function(){return null});
@@ -72,7 +72,7 @@ function saveBasicInfo(info){
  if(clean.phone&&!/^01[3-9]\d{8}$/.test(clean.phone))return Promise.resolve({ok:false,error:'phone'});
  return Promise.all([metaSave(auth.access_token,clean.name),
   profileUpsert(auth.access_token,auth.user.id,{full_name:clean.name,phone:clean.phone,dob:clean.dob,gender:clean.gender})])
-  .then(function(x){cacheBasic(email,clean);return{ok:true,metaSaved:x[0],profileSaved:x[1]}});
+  .then(function(x){cacheBasic(email,clean);return{ok:x[1],metaSaved:x[0],profileSaved:x[1]}});
 }
 function adopt(data,opts){
  if(!data||!data.access_token||!data.user||!data.user.email)return Promise.resolve(false);
@@ -193,10 +193,21 @@ function rememberPending(opts){
   try{sessionStorage.setItem('baGatePending',v)}catch(e){}
   try{localStorage.setItem('baGatePending',v)}catch(e){}}
 }
-function authPost(path,body,retry){
- return fetch(path.replace('/auth/v1/','/api/auth/'),{method:'POST',headers:headers(),body:JSON.stringify(body)})
-  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{ok:r.ok,status:r.status,j:j}})})
-  .catch(function(e){if(!retry)return authPost(path,body,true);throw e});
+function authPost(path,body,retried){
+ var ctl=typeof AbortController!=='undefined'?new AbortController():null;
+ var kill=ctl?setTimeout(function(){ctl.abort()},15000):null;
+ return fetch(path.replace('/auth/v1/','/api/auth/'),{method:'POST',headers:headers(),body:JSON.stringify(body),signal:ctl?ctl.signal:undefined})
+  .then(authJson).then(function(x){if(kill)clearTimeout(kill);return x},function(e){
+   if(kill)clearTimeout(kill);
+   if(!retried&&path.indexOf('grant_type=password')>=0)
+    return new Promise(function(res){setTimeout(res,800)}).then(function(){return authPost(path,body,true)});
+   e.baNetwork=true;throw e;
+  });
+}
+function failText(e){
+ try{console.error('BaSharedAuth',e)}catch(x){}
+ return e&&e.baNetwork?L('নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।','Network problem. Please try again.')
+  :L('ঢোকা যায়নি। আবার চেষ্টা করুন।','Sign-in did not work. Please try again.');
 }
 function redirectTo(){return location.origin+'/?auth=1'}
 function loginPassword(email,password){
@@ -249,14 +260,14 @@ function open(opts){
  if(view==='signup'){
   body='<p>'+L('নাম, ইমেইল আর পাসওয়ার্ড দিন। তারপর ইমেইলে ৬ সংখ্যার কোড যাবে, কোড দিলেই অ্যাকাউন্ট চালু হবে। পাসওয়ার্ড নিরাপদে hash হয়ে থাকে।','Give name, email and password. A 6-digit code will be mailed; entering it activates the account. The password is stored only as a secure hash.')+'</p>'
   +'<form id="baSaForm"><label>'+L('নাম','Name')+'<input name="name" type="text" required autocomplete="name" maxlength="80" placeholder="'+L('আপনার নাম','Your name')+'"></label>'
-  +'<label>'+L('ইমেইল','Email')+'<input name="email" type="email" required autocomplete="email" placeholder="you@example.com"></label>'
+  +'<label>'+L('ইমেইল','Email')+'<input name="email" type="email" required autocomplete="username" placeholder="you@example.com"></label>'
   +pwField('password',L('পাসওয়ার্ড','Password'),'new-password')
   +pwField('password2',L('পাসওয়ার্ড আবার লিখুন','Type the password again'),'new-password')
   + '<button>'+L('কোড পাঠান','Send code')+'</button></form>'
   +'<p class="small">'+L('আগে অ্যাকাউন্ট আছে?','Already have an account?')+' <button type="button" class="link" data-ba-view="login">'+L('লগইন করুন','Log in')+'</button></p>';
  }else if(view==='forgot'){
   body='<p>'+L('ইমেইল দিলে ৬ সংখ্যার কোড যাবে। কোড দিয়ে যাচাই করে নতুন পাসওয়ার্ড সেট করুন।','We will mail a 6-digit code. Verify with it and set a new password.')+'</p>'
-  +'<form id="baSaForm"><label>'+L('ইমেইল','Email')+'<input name="email" type="email" required autocomplete="email" placeholder="you@example.com"></label>'
+  +'<form id="baSaForm"><label>'+L('ইমেইল','Email')+'<input name="email" type="email" required autocomplete="username" placeholder="you@example.com"></label>'
   +'<button>'+L('কোড পাঠান','Send code')+'</button></form>'
   +'<p class="small"><button type="button" class="link" data-ba-view="login">'+L('লগইনে ফিরুন','Back to log in')+'</button></p>';
  }else if(view==='code'){
@@ -272,7 +283,7 @@ function open(opts){
   +'<p class="small">'+L('কোড না পেলে Spam ফোল্ডার দেখুন।','Check Spam if the code is missing.')+' <button type="button" class="link" data-ba-view="login">'+L('লগইনে ফিরুন','Back to log in')+'</button></p>';
  }else{
   body='<p>'+L('ইমেইল আর পাসওয়ার্ড দিয়ে ঢুকুন। পড়া আর কেনাকাটা, এক অ্যাকাউন্টেই।','Log in with your email and password. One account for reading and shopping.')+'</p>'
-  +'<form id="baSaForm"><label>'+L('ইমেইল','Email')+'<input name="email" type="email" required autocomplete="email" placeholder="you@example.com"></label>'
+  +'<form id="baSaForm"><label>'+L('ইমেইল','Email')+'<input name="email" type="email" required autocomplete="username" placeholder="you@example.com"></label>'
   +pwField('password',L('পাসওয়ার্ড','Password'),'current-password')
   +'<button>'+L('লগইন করুন','Log in')+'</button></form>'
   +'<p class="small"><button type="button" class="link" data-ba-view="forgot">'+L('পাসওয়ার্ড সেট / ভুলে গেছেন?','Set / forgot password?')+'</button></p>'
@@ -327,8 +338,9 @@ function open(opts){
    var send=sendReset(email);
    send.then(function(x){
     if(x.status===429){done();err(authErrText(x,''));return}
+    if(x.status>=500){done();err(L('কোড পাঠানো যায়নি। আবার চেষ্টা করুন।','The code could not be sent. Please try again.'));return}
     goCode('recovery');
-   }).catch(function(){goCode(view==='forgot'?'recovery':'email')});
+   }).catch(function(e){done();err(failText(e))});
    return;
   }
   if(view==='code'){
@@ -337,14 +349,14 @@ function open(opts){
    var type=opts.codeType||'recovery';
    verifyOtp(email,code,type).then(function(x){
     if(!(x.ok&&x.j&&x.j.access_token)){done();err(authErrText(x,L('কোড মেলেনি বা মেয়াদ শেষ। নতুন কোড নিন।','The code does not match or has expired. Get a new code.')));return}
-    if(type==='recovery'){d.remove();openResetForm(x.j.access_token,x.j.refresh_token||'');return}
+    if(type==='recovery'){d.remove();openResetForm(x.j.access_token,x.j.refresh_token||'',email);return}
     if(type==='signup'){try{localStorage.setItem('baPasswordSetV1',email)}catch(e){}}
     else if(!(x.j.user&&x.j.user.user_metadata&&x.j.user.user_metadata.ba_password_set)){
      try{localStorage.setItem('baPwPopupAfterOtp',email)}catch(e){}
     }
     return adopt(x.j,{name:opts.name}).then(function(ok){
      if(ok)location.reload();else{done();err(L('যাচাই হয়েছে, এখন লগইন করুন।','Verified. Please log in now.'))}});
-   }).catch(function(){done();err(L('নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।','Network problem. Please try again.'))});
+   }).catch(function(e){done();err(failText(e))});
    return;
   }
   var password=String(fd.get('password')||'');
@@ -360,7 +372,7 @@ function open(opts){
     }
     if(x.ok){goCode('signup',name);return}
     done();err(authErrText(x,L('অ্যাকাউন্ট খোলা যায়নি। আবার চেষ্টা করুন।','The account could not be created. Please try again.')));
-   }).catch(function(){done();err(L('নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।','Network problem. Please try again.'))});
+   }).catch(function(e){done();err(failText(e))});
    return;
   }
   loginPassword(email,password).then(function(x){
@@ -373,7 +385,7 @@ function open(opts){
    if(x.j&&/email not confirmed/i.test(String(x.j.msg||x.j.message||''))){
     resendConfirm(email).then(function(){goCode('signup')}).catch(function(){goCode('signup')});
    }
-  }).catch(function(e){done();err(L('নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।','Network problem. Please try again.')+' ['+String(e&&e.name||'Error')+': '+String(e&&e.message||e||'').slice(0,120)+']')});
+  }).catch(function(e){done();err(failText(e))});
  };
  var first=d.querySelector('input');if(first)first.focus();
 }
@@ -449,6 +461,7 @@ function openPasswordSetPopup(email){
   +'<span class="ba-pw-wrap"><input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="'+L('কমপক্ষে ৮ অক্ষর, যা ইচ্ছা','At least 8 characters, anything you like')+'"><button type="button" class="ba-pw-eye" data-eye aria-label="'+L('পাসওয়ার্ড দেখুন বা লুকান','Show or hide password')+'">👁</button></span></label>'
   +'<label>'+L('পাসওয়ার্ড আবার লিখুন','Type it again')
   +'<span class="ba-pw-wrap"><input name="password2" type="password" required minlength="8" autocomplete="new-password"><button type="button" class="ba-pw-eye" data-eye aria-label="'+L('পাসওয়ার্ড দেখুন বা লুকান','Show or hide password')+'">👁</button></span></label>'
+  +'<input name="username" type="email" autocomplete="username" value="'+esc(email||'')+'" hidden readonly>'
   +'<button>'+L('পাসওয়ার্ড সেট করুন','Set password')+'</button></form>'
   +'<p class="err" id="baPwSetErr" role="alert"></p>'
   +'<div class="links"><button type="button" id="baPwLater" style="background:#eef4ee;color:#176b3a">'+L('পরে করব','Later')+'</button></div>');
@@ -530,12 +543,13 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
  if((!shop||!shop.access_token)&&adm&&adm.access_token){
   fetch('/api/auth/user',{headers:headers(adm.access_token)}).then(function(r){return r.ok?r.json():null})
   .then(function(u){if(u&&u.email)adopt({access_token:adm.access_token,refresh_token:adm.refresh_token||'',user:u}).then(function(){location.reload()})}).catch(function(){})}})();
-function openResetForm(token,refresh){
+function openResetForm(token,refresh,email){
  var old=document.getElementById('baSharedAuth');if(old)old.remove();
  var d=shell('🌿',L('নতুন পাসওয়ার্ড সেট করুন','Set a new password'),'',
   '<p>'+L('নতুন পাসওয়ার্ড দিন। এরপর থেকে এই পাসওয়ার্ড দিয়েই লগইন করবেন।','Choose a new password. You will log in with it from now on.')+'</p>'
   +'<form id="baRsForm"><label>'+L('নতুন পাসওয়ার্ড','New password')+'<input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="'+L('কমপক্ষে ৮ অক্ষর','At least 8 characters')+'"></label>'
   +'<label>'+L('পাসওয়ার্ড আবার লিখুন','Type it again')+'<input name="password2" type="password" required minlength="8" autocomplete="new-password"></label>'
+  +'<input name="username" type="email" autocomplete="username" value="'+esc(email||'')+'" hidden readonly>'
   +'<button>'+L('পাসওয়ার্ড সেট করুন','Set password')+'</button></form>'
   +'<p class="err" id="baRsErr" role="alert"></p>');
  d.querySelector('#baRsForm').onsubmit=function(e){
@@ -592,7 +606,7 @@ function openResetForm(token,refresh){
    return false;
   }).then(function(ok){if(ok)location.reload()}).catch(function(){});
 })();
-window.BaSharedAuth={version:"20261229-resetfix1",open:open,adopt:adopt,saveBasicInfo:saveBasicInfo,
+window.BaSharedAuth={version:"20261229-loginfix2",open:open,adopt:adopt,saveBasicInfo:saveBasicInfo,
  setPassword:function(pw){
   var auth=load('baShopAuthV1');
   if(!auth||!auth.access_token)return Promise.resolve(false);
