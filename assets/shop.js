@@ -1949,9 +1949,9 @@ var BaProfileCartCore = (function () {
   function profileHtml() {
     var u = user(), legacy = legacyUser(), t = core.totals(state.items, state.area), html = "";
     if (!u || state.authView === "setpw") {
-      /* Password-first (29 Dec): login email+password, email-code
-         login secondary, signup/forgot verify by mailed 6-digit
-         code. Google sign-in off. */
+      /* Password-first (29 Dec): login email+password only.
+         Email code only for signup verify and password set/reset.
+         Google sign-in off. */
       var preEmail = esc(state.authEmail || state.profile.email || (legacy && legacy.email) || "");
       var preName = esc(state.profile.name || (legacy && legacy.name) || "");
       html += '<section class="ba-auth-sheet" aria-label="লগইন বা অ্যাকাউন্ট খুলুন">';
@@ -1984,16 +1984,15 @@ var BaProfileCartCore = (function () {
           '<p id="baAuthMsg" role="status"></p></form>' +
           '<p class="ba-field-help">আগে অ্যাকাউন্ট আছে? <button type="button" class="ba-drawer-link" data-auth-view="login">লগইন করুন</button></p>';
       } else if (state.authView === "forgot" || state.authView === "otp") {
-        var isOtp = state.authView === "otp";
-        html += '<h2>' + (isOtp ? 'ইমেইল কোড দিয়ে লগইন' : 'পাসওয়ার্ড সেট / রিসেট') + '</h2>' +
-          '<p class="ba-drawer-note">' + (isOtp ? 'পাসওয়ার্ড মনে না থাকলে ইমেইলে কোড পাঠাই। কোড দিয়ে ঢুকুন, তারপর চাইলে পাসওয়ার্ড সেট করে নিন।' : 'ইমেইল দিলে ৬ সংখ্যার কোড যাবে। কোড দিয়ে যাচাই করে নতুন পাসওয়ার্ড সেট করুন।') + '</p>' +
-          '<form id="baForgotForm" class="ba-drawer-form" data-mode="' + state.authView + '">' +
+        html += '<h2>পাসওয়ার্ড সেট / রিসেট</h2>' +
+          '<p class="ba-drawer-note">ইমেইল দিলে ৬ সংখ্যার কোড যাবে। কোড দিয়ে যাচাই করে নতুন পাসওয়ার্ড সেট করুন।</p>' +
+          '<form id="baForgotForm" class="ba-drawer-form" data-mode="forgot">' +
           '<label>ইমেইল<input name="email" type="email" required autocomplete="email" placeholder="you@example.com" value="' + preEmail + '"></label>' +
           '<button type="submit" class="ba-shop-btn ba-drawer-wide">কোড পাঠান</button>' +
           '<p id="baAuthMsg" role="status"></p></form>' +
           '<p class="ba-field-help"><button type="button" class="ba-drawer-link" data-auth-view="login">লগইনে ফিরুন</button></p>';
       } else if (state.authView === "code") {
-        var ct = state.authCodeType || "email";
+        var ct = state.authCodeType || "recovery";
         var ctext = ct === "signup" ? 'অ্যাকাউন্ট চালু করতে ইমেইলে পাঠানো ৬ সংখ্যার কোড দিন।'
           : ct === "recovery" ? 'অ্যাকাউন্ট থাকলে ইমেইলে কোড যাবে। কোড দিয়ে যাচাই করে নতুন পাসওয়ার্ড সেট করুন।'
           : 'ইমেইলে পাঠানো ৬ সংখ্যার কোড দিন।';
@@ -2014,9 +2013,8 @@ var BaProfileCartCore = (function () {
           '<label>পাসওয়ার্ড<input name="password" type="password" required autocomplete="current-password"></label>' +
           '<button type="submit" class="ba-shop-btn ba-drawer-wide">লগইন করুন</button>' +
           '<p id="baAuthMsg" role="status"></p></form>' +
-          '<button type="button" class="ba-shop-btn ba-drawer-wide ba-auth-secondary" data-auth-view="otp">ইমেইল কোড দিয়ে লগইন</button>' +
           '<p class="ba-field-help"><button type="button" class="ba-drawer-link" data-auth-view="forgot">পাসওয়ার্ড সেট / ভুলে গেছেন?</button></p>' +
-          '<p class="ba-field-help">নতুন এখানে? <button type="button" class="ba-drawer-link" data-auth-view="signup">ছোট্ট করে অ্যাকাউন্ট খুলুন</button></p>';
+          '<p class="ba-field-help">নতুন এখানে? <button type="button" class="ba-drawer-link" data-auth-view="signup">অ্যাকাউন্ট খুলুন</button></p>';
       }
       html += '</section>';
     } else html += '<p class="ba-drawer-note">' + esc(u.email) + ' হিসেবে সাইন ইন করা আছে।</p>';
@@ -2230,7 +2228,7 @@ var BaProfileCartCore = (function () {
             .catch(function(){ state.authView = "code"; paintDrawer(); });
         }
         else if (/invalid login credentials/i.test(msg))
-          authMsg("ইমেইল বা পাসওয়ার্ড মেলেনি। পাসওয়ার্ড না থাকলে নিচে ইমেইল কোড দিয়ে ঢুকুন, তারপর পাসওয়ার্ড সেট করুন।");
+          authMsg("পাসওয়ার্ড মিলছে না, অথবা এখনো পাসওয়ার্ড সেট করা হয়নি। নিচের পাসওয়ার্ড সেট / ভুলে গেছেন থেকে কোড দিয়ে সেট করুন।");
         else authMsg(mode === "signup" ? "অ্যাকাউন্ট খোলা যায়নি। আবার চেষ্টা করুন।" : "ঢোকা যায়নি। আবার চেষ্টা করুন।");
       })
       .catch(function () { if (btn) btn.disabled = false; authMsg("নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।"); });
@@ -2244,28 +2242,26 @@ var BaProfileCartCore = (function () {
     state.authEmail = email;
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { authMsg("সঠিক ইমেইল দিন।"); return; }
     authMsg("কোড পাঠানো হচ্ছে…");
-    var req = mode === "otp"
-      ? authPost("/auth/v1/otp", { email: email, create_user: false, options: { email_redirect_to: authRedirect() } })
-      : authPost("/auth/v1/recover?redirect_to=" + encodeURIComponent(authRedirect()), { email: email });
+    var req = authPost("/auth/v1/recover?redirect_to=" + encodeURIComponent(authRedirect()), { email: email });
     req.then(function (x) {
       if (x.status === 429) { authMsg("অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।"); return; }
-      state.authCodeType = mode === "otp" ? "email" : "recovery";
+      state.authCodeType = "recovery";
       state.authResendAt = Date.now() + 60000; state.authView = "code"; paintDrawer();
     }).catch(function () {
-      state.authCodeType = mode === "otp" ? "email" : "recovery";
+      state.authCodeType = "recovery";
       state.authResendAt = Date.now() + 60000; state.authView = "code"; paintDrawer();
     });
   }
   function resendAuthCode() {
-    var type = state.authCodeType || "email", email = state.authEmail;
+    var type = state.authCodeType || "recovery", email = state.authEmail;
     if (type === "signup") return authPost("/auth/v1/resend", { type: "signup", email: email, options: { email_redirect_to: authRedirect() } });
     if (type === "recovery") return authPost("/auth/v1/recover?redirect_to=" + encodeURIComponent(authRedirect()), { email: email });
-    return authPost("/auth/v1/otp", { email: email, create_user: false, options: { email_redirect_to: authRedirect() } });
+    return authPost("/auth/v1/recover?redirect_to=" + encodeURIComponent(authRedirect()), { email: email });
   }
   function verifyAuthCode(code) {
     code = String(code || "").replace(/\D/g, "");
     if (code.length !== 6) { authMsg("মেইলের ৬ সংখ্যার কোড ঠিক করে দিন।"); return; }
-    var type = state.authCodeType || "email", email = state.authEmail;
+    var type = state.authCodeType || "recovery", email = state.authEmail;
     authMsg("যাচাই হচ্ছে…");
     authPost("/auth/v1/verify", { email: email, token: code, type: type })
       .then(function (x) {

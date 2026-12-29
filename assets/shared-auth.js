@@ -1,7 +1,7 @@
 /* Boi Aranya shared account: main site + shop, one Supabase password account.
-   Password-first (29 Dec): login = email+password (Supabase Auth stores
-   only a hash, never plaintext), with email-code (OTP) login as a clear
-   secondary option. Signup = name+email+password, then the 6-digit
+   Password-first (29 Dec): login = email+password only (Supabase Auth stores
+   only a hash, never plaintext). Email code is only for new-account
+   verification and password set/reset. Signup = name+email+password, then the 6-digit
    code mailed by Supabase (Confirm email ON) verifies and activates
    the account in-page. Forgot = recovery code (link also works).
    Existing no-password users verify by code, then get the password
@@ -155,9 +155,10 @@ function rememberPending(opts){
   try{sessionStorage.setItem('baGatePending',v)}catch(e){}
   try{localStorage.setItem('baGatePending',v)}catch(e){}}
 }
-function authPost(path,body){
+function authPost(path,body,retry){
  return fetch(URL+path,{method:'POST',headers:headers(),body:JSON.stringify(body)})
-  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{ok:r.ok,status:r.status,j:j}})});
+  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{ok:r.ok,status:r.status,j:j}})})
+  .catch(function(e){if(!retry)return authPost(path,body,true);throw e});
 }
 function redirectTo(){return location.origin+'/?auth=1'}
 function loginPassword(email,password){
@@ -184,14 +185,14 @@ function verifyOtp(email,code,type){
 function resendCode(type,email){
  if(type==='signup')return resendConfirm(email);
  if(type==='recovery')return sendReset(email);
- return sendOtp(email,false);
+ return sendReset(email);
 }
 function authErrText(x,fallback){
  var msg=String((x&&x.j&&(x.j.msg||x.j.message||x.j.error_description||x.j.error))||'');
  if(x&&x.status===429)return L('অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।','Too many tries. Please wait a little and try again.');
  if(/email not confirmed/i.test(msg))return L('আগে ইমেইলে পাঠানো কোড দিয়ে অ্যাকাউন্ট নিশ্চিত করুন।','Confirm your account with the code sent to your email.');
  if(/otp|token|code/i.test(msg)&&/expired|invalid|incorrect/i.test(msg))return L('কোড মেলেনি বা মেয়াদ শেষ। মেইলের নতুন কোড দিন, না পেলে আবার পাঠান।','The code does not match or has expired. Enter the newest code, or resend it.');
- if(/invalid login credentials/i.test(msg))return L('ইমেইল বা পাসওয়ার্ড মেলেনি। আগে কোড দিয়ে ঢুকতেন আর পাসওয়ার্ড না থাকলে নিচে ইমেইল কোড দিয়ে ঢুকুন, তারপর পাসওয়ার্ড সেট করুন।','Email or password does not match. If you used a code before and have no password yet, log in with the email code below, then set your password.');
+ if(/invalid login credentials/i.test(msg))return L('পাসওয়ার্ড মিলছে না, অথবা এখনো পাসওয়ার্ড সেট করা হয়নি। নিচের পাসওয়ার্ড সেট / ভুলে গেছেন থেকে কোড দিয়ে সেট করুন।','The password does not match, or no password has been set yet. Use Set / forgot password below to set one with a code.');
  if(/password/i.test(msg)&&/weak|short|least/i.test(msg))return L('পাসওয়ার্ড আরেকটু শক্ত করুন, কমপক্ষে ৮ অক্ষর দিন।','Use a stronger password, at least 8 characters.');
  return fallback;
 }
@@ -201,8 +202,9 @@ function open(opts){
  var old=document.getElementById('baSharedAuth');
  if(old){if(!opts.inline&&!opts.container)return;old.remove()}
  var view=opts.view||'login';
+ if(view==='otp')view='forgot'; /* email-code login removed */
  var titles={login:L('লগইন করুন','Log in'),signup:L('অ্যাকাউন্ট খুলুন','Create account'),
-  forgot:L('পাসওয়ার্ড সেট / রিসেট','Set / reset password'),otp:L('ইমেইল কোড দিয়ে লগইন','Log in with email code'),
+  forgot:L('পাসওয়ার্ড সেট / রিসেট','Set / reset password'),
   code:L('ইমেইলের কোড দিন','Enter the email code')};
  var pwField=function(name,label,ac){var isNew=ac==='new-password';return '<label>'+label+'<input name="'+name+'" type="password" required'+(isNew?' minlength="8"':'')+' autocomplete="'+ac+'"'+(isNew?' placeholder="'+L('কমপক্ষে ৮ অক্ষর','At least 8 characters')+'"':'')+'></label>'};
  var body='';
@@ -219,13 +221,8 @@ function open(opts){
   +'<form id="baSaForm"><label>'+L('ইমেইল','Email')+'<input name="email" type="email" required autocomplete="email" placeholder="you@example.com"></label>'
   +'<button>'+L('কোড পাঠান','Send code')+'</button></form>'
   +'<p class="small"><button type="button" class="link" data-ba-view="login">'+L('লগইনে ফিরুন','Back to log in')+'</button></p>';
- }else if(view==='otp'){
-  body='<p>'+L('পাসওয়ার্ড মনে না থাকলে ইমেইলে কোড পাঠাই। কোড দিয়ে ঢুকুন, তারপর চাইলে পাসওয়ার্ড সেট করে নিন।','No password handy? We mail a code. Log in with it, then set a password if you like.')+'</p>'
-  +'<form id="baSaForm"><label>'+L('ইমেইল','Email')+'<input name="email" type="email" required autocomplete="email" placeholder="you@example.com"></label>'
-  +'<button>'+L('কোড পাঠান','Send code')+'</button></form>'
-  +'<p class="small"><button type="button" class="link" data-ba-view="login">'+L('পাসওয়ার্ড দিয়ে লগইন','Log in with password')+'</button></p>';
  }else if(view==='code'){
-  var ct=opts.codeType||'email';
+  var ct=opts.codeType||'recovery';
   var ctext=ct==='signup'?L('অ্যাকাউন্ট চালু করতে ইমেইলে পাঠানো ৬ সংখ্যার কোড দিন।','Enter the 6-digit code mailed to you to activate the account.')
    :ct==='recovery'?L('অ্যাকাউন্ট থাকলে ইমেইলে কোড যাবে। কোড দিয়ে যাচাই করে নতুন পাসওয়ার্ড সেট করুন।','If an account uses that email, a code is on its way. Verify to set a new password.')
    :L('ইমেইলে পাঠানো ৬ সংখ্যার কোড দিন।','Enter the 6-digit code mailed to you.');
@@ -240,9 +237,8 @@ function open(opts){
   +'<form id="baSaForm"><label>'+L('ইমেইল','Email')+'<input name="email" type="email" required autocomplete="email" placeholder="you@example.com"></label>'
   +pwField('password',L('পাসওয়ার্ড','Password'),'current-password')
   +'<button>'+L('লগইন করুন','Log in')+'</button></form>'
-  +'<button type="button" class="secondary" data-ba-view="otp">'+L('ইমেইল কোড দিয়ে লগইন','Log in with email code')+'</button>'
   +'<p class="small"><button type="button" class="link" data-ba-view="forgot">'+L('পাসওয়ার্ড সেট / ভুলে গেছেন?','Set / forgot password?')+'</button></p>'
-  +'<p class="small">'+L('নতুন এখানে?','New here?')+' <button type="button" class="link" data-ba-view="signup">'+L('ছোট্ট করে অ্যাকাউন্ট খুলুন','Create an account')+'</button></p>';
+  +'<p class="small">'+L('নতুন এখানে?','New here?')+' <button type="button" class="link" data-ba-view="signup">'+L('অ্যাকাউন্ট খুলুন','Create account')+'</button></p>';
  }
  var d=shell('🌿',titles[view]||titles.login,L('One Boi Aranya account for reading and shopping','পড়া আর কেনাকাটার জন্য একটাই বই অরণ্য অ্যাকাউন্ট'),
   body+'<p class="err" id="baSaErr" role="alert"></p><p class="small" id="baSaMsg" role="status"></p>'
@@ -263,7 +259,7 @@ function open(opts){
   };tick();
   resendBtn.onclick=function(){
    if(resendBtn.disabled)return;resendBtn.disabled=true;err('');
-   resendCode(opts.codeType||'email',opts.email).then(function(x){
+   resendCode(opts.codeType||'recovery',opts.email).then(function(x){
     if(x.status===429)err(authErrText(x,''));
     else msg(L('নতুন কোড পাঠানো হয়েছে। আগের কোড আর কাজ করবে না।','A new code was sent. The old code no longer works.'));
     opts.resendAt=Date.now()+60000;tick();
@@ -289,18 +285,18 @@ function open(opts){
    var next=Object.assign({},opts,{view:'code',codeType:type,email:email,name:name||opts.name,resendAt:Date.now()+60000});
    d.remove();open(next);
   }
-  if(view==='forgot'||view==='otp'){
-   var send=view==='forgot'?sendReset(email):sendOtp(email,false);
+  if(view==='forgot'){
+   var send=sendReset(email);
    send.then(function(x){
     if(x.status===429){done();err(authErrText(x,''));return}
-    goCode(view==='forgot'?'recovery':'email');
+    goCode('recovery');
    }).catch(function(){goCode(view==='forgot'?'recovery':'email')});
    return;
   }
   if(view==='code'){
    var code=String(fd.get('code')||'').replace(/\D/g,'');
    if(code.length!==6){done();err(L('মেইলের ৬ সংখ্যার কোড ঠিক করে দিন।','Enter the 6-digit code from your mail.'));return}
-   var type=opts.codeType||'email';
+   var type=opts.codeType||'recovery';
    verifyOtp(email,code,type).then(function(x){
     if(!(x.ok&&x.j&&x.j.access_token)){done();err(authErrText(x,L('কোড মেলেনি বা মেয়াদ শেষ। নতুন কোড নিন।','The code does not match or has expired. Get a new code.')));return}
     if(type==='recovery'){d.remove();openResetForm(x.j.access_token,x.j.refresh_token||'');return}
