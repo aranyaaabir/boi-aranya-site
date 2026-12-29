@@ -1,6 +1,8 @@
 /* Paid ebook admin: manual PDF upload, price/discount, series/group.
-   Full PDF -> private bucket paid-ebooks/full/<slug>.pdf
-   Preview (first N pages, default 7) -> public covers/preview/<slug>.pdf
+   Full PDF -> Cloudflare R2 private bucket full/<slug>.pdf (via
+   /api/ebook, admin token checked server-side; Supabase Storage
+   upload 403'd and free storage is only 1 GB, R2 free is 10 GB).
+   Preview (first N pages, default 7) -> R2 preview/<slug>.pdf, public.
    Product row in public.books: format ebook | ebook_bundle.
    Bundle = full series/group price; volumes share series_slug. */
 (function () {
@@ -48,16 +50,20 @@
     el("baSeriesSlug").dataset.touched = "1";
   });
 
-  function upload(bucket, path, body, type) {
-    return fetch(URL_ + "/storage/v1/object/" + bucket + "/" +
-      path.split("/").map(encodeURIComponent).join("/"), {
+  function upload(kind, slug, body) {
+    return fetch("/api/ebook?action=upload&kind=" + kind +
+      "&slug=" + encodeURIComponent(slug), {
       method: "POST",
-      headers: { apikey: KEY, Authorization: "Bearer " + token(),
-        "Content-Type": type, "x-upsert": "true" },
+      headers: { Authorization: "Bearer " + token(),
+        "Content-Type": "application/pdf" },
       body: body
     }).then(function (r) {
-      if (!r.ok) return r.text().then(function (t) {
-        throw new Error(bucket + " আপলোড হয়নি: " + t.slice(0, 200));
+      return r.text().then(function (t) {
+        var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {}
+        if (!r.ok || !j || !j.ok)
+          throw new Error((kind === "full" ? "PDF" : "প্রিভিউ") +
+            " আপলোড হয়নি: " + ((j && j.error) || t.slice(0, 200) ||
+            ("HTTP " + r.status)));
       });
     });
   }
@@ -108,14 +114,14 @@
     msg.textContent = "আপলোড হচ্ছে…";
     var jobs = Promise.resolve();
     if (format === "ebook") {
-      jobs = upload("paid-ebooks", "full/" + slug + ".pdf", file, "application/pdf")
+      jobs = upload("full", slug, file)
         .then(function () {
           msg.textContent = "প্রিভিউ তৈরি হচ্ছে…";
           return makePreview(file, pages);
         })
         .then(function (bytes) {
-          return upload("covers", "preview/" + slug + ".pdf",
-            new Blob([bytes], { type: "application/pdf" }), "application/pdf");
+          return upload("preview", slug,
+            new Blob([bytes], { type: "application/pdf" }));
         });
     }
     jobs.then(function () {
