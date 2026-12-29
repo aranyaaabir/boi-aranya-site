@@ -35,7 +35,7 @@ async function supabaseItems(env) {
     DEFAULT_PUBLISHABLE_KEY;
   const tail = "&status=eq.available&stock=gt.0&order=title.asc";
   const selects = [
-    "slug,title,author,cover_url,stock,status,copy_type,price,discount_price,format,series_slug",
+    "slug,old_slug,title,author,cover_url,stock,status,copy_type,price,discount_price,format,series_slug",
     "slug,title,author,cover_url,stock,status,copy_type,price,discount_price",
   ];
   let res = null;
@@ -51,6 +51,7 @@ async function supabaseItems(env) {
   const rows = await res.json();
   return (Array.isArray(rows) ? rows : []).map((r) => ({
     slug: r.slug,
+    old_slug: r.old_slug || null,
     title: r.title,
     author: r.author,
     cover_url: r.cover_url || null,
