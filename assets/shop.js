@@ -826,7 +826,7 @@ var BaLocationCore = (function () {
       ? (saleEnabled ? '<a class="ba-shop-btn" href="/shop/' + esc(b.slug) + '/">কিনুন</a>' : '<p class="ba-shop-noorder">অর্ডার এখন বন্ধ</p>')
       : '<button class="ba-shop-btn" type="button" disabled aria-disabled="true">স্টক শেষ</button>';
     return '<article class="ba-shop-card ba-shop-card-link" data-ba-card="' + esc(b.slug) + '" tabindex="0" role="link" aria-label="' + esc(b.title) + ' বিস্তারিত দেখুন">' + coverHtml(b) + wishBtnHtml(b) +
-      (b.copy_type === "used" ? '<div class="ba-shop-meta-row"><span class="ba-shop-badge">পুরান</span></div>' : '') +
+      (b.format === "ebook" ? '<div class="ba-shop-meta-row"><span class="ba-shop-badge">ই-বুক (PDF)</span></div>' : b.format === "ebook_bundle" ? '<div class="ba-shop-meta-row"><span class="ba-shop-badge">পুরো সিরিজ · ই-বুক</span></div>' : b.copy_type === "used" ? '<div class="ba-shop-meta-row"><span class="ba-shop-badge">পুরান</span></div>' : '') +
       '<h2 class="ba-shop-title">' + esc(b.title) + '</h2>' +
       '<p class="ba-shop-author">' + esc(b.author) + '</p>' +
       (b.copy_type === "used" && b.condition ? '<p class="ba-shop-condition">অবস্থা: ' + esc(b.condition) + '</p>' : '') +
@@ -927,14 +927,92 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       '<div class="ba-checkout-nav"><button type="button" class="ba-shop-btn secondary" data-ba-single-go="2">← পেছনে</button><span></span></div></section></form></section>';
   }
 
+
+  function isEbook(b){ return b && (b.format === "ebook" || b.format === "ebook_bundle"); }
+  function previewUrlFor(b){
+    if (!b || !b.preview_path) return "";
+    return "https://abupzbefkpcwziiponql.supabase.co/storage/v1/object/public/covers/" +
+      String(b.preview_path).split("/").map(encodeURIComponent).join("/");
+  }
+  function shareBtnHtml(b){
+    return '<button class="ba-shop-btn secondary" type="button" data-ba-share="' + esc(b.slug) +
+      '" data-title="' + esc(b.title) + '">🔗 শেয়ার</button>';
+  }
+  function bindShare(book){
+    var btn = app.querySelector("[data-ba-share]");
+    if (!btn) return;
+    btn.addEventListener("click", function(){
+      var url = location.origin + "/shop/" + book.slug + "/";
+      var data = { title: book.title + " | বই অরণ্য", text: book.title, url: url };
+      if (window.AndroidApp && window.AndroidApp.shareText) { window.AndroidApp.shareText(data.title, url); return; }
+      if (navigator.share) { navigator.share(data).catch(function(){}); return; }
+      function done(){ btn.textContent = "✓ লিংক কপি হয়েছে"; setTimeout(function(){ btn.textContent = "🔗 শেয়ার"; }, 2000); }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, done);
+      else { var t=document.createElement("textarea"); t.value=url; document.body.appendChild(t); t.select(); try{document.execCommand("copy");}catch(e){} t.remove(); done(); }
+    });
+  }
+  function seriesHtml(book){
+    if (!book.series_slug) return "";
+    var vols = BOOKS.filter(function(b){ return b.series_slug === book.series_slug && b.format === "ebook"; })
+      .sort(function(a,b){ return (a.volume_no||0)-(b.volume_no||0); });
+    var bundle = BOOKS.filter(function(b){ return b.series_slug === book.series_slug && b.format === "ebook_bundle"; })[0];
+    if (!vols.length && !bundle) return "";
+    var h = '<section class="ba-shop-review" aria-label="সিরিজ"><h2>' + esc(book.series_title || "সিরিজ") + '</h2>';
+    if (bundle && bundle.slug !== book.slug)
+      h += '<p><a class="ba-shop-btn" href="/shop/' + esc(bundle.slug) + '/">পুরো সিরিজ কিনুন · ' + bn(sale(bundle)) + '</a></p>';
+    h += vols.map(function(v){
+      return '<p>' + (v.volume_no ? "খণ্ড " + bn(v.volume_no).replace("৳ ","") + " · " : "") +
+        (v.slug === book.slug ? "<strong>" + esc(v.title) + "</strong>" :
+          '<a href="/shop/' + esc(v.slug) + '/">' + esc(v.title) + '</a>') +
+        ' · ' + bn(sale(v)) + '</p>';
+    }).join("") + '</section>';
+    return h;
+  }
+  function bindEbookDownload(book){
+    var box = document.getElementById("baEbookDownload");
+    if (!box) return;
+    var auth = null;
+    try { auth = JSON.parse(localStorage.getItem("baShopAuthV1") || "null"); } catch(e){}
+    if (!auth || !auth.access_token) {
+      box.innerHTML = '<p class="ba-shop-muted">কেনার পর পেমেন্ট যাচাই হলে লগইন করে এখান থেকে PDF ডাউনলোড করতে পারবেন।</p>';
+      return;
+    }
+    var targets = book.format === "ebook_bundle"
+      ? BOOKS.filter(function(b){ return b.series_slug === book.series_slug && b.format === "ebook"; })
+          .sort(function(a,b){ return (a.volume_no||0)-(b.volume_no||0); })
+      : [book];
+    var found = [];
+    Promise.all(targets.map(function(v){
+      return fetch("https://abupzbefkpcwziiponql.supabase.co/storage/v1/object/sign/paid-ebooks/full/" +
+        encodeURIComponent(v.slug) + ".pdf", {
+        method: "POST",
+        headers: { apikey: "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS",
+          Authorization: "Bearer " + auth.access_token, "Content-Type": "application/json" },
+        body: JSON.stringify({ expiresIn: 3600 })
+      }).then(function(r){ return r.ok ? r.json() : null; })
+        .then(function(j){
+          if (j && j.signedURL) found.push({ title: v.title,
+            url: "https://abupzbefkpcwziiponql.supabase.co/storage/v1" + j.signedURL });
+        }).catch(function(){});
+    })).then(function(){
+      if (!found.length) {
+        box.innerHTML = '<p class="ba-shop-muted">কেনার পর পেমেন্ট যাচাই হলে এখান থেকে PDF ডাউনলোড করতে পারবেন।</p>';
+        return;
+      }
+      box.innerHTML = found.map(function(f){
+        return '<p><a class="ba-shop-btn" href="' + esc(f.url) + '">⬇️ ' + esc(f.title) + ' ডাউনলোড করুন</a></p>';
+      }).join("");
+    });
+  }
+
   function titlePage(book) {
     var used = USED.filter(function (c) { return c.book_slug === book.slug && c.status === "available" && c.stock > 0 && !c.preview_example; });
     var options = "";
     if (book.stock > 0) {
-      options += '<article class="ba-shop-card"><span class="ba-shop-badge">' + (book.copy_type === "used" ? "পুরান বই" : "নতুন বই") + '</span>' +
-        '<span class="ba-shop-badge">স্টক ' + bn(book.stock).replace("৳ ","") + ' কপি</span><span class="ba-shop-badge">' + bn(Math.round(book.discount_percent)).replace("৳ ","") + '% ছাড়</span>' +
+      options += '<article class="ba-shop-card"><span class="ba-shop-badge">' + (isEbook(book) ? (book.format === "ebook_bundle" ? "পুরো সিরিজ · ই-বুক (PDF)" : "ই-বুক (PDF)") : book.copy_type === "used" ? "পুরান বই" : "নতুন বই") + '</span>' +
+        (isEbook(book) ? '<span class="ba-shop-badge">ডেলিভারি চার্জ নেই</span>' : '<span class="ba-shop-badge">স্টক ' + bn(book.stock).replace("৳ ","") + ' কপি</span>') + '<span class="ba-shop-badge">' + bn(Math.round(discountPct(book))).replace("৳ ","") + '% ছাড়</span>' +
         '<p class="ba-shop-price"><s>' + bn(book.list_price) + '</s>' + bn(sale(book)) + '</p>' +
-        '<button class="ba-shop-btn" data-select="new"'+(saleEnabled?'':' disabled aria-disabled="true"')+'>' + (book.copy_type === "used" ? "পুরান বইটি নিন" : "নতুন বইটি নিন") + '</button></article>';
+        '<button class="ba-shop-btn" data-select="new"'+(saleEnabled?'':' disabled aria-disabled="true"')+'>' + (isEbook(book) ? "ই-বুকটি কিনুন" : book.copy_type === "used" ? "পুরান বইটি নিন" : "নতুন বইটি নিন") + '</button></article>';
     }
     used.forEach(function (copy, i) {
       options += '<article class="ba-shop-card"><span class="ba-shop-badge">পুরান বই</span>' +
@@ -947,7 +1025,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
           : "বই অরণ্যের নিজের স্টক। COD চলতে পারে।") + '</p>' +
         '<button class="ba-shop-btn" data-select="used"'+(saleEnabled?'':' disabled aria-disabled="true"')+' data-index="' + i + '">পুরান বইটি নিন</button></article>';
     });
-    if (!options) options = '<p class="ba-shop-note">এই বইয়ের ছাপা কপি এখন নেই।</p>';
+    if (!options) options = '<p class="ba-shop-note">এই বইটি এখন কেনা যাচ্ছে না।</p>';
     var preview = previewUrl(book);
     app.innerHTML = '<p class="ba-back-wrap"><a class="ba-back-pill" href="/shop/">← সব ছাপা বই</a></p><article class="ba-shop-card ba-shop-detail">' + coverHtml(book) +
       '<div><h1>' + esc(book.title) + '</h1>' +
@@ -962,8 +1040,10 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
         : book.stock > 0 ? '<button class="ba-shop-btn ba-shop-buy-now" type="button" disabled aria-disabled="true">অর্ডার এখন বন্ধ</button>'
         : '<button class="ba-shop-btn ba-shop-buy-now" type="button" disabled aria-disabled="true">স্টক শেষ</button>') +
       (book.stock > 0 ? '<button class="ba-shop-btn secondary ba-shop-add-cart-detail" type="button" data-ba-add="' + esc(book.slug) + '" data-copy-type="' + esc(book.copy_type || "new") + '" data-title="' + esc(book.title) + '" data-author="' + esc(book.author) + '" data-cover="' + esc(coverFor(book)) + '" data-price="' + sale(book) + '" data-stock="' + book.stock + '" data-source-type="' + esc(book.source_type || "own_stock") + '" aria-label="কার্টে যোগ করুন" title="কার্টে যোগ করুন">🛒</button>' : '') +
-      wishBtnHtml(book, true) +
-      (preview ? '<a class="ba-shop-btn secondary" href="' + esc(preview) + '">একটু পড়ে দেখুন</a>' : '') + '</div>' +
+      wishBtnHtml(book, true) + shareBtnHtml(book) +
+      (isEbook(book) && previewUrlFor(book) ? '<a class="ba-shop-btn secondary" href="' + esc(previewUrlFor(book)) + '" target="_blank" rel="noopener">প্রিভিউ পড়ুন (' + bn(book.preview_pages || 7).replace("৳ ","") + ' পৃষ্ঠা)</a>' : '') +
+      (!isEbook(book) && preview ? '<a class="ba-shop-btn secondary" href="' + esc(preview) + '">একটু পড়ে দেখুন</a>' : '') + '</div>' +
+      (isEbook(book) ? '<div id="baEbookDownload"></div>' + seriesHtml(book) : '') +
       BaInterest.html(book.slug) +
       reviewHtml(book) +
       authorHtml(book) +
@@ -974,11 +1054,13 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
 
     BaReaderReviews.mount(book.slug);
     bindReviewToggle(book);
+    bindShare(book);
+    if (isEbook(book)) bindEbookDownload(book);
     syncShopContact();
     app.querySelectorAll("[data-select]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         if (btn.dataset.select === "new") {
-          selected = { option_type: book.copy_type === "used" ? "used" : "new", used_copy_id: null, source_type: "own_stock", price: sale(book), label: book.copy_type === "used" ? "পুরান বই" : "নতুন বই" };
+          selected = { option_type: book.copy_type === "used" ? "used" : "new", used_copy_id: null, source_type: isEbook(book) ? "broker" : "own_stock", price: sale(book), label: isEbook(book) ? "ই-বুক (PDF)" : book.copy_type === "used" ? "পুরান বই" : "নতুন বই" };
         } else {
           var copy = used[Number(btn.dataset.index)];
           selected = { option_type: "used", used_copy_id: copy.id, source_type: copy.source_type,
@@ -1018,11 +1100,11 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       /* No district yet means no zone: do not show a total that
          quietly leaves the delivery charge out. Once Dhaka (or any
          district) is selected, its charge is always added. */
-      var hasZone = !!(loc && loc.delivery_zone);
-      var d = hasZone ? delivery(loc.delivery_zone) : 0;
+      var hasZone = isEbook(book) || !!(loc && loc.delivery_zone);
+      var d = isEbook(book) ? 0 : hasZone ? delivery(loc.delivery_zone) : 0;
       var disc = window.BaCoupon.discountFor(selected.price, d);
       total.textContent = "বই " + bn(selected.price) +
-        (hasZone ? " + ডেলিভারি " + bn(d) : " + ডেলিভারি (জেলা সিলেক্ট করলে বসবে)") +
+        (isEbook(book) ? " + ডেলিভারি চার্জ নেই" : hasZone ? " + ডেলিভারি " + bn(d) : " + ডেলিভারি (জেলা সিলেক্ট করলে বসবে)") +
         (disc ? " − কুপন " + bn(disc) : "") +
         (hasZone ? " = মোট " + bn(selected.price + d - disc) : "");
     }
@@ -1201,6 +1283,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
     var head = { headers: { apikey: "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS", Authorization: "Bearer sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS" } };
     var tail = "&status=eq.available&order=title.asc";
     var selects = [
+      "slug,title,author,author_id,authors(name,bio,photo_url),category,description,cover_url,price,discount_price,list_price,discount_percent,stock,status,copy_type,created_at,format,series_slug,series_title,volume_no,preview_path,preview_pages",
       "slug,title,author,author_id,authors(name,bio,photo_url),category,description,cover_url,price,discount_price,list_price,discount_percent,stock,status,copy_type,created_at",
       "slug,title,author,category,description,cover_url,price,discount_price,list_price,discount_percent,stock,status,copy_type,created_at",
       "slug,title,author,cover_url,price,list_price,discount_percent,stock,status"
@@ -1221,7 +1304,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
   }
   function applyRows(rows) {
       var old = {}; BOOKS.forEach(function(b){old[b.slug]=b;}); BOOKS.length = 0;
-      rows.forEach(function(r){ var o = old[r.slug] || {}; BOOKS.push({ slug: r.slug, title: r.title, author: (r.authors && r.authors.name) || r.author || o.author || "", author_id: r.author_id || o.author_id || null, author_bio: (r.authors && r.authors.bio) || o.author_bio || "", author_photo: (r.authors && r.authors.photo_url) || o.author_photo || "", meta: o.meta || "", note: o.note || "", category: r.category || o.category || "", list_price: Number(r.list_price || r.price), sale_price: Number(r.discount_price || 0), discount_percent: Number(r.discount_percent || 0), stock: Number(r.stock || 0), copy_type: r.copy_type || "new", condition: r.condition || r.condition_grade || o.condition || "", created_at: r.created_at || o.created_at || "", description: r.description || o.description || "", aliases: o.aliases || "", cover: r.cover_url || o.cover || "" }); });
+      rows.forEach(function(r){ var o = old[r.slug] || {}; BOOKS.push({ slug: r.slug, title: r.title, author: (r.authors && r.authors.name) || r.author || o.author || "", author_id: r.author_id || o.author_id || null, author_bio: (r.authors && r.authors.bio) || o.author_bio || "", author_photo: (r.authors && r.authors.photo_url) || o.author_photo || "", meta: o.meta || "", note: o.note || "", category: r.category || o.category || "", list_price: Number(r.list_price || r.price), sale_price: Number(r.discount_price || 0), discount_percent: Number(r.discount_percent || 0), stock: Number(r.stock || 0), copy_type: r.copy_type || "new", condition: r.condition || r.condition_grade || o.condition || "", created_at: r.created_at || o.created_at || "", description: r.description || o.description || "", aliases: o.aliases || "", cover: r.cover_url || o.cover || "", format: r.format || o.format || "print", series_slug: r.series_slug || o.series_slug || "", series_title: r.series_title || o.series_title || "", volume_no: Number(r.volume_no || o.volume_no || 0), preview_path: r.preview_path || o.preview_path || "", preview_pages: Number(r.preview_pages || o.preview_pages || 7) }); });
   }
   baLoadSections();
   function cachedRows() {
