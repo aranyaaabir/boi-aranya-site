@@ -19,6 +19,8 @@ export async function onRequestPost(context) {
     const filename = oneLine(b.filename, 200);
     const data = typeof b.data === "string" ? b.data : "";
     if (!title) return { error: "title required" };
+    // Echoed in the acknowledgement mail: refuse links.
+    if (/(https?:|www\.)/i.test(title + " " + author + " " + contributor)) return { error: "links not allowed" };
     if (!author) return { error: "author required" };
     if (!filename) return { error: "filename required" };
     if (!data) return { error: "file data required" };

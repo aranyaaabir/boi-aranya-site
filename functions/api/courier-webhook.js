@@ -58,7 +58,7 @@ export function secretOk(given, expected) {
 export function orderStatusFor(courierStatus) {
   const s = String(courierStatus || "").toLowerCase();
   if (/deliver(ed|y done|y complete)|complete/.test(s) &&
-      !/undeliver|failed|return/.test(s)) return "delivered";
+      !/undeliver|not[\s_-]*deliver|incomplete|partial|pending|cancel|failed|return/.test(s)) return "delivered";
   if (/transit|out.for|shipped|dispatch|handover|picked|on.the.way|courier/.test(s))
     return "shipped";
   return null;

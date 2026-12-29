@@ -88,7 +88,11 @@ export async function onRequest(context) {
 
   // Download-off check before any upstream fetch. Inline reader
   // requests skip it so reading keeps working while downloads off.
-  if (url.searchParams.get("inline") !== "1") {
+  // inline=1 counts only for the site's own reader, which sends a byte
+  // range (PDF) or X-Boi-Reader (EPUB/MOBI). A pasted link sends neither.
+  const readerRequest = url.searchParams.get("inline") === "1" &&
+    (/^bytes=\d+-\d*$/.test(req.headers.get("Range") || "") || req.headers.get("X-Boi-Reader") === "1");
+  if (!readerRequest) {
     const rules = await fetchBlockRules();
     if (downloadBlocked(rules, url.searchParams.get("author") || "")) {
       return bad("ডাউনলোড বন্ধ আছে", 403);

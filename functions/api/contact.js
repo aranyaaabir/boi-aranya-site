@@ -14,6 +14,8 @@ export async function onRequestPost(context) {
     const subject = oneLine(b.subject, 150);
     const message = multiLine(b.message, 5000);
     if (!name) return { error: "name required" };
+    // Echoed in the acknowledgement mail: refuse links.
+    if (/(https?:|www\.)/i.test(name)) return { error: "links not allowed" };
     if (!email) return { error: "valid email required" };
     if (!message) return { error: "message required" };
     return { payload: { action: "contact", name, email, subject, message, suppressMail: true } };

@@ -38,6 +38,8 @@ export async function onRequestPost(context) {
     const text = multiLine(b.text, 1000);
     const email = oneLine(b.email, 120);
     if (!name) return { error: "name required" };
+    // Echoed in the acknowledgement mail: refuse links.
+    if (/(https?:|www\.)/i.test(name)) return { error: "links not allowed" };
     if (!text) return { error: "review required" };
     if (rating < 1 || rating > 5) return { error: "invalid rating" };
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "invalid email" };
