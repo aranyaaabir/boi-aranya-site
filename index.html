@@ -6225,6 +6225,7 @@ function adminToggle(token, block, btn){
   window.exitProfile = exitProfile;
   window.baAppOpenProfile = showProfile;
   window.baAppOpenShelf = function(){ showShelf(); };
+  window.baAppGoHome = function(){ var m=document.querySelector("main"); if(m){m.classList.remove("profile-mode");m.classList.remove("shelf-mode");m.classList.remove("all-mode");m.classList.remove("author-mode");} if(window.baAppCloseSearch)window.baAppCloseSearch(); window.scrollTo({top:0,behavior:"smooth"}); };
 
   /* Bottom খুঁজুন sheet (app): popup search, distinct from হোম. */
   var baSearchPopular = ["সাতকাহন","টিনটিন","হুমায়ূন আহমেদ","ফেলুদা","শার্লক হোমস","উপন্যাস","ইসলামিক","কমিকস"];
@@ -11617,6 +11618,7 @@ function shareCard(fin,life,st,topAuthor){
   x.font="36px sans-serif";x.fillText("boi-aranya.pages.dev",540,950);
   c.toBlob(function(blob){
     var name="boi-aranya-amar-porar-card.png";
+    if(window.AndroidApp&&AndroidApp.shareImage){var rd=new FileReader();rd.onload=function(){AndroidApp.shareImage(String(rd.result).split(",")[1],name)};rd.readAsDataURL(blob);return;}
     var file=null;
     try{file=new File([blob],name,{type:"image/png"})}catch(e){}
     if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
