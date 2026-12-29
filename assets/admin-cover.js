@@ -73,7 +73,7 @@
     if (!token) throw new Error("আগে অ্যাডমিন লগইন করুন।");
     var fetchFn = opts.fetch || fetch.bind(window);
     var base = opts.supabaseUrl || SUPABASE_URL;
-    var user = await jsonOrThrow(await fetchFn(base + "/auth/v1/user", {
+    var user = await jsonOrThrow(await fetchFn("/api/auth/user", {
       headers: headers(token)
     }), "লগইন যাচাই");
     var rows = await jsonOrThrow(await fetchFn(

@@ -2176,7 +2176,7 @@ var BaProfileCartCore = (function () {
           save("boiAranyaAcct",rec);
         }
         var jobs=[];
-        if(pendingName)jobs.push(fetch(SUPABASE_URL+"/auth/v1/user",{method:"PUT",headers:authHeaders(),body:JSON.stringify({data:{name:pendingName,full_name:pendingName}})}).catch(function(){}));
+        if(pendingName)jobs.push(fetch("/api/auth/user",{method:"PUT",headers:authHeaders(),body:JSON.stringify({data:{name:pendingName,full_name:pendingName}})}).catch(function(){}));
         if(nm&&(!row||row.full_name!==nm))jobs.push(fetch(SUPABASE_URL+"/rest/v1/profiles",{method:"POST",headers:authHeaders({Prefer:"resolution=merge-duplicates,return=minimal"}),body:JSON.stringify({id:u.id,full_name:nm})}).catch(function(){}));
         return Promise.all(jobs);
       }).then(function(){paintDrawer();}).catch(function(){});
@@ -2198,8 +2198,8 @@ var BaProfileCartCore = (function () {
     if (btn) btn.disabled = true;
     authMsg("অপেক্ষা করুন…");
     var url = mode === "signup"
-      ? SUPABASE_URL + "/auth/v1/signup?redirect_to=" + encodeURIComponent(authRedirect())
-      : SUPABASE_URL + "/auth/v1/token?grant_type=password";
+      ? "/api/auth/signup?redirect_to=" + encodeURIComponent(authRedirect())
+      : "/api/auth/token?grant_type=password";
     var body = { email: email, password: password };
     if (mode === "signup") body.data = { name: name, full_name: name };
     fetch(url, { method: "POST", headers: authHeaders(), body: JSON.stringify(body) })
@@ -2219,7 +2219,7 @@ var BaProfileCartCore = (function () {
         if (x.status === 429) authMsg("অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।");
         else if (/email not confirmed/i.test(msg)) {
           state.authCodeType = "signup"; state.authResendAt = Date.now() + 60000;
-          fetch(SUPABASE_URL + "/auth/v1/resend", { method: "POST", headers: authHeaders(),
+          fetch("/api/auth/resend", { method: "POST", headers: authHeaders(),
             body: JSON.stringify({ type: "signup", email: email,
               options: { email_redirect_to: authRedirect() } }) })
             .then(function(){ state.authView = "code"; paintDrawer(); })
@@ -2232,7 +2232,7 @@ var BaProfileCartCore = (function () {
       .catch(function () { if (btn) btn.disabled = false; authMsg("নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।"); });
   }
   function authPost(path, body) {
-    return fetch(SUPABASE_URL + path, { method: "POST", headers: authHeaders(), body: JSON.stringify(body) })
+    return fetch(path.replace("/auth/v1/","/api/auth/"), { method: "POST", headers: authHeaders(), body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function(){return {};}).then(function (d) { return { ok: r.ok, status: r.status, d: d }; }); });
   }
 
@@ -2247,7 +2247,7 @@ var BaProfileCartCore = (function () {
   }
   function updatePassword(token, refresh, pw) {
     function attempt(t) {
-      return fetch(SUPABASE_URL+"/auth/v1/user",{method:"PUT",
+      return fetch("/api/auth/user",{method:"PUT",
         headers:{apikey:PUBLISHABLE,"Content-Type":"application/json",Authorization:"Bearer "+t},
         body:JSON.stringify({password:pw})})
         .then(function(r){return r.json().catch(function(){return {};}).then(function(d){return{ok:r.ok,status:r.status,d:d};});});
@@ -2261,7 +2261,7 @@ var BaProfileCartCore = (function () {
         return attempt(y.d.access_token).then(function(z){return{x:z,token:y.d.access_token,refresh:y.d.refresh_token||refresh};});
       });
     }).then(function(out){
-      if(out.x.ok)fetch(SUPABASE_URL+"/auth/v1/user",{method:"PUT",
+      if(out.x.ok)fetch("/api/auth/user",{method:"PUT",
         headers:{apikey:PUBLISHABLE,"Content-Type":"application/json",Authorization:"Bearer "+out.token},
         body:JSON.stringify({data:{ba_password_set:true}})}).catch(function(){});
       return out;
@@ -2348,7 +2348,7 @@ var BaProfileCartCore = (function () {
       setTimeout(function(){ openDrawer("profile"); }, 300);
       return;
     }
-    fetch(SUPABASE_URL + "/auth/v1/user",
+    fetch("/api/auth/user",
       { headers: { apikey: PUBLISHABLE, Authorization: "Bearer " + token } })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (u) {
@@ -2363,7 +2363,7 @@ var BaProfileCartCore = (function () {
     if (refreshingSession) return refreshingSession;
     var rt = state.auth && state.auth.refresh_token;
     if (!rt) return Promise.resolve(false);
-    refreshingSession = fetch(SUPABASE_URL + "/auth/v1/token?grant_type=refresh_token",
+    refreshingSession = fetch("/api/auth/token?grant_type=refresh_token",
       { method: "POST", headers: { apikey: PUBLISHABLE, "Content-Type": "application/json" },
         body: JSON.stringify({ refresh_token: rt }) })
       .then(function (r) { return r.ok ? r.json() : null; })
@@ -2572,7 +2572,7 @@ var BaProfileCartCore = (function () {
       if(!user()){state.editingInfo=false;paintDrawer();return;}
       if(msg)msg.textContent="সেভ হচ্ছে…";
       Promise.all([
-        fetch(SUPABASE_URL+"/auth/v1/user",{method:"PUT",headers:authHeaders(),body:JSON.stringify({data:{name:state.profile.name,full_name:state.profile.name}})}).then(function(r){return r.ok;}).catch(function(){return false;}),
+        fetch("/api/auth/user",{method:"PUT",headers:authHeaders(),body:JSON.stringify({data:{name:state.profile.name,full_name:state.profile.name}})}).then(function(r){return r.ok;}).catch(function(){return false;}),
         fetch(SUPABASE_URL+"/rest/v1/profiles",{method:"POST",headers:authHeaders({Prefer:"resolution=merge-duplicates,return=minimal"}),body:JSON.stringify({id:user().id,full_name:state.profile.name,phone:state.profile.phone||null,dob:dob||null,gender:gender||null,address:state.profile.address||null})}).then(function(r){return r.ok;}).catch(function(){return false;})
       ]).then(function(x){
         state.editingInfo=false;paintDrawer();
@@ -3049,7 +3049,7 @@ var BaProfileCartCore = (function () {
     } catch (e) {}
     if (user()) fetchAdminRole();
     else { var adm = load("ba_admin_session", null);
-      if (adm && adm.access_token) fetch(SUPABASE_URL + "/auth/v1/user", { headers: { apikey: PUBLISHABLE, Authorization: "Bearer " + adm.access_token } })
+      if (adm && adm.access_token) fetch("/api/auth/user", { headers: { apikey: PUBLISHABLE, Authorization: "Bearer " + adm.access_token } })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (u) { if (u && u.email) adoptSession({ access_token: adm.access_token, refresh_token: adm.refresh_token || "", user: u }); })
         .catch(function () {}); }

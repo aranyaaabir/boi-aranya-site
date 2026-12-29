@@ -120,7 +120,7 @@
     options = options || {};
     var headers = { "apikey": SUPABASE_ANON_KEY, "Content-Type": "application/json" };
     if (options.token) headers.Authorization = "Bearer " + options.token;
-    return fetch(SUPABASE_URL + path, {
+    return fetch(path.indexOf("/auth/v1/")===0 ? path.replace("/auth/v1/","/api/auth/") : SUPABASE_URL + path, {
       method: options.method || "GET",
       headers: headers,
       body: options.body ? JSON.stringify(options.body) : undefined

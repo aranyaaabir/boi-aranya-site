@@ -37,7 +37,7 @@ function profileUpsert(token,id,info){
 }
 function metaSave(token,name){
  if(!name)return Promise.resolve(false);
- return fetch(URL+'/auth/v1/user',{method:'PUT',headers:headers(token),body:JSON.stringify({data:{name:name,full_name:name}})})
+ return fetch('/api/auth/user',{method:'PUT',headers:headers(token),body:JSON.stringify({data:{name:name,full_name:name}})})
   .then(function(r){return r.ok}).catch(function(){return false});
 }
 /* Merge name/phone/dob/gender into both local caches (main + shop).
@@ -109,7 +109,7 @@ function adopt(data,opts){
 function authJson(r){return r.json().catch(function(){return{}}).then(function(j){return{ok:r.ok,status:r.status,j:j}})}
 function refreshSession(refresh){
  if(!refresh)return Promise.resolve(null);
- return fetch(URL+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:headers(),body:JSON.stringify({refresh_token:refresh})})
+ return fetch('/api/auth/token?grant_type=refresh_token',{method:'POST',headers:headers(),body:JSON.stringify({refresh_token:refresh})})
   .then(authJson).then(function(x){return x.ok&&x.j&&x.j.access_token?x.j:null}).catch(function(){return null});
 }
 /* Password update must not be reported as code expiry for every
@@ -118,7 +118,7 @@ function refreshSession(refresh){
    status/message for mapping. */
 function setPassword(accessToken,password,refreshToken){
  function attempt(token){
-  return fetch(URL+'/auth/v1/user',{method:'PUT',headers:headers(token),body:JSON.stringify({password:password})}).then(authJson);
+  return fetch('/api/auth/user',{method:'PUT',headers:headers(token),body:JSON.stringify({password:password})}).then(authJson);
  }
  return attempt(accessToken).then(function(x){
   var msg=String((x.j&&(x.j.msg||x.j.message||x.j.error_description||x.j.error))||'');
@@ -129,7 +129,7 @@ function setPassword(accessToken,password,refreshToken){
   });
  }).then(function(out){
   if(out.x.ok){
-   fetch(URL+'/auth/v1/user',{method:'PUT',headers:headers(out.token),body:JSON.stringify({data:{ba_password_set:true}})}).catch(function(){});
+   fetch('/api/auth/user',{method:'PUT',headers:headers(out.token),body:JSON.stringify({data:{ba_password_set:true}})}).catch(function(){});
    try{localStorage.setItem('baPasswordSetV1','1')}catch(e){}
   }
   return out;
@@ -190,7 +190,7 @@ function rememberPending(opts){
   try{localStorage.setItem('baGatePending',v)}catch(e){}}
 }
 function authPost(path,body,retry){
- return fetch(URL+path,{method:'POST',headers:headers(),body:JSON.stringify(body)})
+ return fetch(path.replace('/auth/v1/','/api/auth/'),{method:'POST',headers:headers(),body:JSON.stringify(body)})
   .then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{ok:r.ok,status:r.status,j:j}})})
   .catch(function(e){if(!retry)return authPost(path,body,true);throw e});
 }
@@ -486,7 +486,7 @@ function maybePasswordPopup(){
  var afterOtp=false;try{afterOtp=localStorage.getItem('baPwPopupAfterOtp')===email}catch(e){}
  if(pwSnoozed(email)&&!afterOtp)return;
  if(location.hash&&location.hash.indexOf('access_token')>=0)return;
- fetch(URL+'/auth/v1/user',{headers:headers(auth.access_token)})
+ fetch('/api/auth/user',{headers:headers(auth.access_token)})
   .then(function(r){return r.ok?r.json():null})
   .then(function(u){
    if(!u||!u.email)return;
@@ -524,7 +524,7 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
   adopt({access_token:shop.access_token,refresh_token:shop.refresh_token||'',user:shop.user});return}
  var adm=load('ba_admin_session');
  if((!shop||!shop.access_token)&&adm&&adm.access_token){
-  fetch(URL+'/auth/v1/user',{headers:headers(adm.access_token)}).then(function(r){return r.ok?r.json():null})
+  fetch('/api/auth/user',{headers:headers(adm.access_token)}).then(function(r){return r.ok?r.json():null})
   .then(function(u){if(u&&u.email)adopt({access_token:adm.access_token,refresh_token:adm.refresh_token||'',user:u}).then(function(){location.reload()})}).catch(function(){})}})();
 function openResetForm(token,refresh){
  var old=document.getElementById('baSharedAuth');if(old)old.remove();
@@ -544,7 +544,7 @@ function openResetForm(token,refresh){
   setPassword(token,pw,refresh).then(function(out){
    if(!out.x.ok){btn.disabled=false;errEl.textContent=resetErrText(out.x);return null}
    token=out.token;refresh=out.refresh;
-   return fetch(URL+'/auth/v1/user',{headers:headers(token)})
+   return fetch('/api/auth/user',{headers:headers(token)})
     .then(function(r){return r.ok?r.json():null});
   }).then(function(u){
    if(u===null)return null;
@@ -581,7 +581,7 @@ function openResetForm(token,refresh){
   return;
  }
  if(type==='recovery'){setTimeout(function(){openResetForm(token,refresh)},300);return}
- fetch(URL+'/auth/v1/user',{headers:headers(token)})
+ fetch('/api/auth/user',{headers:headers(token)})
   .then(function(r){return r.ok?r.json():null})
   .then(function(u){
    if(u&&u.email)return adopt({access_token:token,refresh_token:refresh,user:u});

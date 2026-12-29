@@ -39,7 +39,7 @@
     if(!shop)return Promise.resolve(false);
     return attempt(shop.access_token).then(function(ok){
       if(ok||!shop.refresh_token)return ok;
-      return fetch("https://abupzbefkpcwziiponql.supabase.co/auth/v1/token?grant_type=refresh_token",{
+      return fetch("/api/auth/token?grant_type=refresh_token",{
         method:"POST",
         headers:{apikey:"sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS","Content-Type":"application/json"},
         body:JSON.stringify({refresh_token:shop.refresh_token})
