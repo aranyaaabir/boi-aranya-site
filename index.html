@@ -6546,7 +6546,7 @@ function adminToggle(token, block, btn){
         var painted = draw((records || []).concat(healedRecs));
         if (failed && painted) statusRetry(t("কয়েকটি বই এখন আনা যাচ্ছে না।", "Some books could not be loaded just now."));
         else if (failed) statusRetry(t("তাকের বই আনা যাচ্ছে না — সংযোগ দেখে আবার চেষ্টা করুন।", "Your shelf books could not be loaded — check your connection and try again."));
-        else if (!painted) stEl.textContent = t("তাকের বইগুলো এখন বইয়ের তালিকায় পাওয়া যাচ্ছে না", "Your saved books are not in the catalogue right now");
+        else if (!painted) statusRetry(t("তাকে রাখা বইগুলো এখন পাওয়া যাচ্ছে না।", "Your saved books could not be found right now."));
         else stEl.textContent = "";
       });
     }
@@ -11621,8 +11621,7 @@ function render(){
   '<div class="rr-chart">'+days7.map(function(x){return '<div><i style="height:'+Math.max(4,Math.round(x.v/max7*64))+'px"></i><span>'+dn[x.d.getDay()]+'</span><small>'+num(x.v)+'</small></div>'}).join("")+'</div>'+
   (badges(sb.finished.length,st,life).length?'<div class="rr-badges">'+badges(sb.finished.length,st,life).map(function(b){return '<span>🏅 '+b+'</span>'}).join("")+'</div>':"")+
   '<button class="rr-share" type="button">'+T("📸 আমার পড়ার কার্ড শেয়ার করুন","📸 Share my reading card")+'</button></div>'+
-  '<div class="rr-grid"><section><h4>'+T("✅ শেষ করা বই","✅ Finished books")+' ('+num(sb.finished.length)+')</h4>'+listHtml(sb.finished,T("এখনো কোনো বই শেষ হয়নি","No finished books yet"))+'</section>'+
-  '<section><h4>'+T("📖 অর্ধেক পড়া বই","📖 Half-read books")+'</h4>'+listHtml(sb.half,T("অর্ধেক পড়া বই নেই","No half-read books"))+'</section>'+
+  '<div class="rr-grid">'+
   '<section><h4>'+T("✍️ যেসব লেখক পড়েছেন","✍️ Writers you read")+'</h4>'+(Object.keys(writers).length?Object.keys(writers).sort(function(a,b){return writers[b]-writers[a]}).slice(0,10).map(function(w){return '<div class="rr-book"><span>✍️</span><div><b>'+esc(w)+'</b><small>'+num(writers[w])+T("টি বই"," books")+'</small></div></div>'}).join(""):'<p class="rr-empty">'+T("এখনো লেখকের তালিকা তৈরি হয়নি","No writers yet")+'</p>')+'</section>'+
   '<section><h4>'+T("🌿 আপনার জন্য সাজেশন","🌿 Suggested for you")+'</h4><div id="rrSugg"></div></section>'+
   '<section><h4>'+T("🏆 এই সপ্তাহের সেরা পাঠক","🏆 Top readers this week")+'</h4><div id="rrTop"></div>'+
@@ -11681,9 +11680,9 @@ function waitAuthReady(maxMs){
    a few times with backoff instead of giving up on the first error.
    Definitive answers (full/not_found/forbidden) return at once. */
 function challengeApi(payload){
-  var delays=[0,2000,5000,10000];
+  var delays=[0,1500,3000];
   function attempt(i){
-    return waitAuthReady(i===0?30000:15000).then(function(ready){ if(!ready){ if(i+1>=delays.length)return{ok:false,error:"auth"}; return new Promise(function(res){setTimeout(res,delays[i+1])}).then(function(){return attempt(i+1)}); }
+    return waitAuthReady(i===0?8000:5000).then(function(ready){ if(!ready){ if(i+1>=delays.length)return{ok:false,error:"auth"}; return new Promise(function(res){setTimeout(res,delays[i+1])}).then(function(){return attempt(i+1)}); }
       if(!window.boiAcctApi)return{ok:false,error:"auth"};
       return window.boiAcctApi(payload).then(function(j){
         if(j&&j.ok)return j;
