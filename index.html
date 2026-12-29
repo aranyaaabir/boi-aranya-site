@@ -232,6 +232,8 @@
   .boi-counts{font-size:.85em; opacity:.8; margin-top:4px;}
   main.shelf-mode > *:not(#shelfView){display:none !important;}
   main.profile-mode > *:not(#profileView){display:none !important;}
+  body:has(main.profile-mode) footer,body:has(main.profile-mode) .copyright-note,body:has(main.profile-mode) #noticeBar{display:none !important;}
+  body:has(main.profile-mode){padding-bottom:28px;}
   #profileView{max-width:760px;margin:26px auto 0;text-align:left;display:none}
   main.profile-mode #profileView{display:block}
   .profile-card{background:var(--card);border:1px solid var(--border);border-radius:22px;padding:20px;box-shadow:0 8px 24px rgba(34,48,31,.08);margin:0 0 16px}
