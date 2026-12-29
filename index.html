@@ -1300,7 +1300,7 @@ html.ba-native-app .searchbox{margin-top:16px}
 @media(max-width:380px){html.ba-native-app .brand small{font-size:.72rem}}
 /* Already inside the app: never show PWA install bar. */
 html.ba-native-app #installBar{display:none!important}
-html.ba-native-app #baShopFab,html.ba-native-app #baAppFab,html.ba-native-app #chatBtn{display:none!important}
+html.ba-native-app #baShopFab,html.ba-native-app #baAppFab{display:none!important}
 html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;width:1px;height:1px;padding:0;border:0;opacity:0;pointer-events:none}
 </style></head>
 <body>
@@ -2148,8 +2148,9 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
           cur.access_token = j.access_token;
           if (j.refresh_token) cur.refresh_token = j.refresh_token;
           try { localStorage.setItem("baShopAuthV1", JSON.stringify(cur)); } catch(e){}
+          return true;
         }
-        return true;
+        return false;
       })
       .catch(function(){ return false; })
       .then(function(v){
@@ -2298,6 +2299,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     return true;
   }
   window.openReader = openReader;
+  try { baGateEnsureFresh(); setInterval(function(){ baGateEnsureFresh(); }, 30*60*1000); } catch(e){}
   /* Resume the intended book/download after the login reload. */
   setTimeout(function(){
     var raw = null;
