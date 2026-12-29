@@ -517,8 +517,8 @@
   .copyright-note a{color:var(--accent);font-weight:600;text-decoration:none;}
   .copyright-body{font-size:.95rem;line-height:1.65;}
   .copyright-body p:first-child{margin-top:0;}
-  .copyright-body.collapsed{max-height:4.95em;overflow:hidden;}
-  .copyright-toggle{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin-top:10px;padding:9px 18px;border:1px solid var(--accent);border-radius:999px;background:transparent;color:var(--accent);font:inherit;font-weight:700;cursor:pointer;}
+  .copyright-body.collapsed{max-height:3.3em;overflow:hidden;}
+  .copyright-toggle{display:inline;margin:0;padding:2px 4px;border:0;background:none;color:#e08a3c;font:inherit;font-size:.88rem;font-weight:700;cursor:pointer;}
   .copyright-toggle:focus-visible{outline:3px solid var(--accent);outline-offset:2px;}
   .donation{display:none;}
   body.donation-on .donation{display:block;max-width:720px;margin:36px auto 0;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px 24px;text-align:center;}
@@ -725,7 +725,7 @@
   #cardImg{max-width:100%; max-height:58vh; border-radius:8px; box-shadow:0 4px 16px rgba(0,0,0,.25);}
   #cardPreparing{margin:26px 0; color:var(--muted); font-size:.95rem;}
   #cardDownload.disabled{opacity:.45; pointer-events:none;}
-  .card-actions{display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:14px;}
+  .card-actions{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:14px;} .card-actions>*{white-space:nowrap; text-align:center; box-sizing:border-box;}
   .card-actions .comm-btn{font-size:.92rem;}
   /* Book title inside the card modal: only shown for a card opened from
      a saved highlight/bookmark — tapping it opens that book (bugfix
@@ -733,8 +733,8 @@
   .card-open-book{display:block; width:100%; margin:12px 0 0; background:none; border:none; padding:4px 0; cursor:pointer; font:inherit; font-size:1rem; font-weight:700; color:var(--accent); text-align:center; overflow-wrap:anywhere;}
   .card-open-book:hover{text-decoration:underline;}
   .card-close-btn{
-    background:none; border:1px solid var(--border); color:var(--ink); border-radius:10px;
-    padding:9px 16px; cursor:pointer; font-size:.92rem; font-family:inherit; text-decoration:none;
+    background:rgba(127,160,127,.14); border:1px solid var(--border); color:var(--ink); border-radius:10px;
+    padding:9px 16px; cursor:pointer; font-size:.92rem; font-family:inherit; text-decoration:none; white-space:nowrap;
   }
   /* Admin dashboard (admins only, 2026-12-07): block/unblock book
      downloads. Same fixed-overlay pattern as #cardModal; the panel
@@ -1255,17 +1255,12 @@ header>.brand{padding-right:0;min-width:0}
 header>#acctBox{position:static;order:3;flex:0 0 auto}
 header>.lang-toggle{position:static;order:4;flex:0 0 auto}
 .ba-buy-header svg{width:19px;height:19px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+body:has(#readerOverlay.open) #chatBtn,body:has(#readerOverlay.open) #baShopFab,body:has(#readerOverlay.open) #baAppFab{display:none!important}
 #baShopFab{position:fixed;right:24px;bottom:132px;width:48px;height:48px;border-radius:50%;background:#1d6b45;z-index:70;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 #baShopFab svg{width:25px;height:25px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #baAppFab{position:fixed;right:20px;bottom:192px;width:56px;height:56px;border-radius:50%;z-index:70;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.35);background:var(--card);border:2px solid #1d6b45;overflow:visible;text-decoration:none}
 #baAppFab img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
 #baAppFab .ba-app-fab-label{position:absolute;left:50%;transform:translateX(-50%);bottom:-9px;background:#1d6b45;color:#fff;font-size:.68rem;font-weight:800;line-height:1;padding:3px 8px;border-radius:999px;white-space:nowrap}
-#baFabToggle{position:fixed;right:34px;bottom:258px;width:28px;height:28px;border-radius:50%;z-index:71;border:1px solid var(--border);background:var(--card);color:var(--accent);font-size:1rem;font-weight:800;line-height:1;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center}
-body.ba-fab-min #chatBtn,body.ba-fab-min #baShopFab{display:none!important}
-body.ba-fab-min #baAppFab{bottom:64px}
-body.ba-fab-min #baFabToggle{bottom:130px}
-html.ba-native-app #baAppFab,html.ba-native-app #baFabToggle,body.ba-in-app #baAppFab,body.ba-in-app #baFabToggle{display:none!important}
-/* Mobile header: cart + profile on the top row, language select
    below them. Right padding reserves the pull cord's column, so
    the cord and bulb hang exactly where they always have. */
 @media(max-width:640px){
@@ -1939,7 +1934,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
   <p data-bn="বই অরণ্য কোনো বইয়ের স্বত্ব দাবি করে না। সব বইয়ের স্বত্ব নিজ নিজ লেখক, প্রকাশক বা স্বত্বাধিকারীর কাছেই থাকে।" data-en="Boi Aranya does not claim ownership of any book. Rights in every book remain with its author, publisher or rights holder.">বই অরণ্য কোনো বইয়ের স্বত্ব দাবি করে না। সব বইয়ের স্বত্ব নিজ নিজ লেখক, প্রকাশক বা স্বত্বাধিকারীর কাছেই থাকে।</p>
   <p><span data-bn="কোনো বই নিয়ে আপত্তি থাকলে লেখক, প্রকাশক বা স্বত্বাধিকারী বইয়ের নাম, লেখকের নাম ও স্বত্বের প্রমাণসহ mail করুন: " data-en="If you are an author, publisher or rights holder and object to a book, please email the book title, author name and proof of rights to: ">কোনো বই নিয়ে আপত্তি থাকলে লেখক, প্রকাশক বা স্বত্বাধিকারী বইয়ের নাম, লেখকের নাম ও স্বত্বের প্রমাণসহ mail করুন: </span><a href="mailto:boiaranyabd@gmail.com?subject=Copyright%20removal%20request%20-%20Boi%20Aranya">boiaranyabd@gmail.com</a><span data-bn="। যাচাই করে বইটি লুকিয়ে বা সরিয়ে দেওয়া হবে।" data-en=". After checking, the book will be hidden or removed.">। যাচাই করে বইটি লুকিয়ে বা সরিয়ে দেওয়া হবে।</span></p>
   </div>
-  <button class="copyright-toggle" id="copyrightToggle" type="button" aria-expanded="false" aria-controls="copyrightBody" data-bn="আরও দেখুন" data-en="See more">আরও দেখুন</button>
+  <button class="copyright-toggle" id="copyrightToggle" type="button" aria-expanded="false" aria-controls="copyrightBody" data-bn="আরও দেখুন..." data-en="See more...">আরও দেখুন...</button>
 </section>
 
 <script>
@@ -1949,9 +1944,9 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
   function setExpanded(open){
     body.classList.toggle("collapsed",!open);
     btn.setAttribute("aria-expanded",open?"true":"false");
-    btn.setAttribute("data-bn",open?"কম দেখুন":"আরও দেখুন");
-    btn.setAttribute("data-en",open?"See less":"See more");
-    btn.textContent=(document.documentElement.lang==="en")?(open?"See less":"See more"):(open?"কম দেখুন":"আরও দেখুন");
+    btn.setAttribute("data-bn",open?"কম দেখুন":"আরও দেখুন...");
+    btn.setAttribute("data-en",open?"See less":"See more...");
+    btn.textContent=(document.documentElement.lang==="en")?(open?"See less":"See more..."):(open?"কম দেখুন":"আরও দেখুন...");
   }
   btn.addEventListener("click",function(){setExpanded(body.classList.contains("collapsed"));});
   function expandFromHash(){if(location.hash==="#copyright")setExpanded(true);}
@@ -1970,7 +1965,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
   <div class="ba-app-txt">
     <div class="ba-app-title" data-bn="বই অরণ্য অ্যাপ" data-en="Boi Aranya app">বই অরণ্য অ্যাপ</div>
     <div class="ba-app-sub" data-bn="Play Store-এ না থাকায় ইনস্টলের সময় Google সতর্কতা দেখাতে পারে। এটি নিরাপদ, নিশ্চিন্তে ডাউনলোড করুন।" data-en="As it is not on the Play Store, Google may show a warning during install. It is safe, download with confidence.">Play Store-এ না থাকায় ইনস্টলের সময় Google সতর্কতা দেখাতে পারে। এটি নিরাপদ, নিশ্চিন্তে ডাউনলোড করুন।</div>
-    <a class="ba-app-dl" href="https://boiaranyabd.github.io/app/" data-bn="ডাউনলোড করুন" data-en="Download">ডাউনলোড করুন</a>
+    <a class="ba-app-dl" href="https://github.com/boiaranyabd/boi-aranya-app/releases/latest/download/boi-aranya.apk" data-bn="ডাউনলোড করুন" data-en="Download">ডাউনলোড করুন</a>
   </div>
   <button class="ba-app-close" type="button" aria-label="বন্ধ করুন">✕</button>
 </div>
@@ -1978,6 +1973,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
 (function(){
   var inApp=/BoiAranyaApp\//.test(navigator.userAgent||"")||(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true;
   if(inApp){document.body.classList.add("ba-in-app");return;}
+  var isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent||"");
   var KEY="baAppPopupDismissedAt",pop=document.getElementById("baAppPopup");
   if(!pop)return;
   function dismissed(){try{var t=+localStorage.getItem(KEY)||0;return Date.now()-t<7*24*60*60*1000;}catch(e){return false;}}
@@ -1985,18 +1981,13 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
   pop.querySelector(".ba-app-close").addEventListener("click",hide);
   pop.querySelector(".ba-app-dl").addEventListener("click",hide);
   var footApp=document.getElementById("baAppFab");
-  if(footApp)footApp.addEventListener("click",function(e){e.preventDefault();pop.classList.add("show");var dl=pop.querySelector(".ba-app-dl");if(dl)dl.focus();});
-  var fabToggle=document.getElementById("baFabToggle");
-  function fabMin(v){document.body.classList.toggle("ba-fab-min",v);if(fabToggle){fabToggle.textContent=v?"+":"−";fabToggle.title=v?"বাটন দেখান":"ছোট করুন";fabToggle.setAttribute("aria-label",v?"বাটন দেখান":"বাটন ছোট করুন");}try{localStorage.setItem("baFabMin",v?"1":"0");}catch(e){}}
-  try{fabMin(localStorage.getItem("baFabMin")==="1");}catch(e){}
-  if(fabToggle)fabToggle.addEventListener("click",function(){fabMin(!document.body.classList.contains("ba-fab-min"));});
-  if(!dismissed())setTimeout(function(){if(!dismissed())pop.classList.add("show");},4000);
+  if(footApp)footApp.addEventListener("click",function(e){e.preventDefault();if(isIOS){var ib=document.getElementById("installBar");if(ib)ib.classList.add("show");return;}pop.classList.add("show");var dl=pop.querySelector(".ba-app-dl");if(dl)dl.focus();});
+  if(!isIOS&&!dismissed())setTimeout(function(){if(!dismissed())pop.classList.add("show");},4000);
 })();
 </script>
 
 
-<a id="baAppFab" href="https://boiaranyabd.github.io/app/" aria-label="অ্যাপ ডাউনলোড করুন" title="অ্যাপ ডাউনলোড করুন"><img src="/icon-192.png" alt="" width="56" height="56"><span class="ba-app-fab-label" data-bn="অ্যাপ" data-en="App">অ্যাপ</span></a>
-<button id="baFabToggle" type="button" aria-label="বাটন ছোট করুন" title="ছোট করুন">−</button>
+<a id="baAppFab" href="https://github.com/boiaranyabd/boi-aranya-app/releases/latest/download/boi-aranya.apk" aria-label="অ্যাপ ডাউনলোড করুন" title="অ্যাপ ডাউনলোড করুন"><img src="/icon-192.png" alt="" width="56" height="56"><span class="ba-app-fab-label" data-bn="অ্যাপ" data-en="App">অ্যাপ</span></a>
 <a id="baShopFab" href="/shop/" aria-label="ছাপা বই কিনুন" data-bn-aria="ছাপা বই কিনুন" data-en-aria="Buy print books" title="ছাপা বই কিনুন" data-bn-title="ছাপা বই কিনুন" data-en-title="Buy print books"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM3 2h3l2.6 12.4a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 2-1.6L22 6H6"/></svg></a>
 <button id="chatBtn" type="button" aria-label="Chat">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2h1a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3h1zm3 2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm4 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM8 15h8v2H8v-2z"/></svg>
@@ -2143,7 +2134,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     if (!s.refresh_token) return Promise.resolve(true);
     if (baGateRefreshing) return baGateRefreshing;
     var gateCtl = typeof AbortController !== "undefined" ? new AbortController() : null;
-    var gateKill = gateCtl ? setTimeout(function(){ gateCtl.abort(); }, 4000) : null;
+    var gateKill = gateCtl ? setTimeout(function(){ gateCtl.abort(); }, 10000) : null;
     baGateRefreshing = fetch(
       "/api/auth/token?grant_type=refresh_token",
       { method: "POST", signal: gateCtl ? gateCtl.signal : undefined,
@@ -2160,14 +2151,25 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
         }
         return true;
       })
-      .catch(function(){ return true; })
+      .catch(function(){ return false; })
+      .then(function(v){
+        if (!v && s.refresh_token) {
+          return fetch("/api/auth/token?grant_type=refresh_token", { method: "POST",
+            headers: { apikey: "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS", "Content-Type": "application/json" },
+            body: JSON.stringify({ refresh_token: (baGateSession()||{}).refresh_token || s.refresh_token }) })
+            .then(function(r){ return r.ok ? r.json() : null; })
+            .then(function(j){ if (j && j.access_token){ var cur = baGateSession() || {}; cur.access_token = j.access_token; if (j.refresh_token) cur.refresh_token = j.refresh_token; try { localStorage.setItem("baShopAuthV1", JSON.stringify(cur)); } catch(e){} return true; } return false; })
+            .catch(function(){ return false; });
+        }
+        return v;
+      })
       .then(function(v){ if (gateKill) clearTimeout(gateKill); baGateRefreshing = null; return v; });
     return baGateRefreshing;
   }
   function baGatePrompt(pending){
     var pv = JSON.stringify(Object.assign({ ts: Date.now() }, pending));
     try { sessionStorage.setItem("baGatePending", pv); } catch(e){}
-    try { localStorage.setItem("baGatePending", pv); } catch(e){}
+    try { localStorage.removeItem("baGatePending"); } catch(e){}
     var tries = 0;
     (function openPremium(){
       if (window.BaSharedAuth){
@@ -2265,7 +2267,8 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
   }
   function openReader(name, readUrl, opts){
     if (!readUrl){
-      baReaderShell(name);
+      try { sessionStorage.removeItem("baGatePending"); localStorage.removeItem("baGatePending"); } catch(e){}
+    baReaderShell(name);
       var emptyBox = document.getElementById("readerPages");
       emptyBox.innerHTML = "";
       var ep = document.createElement("p");
@@ -2293,7 +2296,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
   setTimeout(function(){
     var raw = null;
     try { raw = sessionStorage.getItem("baGatePending"); } catch(e){}
-    if (!raw) { try { raw = localStorage.getItem("baGatePending"); } catch(e){} }
+    try { localStorage.removeItem("baGatePending"); } catch(e){}
     if (!raw || !baGateToken()) return;
     try { sessionStorage.removeItem("baGatePending"); } catch(e){}
     try { localStorage.removeItem("baGatePending"); } catch(e){}
@@ -7564,7 +7567,7 @@ function adminToggle(token, block, btn){
   window.addEventListener("beforeinstallprompt", function(e){
     e.preventDefault();
     deferredPrompt = e;
-    showInstallBar();
+    /* Android/desktop: promote the APK, not PWA. PWA prompt is iPhone only. */
   });
   window.addEventListener("appinstalled", hideInstallBar);
   document.getElementById("installBtn").addEventListener("click", function(){
@@ -12176,6 +12179,19 @@ html.ba-tab-hidden #noticeBar .nb-track{animation-play-state:paused}
     },{rootMargin:"60px"}).observe(hero);
   }
 })();
+</script>
+
+<script>
+(function(){try{
+  var ua=navigator.userAgent||"",inApp=/BoiAranyaApp\//.test(ua),pwa=(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;
+  if(!inApp&&!pwa)return;
+  var today=new Date().toISOString().slice(0,10);
+  if(localStorage.getItem("baAppPingDay")===today)return;
+  var id=localStorage.getItem("baDeviceId");
+  if(!id){id=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2));localStorage.setItem("baDeviceId",id);}
+  var ver=(ua.match(/BoiAranyaApp\/([0-9.]+)/)||[])[1]||"pwa";
+  fetch("/api/app-users",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({device_id:id,platform:inApp?"android-app":"pwa",version:ver})}).then(function(r){if(r.ok)localStorage.setItem("baAppPingDay",today);}).catch(function(){});
+}catch(e){}})();
 </script>
 </body>
 </html>
