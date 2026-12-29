@@ -77,6 +77,8 @@ export function sanitizeAvailability(input) {
       has_new: row.has_new === true,
       has_used: row.has_used === true,
       has_affiliate: row.has_affiliate === true,
+      format: ["print","ebook","ebook_bundle"].includes(row.format) ? row.format : "print",
+      series_slug: typeof row.series_slug === "string" ? row.series_slug.slice(0,120) : null,
     };
     if (!clean.has_new && !clean.has_used && !clean.has_affiliate) continue;
     const keys = [availabilityKey(clean.title, clean.author),
