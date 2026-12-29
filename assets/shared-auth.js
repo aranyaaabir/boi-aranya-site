@@ -373,7 +373,7 @@ function open(opts){
    if(x.j&&/email not confirmed/i.test(String(x.j.msg||x.j.message||''))){
     resendConfirm(email).then(function(){goCode('signup')}).catch(function(){goCode('signup')});
    }
-  }).catch(function(){done();err(L('নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।','Network problem. Please try again.'))});
+  }).catch(function(e){done();err(L('নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।','Network problem. Please try again.')+' ['+String(e&&e.name||'Error')+': '+String(e&&e.message||e||'').slice(0,120)+']')});
  };
  var first=d.querySelector('input');if(first)first.focus();
 }
