@@ -7302,7 +7302,8 @@ function adminToggle(token, block, btn){
       return;
     }
     avgEl.textContent = revStarsTxt(Math.round(revData.avg)) + " " + revData.avg.toFixed(1) + " / 5 — " + t("মোট " + revData.count + "টা review", revData.count + " reviews in total");
-    var revs = revData.reviews.slice().sort(function(a, b){
+    var seenRev = {};
+    var revs = revData.reviews.filter(function(r){ var k = (r.name||"") + "|" + (r.text||""); if (seenRev[k]) return false; seenRev[k] = 1; return true; }).sort(function(a, b){
       var da = a.date || "", db = b.date || "";
       return da < db ? 1 : (da > db ? -1 : 0);
     });
