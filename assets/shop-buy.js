@@ -290,6 +290,11 @@
         actions.className = "actions";
         card.appendChild(actions);
       }
+      if (item.format === "ebook" || item.format === "ebook_bundle") {
+        /* Paid ebook: read/download/listen off, only kinun stays. */
+        actions.querySelectorAll(":scope > .read,:scope > .dl-formats,:scope > .ba-listen-btn,:scope > .dl-btn,:scope > .download")
+          .forEach(function (el) { el.remove(); });
+      }
       var a = document.createElement("a");
       a.className = "ba-buy-btn";
       a.href = "/shop/" + encodeURIComponent(item.slug) + "/";
