@@ -101,10 +101,14 @@ function adopt(data,opts){
  }).catch(function(){});
  /* Bridge to legacy reader sync: Apps Script verifies Supabase JWT server-side
     and issues the existing 180-day reader session for the same email. */
- return basicSync.then(function(){return fetch(ACCT,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'supabaseSessionStart',supabaseToken:data.access_token})})
+ /* Login must not wait on profile/legacy sync: a slow Apps Script
+    bridge was surfacing as a false "Network problem" after a correct
+    password. Session is already saved above; sync in background. */
+ basicSync.then(function(){return fetch(ACCT,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'supabaseSessionStart',supabaseToken:data.access_token})})
   .then(function(r){return r.json()}).then(function(j){
    if(j&&j.ok&&j.sessionToken){var rec=load('boiAranyaAcct');if(rec&&rec.user&&String(rec.user.email||'').toLowerCase()===email){rec.sessionToken=j.sessionToken;rec.sessionExp=j.sessionExpiresAt||0;rec.sessionIssuedAt=Date.now();save('boiAranyaAcct',rec)}}
-  }).catch(function(){}).then(function(){return true})});
+  }).catch(function(){})}).catch(function(){});
+ return Promise.resolve(true);
 }
 function authJson(r){return r.json().catch(function(){return{}}).then(function(j){return{ok:r.ok,status:r.status,j:j}})}
 function refreshSession(refresh){
