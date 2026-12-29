@@ -11588,7 +11588,18 @@ function shareCard(fin,life,st,topAuthor){
   if(topAuthor)x.fillText(T("প্রিয় লেখক: ","Favourite author: ")+topAuthor,540,640);
   x.font="bold 52px sans-serif";x.fillText("🌳 বই অরণ্য · Boi Aranya",540,880);
   x.font="36px sans-serif";x.fillText("boi-aranya.pages.dev",540,950);
-  var a=document.createElement("a");a.download="boi-aranya-reading-card.png";a.href=c.toDataURL("image/png");a.click();
+  c.toBlob(function(blob){
+    var name="boi-aranya-amar-porar-card.png";
+    var file=null;
+    try{file=new File([blob],name,{type:"image/png"})}catch(e){}
+    if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+      navigator.share({files:[file],title:T("আমার পড়ার কার্ড","My reading card"),text:T("আমার পড়ার বাগিচা · বই অরণ্য","My Reading Garden · Boi Aranya")}).catch(function(){});
+      return;
+    }
+    var url=URL.createObjectURL(blob);
+    var a=document.createElement("a");a.download=name;a.href=url;a.click();
+    setTimeout(function(){URL.revokeObjectURL(url)},4000);
+  },"image/png");
 }
 function render(){
   var host=document.getElementById("readingRoom");if(!host)return;
@@ -11609,7 +11620,7 @@ function render(){
   [[today,T("আজ মিনিট","Today min")],[week,T("৭ দিনে মিনিট","Week min")],[month,T("মাসে মিনিট","Month min")],[life,T("মোট মিনিট","Lifetime min")]].map(function(s){return '<div><b>'+num(s[0])+'</b><span>'+s[1]+'</span></div>'}).join("")+'</div>'+
   '<div class="rr-chart">'+days7.map(function(x){return '<div><i style="height:'+Math.max(4,Math.round(x.v/max7*64))+'px"></i><span>'+dn[x.d.getDay()]+'</span><small>'+num(x.v)+'</small></div>'}).join("")+'</div>'+
   (badges(sb.finished.length,st,life).length?'<div class="rr-badges">'+badges(sb.finished.length,st,life).map(function(b){return '<span>🏅 '+b+'</span>'}).join("")+'</div>':"")+
-  '<button class="rr-share" type="button">'+T("📸 আমার পড়ার কার্ড ডাউনলোড করুন","📸 Download my reading card")+'</button></div>'+
+  '<button class="rr-share" type="button">'+T("📸 আমার পড়ার কার্ড শেয়ার করুন","📸 Share my reading card")+'</button></div>'+
   '<div class="rr-grid"><section><h4>'+T("✅ শেষ করা বই","✅ Finished books")+' ('+num(sb.finished.length)+')</h4>'+listHtml(sb.finished,T("এখনো কোনো বই শেষ হয়নি","No finished books yet"))+'</section>'+
   '<section><h4>'+T("📖 অর্ধেক পড়া বই","📖 Half-read books")+'</h4>'+listHtml(sb.half,T("অর্ধেক পড়া বই নেই","No half-read books"))+'</section>'+
   '<section><h4>'+T("✍️ যেসব লেখক পড়েছেন","✍️ Writers you read")+'</h4>'+(Object.keys(writers).length?Object.keys(writers).sort(function(a,b){return writers[b]-writers[a]}).slice(0,10).map(function(w){return '<div class="rr-book"><span>✍️</span><div><b>'+esc(w)+'</b><small>'+num(writers[w])+T("টি বই"," books")+'</small></div></div>'}).join(""):'<p class="rr-empty">'+T("এখনো লেখকের তালিকা তৈরি হয়নি","No writers yet")+'</p>')+'</section>'+
