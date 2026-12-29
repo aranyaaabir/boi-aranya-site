@@ -31,7 +31,7 @@ function profileFetch(token,id){
   .then(function(r){return r.ok?r.json():[]}).then(function(rows){return rows&&rows[0]||null}).catch(function(){return null});
 }
 function profileUpsert(token,id,info){
- var body={id:id};['full_name','phone','dob','gender'].forEach(function(k){if(info[k]!==undefined)body[k]=info[k]||null});
+ var body={id:id};['full_name','phone','dob','gender'].forEach(function(k){if(info[k])body[k]=info[k]});
  return fetch(URL+'/rest/v1/profiles',{method:'POST',headers:Object.assign(headers(token),{Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify(body)})
   .then(function(r){return r.ok}).catch(function(){return false});
 }
@@ -46,16 +46,16 @@ function cacheBasic(email,info){
  var shop=load('baShopProfileV1')||{};
  if(String(shop.email||'').toLowerCase()!==email)shop={email:email};
  if(info.name)shop.name=info.name;
- if(info.phone!==undefined)shop.phone=info.phone;
- if(info.dob!==undefined)shop.dob=info.dob;
- if(info.gender!==undefined)shop.gender=info.gender;
+ if(info.phone)shop.phone=info.phone;
+ if(info.dob)shop.dob=info.dob;
+ if(info.gender)shop.gender=info.gender;
  shop.email=email;save('baShopProfileV1',shop);save('baShopOwnerV1',email);
  var rec=load('boiAranyaAcct');
  if(rec&&rec.user&&String(rec.user.email||'').toLowerCase()===email){
   if(info.name){rec.user.name=info.name;rec.user.given=info.name.split(' ')[0]}
-  if(info.phone!==undefined)rec.phone=info.phone;
-  if(info.dob!==undefined)rec.dob=info.dob;
-  if(info.gender!==undefined)rec.gender=info.gender;
+  if(info.phone)rec.phone=info.phone;
+  if(info.dob)rec.dob=info.dob;
+  if(info.gender)rec.gender=info.gender;
   save('boiAranyaAcct',rec);
  }
  var auth=load('baShopAuthV1');
