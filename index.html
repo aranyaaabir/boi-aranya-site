@@ -12200,7 +12200,7 @@ html.ba-tab-hidden #noticeBar .nb-track{animation-play-state:paused}
   var id=localStorage.getItem("baDeviceId");
   if(!id){id=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2));localStorage.setItem("baDeviceId",id);}
   var ver=(ua.match(/BoiAranyaApp\/([0-9.]+)/)||[])[1]||"pwa";
-  fetch("/api/app-users",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({device_id:id,platform:inApp?"android-app":"pwa",version:ver})}).then(function(r){if(r.ok)localStorage.setItem("baAppPingDay",today);}).catch(function(){});
+  fetch("/api/app-users",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({device_id:id,platform:inApp?"android-app":"pwa",version:ver,email:(function(){try{return (JSON.parse(localStorage.getItem("boiAranyaAcct")||"{}").email)||""}catch(e){return ""}})()})}).then(function(r){if(r.ok)localStorage.setItem("baAppPingDay",today);}).catch(function(){});
 }catch(e){}})();
 </script>
 </body>
