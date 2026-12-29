@@ -273,7 +273,7 @@
   #baSearchSheet .bss-chips{display:flex;flex-wrap:wrap;gap:8px}
   #baSearchSheet .bss-chips button{border:1px solid var(--border);background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 15px;font:inherit;font-size:.92rem;cursor:pointer}
   #baSearchSheet .bss-chips button:active{background:var(--accent-soft);border-color:var(--accent)}
-  @media(max-width:640px){#profileView{width:100%;max-width:100%;box-sizing:border-box}.profile-grid,.profile-actions{grid-template-columns:1fr}}
+  @media(max-width:640px){#profileView{width:100%;max-width:100%;box-sizing:border-box}.profile-grid{grid-template-columns:1fr}.profile-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.profile-actions a,.profile-actions button{font-size:.92rem;padding:10px 6px}}
   #shelfView{max-width:760px; margin:26px auto 0; text-align:left; display:none;}
   main.shelf-mode #shelfView{display:block;}
   #shelfStatus{color:var(--muted); text-align:center; margin:10px 0;}
@@ -1300,7 +1300,7 @@ html.ba-native-app .searchbox{margin-top:16px}
 @media(max-width:380px){html.ba-native-app .brand small{font-size:.72rem}}
 /* Already inside the app: never show PWA install bar. */
 html.ba-native-app #installBar{display:none!important}
-html.ba-native-app #baShopFab{display:none!important}
+html.ba-native-app #baShopFab,html.ba-native-app #baAppFab,html.ba-native-app #chatBtn{display:none!important}
 html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;width:1px;height:1px;padding:0;border:0;opacity:0;pointer-events:none}
 </style></head>
 <body>
