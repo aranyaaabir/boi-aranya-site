@@ -124,9 +124,13 @@
     showHome();
     setMsg("baLoginMsg", "লগইন হয়েছে।");
   }
+  function jwtExp(t){try{var b=String(t).split(".")[1].replace(/-/g,"+").replace(/_/g,"/");while(b.length%4)b+="=";return JSON.parse(atob(b)).exp||0}catch(e){return 0}}
   function saveSession(s) {
     if (!s || !s.access_token) return;
-    s.expires_at = Math.floor(Date.now() / 1000) + (Number(s.expires_in) || 3600);
+    /* Real JWT expiry, never now+1h: a copied main-site session may
+       already be expired, and faking expiry skipped refresh, then
+       checkRole failed and admin asked login again. */
+    s.expires_at = jwtExp(s.access_token) || s.expires_at || Math.floor(Date.now() / 1000) + (Number(s.expires_in) || 3600);
     try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch (e) {}
     /* Shared login: admin sign-in is shop + main sign-in too. */
     try {
@@ -182,6 +186,7 @@
       var id = user && user.id;
       if (!id) throw new Error("no user");
       return api("/rest/v1/profiles?select=role,is_super_admin&id=eq." + encodeURIComponent(id), { token: session.access_token })
+        .catch(function(){ return []; })
         .then(function (rows) {
           var role = rows && rows[0] && rows[0].role;
           var isSuper = !!(rows && rows[0] && rows[0].is_super_admin) || String(user.email||"").toLowerCase()==="itsmbillah@gmail.com";
@@ -195,14 +200,14 @@
             try{localStorage.setItem("ba_admin_role",JSON.stringify({role:role,is_super_admin:isSuper,email:user.email||""}));}catch(e){}
             unlock(); return true;
           }
-          lock("এই অ্যাকাউন্টের অ্যাডমিন অনুমোদন এখনো হয়নি।");
+          lock("এই অ্যাকাউন্টের (" + (user.email||"") + ") অ্যাডমিন অনুমোদন এখনো হয়নি। অ্যাডমিন ইমেইল দিয়ে লগইন করুন।");
           return false;
         });
     });
   }
   function refresh(session) {
     if (!session || !session.refresh_token) return Promise.reject(new Error("no session"));
-    if (session.expires_at && session.expires_at > Math.floor(Date.now() / 1000) + 60) return Promise.resolve(session);
+    var exp=jwtExp(session.access_token)||session.expires_at||0; if (exp > Math.floor(Date.now() / 1000) + 60) return Promise.resolve(session);
     return api("/auth/v1/token?grant_type=refresh_token", {
       method: "POST", body: { refresh_token: session.refresh_token }
     }).then(function (s) { saveSession(s); return s; });
