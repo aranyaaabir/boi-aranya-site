@@ -1263,17 +1263,16 @@ body:has(#readerOverlay.open) #chatBtn,body:has(#readerOverlay.open) #baShopFab,
 #baAppFab .ba-app-fab-label{position:absolute;left:50%;transform:translateX(-50%);bottom:-9px;background:#1d6b45;color:#fff;font-size:.68rem;font-weight:800;line-height:1;padding:3px 8px;border-radius:999px;white-space:nowrap}
    below them. Right padding reserves the pull cord's column, so
    the cord and bulb hang exactly where they always have. */
-@media(max-width:640px){
-header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:auto auto;align-items:center;column-gap:8px;row-gap:8px;padding:14px 16px 12px}
+@media(max-width:820px){
+header{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;column-gap:8px;row-gap:8px;padding:14px 16px 12px}
 .brand{grid-column:1;grid-row:1/span 2;padding-right:0;min-width:0;font-size:1.25rem}
 .brand small{font-size:.8rem;line-height:1.35}
-.ba-buy-header{grid-column:2;grid-row:1;margin:0;width:44px;height:44px;min-height:44px;padding:0;justify-content:center}
-.ba-buy-header span{display:none}
-#acctBox{position:static;grid-column:3;grid-row:1;justify-self:end}
+.ba-buy-header{grid-column:2;grid-row:2;margin:0;width:auto;height:40px;min-height:40px;padding:0 14px;justify-content:center;justify-self:end}
+#acctBox{position:static;grid-column:2;grid-row:1;justify-self:end}
 #acctAvatarBtn{width:44px;height:44px}
 .acct-btn{padding:6px 10px;font-size:.88rem;white-space:nowrap}
-#acctMenu{right:0}
-.lang-toggle{position:static;grid-column:2/span 2;grid-row:2;justify-self:end;min-width:84px;padding:6px 10px}
+#acctMenu{position:fixed;top:76px;right:10px;left:10px;width:auto;max-width:none;max-height:calc(100dvh - 96px)}
+header>.lang-toggle{display:none!important}
 #cordWrap{right:-96px}
 }
 /* Native app only (BoiAranyaApp UA / AndroidApp bridge): bottom menu
@@ -1572,6 +1571,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
         <button class="profile-save" type="submit" data-bn="সেভ করুন" data-en="Save">সেভ করুন</button>
         <p id="profileNote" role="status"></p>
       </form>
+      <div class="profile-card"><h3 data-bn="⚙️ সেটিংস" data-en="⚙️ Settings">⚙️ সেটিংস</h3><div class="profile-actions"><button type="button" onclick="toggleLang()">🌐 <span data-bn="ভাষা: English" data-en="Language: বাংলা">ভাষা: English</span></button></div></div>
       <form class="profile-card" id="profilePasswordForm">
         <h3 data-bn="🔑 পাসওয়ার্ড" data-en="🔑 Password">🔑 পাসওয়ার্ড</h3>
         <p data-bn="পাসওয়ার্ড সেট বা বদল করুন। আগে কোড দিয়ে ঢুকতেন আর পাসওয়ার্ড না থাকলে এখান থেকেই প্রথম পাসওয়ার্ড সেট হবে, কমপক্ষে ৮ অক্ষর।" data-en="Set or change your password. If you used a code before and have no password yet, set your first password here, at least 8 characters.">পাসওয়ার্ড সেট বা বদল করুন। আগে কোড দিয়ে ঢুকতেন আর পাসওয়ার্ড না থাকলে এখান থেকেই প্রথম পাসওয়ার্ড সেট হবে, কমপক্ষে ৮ অক্ষর।</p>
