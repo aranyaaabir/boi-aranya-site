@@ -2203,6 +2203,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
   }
   window.baGateDownload = baGateDownload;
   window.baGatePrompt = baGatePrompt;
+  window.baGateEnsureFresh = baGateEnsureFresh;
   /* Every download chip (own + Open Library) goes through the gate.
      Blocked chips keep their existing ডাউনলোড বন্ধ আছে behaviour. */
   document.addEventListener("click", function(e){
@@ -2429,7 +2430,9 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     // so pdf.js default 64 KB chunks made big scans take minutes.
     // 1 MB is also the server cap for download-blocked PDFs.
     function fetchRangeRetry(begin, end, tries){
-      return baFetchTimeout(readUrl, {headers:baGateHeaders({Range:"bytes="+begin+"-"+end})}, 25000).then(function(r){
+      return window.baGateEnsureFresh().then(function(){
+          return baFetchTimeout(readUrl, {headers:baGateHeaders({Range:"bytes="+begin+"-"+end})}, 25000);
+        }).then(function(r){
         if (r.status === 401){
           baGatePrompt({ type:"read", name:name, url:readUrl, folder:(opts&&opts.folder)||"", copies:copies });
           throw new Error("login_required");
@@ -2437,7 +2440,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
         if ((r.status === 206 || r.status === 200) && r.ok) return r;
         throw new Error("range "+r.status);
       }).catch(function(e){
-        if (tries <= 1) throw e;
+        if (tries <= 1 || (e && e.message === "login_required")) throw e;
         return new Promise(function(res){ setTimeout(res, 700); })
           .then(function(){ return fetchRangeRetry(begin, end, tries - 1); });
       });
@@ -12126,7 +12129,7 @@ setTimeout(maybeShow,120000);
 </script>
 <script src="/openlibrary.js?v=20261229-logingate1" defer></script>
 <link rel="stylesheet" href="/assets/shop-buy.css?v=20261229-mscard2">
-<script src="/assets/shared-auth.js?v=20261229-authproxy3" defer></script><script src="/assets/shop-buy.js?v=20261229-resetfix1" defer></script><script src="/assets/most-searched.js?v=20261229-read5" defer></script>
+<script src="/assets/shared-auth.js?v=20261229-loginfix2" defer></script><script src="/assets/shop-buy.js?v=20261229-resetfix1" defer></script><script src="/assets/most-searched.js?v=20261229-read5" defer></script>
 <style>
 /* Perf 27 Dec: pause decorative infinite animations when hero is
    offscreen or tab hidden; ticker keeps running visibly as before
