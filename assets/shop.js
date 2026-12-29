@@ -931,8 +931,8 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
   function isEbook(b){ return b && (b.format === "ebook" || b.format === "ebook_bundle"); }
   function previewUrlFor(b){
     if (!b || !b.preview_path) return "";
-    return "https://abupzbefkpcwziiponql.supabase.co/storage/v1/object/public/covers/" +
-      String(b.preview_path).split("/").map(encodeURIComponent).join("/");
+    /* Preview PDF lives in Cloudflare R2, served public by /api/ebook. */
+    return "/api/ebook?action=preview&slug=" + encodeURIComponent(b.slug);
   }
   function shareBtnHtml(b){
     return '<button class="ba-shop-btn secondary" type="button" data-ba-share="' + esc(b.slug) +
@@ -982,29 +982,46 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
           .sort(function(a,b){ return (a.volume_no||0)-(b.volume_no||0); })
       : [book];
     var found = [];
+    /* Full PDF is in private Cloudflare R2; /api/ebook checks the
+       verified paid order server-side before streaming it. */
     Promise.all(targets.map(function(v){
-      return fetch("https://abupzbefkpcwziiponql.supabase.co/storage/v1/object/sign/paid-ebooks/full/" +
-        encodeURIComponent(v.slug) + ".pdf", {
-        method: "POST",
-        headers: { apikey: "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS",
-          Authorization: "Bearer " + auth.access_token, "Content-Type": "application/json" },
-        body: JSON.stringify({ expiresIn: 3600 })
+      return fetch("/api/ebook?action=check&slug=" + encodeURIComponent(v.slug), {
+        headers: { Authorization: "Bearer " + auth.access_token }
       }).then(function(r){ return r.ok ? r.json() : null; })
-        .then(function(j){
-          if (j && j.signedURL) found.push({ title: v.title,
-            url: "https://abupzbefkpcwziiponql.supabase.co/storage/v1" + j.signedURL });
-        }).catch(function(){});
+        .then(function(j){ if (j && j.entitled) found.push(v); })
+        .catch(function(){});
     })).then(function(){
       if (!found.length) {
         box.innerHTML = '<p class="ba-shop-muted">কেনার পর পেমেন্ট যাচাই হলে এখান থেকে PDF ডাউনলোড করতে পারবেন।</p>';
         return;
       }
-      box.innerHTML = found.map(function(f){
-        return '<p><a class="ba-shop-btn" href="' + esc(f.url) + '">⬇️ ' + esc(f.title) + ' ডাউনলোড করুন</a></p>';
+      box.innerHTML = found.map(function(v){
+        return '<p><button class="ba-shop-btn" type="button" data-ba-ebook-dl="' +
+          esc(v.slug) + '">⬇️ ' + esc(v.title) + ' ডাউনলোড করুন</button></p>';
       }).join("");
+      box.querySelectorAll("[data-ba-ebook-dl]").forEach(function(btn){
+        btn.addEventListener("click", function(){
+          var slug = btn.getAttribute("data-ba-ebook-dl");
+          btn.disabled = true;
+          fetch("/api/ebook?action=download&slug=" + encodeURIComponent(slug), {
+            headers: { Authorization: "Bearer " + auth.access_token }
+          }).then(function(r){
+            if (!r.ok) throw new Error("download " + r.status);
+            return r.blob();
+          }).then(function(blob){
+            var a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = slug + ".pdf";
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+          }).catch(function(){
+            box.insertAdjacentHTML("beforeend",
+              '<p class="ba-shop-muted">ডাউনলোড হয়নি। আবার চেষ্টা করুন।</p>');
+          }).then(function(){ btn.disabled = false; });
+        });
+      });
     });
   }
-
   function titlePage(book) {
     var used = USED.filter(function (c) { return c.book_slug === book.slug && c.status === "available" && c.stock > 0 && !c.preview_example; });
     var options = "";
@@ -1247,7 +1264,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       return;
     }
     if (!slug) { catalogue(); return; }
-    var book = BOOKS.filter(function (b) { return b.slug === slug; })[0];
+    var book = BOOKS.filter(function (b) { return b.slug === slug || b.old_slug === slug; })[0]; if (book && book.slug !== slug) { try { history.replaceState(null, "", "/shop/" + book.slug + "/"); } catch(e){} slug = book.slug; }
     if (!book) { app.innerHTML = '<p class="ba-shop-note">এই বইয়ের শপ পেজ পাওয়া যায়নি। <a href="/shop/">সব ছাপা বই দেখুন</a></p>'; return; }
     titlePage(book);
   }

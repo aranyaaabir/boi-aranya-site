@@ -41,8 +41,9 @@
     });
     return { headers: headers, records: records };
   }
+  function baTranslit(t){var C={"ক":"k","খ":"kh","গ":"g","ঘ":"gh","ঙ":"ng","চ":"ch","ছ":"chh","জ":"j","ঝ":"jh","ঞ":"n","ট":"t","ঠ":"th","ড":"d","ঢ":"dh","ণ":"n","ত":"t","থ":"th","দ":"d","ধ":"dh","ন":"n","প":"p","ফ":"f","ব":"b","ভ":"bh","ম":"m","য":"j","র":"r","ল":"l","শ":"sh","ষ":"sh","স":"s","হ":"h","ৎ":"t"},V={"অ":"o","আ":"a","ই":"i","ঈ":"i","উ":"u","ঊ":"u","ঋ":"ri","এ":"e","ঐ":"oi","ও":"o","ঔ":"ou"},S={"া":"a","ি":"i","ী":"i","ু":"u","ূ":"u","ৃ":"ri","ে":"e","ৈ":"oi","ো":"o","ৌ":"ou","ং":"ng","ঃ":"h","ঁ":""},D={"০":"0","১":"1","২":"2","৩":"3","৪":"4","৫":"5","৬":"6","৭":"7","৮":"8","৯":"9"};var s=String(t||"").normalize("NFC"),out="";for(var i=0;i<s.length;i++){var c=s[i];if(c==="়"){out=out.replace(/j$/,"y").replace(/d$/,"r");continue;}if(D[c])out+=D[c];else if(V[c])out+=V[c];else if(S[c]!==undefined)out+=S[c];else if(c==="্"){}else if(C[c]){out+=C[c];if(C[s[i+1]])out+="o";}else out+=c.toLowerCase();}return out.replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,80).replace(/-+$/,"");}
   function slugify(title, author) {
-    var base = String(title || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    var base = baTranslit(title);
     if (!base) {
       var src = String(title || "") + "|" + String(author || ""), h = 5381;
       for (var i = 0; i < src.length; i++) h = ((h * 33) ^ src.charCodeAt(i)) >>> 0;
