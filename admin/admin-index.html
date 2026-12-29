@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>বই অরণ্য অ্যাডমিন</title>
+<link rel="stylesheet" href="/assets/admin.css?v=20261228-ordertabs2">
+</head>
+<body>
+<header class="ba-admin-top"><div class="ba-admin-brand"><strong>বই অরণ্য অ্যাডমিন</strong><span>প্রাইভেট · পাবলিক ওয়েবসাইট থেকে লিংক নেই</span></div><div class="ba-admin-actions"><button class="ba-admin-btn" id="baLogout" type="button" hidden>লগআউট</button><nav class="ba-admin-site-links" aria-label="ওয়েবসাইটে ফিরুন"><a href="/">🏠 মূল সাইট</a><a href="/shop/">🛒 শপ</a></nav></div></header>
+<main class="ba-admin-wrap">
+  <p class="ba-admin-note"><strong>লক করা আছে:</strong> অনুমোদিত অ্যাডমিন লগইন ছাড়া কোনো ডেটা বা সেটিংস দেখা যাবে না।</p>
+
+  <section class="ba-admin-card" id="baAdminLogin">
+    <h1>অ্যাডমিন লগইন</h1>
+    <form class="ba-admin-form" id="baLoginForm">
+      <label>ইমেইল<input name="email" type="email" required autocomplete="username"></label>
+      <label>পাসওয়ার্ড<input name="password" type="password" required autocomplete="current-password"></label>
+      <button class="ba-admin-btn" type="submit">লগইন</button>
+      <p id="baLoginMsg" role="status"></p>
+    </form>
+    <p class="ba-admin-muted">শুধু অনুমোদিত মালিক বা অ্যাডমিনের জন্য।</p>
+    <hr>
+    <h2>নতুন অ্যাকাউন্ট</h2>
+    <form class="ba-admin-form" id="baSignupForm">
+      <label>ইমেইল<input name="email" type="email" required autocomplete="username"></label>
+      <label>পাসওয়ার্ড<input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="কমপক্ষে ৮ অক্ষর"></label>
+      <button class="ba-admin-btn" type="submit">অ্যাকাউন্ট করুন</button>
+      <p id="baSignupMsg" role="status"></p>
+    </form>
+    <p class="ba-admin-muted">অ্যাকাউন্ট করার পর ইমেইল confirm করতে হবে। অ্যাডমিন অনুমোদন না পেলে অ্যাডমিন অংশ খুলবে না।</p>
+    <button class="ba-admin-btn" id="baResend" type="button">Confirm mail আবার পাঠান</button>
+    <p id="baResendMsg" role="status"></p>
+  </section>
+
+  <div id="baAdminInternal" hidden>
+  <nav class="ba-admin-tabs" aria-label="অ্যাডমিন বিভাগ" hidden>
+    <button data-tab="books">বই ও স্টক</button>
+    <button data-tab="add-stock">স্টক যোগ করুন</button>
+    <button data-tab="orders">অর্ডার ও পেমেন্ট</button>
+    <button data-tab="broker">ব্রোকার ডিল</button>
+    <button data-tab="settings">সেটিংস ও বিক্রি</button>
+    <button data-tab="sections">সেকশন, ব্যানার ও কুপন</button>
+    <button data-tab="roles" data-super-only hidden>টিম ও রোল</button>
+  </nav>
+
+  <section id="baAdminHome" aria-label="অ্যাডমিন ড্যাশবোর্ড">
+    <h1 class="ba-home-title">কী করতে চান?</h1>
+    <p class="ba-home-sub">নিচের কার্ডে চাপ দিন।</p>
+    <div id="baHomeAlerts" class="ba-home-alerts" aria-live="polite">
+      <button type="button" class="ba-home-alert" data-open-panel="orders">🧾 <span data-alert-orders>নতুন অর্ডার দেখুন</span></button>
+      <button type="button" class="ba-home-alert warn" data-open-panel="books">⚠️ <span data-alert-lowstock>কম স্টকের বই দেখুন</span></button>
+    </div>
+    <label class="ba-home-search">কাজ খুঁজুন<input id="baHomeSearch" type="search" placeholder="যেমন: অর্ডার, কুপন, স্টক" autocomplete="off"></label>
+    <div class="ba-home-grid" id="baHomeGrid">
+      <button type="button" class="ba-home-card" data-open-panel="books" data-keywords="বই স্টক ডিসকাউন্ট ছাড় দাম তালিকা books stock discount">
+        <span class="ba-home-icon" aria-hidden="true">📚</span>
+        <span class="ba-home-label">বই, স্টক ও ডিসকাউন্ট</span>
+        <span class="ba-home-desc">সব বই দেখুন, দাম ও স্টক বদলান</span>
+        <span class="ba-home-badge" data-home-count="books">বই লোড হচ্ছে…</span>
+      </button>
+      <button type="button" class="ba-home-card" data-open-panel="add-stock" data-keywords="স্টক যোগ নতুন বই যোগ পুরাতন কপি add book stock">
+        <span class="ba-home-icon" aria-hidden="true">➕</span>
+        <span class="ba-home-label">স্টক যোগ করুন</span>
+        <span class="ba-home-desc">নতুন বই বা আগের বইয়ের কপি যোগ করুন</span>
+        <span class="ba-home-badge">নতুন বই যোগ করুন</span>
+      </button>
+      <button type="button" class="ba-home-card" data-open-panel="orders" data-keywords="অর্ডার পেমেন্ট টাকা কুরিয়ার ডেলিভারি orders payment">
+        <span class="ba-home-icon" aria-hidden="true">🧾</span>
+        <span class="ba-home-label">অর্ডার ও পেমেন্ট</span>
+        <span class="ba-home-desc">নতুন অর্ডার দেখুন, টাকা যাচাই করুন</span>
+        <span class="ba-home-badge" data-home-count="orders">অর্ডার দেখুন</span>
+      </button>
+      <button type="button" class="ba-home-card" data-open-panel="sections" data-keywords="সেকশন ব্যানার কুপন অফার কালেকশন banner coupon offer">
+        <span class="ba-home-icon" aria-hidden="true">🎁</span>
+        <span class="ba-home-label">সেকশন, ব্যানার ও কুপন</span>
+        <span class="ba-home-desc">অফার চালু বা বন্ধ করুন</span>
+        <span class="ba-home-badge">অফার সাজান</span>
+      </button>
+      <button type="button" class="ba-home-card" data-open-panel="settings" data-keywords="সেটিংস ডেলিভারি খরচ বিক্রি settings delivery">
+        <span class="ba-home-icon" aria-hidden="true">⚙️</span>
+        <span class="ba-home-label">সেটিংস ও বিক্রি</span>
+        <span class="ba-home-desc">ডেলিভারি খরচ ও দোকানের নিয়ম</span>
+        <span class="ba-home-badge">দোকানের নিয়ম</span>
+      </button>
+      <button type="button" class="ba-home-card" data-open-panel="broker" data-keywords="ব্রোকার পুরান বই ডিল broker used">
+        <span class="ba-home-icon" aria-hidden="true">🤝</span>
+        <span class="ba-home-label">পুরান বইয়ের ডিল</span>
+        <span class="ba-home-desc">ব্রোকারের পুরান বইয়ের হিসাব</span>
+        <span class="ba-home-badge">ডিল দেখুন</span>
+      </button>
+      <button type="button" class="ba-home-card" data-open-panel="roles" data-super-only hidden data-keywords="টিম রোল অ্যাডমিন সেলসম্যান ইনভেন্টরি team role admin salesman inventory">
+        <span class="ba-home-icon" aria-hidden="true">👥</span>
+        <span class="ba-home-label">টিম ও রোল</span>
+        <span class="ba-home-desc">Admin, salesman ও inventory maintainer যোগ করুন</span>
+        <span class="ba-home-badge">Super admin</span>
+      </button>
+      <div class="ba-home-card" data-keywords="app user অ্যাপ ব্যবহারকারী">
+        <span class="ba-home-icon" aria-hidden="true">📱</span>
+        <span class="ba-home-label">অ্যাপ ব্যবহারকারী</span>
+        <span class="ba-home-desc">শুধু অ্যাডমিন দেখতে পাবেন</span>
+        <span class="ba-home-badge" data-home-count="appusers">হিসাব আসছে…</span>
+      </div>
+    </div>
+    <p id="baHomeNoResult" class="ba-admin-muted" hidden>এই নামে কোনো কাজ পাওয়া যায়নি। অন্য শব্দ লিখুন।</p>
+  </section>
+
+  <section class="ba-admin-card ba-admin-panel" data-panel="books" hidden>
+    <button type="button" class="ba-admin-back" data-back-home>← ড্যাশবোর্ড</button>
+    <h2>বই, স্টক ও ডিসকাউন্ট</h2>
+    <div class="ba-admin-tablewrap"><table>
+      <thead><tr><th>বই</th><th>তালিকা দাম</th><th>ছাড়</th><th>বিক্রির দাম</th><th>স্টক</th><th>অবস্থা</th></tr></thead>
+      <tbody>
+        <tr><td>মিথ-পুরাণ ও জ্যোতিষ বিজ্ঞান</td><td>২৫০৳ থেকে ২০০৳</td><td>২০%</td><td><strong>২০০৳</strong></td><td>১</td><td>ড্রাফট</td></tr>
+        <tr><td>Rich Dad Poor Dad</td><td>৩০০৳ থেকে ২৪০৳</td><td>২০%</td><td><strong>২৪০৳</strong></td><td>১</td><td>ড্রাফট</td></tr>
+        <tr><td>মাইন ক্যাম্ফ</td><td>৩৫০৳ থেকে ২৮০৳</td><td>২০%</td><td><strong>২৮০৳</strong></td><td>১</td><td>ড্রাফট · নিরপেক্ষ ঐতিহাসিক প্রসঙ্গ</td></tr>
+      </tbody>
+    </table></div>
+    <p class="ba-admin-muted">ছাড় আপনিই বসাবেন, ক্রেতা বেছে নিতে পারবেন না।</p>
+  </section>
+
+  <section class="ba-admin-card ba-admin-panel" data-panel="add-stock" hidden>
+    <button type="button" class="ba-admin-back" data-back-home>← ড্যাশবোর্ড</button>
+    <h2>স্টক যোগ করুন</h2>
+    <p class="ba-admin-muted">নতুন বই যোগ করুন, অথবা আগের বইয়ের স্টক বাড়ান।</p>
+    <form class="ba-admin-form" id="baUsedForm">
+      <label>বইয়ের ধরন<select name="copy_type" id="baCopyType"><option value="new">নতুন বই</option><option value="used">পুরাতন বই</option></select></label>
+      <div id="baNewFields">
+      <label>তালিকা দাম (টাকা)<input name="list_price" type="number" min="1"></label>
+      <label>ছাড় (%)<input name="discount_percent" type="number" min="0" max="90" step="any" value="20"></label>
+      </div>
+      <div id="baUsedFields" hidden>
+      <label>মূল বই (ক্যাটালগ slug)
+        <select name="book_slug" required>
+          <option value="mith-puran-o-jyotish-bijnan">মিথ-পুরাণ ও জ্যোতিষ বিজ্ঞান</option>
+          <option value="rich-dad-poor-dad">Rich Dad Poor Dad</option>
+          <option value="mein-kampf-bangla">মাইন ক্যাম্ফ</option>
+        </select></label>
+      <label>উৎস<select name="source_type"><option value="own_stock">নিজের স্টক</option><option value="broker">ব্রোকার সেলার (তথ্য প্রাইভেট)</option></select></label>
+      <label>আসল ছবি<input name="photos" type="file" accept="image/*" multiple></label>
+      <label>অবস্থা<select name="condition"><option>Like New</option><option>Very Good</option><option selected>Good</option><option>Acceptable</option></select></label>
+      <label>ত্রুটি / দাগ / পৃষ্ঠা<textarea name="defects" required rows="3" placeholder="সব পৃষ্ঠা ঠিক আছে কি না, দাগ বা লেখা থাকলে স্পষ্ট লিখুন"></textarea></label>
+      <label>বিক্রির দাম (টাকা)<input name="price" type="number" min="1" required></label>
+      <label>স্টক<input name="stock" type="number" min="1" max="1" value="1" required></label>
+      <label>অবস্থা<select name="status"><option value="draft">ড্রাফট</option><option value="available">প্রকাশিত</option><option value="hidden">লুকানো</option></select></label>
+      </div>
+      <button class="ba-admin-btn" type="submit">স্টক সেভ করুন</button>
+      <p id="baUsedMsg" role="status"></p>
+    </form>
+    <p class="ba-admin-muted">একই বইয়ের একাধিক পুরান কপি আলাদা card হবে। Sold/reserved কপি public shop-এ দেখাবে না। Broker seller-এর নাম, ফোন, asking price, payout ও margin ক্রেতা দেখবেন না।</p>
+  </section>
+
+
+  <section class="ba-admin-card ba-admin-panel" data-panel="orders" hidden>
+    <button type="button" class="ba-admin-back" data-back-home>← ড্যাশবোর্ড</button>
+    <h2>অর্ডার ও পেমেন্ট যাচাই</h2>
+    <p class="ba-admin-muted">Guest order-এ email বাধ্যতামূলক। Anon order তৈরি করতে পারলেও অন্যের order পড়তে পারবে না। Payment verify শুধু admin, salesman নয়। COD বিক্রি delivery হলে, prepaid বিক্রি payment verify হলে ধরা হবে।</p>
+    <div class="ba-order-tabs" role="tablist" aria-label="অর্ডার ফিল্টার">
+      <button type="button" role="tab" data-order-filter="pending" aria-selected="true" class="is-active">🆕 Pending <span data-order-count="pending"></span></button>
+      <button type="button" role="tab" data-order-filter="done" aria-selected="false">✅ Done <span data-order-count="done"></span></button>
+      <button type="button" role="tab" data-order-filter="payment-due" aria-selected="false">💸 Payment due <span data-order-count="payment-due"></span></button>
+      <button type="button" role="tab" data-order-filter="payment-done" aria-selected="false">💰 Payment done <span data-order-count="payment-done"></span></button>
+    </div>
+    <div class="ba-admin-tablewrap"><table>
+      <thead><tr><th>অর্ডার</th><th>বই</th><th>মোট</th><th>পেমেন্ট</th><th>অবস্থা</th><th>কাজ</th></tr></thead>
+      <tbody><tr><td colspan="6">অর্ডার লোড করতে এই ট্যাব বা রিফ্রেশ চাপুন।</td></tr></tbody>
+    </table></div>
+  </section>
+
+  <section class="ba-admin-card ba-admin-panel" data-panel="broker" hidden>
+    <button type="button" class="ba-admin-back" data-back-home>← ড্যাশবোর্ড</button>
+    <h2>পুরান বই ব্রোকার ডিল</h2>
+    <p class="ba-admin-muted">ধাপ: lead → negotiating → agreed → buyer_paid (hold) → shipped → received → payout_done। Returned/cancelled আলাদা। Dispute হলে payout freeze।</p>
+    <ul>
+      <li>Seller Page inbox/Telegram-এ private ছবি ও দাম পাঠাবেন, public seller listing নয়।</li>
+      <li>Buyer টাকা আগে বই অরণ্যের কাছে hold, verified payment number না বসালে broker prepaid চালু নয়।</li>
+      <li>Tracking ও packing photo ছাড়া shipped নয়। Buyer confirm ৪৮ ঘণ্টা, dispute window ৩ দিন।</li>
+      <li>নতুন seller payout delivery-র ৭২ ঘণ্টা আগে নয়। ৫ সফল deal-এর পর admin trusted approve করলে buyer confirm-এ early payout, admin manual approve লাগবে।</li>
+      <li>Buyer চুপ থাকলে সবার ৭২ ঘণ্টা। Seller tracking না দিলে ৪৮ ঘণ্টা পর cancel, ৩ কর্মদিবসে refund।</li>
+    </ul>
+  </section>
+
+  <section class="ba-admin-card ba-admin-panel" data-panel="settings" hidden>
+    <button type="button" class="ba-admin-back" data-back-home>← ড্যাশবোর্ড</button>
+    <h2>সেটিংস ও দৈনিক বিক্রি</h2>
+    <p class="ba-admin-muted">ডেলিভারি চার্জ আর পেমেন্ট অপশন এখান থেকে বদলালে শপে সঙ্গে সঙ্গে চলবে।</p>
+    <form class="ba-admin-form" id="baSettingsForm">
+      <div class="ba-grid3">
+      <label>ঢাকার ভিতরে ডেলিভারি (টাকা)<input name="delivery_inside" type="number" value="60" min="0" required></label>
+      <label>ঢাকার বাইরে ডেলিভারি (টাকা)<input name="delivery_outside" type="number" value="120" min="0" required></label>
+      <label>কত টাকার উপরে ডেলিভারি ফ্রি (০ = বন্ধ)<input name="free_delivery_threshold" type="number" value="0" min="0"></label>
+      </div>
+      <label><input name="cod_enabled" type="checkbox" checked> ক্যাশ অন ডেলিভারি (COD) চালু</label>
+      <label><input name="qr_enabled" type="checkbox" checked> Bangla QR পেমেন্ট চালু</label>
+      <p class="ba-admin-muted">QR পেমেন্টে শপের বসানো Bangla QR ছবিটাই ক্রেতা দেখবেন। এখানে কোনো মোবাইল নম্বর বসাতে হয় না, নম্বর এই পেজে রাখা হয় না।</p>
+      <label>শপের উপরে নোটিশ (খালি রাখলে দেখাবে না)<input name="shop_notice" placeholder="যেমন: ঈদের অফার চলছে"></label>
+      <button class="ba-admin-btn" type="submit">সেটিংস সেভ করুন</button>
+      <p id="baSettingsMsg" role="status"></p>
+    </form>
+    <div class="ba-sales-tools">
+      <label>বিক্রির তারিখ<input id="baSalesDate" type="date"></label>
+      <button type="button" id="baSalesRefresh">বিক্রি আবার হিসাব করুন</button>
+    </div>
+    <div id="baDailySales" aria-live="polite"></div>
+  </section>
+  <section class="ba-admin-card ba-admin-panel" data-panel="sections" hidden>
+    <button type="button" class="ba-admin-back" data-back-home>← ড্যাশবোর্ড</button>
+    <h2>সেকশন, ব্যানার ও কুপন</h2>
+    <p class="ba-admin-muted">নিজের কালেকশন সেকশন বানান, বই বেছে on/off করুন। বিশেষ বইয়ের ব্যানার আর তারিখসহ কুপন অফারও এখান থেকে চলবে।</p>
+  </section>
+  <section class="ba-admin-card ba-admin-panel" data-panel="roles" hidden>
+    <button type="button" class="ba-admin-back" data-back-home>← ড্যাশবোর্ড</button>
+    <h2>টিম ও রোল</h2>
+    <p class="ba-admin-muted">শুধু super admin রোল বদলাতে পারবেন। আগে ওই ইমেইল দিয়ে অ্যাকাউন্ট খুলতে হবে, তারপর এখানে রোল দিন।</p>
+    <form class="ba-admin-form" id="baRoleForm">
+      <label>টিম সদস্যের ইমেইল<input name="email" type="email" required placeholder="name@example.com"></label>
+      <label>রোল<select name="role">
+        <option value="admin">Admin, সব পরিচালনা (রোল বদল ছাড়া)</option>
+        <option value="salesman">Salesman, অর্ডার ও ডেলিভারি</option>
+        <option value="inventory">Inventory maintainer, বই ও স্টক</option>
+        <option value="customer">Customer, সব স্টাফ অনুমতি বন্ধ</option>
+      </select></label>
+      <button class="ba-admin-btn" type="submit">রোল সেভ করুন</button>
+      <p id="baRoleMsg" role="status"></p>
+    </form>
+    <h3>বর্তমান টিম</h3>
+    <div id="baRoleList" aria-live="polite">লোড হচ্ছে…</div>
+  </section>
+</div></main>
+<script src="/assets/admin-cover.js?v=20261229-authproxy1" defer></script><script src="/assets/admin.js?v=20261229-authproxy1" defer></script>
+<script src="/assets/admin-ebook.js?v=20261229-ebook1" defer></script><script src="/assets/admin-orders.js?v=20261228-ordertabs2" defer></script><script src="/assets/admin-bulk-import.js?v=20261227-bulk1" defer></script><script src="/assets/admin-sections.js?v=20261227-sections1" defer></script><script src="/assets/admin-settings.js?v=20261227-sajano32" defer></script><script src="/assets/admin-roles.js?v=20261228-roles1" defer></script></body>
+</html>
+
