@@ -2300,7 +2300,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     return true;
   }
   window.openReader = openReader;
-  setInterval(function(){ try{ var b=document.getElementById("profileAdminBtn"); if(!b) return; var a=JSON.parse(localStorage.getItem("boiAranyaAcct")||"{}"); var e=(a.email||"").toLowerCase(); b.hidden = !(e==="itsmbillah@gmail.com"||a.role==="admin"); }catch(e){} },2000);
+  setInterval(function(){ try{ var b=document.getElementById("profileAdminBtn"); if(!b) return; var a=JSON.parse(localStorage.getItem("boiAranyaAcct")||"{}"); var e=((a.user&&a.user.email)||a.email||"").toLowerCase(); var r=null; try{r=JSON.parse(localStorage.getItem("ba_admin_role")||"null")}catch(x){} b.hidden = !(e==="itsmbillah@gmail.com"||e==="aranyaaabir@gmail.com"||e==="boiaranyabd@gmail.com"||a.role==="admin"||(r&&r.email&&r.email.toLowerCase()===e&&r.role==="admin")); }catch(e){} },2000);
   try { baGateEnsureFresh(); setInterval(function(){ baGateEnsureFresh(); }, 30*60*1000); } catch(e){}
   /* Resume the intended book/download after the login reload. */
   setTimeout(function(){
