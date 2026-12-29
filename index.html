@@ -1978,6 +1978,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
 (function(){
   var inApp=/BoiAranyaApp\//.test(navigator.userAgent||"")||(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true;
   if(inApp){document.body.classList.add("ba-in-app");return;}
+  var isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent||"");
   var KEY="baAppPopupDismissedAt",pop=document.getElementById("baAppPopup");
   if(!pop)return;
   function dismissed(){try{var t=+localStorage.getItem(KEY)||0;return Date.now()-t<7*24*60*60*1000;}catch(e){return false;}}
@@ -1985,12 +1986,12 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
   pop.querySelector(".ba-app-close").addEventListener("click",hide);
   pop.querySelector(".ba-app-dl").addEventListener("click",hide);
   var footApp=document.getElementById("baAppFab");
-  if(footApp)footApp.addEventListener("click",function(e){e.preventDefault();pop.classList.add("show");var dl=pop.querySelector(".ba-app-dl");if(dl)dl.focus();});
+  if(footApp)footApp.addEventListener("click",function(e){e.preventDefault();if(isIOS){var ib=document.getElementById("installBar");if(ib)ib.classList.add("show");return;}pop.classList.add("show");var dl=pop.querySelector(".ba-app-dl");if(dl)dl.focus();});
   var fabToggle=document.getElementById("baFabToggle");
   function fabMin(v){document.body.classList.toggle("ba-fab-min",v);if(fabToggle){fabToggle.textContent=v?"+":"−";fabToggle.title=v?"বাটন দেখান":"ছোট করুন";fabToggle.setAttribute("aria-label",v?"বাটন দেখান":"বাটন ছোট করুন");}try{localStorage.setItem("baFabMin",v?"1":"0");}catch(e){}}
   try{fabMin(localStorage.getItem("baFabMin")==="1");}catch(e){}
   if(fabToggle)fabToggle.addEventListener("click",function(){fabMin(!document.body.classList.contains("ba-fab-min"));});
-  if(!dismissed())setTimeout(function(){if(!dismissed())pop.classList.add("show");},4000);
+  if(!isIOS&&!dismissed())setTimeout(function(){if(!dismissed())pop.classList.add("show");},4000);
 })();
 </script>
 
@@ -7564,7 +7565,7 @@ function adminToggle(token, block, btn){
   window.addEventListener("beforeinstallprompt", function(e){
     e.preventDefault();
     deferredPrompt = e;
-    showInstallBar();
+    /* Android/desktop: promote the APK, not PWA. PWA prompt is iPhone only. */
   });
   window.addEventListener("appinstalled", hideInstallBar);
   document.getElementById("installBtn").addEventListener("click", function(){
@@ -12176,6 +12177,19 @@ html.ba-tab-hidden #noticeBar .nb-track{animation-play-state:paused}
     },{rootMargin:"60px"}).observe(hero);
   }
 })();
+</script>
+
+<script>
+(function(){try{
+  var ua=navigator.userAgent||"",inApp=/BoiAranyaApp\//.test(ua),pwa=(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;
+  if(!inApp&&!pwa)return;
+  var today=new Date().toISOString().slice(0,10);
+  if(localStorage.getItem("baAppPingDay")===today)return;
+  var id=localStorage.getItem("baDeviceId");
+  if(!id){id=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2));localStorage.setItem("baDeviceId",id);}
+  var ver=(ua.match(/BoiAranyaApp\/([0-9.]+)/)||[])[1]||"pwa";
+  fetch("/api/app-users",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({device_id:id,platform:inApp?"android-app":"pwa",version:ver})}).then(function(r){if(r.ok)localStorage.setItem("baAppPingDay",today);}).catch(function(){});
+}catch(e){}})();
 </script>
 </body>
 </html>
