@@ -8,7 +8,11 @@ export async function onRequestPost({ request }) {
   if (!device_id) return Response.json({ ok: false }, { status: 400 });
   const platform = ["android-app", "pwa"].includes(body.platform) ? body.platform : "pwa";
   const version = String(body.version || "").slice(0, 20);
-  const row = { device_id, platform, version, email: String(body.email || "").slice(0, 120) || null, city: cf.city || null, country: cf.country || null, ua: String(request.headers.get("user-agent") || "").slice(0, 300), last_seen: new Date().toISOString() };
+  const model = String(body.model || "").replace(/[^A-Za-z0-9 ._\/-]/g, "").trim().slice(0, 40);
+  const osver = String(body.osver || "").replace(/[^0-9.]/g, "").slice(0, 12);
+  let ua = String(request.headers.get("user-agent") || "").slice(0, 260);
+  if (model || osver) ua += " [model=" + model + ";os=" + osver + "]";
+  const row = { device_id, platform, version, email: String(body.email || "").slice(0, 120) || null, city: cf.city || null, country: cf.country || null, ua, last_seen: new Date().toISOString() };
   const headers = { apikey: PUBLISHABLE, Authorization: "Bearer " + PUBLISHABLE, "Content-Type": "application/json", Prefer: "return=minimal" };
   let r = await fetch(SUPABASE_URL + "/rest/v1/app_devices", { method: "POST", headers, body: JSON.stringify(row) });
   if (r.status === 409) {
