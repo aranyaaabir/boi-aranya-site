@@ -12198,11 +12198,16 @@ html.ba-tab-hidden #noticeBar .nb-track{animation-play-state:paused}
   var ua=navigator.userAgent||"",inApp=/BoiAranyaApp\//.test(ua),pwa=(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;
   if(!inApp&&!pwa)return;
   var today=new Date().toISOString().slice(0,10);
-  if(localStorage.getItem("baAppPingDay")===today)return;
+  if(localStorage.getItem("baAppPingDay2")===today)return;
   var id=localStorage.getItem("baDeviceId");
   if(!id){id=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2));localStorage.setItem("baDeviceId",id);}
   var ver=(ua.match(/BoiAranyaApp\/([0-9.]+)/)||[])[1]||"pwa";
-  fetch("/api/app-users",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({device_id:id,platform:inApp?"android-app":"pwa",version:ver,email:(function(){try{return (JSON.parse(localStorage.getItem("boiAranyaAcct")||"{}").email)||""}catch(e){return ""}})()})}).then(function(r){if(r.ok)localStorage.setItem("baAppPingDay",today);}).catch(function(){});
+  var send=function(model,osver){fetch("/api/app-users",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({device_id:id,platform:inApp?"android-app":"pwa",version:ver,model:model||"",osver:osver||"",email:(function(){try{return (JSON.parse(localStorage.getItem("boiAranyaAcct")||"{}").email)||""}catch(e){return ""}})()})}).then(function(r){if(r.ok)localStorage.setItem("baAppPingDay2",today);}).catch(function(){});};
+  /* PWA Chrome freezes UA at "Android 10; K" with no model.
+     Client hints give the real model + Android version. */
+  if(navigator.userAgentData&&navigator.userAgentData.getHighEntropyValues){
+    navigator.userAgentData.getHighEntropyValues(["model","platformVersion"]).then(function(h){send(h.model||"",h.platformVersion||"");}).catch(function(){send("","");});
+  }else send("","");
 }catch(e){}})();
 </script>
 </body>
