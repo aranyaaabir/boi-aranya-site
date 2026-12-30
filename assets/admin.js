@@ -61,7 +61,8 @@
   function prettyUa(ua, version) {
     ua = String(ua || "");
     var parts = [], m;
-    if ((m = ua.match(/Android ([0-9.]+)/))) parts.push("Android " + m[1]);
+    var hint = ua.match(/\[model=([^;\]]*);os=([^\]]*)\]/);
+    if ((m = ua.match(/Android ([0-9.]+)/))) parts.push("Android " + ((hint && hint[2] && m[1] === "10") ? hint[2].split(".")[0] : m[1]));
     else if (/iPhone/.test(ua)) parts.push("iPhone");
     else if (/iPad/.test(ua)) parts.push("iPad");
     else if (/Windows/.test(ua)) parts.push("Windows");
@@ -69,6 +70,8 @@
     else if (/Linux/.test(ua)) parts.push("Linux");
     if ((m = ua.match(/;\s*([^;)]+?)\s+Build\//))) {
       parts.push(phoneName(m[1].trim()) + " phone");
+    } else if (hint && hint[1].trim()) {
+      parts.push(phoneName(hint[1].trim()) + " phone");
     }
     if ((m = ua.match(/BoiAranyaApp\/([0-9.]+)/))) parts.push("Boi Aranya app v" + m[1]);
     else if (version) parts.push("version " + version);
