@@ -5875,8 +5875,26 @@ function adminToggle(token, block, btn){
     status.appendChild(document.createTextNode(" "));
     status.appendChild(b);
   }
+  // Short share slug (owner order 2026-12-30): the sealed token made
+  // copied links ~110 chars. The slug is a 53-bit hash (cyrb53) of
+  // the deterministic token, ~10-11 base36 chars: /b/<slug> redirects
+  // to /?b=<slug> and openSharedBook() finds the catalogue record
+  // whose token hashes to it. No mapping table to keep in sync, and
+  // old long ?book=<TOKEN> links keep working unchanged.
+  function baShortCode(token){
+    var str = String(token || "");
+    var h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (var i = 0; i < str.length; i++){
+      var ch = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+  }
   function shareUrlFor(token){
-    return "https://boi-aranya.pages.dev/?book=" + encodeURIComponent(token);
+    return "https://boi-aranya.pages.dev/b/" + baShortCode(token);
   }
   var shareToastTimer = null;
   function showShareToast(msg){
@@ -6059,7 +6077,8 @@ function adminToggle(token, block, btn){
     try {
       var cur = window.location.pathname + (window.location.search || "") + (window.location.hash || "");
       var parts = (window.location.search || "").replace(/^\?/, "").split("&").filter(function(p){
-        return p && p.split("=")[0] !== "book";
+        var k = p.split("=")[0];
+        return p && k !== "book" && k !== "b";
       });
       var url = window.location.pathname + (parts.length ? "?" + parts.join("&") : "") + (window.location.hash || "");
       if (url !== cur) window.history.replaceState(null, "", url);
@@ -6067,14 +6086,17 @@ function adminToggle(token, block, btn){
   }
   function openSharedBook(){
     var m = /[?&]book=([^&]+)/.exec(window.location.search || "");
-    if (!m) return;
+    var mb = m ? null : /[?&]b=([a-z0-9]{6,16})(?:&|$)/.exec(window.location.search || "");
+    if (!m && !mb) return;
     var token = "";
-    try { token = decodeURIComponent(m[1]); } catch(e){ token = m[1]; }
-    if (!token) return;
+    if (m){ try { token = decodeURIComponent(m[1]); } catch(e){ token = m[1]; } }
+    var code = mb ? mb[1] : "";
+    if (!token && !code) return;
     function findIn(list){
       if (!list) return null;
       for (var i = 0; i < list.length; i++){
-        if (bookToken(list[i]) === token) return list[i];
+        var tk = bookToken(list[i]);
+        if (token ? tk === token : (tk && baShortCode(tk) === code)) return list[i];
       }
       return null;
     }
@@ -6083,6 +6105,7 @@ function adminToggle(token, block, btn){
     }
     function presentOrResolve(rec){
       if (rec){ present(rec); return; }
+      if (!token) return; // short slug not in catalogue: leave homepage
       // Tokens issued before deterministic sealing no longer match the
       // catalogue; /api/resolve maps any still-valid token to its book.
       fetch("/api/resolve?t=" + encodeURIComponent(token))
