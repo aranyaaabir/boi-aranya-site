@@ -9,9 +9,14 @@
 //   POST /api/ebook?action=upload&kind=full|preview&slug=<slug>
 //        Authorization: Bearer <admin Supabase token>, body = PDF
 //   GET  /api/ebook?action=preview&slug=<slug>   (public, first pages)
-//   GET  /api/ebook?action=check&slug=<slug>     (buyer token -> entitled?)
-//   GET  /api/ebook?action=download&slug=<slug>  (buyer token, verified
-//        paid order containing the volume or its series bundle)
+//   GET  /api/ebook?action=check&slug=<slug>     (public -> access,
+//        allow_download; with token also entitled/can_read/can_download)
+//   GET  /api/ebook?action=read&slug=<slug>      (signed-in; access
+//        'account' = any account, 'paid' = verified paid order;
+//        streamed inline for the canvas reader)
+//   GET  /api/ebook?action=download&slug=<slug>  (only when the book's
+//        ebook_allow_download toggle is ON and reader is entitled;
+//        toggle OFF -> 403 for everyone)
 const SUPABASE_URL = "https://abupzbefkpcwziiponql.supabase.co";
 const PUBLISHABLE_KEY = "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS";
 const OWNER_EMAILS = ["itsmbillah@gmail.com", "aranyaaabir@gmail.com",
@@ -68,6 +73,38 @@ async function entitled(env, token, slug) {
   if (!r.ok) return false;
   return (await r.json().catch(() => false)) === true;
 }
+async function bookAccess(env, token, slug) {
+  // Per-book toggles from public.books (SQL 28). Missing columns or
+  // row -> safe defaults: paid access, download off.
+  const r = await supa(env,
+    "/rest/v1/books?select=ebook_access,ebook_allow_download,format" +
+    "&slug=eq." + encodeURIComponent(slug), token || PUBLISHABLE_KEY);
+  if (!r.ok) return { access: "paid", allowDownload: false };
+  const rows = await r.json().catch(() => []);
+  const row = Array.isArray(rows) && rows[0];
+  if (!row) return { access: "paid", allowDownload: false };
+  return {
+    access: row.ebook_access === "account" ? "account" : "paid",
+    allowDownload: row.ebook_allow_download === true,
+  };
+}
+async function accessState(env, token, user, slug) {
+  const cfg = await bookAccess(env, token, slug);
+  let entitledPaid = false;
+  if (user) {
+    entitledPaid = cfg.access === "account"
+      ? true : await entitled(env, token, slug);
+    if (!entitledPaid && await isAdmin(env, token, user))
+      entitledPaid = true;
+  }
+  return {
+    access: cfg.access,
+    allow_download: cfg.allowDownload,
+    entitled: entitledPaid,
+    can_read: !!user && entitledPaid,
+    can_download: !!user && entitledPaid && cfg.allowDownload,
+  };
+}
 function pdfResponse(obj, slug, disposition, cache) {
   const headers = new Headers();
   obj.writeHttpMetadata(headers);
@@ -99,6 +136,10 @@ export async function onRequest(context) {
 
   const token = bearer(request);
   const user = await currentUser(env, token);
+  if (action === "check" && request.method === "GET") {
+    const st = await accessState(env, token, user, slug);
+    return json(Object.assign({ ok: true, signed_in: !!user }, st));
+  }
   if (!user) return json({ ok: false, error: "লগইন লাগবে" }, 401);
 
   if (action === "upload" && request.method === "POST") {
@@ -123,17 +164,21 @@ export async function onRequest(context) {
     return json({ ok: true, key, size: buf.byteLength });
   }
 
-  if (action === "check" && request.method === "GET") {
-    return json({ ok: true, entitled: await entitled(env, token, slug) });
-  }
-
-  if (action === "download" && request.method === "GET") {
-    if (!(await entitled(env, token, slug)))
+  if ((action === "read" || action === "download") &&
+      request.method === "GET") {
+    const st = await accessState(env, token, user, slug);
+    if (!st.can_read)
+      return json({ ok: false, error: st.access === "account"
+        ? "অ্যাকাউন্টে লগইন করে পড়ুন"
+        : "পেমেন্ট যাচাই হওয়া অর্ডারে এই বইটি নেই" }, 403);
+    if (action === "download" && !st.can_download)
       return json({ ok: false, error:
-        "পেমেন্ট যাচাই হওয়া অর্ডারে এই বইটি নেই" }, 403);
+        "ডাউনলোড বন্ধ। বইটি শুধু পড়া যাবে।" }, 403);
     const obj = await env.PAID_EBOOKS.get("full/" + slug + ".pdf");
     if (!obj) return json({ ok: false, error: "ফাইল পাওয়া যায়নি" }, 404);
-    return pdfResponse(obj, slug, "attachment", "private, no-store");
+    return pdfResponse(obj, slug,
+      action === "download" ? "attachment" : "inline",
+      "private, no-store");
   }
 
   return json({ ok: false, error: "bad action" }, 400);
