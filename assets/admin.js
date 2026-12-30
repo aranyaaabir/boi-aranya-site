@@ -17,6 +17,47 @@
     });
     return out;
   }
+  /* Model code -> phone name (common Bangladesh models). Unknown
+     codes fall back to brand + code, never a guessed name. */
+  var PHONE_MODELS = {
+    "SM-A127F": "Samsung Galaxy A12 Nacho", "SM-A125F": "Samsung Galaxy A12",
+    "SM-A135F": "Samsung Galaxy A13", "SM-A145F": "Samsung Galaxy A14",
+    "SM-A155F": "Samsung Galaxy A15", "SM-A165F": "Samsung Galaxy A16",
+    "SM-A055F": "Samsung Galaxy A05", "SM-A065F": "Samsung Galaxy A06",
+    "SM-A325F": "Samsung Galaxy A32", "SM-A525F": "Samsung Galaxy A52",
+    "SM-A536B": "Samsung Galaxy A53 5G", "SM-A536E": "Samsung Galaxy A53 5G",
+    "SM-A546B": "Samsung Galaxy A54 5G", "SM-A556B": "Samsung Galaxy A55 5G",
+    "SM-A356B": "Samsung Galaxy A35 5G", "SM-A256E": "Samsung Galaxy A25 5G",
+    "SM-M127F": "Samsung Galaxy M12", "SM-M325F": "Samsung Galaxy M32",
+    "SM-S911B": "Samsung Galaxy S23", "SM-S916B": "Samsung Galaxy S23+",
+    "SM-S918B": "Samsung Galaxy S23 Ultra", "SM-S921B": "Samsung Galaxy S24",
+    "SM-S926B": "Samsung Galaxy S24+", "SM-S928B": "Samsung Galaxy S24 Ultra",
+    "SM-S901B": "Samsung Galaxy S22", "SM-S908B": "Samsung Galaxy S22 Ultra",
+    "SM-G991B": "Samsung Galaxy S21", "SM-G998B": "Samsung Galaxy S21 Ultra",
+    "SM-F721B": "Samsung Galaxy Z Flip4", "SM-F731B": "Samsung Galaxy Z Flip5",
+    "SM-F936B": "Samsung Galaxy Z Fold4", "SM-F946B": "Samsung Galaxy Z Fold5",
+    "21061119AG": "Redmi 10", "2201117TG": "Redmi Note 11",
+    "22120RN86G": "Redmi 12C", "23021RAAEG": "Redmi Note 12 4G",
+    "22111317G": "Redmi Note 12 5G", "22111317PG": "POCO X5 5G",
+    "22101320G": "POCO X5 Pro 5G", "23049PCD8G": "POCO F5",
+    "23122PCD1G": "POCO X6 5G", "2311DRK48G": "POCO X6 Pro",
+    "RMX3830": "Realme C53", "RMX3710": "Realme C55",
+    "RMX3430": "Realme C35", "RMX3933": "Realme Note 50"
+  };
+  function phoneName(model) {
+    var code = model.replace(/\/(DS|DSN)$/i, "");
+    if (PHONE_MODELS[code]) return PHONE_MODELS[code] + " (" + code + ")";
+    var m;
+    /* Samsung A/M/F series: SM-A135F -> Galaxy A13 (first 2 digits) */
+    if ((m = code.match(/^SM-([AMF])(\d\d)\d/))) return "Samsung Galaxy " + m[1] + m[2] + " (" + code + ")";
+    if (/^SM-/.test(code)) return "Samsung " + code;
+    if (/^Pixel/.test(code)) return "Google " + code;
+    if (/^RMX/.test(code)) return "Realme " + code;
+    if (/^CPH/.test(code)) return "Oppo " + code;
+    if (/^V\d{4}/.test(code)) return "Vivo " + code;
+    if (/^X\d{4}/.test(code)) return "Infinix " + code;
+    return code;
+  }
   function prettyUa(ua, version) {
     ua = String(ua || "");
     var parts = [], m;
@@ -27,10 +68,7 @@
     else if (/Macintosh|Mac OS/.test(ua)) parts.push("Mac");
     else if (/Linux/.test(ua)) parts.push("Linux");
     if ((m = ua.match(/;\s*([^;)]+?)\s+Build\//))) {
-      var model = m[1].trim();
-      if (/^SM-/.test(model)) model = "Samsung " + model;
-      else if (/^Pixel/.test(model)) model = "Google " + model;
-      parts.push(model + " phone");
+      parts.push(phoneName(m[1].trim()) + " phone");
     }
     if ((m = ua.match(/BoiAranyaApp\/([0-9.]+)/))) parts.push("Boi Aranya app v" + m[1]);
     else if (version) parts.push("version " + version);
@@ -39,7 +77,7 @@
     else if ((m = ua.match(/Version\/([0-9.]+).*Safari/))) parts.push("Safari " + m[1]);
     return parts.length ? parts.join(", ") : "Device জানা নেই";
   }
-  if (typeof globalThis !== "undefined") globalThis.BaAdminAuth = { isAdminRole: isAdminRole, panelsForRole: panelsForRole, parseHash: parseHash, prettyUa: prettyUa };
+  if (typeof globalThis !== "undefined") globalThis.BaAdminAuth = { isAdminRole: isAdminRole, panelsForRole: panelsForRole, parseHash: parseHash, prettyUa: prettyUa, phoneName: phoneName };
   if (typeof document === "undefined") return;
 
   var tabs = document.querySelectorAll(".ba-admin-tabs button");
