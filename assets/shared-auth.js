@@ -159,6 +159,8 @@ var STYLE='<style>'
 +'.ba-sa-head .en{margin:0;font-size:13.5px;opacity:.92;font-style:italic}'
 +'.ba-sa-body{padding:20px 24px 24px}'
 +'.ba-sa-body p{font-size:14.5px;line-height:1.65;margin:0 0 12px}'
++'.ba-sa .ba-read-ctx{background:#eef7f0;border:1px solid #cfe6d6;color:#14532d;border-radius:12px;padding:12px 14px;text-align:center}'
++'.ba-sa .ba-read-ctx strong{font-size:16px}'
 +'.ba-sa ul{margin:0 0 14px;padding:0;list-style:none;font-size:14px;line-height:1.5}'
 +'.ba-sa ul li{padding:5px 0 5px 28px;position:relative}'
 +'.ba-sa ul li:before{content:"✓";position:absolute;left:4px;color:#1d7a44;font-weight:800}'
@@ -178,7 +180,7 @@ var STYLE='<style>'
 +'.ba-sa .small{font-size:12.5px;color:#567;text-align:center}'
 +'.ba-sa input.otp{font-size:24px;letter-spacing:8px;text-align:center;font-weight:800}'
 +'.ba-sa button.secondary{background:#eef7f0;color:#176b3a;border:1px solid #bcdcc6}'
-+'@media (prefers-color-scheme:dark){.ba-sa{background:#17211b;color:#e8f2ea}.ba-sa input{background:#0f1712;color:#e8f2ea;border-color:#3a4a3f}.ba-sa .mail{background:#12291a;border-color:#245134;color:#bfe6cb}.ba-sa button.ghost{background:#223128;color:#d7e8db}.ba-sa .small{color:#9db8a6}}'
++'@media (prefers-color-scheme:dark){.ba-sa{background:#17211b;color:#e8f2ea}.ba-sa input{background:#0f1712;color:#e8f2ea;border-color:#3a4a3f}.ba-sa .mail{background:#12291a;border-color:#245134;color:#bfe6cb}.ba-sa .ba-read-ctx{background:#12291a;border-color:#245134;color:#d9f2e0}.ba-sa button.ghost{background:#223128;color:#d7e8db}.ba-sa .small{color:#9db8a6}}'
 +'</style>';
 function shell(headIcon,title,en,bodyHtml,opts){
  opts=opts||{};
@@ -192,6 +194,18 @@ function rememberPending(opts){
  if(opts&&opts.pending){var v=JSON.stringify(Object.assign({ts:Date.now()},opts.pending));
   try{sessionStorage.setItem('baGatePending',v)}catch(e){}
   try{localStorage.setItem('baGatePending',v)}catch(e){}}
+}
+/* Custom reading prompt (2026-12-30, owner order): a guest who
+   clicked read sees that login is for starting to read, with the
+   book name, instead of the generic login heading. Pending read
+   already resumes the book after login, so wording is truthful. */
+function readPending(opts){var p=opts&&opts.pending;return p&&p.type==='read'?p:null}
+function readBookName(opts){var p=readPending(opts);return p?cleanName(p.name):''}
+function readContextHtml(opts){
+ if(!readPending(opts))return '';
+ var name=readBookName(opts);
+ return '<p class="ba-read-ctx">📖 '+(name?'<strong>'+esc(name)+'</strong><br>':'')
+  +L('লগইন শেষে বইটা সরাসরি খুলে যাবে।','After login, this book will open right away.')+'</p>';
 }
 function authPost(path,body,retried){
  var ctl=typeof AbortController!=='undefined'?new AbortController():null;
@@ -252,7 +266,9 @@ function open(opts){
  if(old){if(!opts.inline&&!opts.container)return;old.remove()}
  var view=opts.view||'login';
  if(view==='otp')view='forgot'; /* email-code login removed */
- var titles={login:L('লগইন করুন','Log in'),signup:L('অ্যাকাউন্ট খুলুন','Create account'),
+ var rp=readPending(opts);
+ var titles={login:rp?L('পড়া শুরু করতে লগইন করুন','Log in to start reading'):L('লগইন করুন','Log in'),
+  signup:rp?L('পড়া শুরু করতে অ্যাকাউন্ট খুলুন','Create an account to start reading'):L('অ্যাকাউন্ট খুলুন','Create account'),
   forgot:L('পাসওয়ার্ড সেট / রিসেট','Set / reset password'),
   code:L('ইমেইলের কোড দিন','Enter the email code')};
  var pwField=function(name,label,ac){var isNew=ac==='new-password';return '<label>'+label+'<input name="'+name+'" type="password" required'+(isNew?' minlength="8"':'')+' autocomplete="'+ac+'"'+(isNew?' placeholder="'+L('কমপক্ষে ৮ অক্ষর','At least 8 characters')+'"':'')+'></label>'};
@@ -282,15 +298,18 @@ function open(opts){
   +'<button type="button" class="secondary" id="baSaResend">'+L('কোড আবার পাঠান','Resend code')+'</button>'
   +'<p class="small">'+L('কোড না পেলে Spam ফোল্ডার দেখুন।','Check Spam if the code is missing.')+' <button type="button" class="link" data-ba-view="login">'+L('লগইনে ফিরুন','Back to log in')+'</button></p>';
  }else{
-  body='<p>'+L('ইমেইল আর পাসওয়ার্ড দিয়ে ঢুকুন। পড়া আর কেনাকাটা, এক অ্যাকাউন্টেই।','Log in with your email and password. One account for reading and shopping.')+'</p>'
+  body='<p>'+(rp?L('পড়া শুরু করতে ইমেইল আর পাসওয়ার্ড দিয়ে লগইন করুন। অ্যাকাউন্ট না থাকলে নিচ থেকে খুলে নিন।','Log in with your email and password to start reading. No account yet? Create one below.')
+   :L('ইমেইল আর পাসওয়ার্ড দিয়ে ঢুকুন। পড়া আর কেনাকাটা, এক অ্যাকাউন্টেই।','Log in with your email and password. One account for reading and shopping.'))+'</p>'
   +'<form id="baSaForm"><label>'+L('ইমেইল','Email')+'<input name="email" type="email" required autocomplete="username" placeholder="you@example.com"></label>'
   +pwField('password',L('পাসওয়ার্ড','Password'),'current-password')
   +'<button>'+L('লগইন করুন','Log in')+'</button></form>'
   +'<p class="small"><button type="button" class="link" data-ba-view="forgot">'+L('পাসওয়ার্ড সেট / ভুলে গেছেন?','Set / forgot password?')+'</button></p>'
   +'<p class="small">'+L('নতুন এখানে?','New here?')+' <button type="button" class="link" data-ba-view="signup">'+L('অ্যাকাউন্ট খুলুন','Create account')+'</button></p>';
  }
- var d=shell('🌿',titles[view]||titles.login,L('One Boi Aranya account for reading and shopping','পড়া আর কেনাকাটার জন্য একটাই বই অরণ্য অ্যাকাউন্ট'),
-  body+'<p class="err" id="baSaErr" role="alert"></p><p class="small" id="baSaMsg" role="status"></p>'
+ var d=shell(rp?'📖':'🌿',titles[view]||titles.login,
+  rp?(readBookName(opts)||L('পড়া শুরু করতে লগইন করুন','Log in to start reading'))
+    :L('One Boi Aranya account for reading and shopping','পড়া আর কেনাকাটার জন্য একটাই বই অরণ্য অ্যাকাউন্ট'),
+  readContextHtml(opts)+body+'<p class="err" id="baSaErr" role="alert"></p><p class="small" id="baSaMsg" role="status"></p>'
   +(opts.inline?'':'<button type="button" class="ghost" id="baSaClose">'+L('বন্ধ করুন','Close')+'</button>'),opts);
  function err(t){d.querySelector('#baSaErr').textContent=t||''}
  function msg(t){d.querySelector('#baSaMsg').textContent=t||''}
@@ -417,8 +436,13 @@ function openVerify(legacy,opts){
  if(old){if(!opts.inline&&!opts.container)return;old.remove()}
  var email=legacy.email;
  var first=legacy.name?String(legacy.name).split(' ')[0]:'';
- var d=shell('🌿',L('পাসওয়ার্ড সেট করে নিন','Set your password'),L('One Boi Aranya account for reading and shopping','পড়া আর কেনাকাটার জন্য একটাই বই অরণ্য অ্যাকাউন্ট'),
-  '<p>'+(first?esc(first)+', ':'')+L('আপনার অ্যাকাউন্টের নিরাপত্তা ও গোপনীয়তার জন্য ইমেইল কোড দিয়ে যাচাই করে পাসওয়ার্ড সেট করে নিন। আপনার তাক আর তথ্য আগের মতোই থাকবে।','For your account security and privacy, verify with an email code and set a password. Your shelf and data stay as they are.')+'</p>'
+ var rp=readPending(opts);
+ var d=shell(rp?'📖':'🌿',
+  rp?L('পড়া শুরু করতে পাসওয়ার্ড সেট করুন','Set your password to start reading'):L('পাসওয়ার্ড সেট করে নিন','Set your password'),
+  rp?(readBookName(opts)||L('পড়া শুরু করতে লগইন করুন','Log in to start reading'))
+    :L('One Boi Aranya account for reading and shopping','পড়া আর কেনাকাটার জন্য একটাই বই অরণ্য অ্যাকাউন্ট'),
+  readContextHtml(opts)
+  +'<p>'+(first?esc(first)+', ':'')+L('আপনার অ্যাকাউন্টের নিরাপত্তা ও গোপনীয়তার জন্য ইমেইল কোড দিয়ে যাচাই করে পাসওয়ার্ড সেট করে নিন। আপনার তাক আর তথ্য আগের মতোই থাকবে।','For your account security and privacy, verify with an email code and set a password. Your shelf and data stay as they are.')+'</p>'
   +'<span class="mail">'+esc(email)+'</span>'
   +'<form id="baVfStart"><button>'+L('এই ইমেইলে কোড পাঠান','Send a code to this email')+'</button></form>'
   +'<p class="small">'+L('পাসওয়ার্ড আগেই সেট করা আছে?','Already have a password?')+' <button type="button" class="link" id="baVfLogin">'+L('লগইন করুন','Log in')+'</button></p>'
@@ -606,7 +630,7 @@ function openResetForm(token,refresh,email){
    return false;
   }).then(function(ok){if(ok)location.reload()}).catch(function(){});
 })();
-window.BaSharedAuth={version:"20261229-loginfix2",open:open,adopt:adopt,saveBasicInfo:saveBasicInfo,
+window.BaSharedAuth={version:"20261230-readprompt1",open:open,adopt:adopt,saveBasicInfo:saveBasicInfo,
  setPassword:function(pw){
   var auth=load('baShopAuthV1');
   if(!auth||!auth.access_token)return Promise.resolve(false);
