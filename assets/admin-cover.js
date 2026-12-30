@@ -13,7 +13,8 @@
   var BUCKET = "covers";
   var MAX_BYTES = 5 * 1024 * 1024;
   var TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
-  var STAFF_ROLES = { admin: true, salesman: true };
+  var STAFF_ROLES = { admin: true, salesman: true, inventory: true, super: true };
+  var OWNER_EMAILS = { "itsmbillah@gmail.com": true, "aranyaaabir@gmail.com": true, "boiaranyabd@gmail.com": true };
   var META_FIELDS = ["subtitle", "publisher", "translator", "isbn"];
 
   function validateFile(file) {
@@ -77,10 +78,11 @@
       headers: headers(token)
     }), "লগইন যাচাই");
     var rows = await jsonOrThrow(await fetchFn(
-      base + "/rest/v1/profiles?select=role&id=eq." + encodeURIComponent(user.id),
+      base + "/rest/v1/profiles?select=role,is_super_admin&id=eq." + encodeURIComponent(user.id),
       { headers: headers(token) }), "স্টাফ যাচাই");
     var role = rows && rows[0] && rows[0].role;
-    if (!STAFF_ROLES[role]) throw new Error("শুধু admin বা salesman কভার আপলোড করতে পারবেন।");
+    var isOwner = OWNER_EMAILS[String(user.email || "").toLowerCase()];
+    if (!STAFF_ROLES[role] && !(rows && rows[0] && rows[0].is_super_admin) && !isOwner) throw new Error("শুধু admin বা salesman কভার আপলোড করতে পারবেন।");
     return { token: token, user: user, role: role, fetch: fetchFn, base: base };
   }
   async function uploadCover(file, slug, opts) {
