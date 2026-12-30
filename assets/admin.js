@@ -17,7 +17,29 @@
     });
     return out;
   }
-  if (typeof globalThis !== "undefined") globalThis.BaAdminAuth = { isAdminRole: isAdminRole, panelsForRole: panelsForRole, parseHash: parseHash };
+  function prettyUa(ua, version) {
+    ua = String(ua || "");
+    var parts = [], m;
+    if ((m = ua.match(/Android ([0-9.]+)/))) parts.push("Android " + m[1]);
+    else if (/iPhone/.test(ua)) parts.push("iPhone");
+    else if (/iPad/.test(ua)) parts.push("iPad");
+    else if (/Windows/.test(ua)) parts.push("Windows");
+    else if (/Macintosh|Mac OS/.test(ua)) parts.push("Mac");
+    else if (/Linux/.test(ua)) parts.push("Linux");
+    if ((m = ua.match(/;\s*([^;)]+?)\s+Build\//))) {
+      var model = m[1].trim();
+      if (/^SM-/.test(model)) model = "Samsung " + model;
+      else if (/^Pixel/.test(model)) model = "Google " + model;
+      parts.push(model + " phone");
+    }
+    if ((m = ua.match(/BoiAranyaApp\/([0-9.]+)/))) parts.push("Boi Aranya app v" + m[1]);
+    else if (version) parts.push("version " + version);
+    if ((m = ua.match(/Chrome\/([0-9]+)/))) parts.push((/; wv\)/.test(ua) ? "Chrome WebView " : "Chrome ") + m[1]);
+    else if ((m = ua.match(/Firefox\/([0-9]+)/))) parts.push("Firefox " + m[1]);
+    else if ((m = ua.match(/Version\/([0-9.]+).*Safari/))) parts.push("Safari " + m[1]);
+    return parts.length ? parts.join(", ") : "Device জানা নেই";
+  }
+  if (typeof globalThis !== "undefined") globalThis.BaAdminAuth = { isAdminRole: isAdminRole, panelsForRole: panelsForRole, parseHash: parseHash, prettyUa: prettyUa };
   if (typeof document === "undefined") return;
 
   var tabs = document.querySelectorAll(".ba-admin-tabs button");
@@ -58,10 +80,10 @@
           var fmt = function (v) { return v ? new Date(v).toLocaleString("bn-BD") : "-"; };
           var html = rows.map(function (x, i) {
             return "<div style='border-bottom:1px solid #ddd;padding:10px 0'><b>" + (i + 1) + ". " + esc(x.email || "লগইন করা নেই") + "</b><br>" +
-              (x.platform === "android-app" ? "Android অ্যাপ" : "PWA") + " · version " + esc(x.version || "-") + "<br>" +
+              (x.platform === "android-app" ? "Android অ্যাপ" : "PWA") + "<br>" +
               "এলাকা: " + esc([x.city, x.country].filter(Boolean).join(", ") || "জানা নেই") + "<br>" +
               "প্রথম: " + fmt(x.first_seen) + " · শেষ: " + fmt(x.last_seen) + "<br>" +
-              "<small style='color:#666'>" + esc(x.ua || "") + "</small></div>";
+              "<small style='color:#444' title='" + esc(x.ua || "") + "'>📱 " + esc(prettyUa(x.ua, x.version)) + "</small></div>";
           }).join("") || "এখনো কোনো app user নেই";
           var d = document.createElement("div");
           d.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px";

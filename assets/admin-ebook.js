@@ -34,9 +34,21 @@
     '<label>খণ্ড নম্বর<input id="baVolumeNo" type="number" min="0" step="1" value="0"></label>' +
     '<label>PDF ফাইল (পুরো বই)<input id="baEbookPdf" type="file" accept="application/pdf"></label>' +
     '<label>প্রিভিউ কয় পৃষ্ঠা<input id="baPreviewPages" type="number" min="1" max="20" step="1" value="7"></label>' +
+    '<label>কে পড়তে পারবে<select id="baEbookAccess">' +
+    '<option value="paid">কিনে পেমেন্ট যাচাই হলে</option>' +
+    '<option value="account">অ্যাকাউন্ট থাকলেই ফ্রি</option></select></label>' +
+    '<label><input id="baEbookAllowDownload" type="checkbox"> ডাউনলোড চালু (বন্ধ থাকলে শুধু পড়া যাবে)</label>' +
     '<p class="ba-admin-muted">দাম ও ছাড় উপরের দামের ঘরে দিন। পুরো সিরিজের জন্য ফরম্যাটে পুরো সিরিজ বেছে মোট দাম দিন, PDF লাগবে না। ' +
-    'প্রিভিউ প্রথম পৃষ্ঠাগুলো নিজে তৈরি হবে। পেমেন্ট যাচাই হলে ক্রেতা শপ পেজ থেকে ডাউনলোড পাবেন।</p>' +
-    '<p id="baEbookMsg" aria-live="polite"></p></div>';
+    'প্রিভিউ প্রথম পৃষ্ঠাগুলো নিজে তৈরি হবে। ডাউনলোড বন্ধ থাকলে কেউ ডাউনলোড করতে পারবে না, শুধু পড়তে পারবে।</p>' +
+    '<p id="baEbookMsg" aria-live="polite"></p></div>' +
+    '<div id="baEbookToggle"><p class="ba-admin-muted">আগের ই-বুকের access বদলান:</p>' +
+    '<label>বইয়ের slug<input id="baToggleSlug" placeholder="book-my8mwteg"></label>' +
+    '<label>কে পড়তে পারবে<select id="baToggleAccess">' +
+    '<option value="paid">কিনে পেমেন্ট যাচাই হলে</option>' +
+    '<option value="account">অ্যাকাউন্ট থাকলেই ফ্রি</option></select></label>' +
+    '<label><input id="baToggleDownload" type="checkbox"> ডাউনলোড চালু</label>' +
+    '<button type="button" id="baToggleSave" class="ba-shop-btn">Access সেভ করুন</button>' +
+    '<p id="baToggleMsg" aria-live="polite"></p></div>';
   var savebar = form.querySelector(".ba-savebar");
   if (savebar) form.insertBefore(box, savebar); else form.appendChild(box);
   el("baBookFormat").addEventListener("change", function () {
@@ -48,6 +60,32 @@
   });
   el("baSeriesSlug").addEventListener("input", function () {
     el("baSeriesSlug").dataset.touched = "1";
+  });
+  el("baToggleSave").addEventListener("click", function () {
+    var slug = el("baToggleSlug").value.trim();
+    var msg = el("baToggleMsg");
+    if (!slug) { msg.textContent = "slug দিন।"; return; }
+    if (!token()) { msg.textContent = "অ্যাডমিন লগইন নেই।"; return; }
+    msg.textContent = "সেভ হচ্ছে…";
+    fetch(URL_ + "/rest/v1/books?slug=eq." + encodeURIComponent(slug), {
+      method: "PATCH",
+      headers: { apikey: KEY, Authorization: "Bearer " + token(),
+        "Content-Type": "application/json", Prefer: "return=representation" },
+      body: JSON.stringify({
+        ebook_access: el("baToggleAccess").value,
+        ebook_allow_download: el("baToggleDownload").checked
+      })
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {}
+        if (!r.ok) throw new Error((j && (j.message || j.hint)) ||
+          t.slice(0, 200) || ("HTTP " + r.status + " — SQL 28 চালানো হয়েছে কিনা দেখুন"));
+        if (!j || !j.length) throw new Error("এই slug-এর বই পাওয়া যায়নি।");
+        msg.textContent = "সেভ হয়েছে: " + j[0].title + " · access=" +
+          j[0].ebook_access + " · download=" +
+          (j[0].ebook_allow_download ? "চালু" : "বন্ধ");
+      });
+    }).catch(function (e) { msg.textContent = "হয়নি: " + e.message; });
   });
 
   function upload(kind, slug, body) {
@@ -106,7 +144,9 @@
     var sale = Number(el("baNewSalePrice").value);
     var slug = slugify(el("baNewSlug").value || title);
     var file = el("baEbookPdf").files && el("baEbookPdf").files[0];
-    if (!title || !(list > 0)) { msg.textContent = "নাম ও আসল দাম দিন।"; return; }
+    var access = el("baEbookAccess").value;
+    if (!title || (access !== "account" && !(list > 0))) {
+      msg.textContent = "নাম ও আসল দাম দিন।"; return; }
     if (!token()) { msg.textContent = "অ্যাডমিন লগইন নেই।"; return; }
     if (format === "ebook" && !file) { msg.textContent = "PDF ফাইল বেছে নিন।"; return; }
     if (file && file.type !== "application/pdf") { msg.textContent = "শুধু PDF দেওয়া যাবে।"; return; }
@@ -141,7 +181,9 @@
         volume_no: Number(el("baVolumeNo").value) || null,
         ebook_path: format === "ebook" ? "full/" + slug + ".pdf" : null,
         preview_path: format === "ebook" ? "preview/" + slug + ".pdf" : null,
-        preview_pages: pages
+        preview_pages: pages,
+        ebook_access: access,
+        ebook_allow_download: el("baEbookAllowDownload").checked
       };
       return fetch(URL_ + "/rest/v1/books", {
         method: "POST",
