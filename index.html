@@ -2169,13 +2169,23 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
   function t(bn, en){ return (curLang === "bn") ? bn : en; }
 
   var pdfDoc = null, pdfScale = 1, pageObserver = null, readerOpenSeq = 0;
+  var pdfLoadingTask = null, pdfRangeTransport = null, pdfWorker = null;
+  function baReaderResetPdfState(){
+    if (pageObserver){ try { pageObserver.disconnect(); } catch(e){} pageObserver = null; }
+    if (pdfLoadingTask){ try { pdfLoadingTask.destroy(); } catch(e){} pdfLoadingTask = null; }
+    if (pdfDoc){ try { pdfDoc.destroy(); } catch(e){} pdfDoc = null; }
+    if (pdfWorker){ try { pdfWorker.destroy(); } catch(e){} pdfWorker = null; }
+    pdfRangeTransport = null;
+  }
 
-  var readerLibraries = {}, readerOpener;
+  var readerLibraries = {}, readerLibraryTries = {}, readerOpener;
   function readerLibrary(key, src){
     if (window[key]) return Promise.resolve();
     if (!readerLibraries[key]) readerLibraries[key] = new Promise(function(resolve,reject){
       var script = document.createElement("script");
-      script.src = "https://cdnjs.cloudflare.com/ajax/libs/" + src;
+      readerLibraryTries[key] = (readerLibraryTries[key] || 0) + 1;
+      script.src = "https://cdnjs.cloudflare.com/ajax/libs/" + src +
+        (readerLibraryTries[key] > 1 ? "?ba_retry=" + readerLibraryTries[key] : "");
       var libKill = setTimeout(function(){ reject(new Error("reader library timeout")); }, 15000);
       script.onload = function(){ clearTimeout(libKill); if (window[key]) resolve(); else reject(); };
       script.onerror = function(e){ clearTimeout(libKill); reject(e); };
@@ -2227,10 +2237,10 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     } catch(e){ return 0; }
   }
   var baGateRefreshing = null;
-  function baGateEnsureFresh(){
+  function baGateEnsureFresh(force){
     var s = baGateSession();
     if (!s || !s.access_token) return Promise.resolve(false);
-    if (baGateTokenExp(s.access_token) - Date.now() > 5 * 60 * 1000)
+    if (!force && baGateTokenExp(s.access_token) - Date.now() > 5 * 60 * 1000)
       return Promise.resolve(true);
     if (!s.refresh_token) return Promise.resolve(true);
     if (baGateRefreshing) return baGateRefreshing;
@@ -2349,12 +2359,32 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     var kill = setTimeout(function(){ ctl.abort(); }, ms || 20000);
     opts.signal = ctl.signal;
     return fetch(url, opts).then(function(r){
-      /* Keep timer alive while body streams in via arrayBuffer by
-         caller wrappers that clear on settle; here headers only. */
+      clearTimeout(kill);
       return r;
     }).catch(function(e){ clearTimeout(kill); throw e; });
   }
   window.baFetchTimeout = baFetchTimeout;
+  /* Timeout covering headers AND body. The old header-only timer
+     stayed armed after headers arrived and aborted slow 1 MB range
+     bodies mid-arrayBuffer(), which looked like a random book-open
+     failure on reopen. This wrapper clears only when the body has
+     fully arrived or the whole attempt has failed. */
+  function baFetchBytesTimeout(url, opts, ms){
+    opts = opts || {};
+    if (typeof AbortController === "undefined")
+      return fetch(url, opts).then(function(r){
+        return r.arrayBuffer().then(function(buf){ return { response: r, bytes: new Uint8Array(buf) }; });
+      });
+    var ctl = new AbortController();
+    var kill = setTimeout(function(){ ctl.abort(); }, ms || 30000);
+    opts.signal = ctl.signal;
+    return fetch(url, opts).then(function(r){
+      return r.arrayBuffer().then(function(buf){
+        clearTimeout(kill);
+        return { response: r, bytes: new Uint8Array(buf) };
+      });
+    }).catch(function(e){ clearTimeout(kill); throw e; });
+  }
   function baReaderShell(name){
     document.getElementById("readerTitle").textContent = name || t("বই","Book");
     document.getElementById("readerOverlay").classList.add("open");
@@ -2432,6 +2462,12 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
   function baOpenReaderNow(name, readUrl, opts){
     if (!readUrl) return;
     readUrl = String(readUrl).replace(/([?&])dl=1(&|$)/, function(m, p1, p2){ return p2 ? p1 : ""; });
+    /* A reopen/second book must never inherit the previous book's
+       PDF.js task, worker, range transport, observer or EPUB flag.
+       Stale state from a prior session made a good book fail on
+       reopen while continue-reading progress still existed. */
+    baReaderResetPdfState();
+    epubActive = false;
     var mySeq = ++readerOpenSeq;
     var isLocal = !!(opts && opts.local);
     baAcctReaderOpened(name, readUrl, (opts && opts.folder) || "", opts && opts.homeResume, isLocal ? opts.localMeta : null);
@@ -2474,6 +2510,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
         copies.push({ name: c.name || name, url: String(c.url), sniffed: !!c.sniffed });
       });
     var copyIdx = 0;
+    var pdfTryByCopy = {};
     function readerFinalFail(){
       if (mySeq !== readerOpenSeq) return;
       box.innerHTML = "";
@@ -2488,7 +2525,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
       b.textContent = isLocal ? t("অন্য ফাইল বাছুন", "Choose another file")
                               : t("আবার চেষ্টা করুন", "Try again");
       b.onclick = isLocal ? function(){ baLocalBookPick(); }
-                          : function(){ copyIdx = 0; attemptCopy(); };
+                          : function(){ copyIdx = 0; pdfTryByCopy = {}; attemptCopy(); };
       box.appendChild(p); box.appendChild(b);
     }
     function failCopy(){
@@ -2498,6 +2535,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     }
     function attemptCopy(){
     mySeq = ++readerOpenSeq;
+    var attemptSeq = mySeq;
     name = copies[copyIdx].name;
     readUrl = String(copies[copyIdx].url)
       .replace(/([?&])dl=1(&|$)/, function(m, p1, p2){ return p2 ? p1 : ""; });
@@ -2518,7 +2556,8 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     // Download-blocked books never auto-download and never get the
     // download fallback (admin dashboard, 2026-12-07).
     var readBlocked = readBlockedNow(readUrl);
-    if (!isLocal && !/[?&]name=/.test(readUrl)) readUrl += "&name=" + encodeURIComponent(name);
+    if (!isLocal && !/[?&]name=/.test(readUrl))
+      readUrl += (readUrl.indexOf("?") === -1 ? "?" : "&") + "name=" + encodeURIComponent(name);
     if (lowerName.endsWith(".epub")){
       var epubName = /\.epub$/i.test(name) ? name : name + ".epub";
       readerLibrary("JSZip","jszip/3.10.1/jszip.min.js").catch(function(){}).then(function(){
@@ -2560,61 +2599,216 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
       return;
     }
     pdfScale = 1;
-    // Range fetch with retry: one slow/failed chunk must not kill
-    // the whole book on mobile networks (2026-12-22 reader fix).
-    // 1 MB chunks: each /api/book range costs ~1.3s fixed overhead,
-    // so pdf.js default 64 KB chunks made big scans take minutes.
-    // 1 MB is also the server cap for download-blocked PDFs.
-    function fetchRangeRetry(begin, end, tries){
-      if (isLocal) return fetch(readUrl);
-      return window.baGateEnsureFresh().then(function(){
-          return baFetchTimeout(readUrl, {headers:baGateHeaders({Range:"bytes="+begin+"-"+end})}, 25000);
-        }).then(function(r){
+    /* PDF open/reopen retry (31 Dec 2026): one session opened a
+       504-page PDF at 7-8/504, a replacement session then failed
+       the same book twice and a second PDF too, always with the
+       same plain error. Causes hidden by the old code: the fetch
+       timeout aborted slow range bodies after headers, body-read
+       failures were outside the retry, PDF.js/getDocument failure
+       never retried the same copy, range-transport errors were
+       swallowed until a 45s watchdog killed an attempt whose own
+       retries could take 75s, and stale task/worker state could
+       survive into the next book.
+       Strategies per copy, in order:
+         0: 1 MB custom range (fast path, unchanged)
+         1: fresh token + cache-bust/no-store + 256 KB range +
+            fresh PDF.js worker
+         2: full fetch into memory (skipped for download-blocked
+            books, where the server range cap must stay in force;
+            also skipped when a known total is over 80 MB)
+       Only after every strategy and every copy fails does the
+       plain Bangla error show. Auth header goes only to our own
+       /api paths or relative URLs, never to a cross-origin URL,
+       and never on blob: local files. */
+    var pdfTry = pdfTryByCopy[copyIdx] || 0;
+    var pdfChunk = pdfTry === 1 ? 262144 : 1048576;
+    var pdfDocLoaded = false;
+    var pdfLastProgress = Date.now();
+    function pdfRetryUrl(){
+      if (isLocal || !pdfTry) return readUrl;
+      try {
+        var u = new URL(readUrl, location.href);
+        if (u.origin !== location.origin) return readUrl;
+        u.searchParams.set("_ba_open_retry", String(pdfTry) + "-" + Date.now());
+        return u.pathname + u.search + u.hash;
+      } catch(e){ return readUrl; }
+    }
+    function pdfHeaders(extra){
+      var h = {};
+      if (extra) for (var k in extra) h[k] = extra[k];
+      if (isLocal) return h;
+      var sameOrigin = true;
+      try { sameOrigin = new URL(readUrl, location.href).origin === location.origin; }
+      catch(e){ sameOrigin = false; }
+      return sameOrigin ? baGateHeaders(h) : h;
+    }
+    function pdfMagicOk(bytes){
+      if (!bytes || bytes.length < 5) return false;
+      var head = "";
+      var n = Math.min(bytes.length, 1024);
+      for (var i = 0; i < n; i++) head += String.fromCharCode(bytes[i]);
+      return head.indexOf("%PDF-") !== -1;
+    }
+    function pdfFailOrRetry(cause){
+      if (attemptSeq !== readerOpenSeq) return;
+      try { console.warn("Boi Aranya reader: PDF open attempt failed",
+        { copy: copyIdx, strategy: pdfTry,
+          cause: String((cause && cause.message) || cause || "unknown").slice(0, 120) }); }
+      catch(e){}
+      baReaderResetPdfState();
+      var maxTry = (isLocal || readBlocked) ? 1 : 2;
+      if (pdfTry < maxTry){
+        pdfTryByCopy[copyIdx] = pdfTry + 1;
+        if (msg && msg.parentNode)
+          msg.innerHTML = '<span class="dlspin"></span>' +
+            t("খুলছে… আবার চেষ্টা হচ্ছে…", "Opening… retrying…");
+        setTimeout(function(){ if (attemptSeq === readerOpenSeq) attemptCopy(); }, 600);
+      } else {
+        failCopy();
+      }
+    }
+    /* Fetch one byte range, body included, with retries. A proxy
+       that ignores Range and returns 200 with the whole file is
+       sliced to the requested segment instead of failing. */
+    function fetchRangeBytes(begin, end, tries, forceFresh){
+      var url = pdfRetryUrl();
+      var prep = isLocal ? Promise.resolve(true)
+                         : window.baGateEnsureFresh(!!forceFresh);
+      return prep.then(function(){
+        return baFetchBytesTimeout(url, {
+          headers: pdfHeaders({ Range: "bytes=" + begin + "-" + end,
+                                "X-Boi-Reader": "1" }),
+          cache: pdfTry ? "no-store" : "default"
+        }, 30000);
+      }).then(function(got){
+        var r = got.response, bytes = got.bytes;
+        pdfLastProgress = Date.now();
         if (r.status === 401){
-          baGatePrompt({ type:"read", name:name, url:readUrl, folder:(opts&&opts.folder)||"", copies:copies });
+          baGatePrompt({ type:"read", name:name, url:readUrl,
+                         folder:(opts&&opts.folder)||"", copies:copies });
           throw new Error("login_required");
         }
-        if ((r.status === 206 || r.status === 200) && r.ok) return r;
-        throw new Error("range "+r.status);
+        if (r.status === 403 && !isLocal && !forceFresh)
+          return fetchRangeBytes(begin, end, tries, true);
+        if (r.status === 200){
+          if (!pdfMagicOk(bytes)) throw new Error("not_pdf_200");
+          if (begin === 0) return { response: r, bytes: bytes, total: bytes.length, whole: true };
+          if (bytes.length > begin)
+            return { response: r, bytes: bytes.subarray(begin, Math.min(bytes.length, end + 1)),
+                     total: bytes.length, whole: false };
+          throw new Error("range_ignored_short");
+        }
+        if (r.status !== 206) throw new Error("range " + r.status);
+        var cr = /bytes\s+(\d+)-(\d+)\/(\d+|\*)/i.exec(r.headers.get("Content-Range") || "");
+        if (!cr || Number(cr[1]) !== begin) throw new Error("bad_content_range");
+        var total = cr[3] === "*" ? 0 : Number(cr[3]);
+        var want = Math.min(end, total ? total - 1 : end) - begin + 1;
+        if (bytes.length < want) throw new Error("short_range_body");
+        if (begin === 0 && !pdfMagicOk(bytes)) throw new Error("not_pdf_206");
+        return { response: r, bytes: bytes.subarray(0, want), total: total, whole: false };
       }).catch(function(e){
         if (tries <= 1 || (e && e.message === "login_required")) throw e;
         return new Promise(function(res){ setTimeout(res, 700); })
-          .then(function(){ return fetchRangeRetry(begin, end, tries - 1); });
+          .then(function(){ return fetchRangeBytes(begin, end, tries - 1, forceFresh); });
       });
     }
-    Promise.all([
-      readerLibrary("pdfjsLib","pdf.js/3.11.174/pdf.min.js"),
-      fetchRangeRetry(0, 1048575, 3)
-    ]).then(async function(pair){
-      var response = pair[1];
-      if (!response.ok || mySeq !== readerOpenSeq) throw new Error("PDF unavailable");
+    function fetchWholePdf(forceFresh){
+      var prep = isLocal ? Promise.resolve(true)
+                         : window.baGateEnsureFresh(!!forceFresh);
+      return prep.then(function(){
+        return baFetchBytesTimeout(pdfRetryUrl(), {
+          headers: pdfHeaders({ "X-Boi-Reader": "1" }), cache: "no-store"
+        }, 120000);
+      }).then(function(got){
+        pdfLastProgress = Date.now();
+        if (got.response.status === 401){
+          baGatePrompt({ type:"read", name:name, url:readUrl,
+                         folder:(opts&&opts.folder)||"", copies:copies });
+          throw new Error("login_required");
+        }
+        if (got.response.status === 403 && !isLocal && !forceFresh)
+          return fetchWholePdf(true);
+        if (!got.response.ok) throw new Error("full " + got.response.status);
+        if (!pdfMagicOk(got.bytes)) throw new Error("not_pdf_full");
+        return got.bytes;
+      });
+    }
+    function pdfDocumentFromBytes(bytes){
       pdfjsLib.GlobalWorkerOptions.workerSrc =
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-      var bytes = new Uint8Array(await response.arrayBuffer());
-      // The Apps Script fallback may ignore Range and send the whole PDF.
-      if (response.status === 200) return pdfjsLib.getDocument({data:bytes}).promise;
-      var total = Number((response.headers.get("Content-Range") || "").split("/")[1]);
-      if (response.status !== 206 || !total) throw new Error("Invalid range");
-      var transport = new pdfjsLib.PDFDataRangeTransport(total,bytes);
-      var task = pdfjsLib.getDocument({range:transport,disableAutoFetch:true,rangeChunkSize:1048576});
-      transport.requestDataRange = function(begin,end){
-        fetchRangeRetry(begin, end - 1, 3).then(function(r){
-          if (r.status !== 206) throw new Error("Missing range");
-          return r.arrayBuffer();
-        }).then(function(chunk){
-          if (mySeq !== readerOpenSeq) return;
-          transport.onDataRange(begin,new Uint8Array(chunk));
-        }).catch(function(){
-          // Keep the reader alive; pdf.js can re-request the range.
-          if (mySeq === readerOpenSeq && msg && msg.parentNode)
-            msg.textContent = t("নেট ধীর, আবার চেষ্টা হচ্ছে…","Slow network, retrying…");
-        });
-      };
-      return task.promise;
-    })
+      var params = { data: bytes };
+      if (pdfTry > 0 && pdfjsLib.PDFWorker){
+        try {
+          pdfWorker = new pdfjsLib.PDFWorker({ name: "ba-reader-" + Date.now() });
+          params.worker = pdfWorker;
+        } catch(e){ pdfWorker = null; }
+      }
+      pdfLoadingTask = pdfjsLib.getDocument(params);
+      return pdfLoadingTask.promise;
+    }
+    function pdfOpenPromise(){
+      if (pdfTry === 2 && !isLocal && !readBlocked)
+        return readerLibrary("pdfjsLib","pdf.js/3.11.174/pdf.min.js")
+          .then(fetchWholePdf)
+          .then(function(bytes){
+            if (bytes.length > 80 * 1024 * 1024) throw new Error("full_too_large");
+            return pdfDocumentFromBytes(bytes);
+          });
+      return Promise.all([
+        readerLibrary("pdfjsLib","pdf.js/3.11.174/pdf.min.js"),
+        fetchRangeBytes(0, pdfChunk - 1, 3, false)
+      ]).then(function(pair){
+        var first = pair[1];
+        if (attemptSeq !== readerOpenSeq) throw new Error("superseded");
+        if (first.whole || (first.total && first.bytes.length >= first.total))
+          return pdfDocumentFromBytes(first.bytes);
+        if (!first.total) throw new Error("invalid_range_total");
+        if (pdfTry === 1 && !readBlocked && !isLocal &&
+            first.total > 80 * 1024 * 1024)
+          pdfTryByCopy[copyIdx] = 1; /* full fetch would be skipped by size */
+        pdfjsLib.GlobalWorkerOptions.workerSrc =
+          "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+        var transport = new pdfjsLib.PDFDataRangeTransport(first.total, first.bytes);
+        pdfRangeTransport = transport;
+        var params = { range: transport, disableAutoFetch: true,
+                       rangeChunkSize: pdfChunk };
+        if (pdfTry > 0 && pdfjsLib.PDFWorker){
+          try {
+            pdfWorker = new pdfjsLib.PDFWorker({ name: "ba-reader-" + Date.now() });
+            params.worker = pdfWorker;
+          } catch(e){ pdfWorker = null; }
+        }
+        pdfLoadingTask = pdfjsLib.getDocument(params);
+        transport.requestDataRange = function(begin, end){
+          fetchRangeBytes(begin, end - 1, pdfDocLoaded ? 5 : 3, false)
+            .then(function(got){
+              if (attemptSeq !== readerOpenSeq) return;
+              pdfLastProgress = Date.now();
+              transport.onDataRange(begin, got.bytes);
+            }).catch(function(e){
+              if (attemptSeq !== readerOpenSeq) return;
+              if (e && e.message === "login_required") return;
+              if (!pdfDocLoaded){ pdfFailOrRetry(e); return; }
+              if (msg && msg.parentNode)
+                msg.textContent = t("নেট ধীর, আবার চেষ্টা হচ্ছে…","Slow network, retrying…");
+              /* Re-ask once after a pause so a loaded book is not
+                 left waiting on a range nobody will deliver. */
+              setTimeout(function(){
+                if (attemptSeq !== readerOpenSeq || pdfRangeTransport !== transport) return;
+                fetchRangeBytes(begin, end - 1, 3, true).then(function(got){
+                  if (attemptSeq === readerOpenSeq) transport.onDataRange(begin, got.bytes);
+                }).catch(function(){});
+              }, 1500);
+            });
+        };
+        return pdfLoadingTask.promise;
+      });
+    }
+    pdfOpenPromise()
       .then(function(doc){
-        if (mySeq !== readerOpenSeq){ try { doc.destroy(); } catch(e){} return; }
+        if (attemptSeq !== readerOpenSeq){ try { doc.destroy(); } catch(e){} return; }
         if (!doc || !doc.numPages) throw new Error("PDF empty");
+        pdfDocLoaded = true;
         pdfDoc = doc;
         box.innerHTML = "";
         var width = Math.min(box.clientWidth - 20, 860);
@@ -2622,8 +2816,6 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
         for (var i = 1; i <= doc.numPages; i++){
           var c = document.createElement("canvas");
           c.dataset.page = i;
-          // Reserve portrait space before lazy rendering so a saved page
-          // is not positioned using the default 300x150 canvas geometry.
           c.style.width = width+"px";
           c.style.height = Math.round(width*1.414)+"px";
           box.appendChild(c);
@@ -2638,21 +2830,28 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
         baAcctBookLoaded("pdf", doc.numPages);
       })
       .catch(function(e){
-        if (mySeq !== readerOpenSeq) return;
-        failCopy();
+        if (attemptSeq !== readerOpenSeq) return;
+        if (e && e.message === "login_required") return;
+        pdfFailOrRetry(e);
       });
-    // Watchdog: slow note at 12s, next copy/fail at 45s, no hang.
-    var pdfSeq = mySeq;
+    /* Watchdog: slow note at 12s; fail only after 90s with no
+       progress at all, so the retry strategies above get their
+       full chance instead of being cut off mid-retry. */
+    var pdfSeq = attemptSeq;
     setTimeout(function(){
       if (pdfSeq === readerOpenSeq && msg && msg.parentNode &&
           !box.querySelector("canvas"))
         msg.innerHTML = '<span class="dlspin"></span>' +
           t("নেট ধীর, বই খুলছে… অপেক্ষা করুন…", "Slow network, opening… please wait…");
     }, 12000);
-    setTimeout(function(){
-      if (pdfSeq === readerOpenSeq && msg && msg.parentNode &&
-          !box.querySelector("canvas")) failCopy();
-    }, 45000);
+    (function pdfWatchdog(){
+      setTimeout(function(){
+        if (pdfSeq !== readerOpenSeq || pdfDocLoaded) return;
+        if (box.querySelector("canvas")) return;
+        if (Date.now() - pdfLastProgress < 90000){ pdfWatchdog(); return; }
+        pdfFailOrRetry(new Error("open_watchdog"));
+      }, 15000);
+    })();
     }
     attemptCopy();
   }
@@ -3018,8 +3217,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     if (readerOpener && readerOpener.isConnected) readerOpener.focus({preventScroll:true});
     readerOpener = null;
     document.body.style.overflow = "";
-    if (pageObserver){ pageObserver.disconnect(); pageObserver = null; }
-    if (pdfDoc){ pdfDoc.destroy(); pdfDoc = null; }
+    baReaderResetPdfState();
     epubActive = false;
     if (window.baLocalObjectUrl){ try { URL.revokeObjectURL(window.baLocalObjectUrl); } catch(e){} window.baLocalObjectUrl = ""; }
     epubBlobUrls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch(e){} });
