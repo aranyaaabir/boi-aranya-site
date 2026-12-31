@@ -1053,7 +1053,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
     wrap.id = "baEbookReader";
     wrap.setAttribute("role", "dialog");
     wrap.setAttribute("aria-label", "বই পড়ুন");
-    wrap.style.cssText = "position:fixed;inset:0;height:100dvh;z-index:9999;background:#111;overflow:auto;-webkit-user-select:none;user-select:none";
+    wrap.style.cssText = "position:fixed;inset:0;height:100dvh;z-index:9999;background:#111;overflow:auto";
     wrap.innerHTML =
       '<style>' +
       '#baEbookReader:fullscreen{width:100%;height:100%;background:#111}' +
@@ -1077,6 +1077,14 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       '#baEbookReader.ba-night{background:#000}#baEbookReader.ba-night .ba-er-bar{background:#000}' +
       '#baEbookReader.ba-night canvas{filter:invert(1) hue-rotate(180deg)}' +
       '#baEbookReader .ba-er-pages{position:relative}' +
+      '#baEbookReader .ba-er-text{position:absolute;overflow:hidden;line-height:1;z-index:4;user-select:text;-webkit-user-select:text;touch-action:auto}' +
+      '#baEbookReader .ba-er-text span{position:absolute;white-space:pre;color:transparent;cursor:text;transform-origin:0 0;user-select:text;-webkit-user-select:text}' +
+      '#baEbookReader .ba-er-text ::selection{background:rgba(46,93,51,.35)}' +
+      '#baEbookReader .ba-er-marks{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:10000;display:none;gap:7px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:96vw;background:#243520;color:#eef3ea;border-radius:999px;padding:7px 10px;box-shadow:0 8px 24px rgba(0,0,0,.45)}' +
+      '#baEbookReader .ba-er-marks.show{display:flex}' +
+      '#baEbookReader .ba-er-marks button{background:transparent;border:1px solid rgba(238,243,234,.7);color:#eef3ea;border-radius:999px;padding:6px 12px;cursor:pointer;font:inherit}' +
+      '#baEbookReader .ba-er-toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);z-index:10001;display:none;background:#243520;color:#eef3ea;border-radius:12px;padding:11px 16px;max-width:92vw;text-align:center}' +
+      '#baEbookReader .ba-er-toast.show{display:block}' +
       '#baEbookReader .ba-flip-leaf{position:absolute;z-index:20;pointer-events:none;transform-style:preserve-3d;will-change:transform;filter:drop-shadow(0 14px 18px rgba(0,0,0,.45))}' +
       '#baEbookReader .ba-flip-next{transform-origin:left center;animation:baErLeafNext .68s cubic-bezier(.45,.05,.25,1) both}' +
       '#baEbookReader .ba-flip-prev{transform-origin:right center;animation:baErLeafPrev .68s cubic-bezier(.45,.05,.25,1) both}' +
@@ -1119,7 +1127,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       '<button type="button" class="ba-shop-btn secondary ba-er-sound" aria-label="শব্দ চালু / বন্ধ" title="শব্দ চালু / বন্ধ">🔊</button>' +
       '<button type="button" class="ba-shop-btn secondary ba-er-night" aria-label="রাতের মোড" title="রাতের মোড">🌙</button>' +
       (canDownload ? '<button type="button" class="ba-shop-btn secondary ba-er-download" aria-label="ডাউনলোড" title="ডাউনলোড">⬇</button>' : '') +
-      '</div><div class="ba-er-hint" aria-hidden="true">👆 মাঝখানে চাপ দিলে বাটন আসবে</div><div id="baEbookReaderPages" class="ba-er-pages ba-book"></div>';
+      '</div><div class="ba-er-marks" role="toolbar"><button type="button" class="ba-er-hl">হাইলাইট</button><button type="button" class="ba-er-copy">কপি</button><button type="button" class="ba-er-card">কার্ড</button></div><div class="ba-er-toast" role="status"></div><div class="ba-er-hint" aria-hidden="true">👆 মাঝখানে চাপ দিলে বাটন আসবে</div><div id="baEbookReaderPages" class="ba-er-pages ba-book"></div>';
     document.body.appendChild(wrap);
     document.body.style.overflow = "hidden";
     wrap.addEventListener("contextmenu", function(e){ if (!canDownload) e.preventDefault(); });
@@ -1202,6 +1210,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       wrap.remove();
       document.body.style.overflow = "";
       document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("selectionchange", onSelectionChange);
       document.removeEventListener("fullscreenchange", onFullscreenChange);
       window.removeEventListener("resize", apply);
       window.removeEventListener("orientationchange", apply);
@@ -1256,7 +1265,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       if (total) msg.textContent = book
         ? (spreadStart + 1) + (spreadStart + 2 <= total ? "-" + (spreadStart + 2) : "") + "/" + total
         : (currentIndex() + 1) + "/" + total;
-      requestAnimationFrame(syncCover);
+      requestAnimationFrame(function(){ syncCover(); syncTextLayers(); });
     }
     // Desktop cover backing hugs the visible spread (scroll-content
     // coordinates), so zoom pan and flip stay aligned with the book.
@@ -1472,7 +1481,12 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       if (Math.abs(wrap.scrollTop - start.scrollTop) > 6 || Math.abs(wrap.scrollLeft - start.scrollLeft) > 6) return;
       var sel = window.getSelection ? window.getSelection() : null;
       if (sel && !sel.isCollapsed && String(sel).trim()) return;
-      var page = e.target.closest ? e.target.closest("canvas[data-page], .ba-er-blank") : null;
+      var page = e.target.closest ? e.target.closest("canvas[data-page], .ba-er-blank, .ba-er-text") : null;
+      if (page && page.classList.contains("ba-er-text")){
+        var pc = pageEls()[Number(page.dataset.page) - 1];
+        if (pc && pc.classList.contains("ba-left")){ turn(-1); return; }
+        if (pc && pc.classList.contains("ba-right")){ turn(1); return; }
+      }
       var r = pagesBox.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
       if (e.clientY <= 28){ controlsShow(); return; } // top edge
       // Centre tap toggles the bar and never turns. Drag/pan, scroll,
@@ -1491,6 +1505,189 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       if (page && page.classList.contains("ba-left")) turn(-1);
       else if (page && page.classList.contains("ba-right")) turn(1);
       else turn(x < r.width / 2 ? -1 : 1);
+    });
+    var marksBar = wrap.querySelector(".ba-er-marks");
+    var marksToast = wrap.querySelector(".ba-er-toast");
+    var pendingMark = null, scannedPages = {}, scannedChars = 0, scannedDecided = false;
+    function toast(text){
+      marksToast.textContent = text; marksToast.classList.add("show");
+      setTimeout(function(){ marksToast.classList.remove("show"); }, 3000);
+    }
+    function marksKey(){ return "baPaidMarks:" + slug; }
+    function loadMarks(){ try { return JSON.parse(localStorage.getItem(marksKey()) || "[]"); } catch(e){ return []; } }
+    function saveMark(mark){
+      var list = loadMarks(); list.push(mark);
+      try { localStorage.setItem(marksKey(), JSON.stringify(list.slice(-200))); } catch(e){}
+    }
+    function syncTextLayers(){
+      pageEls().forEach(function(canvas){
+        var layer = canvas._tlDiv;
+        if (!layer || !layer.isConnected) return;
+        layer.classList.toggle("ba-hidden", canvas.classList.contains("ba-hidden"));
+        if (layer.classList.contains("ba-hidden")) return;
+        var baseW = parseFloat(layer.style.width) || canvas.clientWidth || 1;
+        var scale = canvas.clientWidth ? canvas.clientWidth / baseW : 1;
+        layer.style.left = canvas.offsetLeft + "px";
+        layer.style.top = canvas.offsetTop + "px";
+        layer.style.transformOrigin = "0 0";
+        layer.style.transform = Math.abs(scale - 1) > 0.001 ? "scale(" + scale + ")" : "";
+      });
+    }
+    function applyMarksToLayer(layer, pageNum){
+      var marks = loadMarks().filter(function(m){ return m.page === pageNum; });
+      if (!marks.length) return;
+      var spans = Array.prototype.slice.call(layer.querySelectorAll("span"));
+      marks.forEach(function(mark){
+        var quote = String(mark.text || "").replace(/\s+/g, " ").trim();
+        var chars = [], owner = [];
+        spans.forEach(function(span, si){
+          var txt = span.textContent || "";
+          for (var i = 0; i < txt.length; i++){
+            if (/\s/.test(txt[i])){ if (chars.length && chars[chars.length-1] !== " "){ chars.push(" "); owner.push(si); } }
+            else { chars.push(txt[i]); owner.push(si); }
+          }
+          if (chars.length && chars[chars.length-1] !== " "){ chars.push(" "); owner.push(si); }
+        });
+        var at = chars.join("").indexOf(quote);
+        if (at < 0) return;
+        for (var k = at; k < at + quote.length; k++){
+          if (spans[owner[k]]) spans[owner[k]].style.background = "rgba(255,213,74,.48)";
+        }
+      });
+    }
+    function buildTextLayer(page, canvas, viewport){
+      if (!page.getTextContent) return;
+      var pageNum = Number(canvas.dataset.page);
+      page.getTextContent().then(function(tc){
+        if (!canvas.isConnected) return;
+        var layer = document.createElement("div");
+        layer.className = "ba-er-text"; layer.dataset.page = pageNum;
+        layer.style.width = viewport.width + "px";
+        layer.style.height = viewport.height + "px";
+        var chars = 0;
+        (tc.items || []).forEach(function(item){
+          if (!item || typeof item.str !== "string") return;
+          chars += item.str.length;
+          if (!item.str) return;
+          var tx = [viewport.transform[0]*item.transform[0]+viewport.transform[2]*item.transform[1],
+                    viewport.transform[1]*item.transform[0]+viewport.transform[3]*item.transform[1],
+                    viewport.transform[0]*item.transform[2]+viewport.transform[2]*item.transform[3],
+                    viewport.transform[1]*item.transform[2]+viewport.transform[3]*item.transform[3],
+                    viewport.transform[0]*item.transform[4]+viewport.transform[2]*item.transform[5]+viewport.transform[4],
+                    viewport.transform[1]*item.transform[4]+viewport.transform[3]*item.transform[5]+viewport.transform[5]];
+          var fh = Math.sqrt(tx[2]*tx[2] + tx[3]*tx[3]) || 10;
+          var span = document.createElement("span");
+          span.textContent = item.str;
+          span.style.left = tx[4] + "px";
+          span.style.top = (tx[5] - fh) + "px";
+          span.style.fontSize = fh + "px";
+          layer.appendChild(span);
+          var natural = span.offsetWidth, want = Math.abs(item.width || 0) * (viewport.scale || 1);
+          if (natural > 0 && want > 0) span.style.transform = "scaleX(" + (want / natural) + ")";
+        });
+        if (canvas._tlDiv) canvas._tlDiv.remove();
+        canvas._tlDiv = layer; pagesBox.appendChild(layer);
+        if (!scannedPages[pageNum]){ scannedPages[pageNum] = 1; scannedChars += chars; }
+        if (!scannedDecided && Object.keys(scannedPages).length >= Math.min(5, total || 5)){
+          scannedDecided = true;
+          if (scannedChars <= 20) toast("এটি স্ক্যান করা কপি, লেখা সিলেক্ট বা হাইলাইট করা যাবে না।");
+        }
+        applyMarksToLayer(layer, pageNum); syncTextLayers();
+      }).catch(function(){});
+    }
+    function selectionInfo(){
+      var sel = window.getSelection ? window.getSelection() : null;
+      if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+      var raw = sel.toString(), nonWs = raw.replace(/\s+/g, "").length;
+      if (nonWs < 3 || nonWs > 2000) return null;
+      var anchor = sel.anchorNode, focus = sel.focusNode;
+      if (!anchor || !focus || (!pagesBox.contains(anchor) && !pagesBox.contains(focus))) return null;
+      var el = (anchor.nodeType === 3 ? anchor.parentElement : anchor);
+      if (!el || !pagesBox.contains(el)) el = (focus.nodeType === 3 ? focus.parentElement : focus);
+      var layer = el && el.closest ? el.closest(".ba-er-text") : null;
+      if (!layer) return null;
+      return { text: raw.replace(/\s+/g, " ").trim(), page: Number(layer.dataset.page),
+               range: sel.getRangeAt(0).cloneRange(), layer: layer };
+    }
+    function onSelectionChange(){
+      pendingMark = selectionInfo();
+      marksBar.classList.toggle("show", !!pendingMark);
+      if (pendingMark) controlsShow();
+    }
+    document.addEventListener("selectionchange", onSelectionChange);
+    marksBar.addEventListener("mousedown", function(e){ e.preventDefault(); });
+    marksBar.addEventListener("pointerdown", function(e){ e.preventDefault(); });
+    function copyText(text){
+      function legacy(){
+        var ta = document.createElement("textarea"); ta.value = text;
+        ta.style.position = "fixed"; ta.style.left = "-9999px";
+        document.body.appendChild(ta); ta.focus(); ta.select();
+        var ok = false; try { ok = document.execCommand("copy"); } catch(e){}
+        ta.remove(); return ok;
+      }
+      function done(ok){ toast(ok ? "কপি হয়েছে ✓" : "কপি হয়নি, লেখাটা ধরে কপি করে নিন"); }
+      if (navigator.clipboard && navigator.clipboard.writeText)
+        navigator.clipboard.writeText(text).then(function(){ done(true); }).catch(function(){ done(legacy()); });
+      else done(legacy());
+    }
+    wrap.querySelector(".ba-er-copy").addEventListener("click", function(){
+      if (pendingMark) copyText(pendingMark.text);
+    });
+    wrap.querySelector(".ba-er-hl").addEventListener("click", function(){
+      if (!pendingMark) return;
+      var mark = { text: pendingMark.text, page: pendingMark.page, ts: Date.now() };
+      Array.prototype.forEach.call(pendingMark.layer.querySelectorAll("span"), function(span){
+        var hit = false; try { hit = pendingMark.range.intersectsNode(span); } catch(e){}
+        if (hit) span.style.background = "rgba(255,213,74,.48)";
+      });
+      saveMark(mark); pendingMark = null; marksBar.classList.remove("show");
+      try { window.getSelection().removeAllRanges(); } catch(e){}
+      toast("হাইলাইট সেভ হয়েছে ✓");
+    });
+    wrap.querySelector(".ba-er-card").addEventListener("click", function(){
+      if (!pendingMark) return;
+      var quote = pendingMark.text, cv = document.createElement("canvas");
+      cv.width = 1080; cv.height = 1350;
+      var ctx = cv.getContext("2d"); if (!ctx) return;
+      ctx.fillStyle = "#f7f0e1"; ctx.fillRect(0, 0, 1080, 1350);
+      ctx.strokeStyle = "#2e5d33"; ctx.lineWidth = 6; ctx.strokeRect(36, 36, 1008, 1278);
+      ctx.textAlign = "center"; ctx.fillStyle = "#22301f";
+      var words = quote.split(" "), lines = [], line = "";
+      ctx.font = "54px Georgia, serif";
+      words.forEach(function(w){
+        var trial = line ? line + " " + w : w;
+        if (ctx.measureText(trial).width <= 860) line = trial;
+        else { if (line) lines.push(line); line = w; }
+      });
+      if (line) lines.push(line);
+      var y = 360;
+      lines.slice(0, 10).forEach(function(ln){ ctx.fillText(ln, 540, y); y += 86; });
+      ctx.fillStyle = "#2e5d33"; ctx.font = "700 42px Georgia, serif";
+      ctx.fillText(slug, 540, Math.max(y + 70, 1040));
+      ctx.font = "32px Georgia, serif"; ctx.fillStyle = "#5c6b58";
+      ctx.fillText("বই অরণ্য • boi-aranya.pages.dev", 540, 1246);
+      cv.toBlob(function(blob){
+        if (!blob){ copyText(quote); return; }
+        var file = null;
+        try { file = new File([blob], "boi-aranya-quote.png", { type: "image/png" }); } catch(e){}
+        var canFile = false;
+        try { canFile = !!(file && navigator.canShare && navigator.canShare({ files: [file] })); } catch(e){}
+        if (canFile){
+          navigator.share({ files: [file], text: quote }).catch(function(err){
+            if (!err || err.name !== "AbortError") copyText(quote);
+          });
+        } else if (navigator.share){
+          navigator.share({ text: quote }).catch(function(err){
+            if (!err || err.name !== "AbortError") copyText(quote);
+          });
+        } else {
+          var a = document.createElement("a");
+          a.href = URL.createObjectURL(blob); a.download = "boi-aranya-quote.png";
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+          toast("কার্ড ডাউনলোড হয়েছে ✓");
+        }
+      }, "image/png");
     });
     function loadPdfJs(){
       if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
@@ -1534,6 +1731,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
             var dpr = desktop ? Math.min(window.devicePixelRatio || 1, 2) : 1;
             canvas.width = vp.width * dpr; canvas.height = vp.height * dpr;
             canvas.style.aspectRatio = vp.width + " / " + vp.height;
+            buildTextLayer(page, canvas, vp);
             return page.render({ canvasContext: canvas.getContext("2d"), viewport: vp,
               transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null }).promise;
           }).catch(function(){});
