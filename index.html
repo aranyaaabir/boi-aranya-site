@@ -71,6 +71,9 @@
   }
   .hero h1{font-size:2.6rem; color:var(--accent); margin:6px 0 4px; letter-spacing:.01em;}
   .hero p{color:var(--muted); font-size:1.05rem;}
+  .ba-local-book{margin:10px auto 0;padding:10px 18px;border:1.5px solid var(--accent);border-radius:999px;background:transparent;color:var(--accent);font:inherit;font-weight:700;cursor:pointer}
+  .ba-local-book:hover{background:var(--accent-soft)}
+  .ba-local-status{margin:8px auto 0;max-width:520px;color:var(--muted);font-size:.92rem}
   .searchbox{
     display:flex; gap:10px; max-width:620px; margin:30px auto 8px;
   }
@@ -1531,6 +1534,9 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     <p class="hint" id="bookSearchHint" data-bn="বাংলা নাম ইংরেজি শব্দে লিখলেও চলবে — যেমন satkahon, tintin"
        data-en="You can type a Bengali name in English letters too — e.g. satkahon, tintin">
        বাংলা নাম ইংরেজি শব্দে লিখলেও চলবে — যেমন satkahon, tintin</p>
+    <button type="button" class="ba-local-book" id="baLocalBookBtn" onclick="baLocalBookPick()" data-bn="📂 নিজের বই খুলুন" data-en="📂 Open your own book">📂 নিজের বই খুলুন</button>
+    <input id="baLocalBookFile" type="file" accept=".pdf,.epub,.mobi,application/pdf,application/epub+zip,application/x-mobipocket-ebook" hidden>
+    <p class="ba-local-status" id="baLocalBookStatus" role="status" hidden></p>
 
     <section id="homeContinue" class="searchx-home" aria-labelledby="homeContinueTitle" hidden>
       <h2 id="homeContinueTitle" data-bn="পড়া চালিয়ে যান" data-en="Continue reading">পড়া চালিয়ে যান</h2>
@@ -2427,9 +2433,12 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     if (!readUrl) return;
     readUrl = String(readUrl).replace(/([?&])dl=1(&|$)/, function(m, p1, p2){ return p2 ? p1 : ""; });
     var mySeq = ++readerOpenSeq;
-    baAcctReaderOpened(name, readUrl, (opts && opts.folder) || "", opts && opts.homeResume);
-    track("read_book", { book_name: name });
-    boiLogEvent(baAcctTokenFromUrl(readUrl), "read");
+    var isLocal = !!(opts && opts.local);
+    baAcctReaderOpened(name, readUrl, (opts && opts.folder) || "", opts && opts.homeResume, isLocal ? opts.localMeta : null);
+    if (!isLocal){
+      track("read_book", { book_name: name });
+      boiLogEvent(baAcctTokenFromUrl(readUrl), "read");
+    }
     document.getElementById("readerTitle").textContent = name;
     document.getElementById("readerClose").textContent = t("বন্ধ করুন", "Close");
     // Page card is a PDF-only feature: hidden until a PDF has loaded
@@ -2469,12 +2478,17 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
       if (mySeq !== readerOpenSeq) return;
       box.innerHTML = "";
       var p = document.createElement("p");
-      p.textContent = t("বইটা খোলা যায়নি। আবার চেষ্টা করুন।",
-                        "This book could not be opened. Please try again.");
+      p.textContent = isLocal
+        ? t("এই ফাইলটা খোলা যায়নি। ফাইলটা নষ্ট হতে পারে, বা এই ধরনের MOBI/EPUB এখানে চলে না। অন্য ফাইল বেছে দেখুন।",
+            "This file could not be opened. It may be damaged, or this kind of MOBI/EPUB is not supported here. Try another file.")
+        : t("বইটা খোলা যায়নি। আবার চেষ্টা করুন।",
+            "This book could not be opened. Please try again.");
       var b = document.createElement("button");
       b.type = "button"; b.className = "tool-btn";
-      b.textContent = t("আবার চেষ্টা করুন", "Try again");
-      b.onclick = function(){ copyIdx = 0; attemptCopy(); };
+      b.textContent = isLocal ? t("অন্য ফাইল বাছুন", "Choose another file")
+                              : t("আবার চেষ্টা করুন", "Try again");
+      b.onclick = isLocal ? function(){ baLocalBookPick(); }
+                          : function(){ copyIdx = 0; attemptCopy(); };
       box.appendChild(p); box.appendChild(b);
     }
     function failCopy(){
@@ -2504,7 +2518,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     // Download-blocked books never auto-download and never get the
     // download fallback (admin dashboard, 2026-12-07).
     var readBlocked = readBlockedNow(readUrl);
-    if (!/[?&]name=/.test(readUrl)) readUrl += "&name=" + encodeURIComponent(name);
+    if (!isLocal && !/[?&]name=/.test(readUrl)) readUrl += "&name=" + encodeURIComponent(name);
     if (lowerName.endsWith(".epub")){
       var epubName = /\.epub$/i.test(name) ? name : name + ".epub";
       readerLibrary("JSZip","jszip/3.10.1/jszip.min.js").catch(function(){}).then(function(){
@@ -2552,6 +2566,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     // so pdf.js default 64 KB chunks made big scans take minutes.
     // 1 MB is also the server cap for download-blocked PDFs.
     function fetchRangeRetry(begin, end, tries){
+      if (isLocal) return fetch(readUrl);
       return window.baGateEnsureFresh().then(function(){
           return baFetchTimeout(readUrl, {headers:baGateHeaders({Range:"bytes="+begin+"-"+end})}, 25000);
         }).then(function(r){
@@ -2708,7 +2723,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     epubZoomPct = 100;
     var epubCtl = typeof AbortController !== "undefined" ? new AbortController() : null;
     var epubKill = epubCtl ? setTimeout(function(){ epubCtl.abort(); }, 60000) : null;
-    fetch(readUrl, { headers: baGateHeaders({ "X-Boi-Reader": "1" }),
+    fetch(readUrl, { headers: /^blob:/.test(readUrl) ? {} : baGateHeaders({ "X-Boi-Reader": "1" }),
                      signal: epubCtl ? epubCtl.signal : undefined })
       .then(function (res) {
         if (res.status === 401){
@@ -2918,7 +2933,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     epubZoomPct = 100;
     var mobiCtl = typeof AbortController !== "undefined" ? new AbortController() : null;
     var mobiKill = mobiCtl ? setTimeout(function(){ mobiCtl.abort(); }, 60000) : null;
-    fetch(readUrl, { headers: baGateHeaders({ "X-Boi-Reader": "1" }),
+    fetch(readUrl, { headers: /^blob:/.test(readUrl) ? {} : baGateHeaders({ "X-Boi-Reader": "1" }),
                      signal: mobiCtl ? mobiCtl.signal : undefined })
       .then(function(res){
         if (res.status === 401){
@@ -3006,6 +3021,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     if (pageObserver){ pageObserver.disconnect(); pageObserver = null; }
     if (pdfDoc){ pdfDoc.destroy(); pdfDoc = null; }
     epubActive = false;
+    if (window.baLocalObjectUrl){ try { URL.revokeObjectURL(window.baLocalObjectUrl); } catch(e){} window.baLocalObjectUrl = ""; }
     epubBlobUrls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch(e){} });
     epubBlobUrls = [];
     var box = document.getElementById("readerPages");
@@ -3033,6 +3049,82 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     var on = box.classList.toggle("night");
     baReaderNightButton(on);
   }
+
+  /* Local own-book reader: file stays on this device. No upload,
+     no analytics filename/content, no login. Only name/size/page
+     metadata may be kept in localStorage for resume. */
+  window.baLocalObjectUrl = "";
+  function baLocalBookStatus(text){
+    var el = document.getElementById("baLocalBookStatus");
+    if (!el) return;
+    el.textContent = text || "";
+    el.hidden = !text;
+  }
+  function baLocalBookPick(){
+    var input = document.getElementById("baLocalBookFile");
+    if (input) input.click();
+  }
+  window.baLocalBookPick = baLocalBookPick;
+  function baLocalBookKind(file, head){
+    var name = (file && file.name || "").toLowerCase();
+    var ascii = function(off, len){ var out=""; for (var i=0;i<len;i++) out += String.fromCharCode(head[off+i]||0); return out; };
+    if (ascii(0,4) === "%PDF") return "pdf";
+    if (head[0] === 0x50 && head[1] === 0x4b) return "epub";
+    if (ascii(60,8) === "BOOKMOBI") return "mobi";
+    if (/\.pdf$/.test(name)) return "pdf";
+    if (/\.epub$/.test(name)) return "epub";
+    if (/\.mobi$/.test(name)) return "mobi";
+    return "";
+  }
+  function baLocalBookOpen(file){
+    if (!file) return;
+    var maxBytes = 200 * 1024 * 1024;
+    if (file.size > maxBytes){
+      baLocalBookStatus(t("ফাইলটা অনেক বড়। ২০০ MB এর ছোট ফাইল বাছুন।",
+                          "This file is too large. Please choose a file under 200 MB."));
+      return;
+    }
+    if (file.size > 80 * 1024 * 1024 &&
+        !window.confirm(t("ফাইলটা বড়, খুলতে সময় লাগতে পারে। তবু খুলবেন?",
+                          "This is a large file and may take a while to open. Open it anyway?"))) return;
+    file.slice(0, 128).arrayBuffer().then(function(buf){
+      var kind = baLocalBookKind(file, new Uint8Array(buf));
+      if (!kind){
+        baLocalBookStatus(t("শুধু PDF, EPUB বা MOBI ফাইল খোলা যাবে।",
+                            "Only PDF, EPUB or MOBI files can be opened."));
+        return;
+      }
+      if (window.baLocalObjectUrl){ try { URL.revokeObjectURL(window.baLocalObjectUrl); } catch(e){} }
+      var url = URL.createObjectURL(file);
+      window.baLocalObjectUrl = url;
+      var displayName = file.name || t("নিজের বই", "Your book");
+      if (!new RegExp("\\." + kind + "$", "i").test(displayName)) displayName += "." + kind;
+      var meta = { name: file.name || displayName, size: file.size || 0,
+                   lastModified: file.lastModified || 0, kind: kind };
+      baLocalBookStatus("");
+      baReaderShell(displayName);
+      baOpenReaderNow(displayName, url, { local: true, localMeta: meta });
+    }).catch(function(){
+      baLocalBookStatus(t("ফাইলটা পড়া যায়নি। আবার বেছে দেখুন।",
+                          "The file could not be read. Please choose it again."));
+    });
+  }
+  document.addEventListener("DOMContentLoaded", function(){
+    var btn = document.getElementById("baLocalBookBtn");
+    var input = document.getElementById("baLocalBookFile");
+    if (btn) btn.addEventListener("click", baLocalBookPick);
+    if (input) input.addEventListener("change", function(){
+      var file = input.files && input.files[0];
+      input.value = "";
+      baLocalBookOpen(file);
+    });
+    try {
+      var recent = JSON.parse(localStorage.getItem("baLocalBookMeta") || "null");
+      if (btn && recent && recent.name)
+        btn.title = t("শেষ পড়া: ", "Last read: ") + recent.name +
+          (recent.page ? " · " + recent.page + "/" + (recent.pages || "?") : "");
+    } catch(e){}
+  });
 
   /* Reader modes + soft page-turn sound (reader only).
      Default book mode shows exactly one open spread: two pages side by
@@ -9683,11 +9775,12 @@ function adminToggle(token, block, btn){
   // section index (each chapter renders as one .epub-sec block, also in
   // one continuous scroll). How the current page is derived from the
   // scroll position is documented above baAcctPageEls below.
-  function baAcctReaderOpened(name, readUrl, folder, homeResume){
+  function baAcctReaderOpened(name, readUrl, folder, homeResume, localMeta){
     var st = baAcctState();
     baAcctHideNotice();
-    st.session = { token: baAcctTokenFromUrl(readUrl), title: name || "", folder: folder || "",
-      kind: "", pages: 0, homeScope: homeReading, homeResume: homeResume || null };
+    st.session = { token: localMeta ? "" : baAcctTokenFromUrl(readUrl), title: name || "", folder: folder || "",
+      kind: "", pages: 0, homeScope: homeReading, homeResume: homeResume || null,
+      local: !!localMeta, localMeta: localMeta || null };
     st.page = 0;
     st.noticeTarget = 0;
     // Position saving starts disarmed for every new book (see the
@@ -9713,6 +9806,26 @@ function adminToggle(token, block, btn){
     // Page card button: PDF sessions only (EPUB has no fixed pages).
     var pcBtn = document.getElementById("readerPageCard");
     if (pcBtn) pcBtn.hidden = kind !== "pdf";
+    if (st.session.local){
+      try {
+        var lm = JSON.parse(localStorage.getItem("baLocalBookMeta") || "null");
+        var meta = st.session.localMeta || {};
+        if (lm && lm.name === meta.name && lm.size === meta.size &&
+            lm.lastModified === meta.lastModified && lm.page > 1){
+          st.noticeTarget = Math.max(1, Math.min(lm.page, totalPages || lm.page));
+          var ltxt = document.getElementById("readerPosText");
+          var lgo = document.getElementById("readerPosGo");
+          var lnotice = document.getElementById("readerPosNotice");
+          if (ltxt && lgo && lnotice){
+            ltxt.textContent = t("আপনি এই বইয়ের " + lm.page + " পৃষ্ঠা পর্যন্ত পড়েছিলেন",
+                                 "You had read up to page " + lm.page + " of this book");
+            lgo.textContent = t("সেখান থেকে শুরু করুন", "Start from there");
+            lnotice.classList.add("show");
+          }
+        }
+      } catch(e){}
+      return;
+    }
     if (!st.session.token) return; // guest mode: positions are local, no sign-in needed
     var resume = st.session.homeResume;
     if (resume && !homeReadingActive(resume.scope)) return;
@@ -9893,7 +10006,21 @@ function adminToggle(token, block, btn){
   }
   function baAcctSaveNow(){
     var st = baAcctState();
-    if (!st.session || !st.session.token || st.page < 1) return;
+    if (!st.session || st.page < 1) return;
+    if (st.session.local){
+      if (!st.posArmed) return;
+      try {
+        var meta = st.session.localMeta || {};
+        localStorage.setItem("baLocalBookMeta", JSON.stringify({
+          name: meta.name || st.session.title, size: meta.size || 0,
+          lastModified: meta.lastModified || 0, kind: meta.kind || st.session.kind,
+          page: st.page, pages: st.session.pages || 0,
+          updated: new Date().toISOString()
+        }));
+      } catch(e){}
+      return;
+    }
+    if (!st.session.token) return;
     if (!st.posArmed) return; // gated: see the arming note above
     if (st.session.homeScope !== homeReading) return;
     var pos = {
