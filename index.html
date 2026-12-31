@@ -369,23 +369,41 @@
     box-shadow:0 4px 18px rgba(0,0,0,.45); line-height:1.8; overflow-wrap:break-word;
   }
   .epub-sec img{max-width:100%; height:auto;}
-  /* Reader modes (reader only): default real-book flip, optional single page.
-     Wide PC/tablet landscape gets a two-page spread; narrow/mobile portrait
-     keeps one readable page. Single mode leaves the current reader layout. */
-  #readerPages.ba-book{scroll-snap-type:y proximity;background:radial-gradient(ellipse at center,rgba(253,246,221,.14),transparent 68%);}
-  #readerPages.ba-book canvas,#readerPages.ba-book .epub-sec{scroll-snap-align:start;transform-origin:left center;box-shadow:inset 18px 0 24px -18px rgba(60,40,10,.55),inset -8px 0 16px -12px rgba(60,40,10,.35),0 10px 28px rgba(0,0,0,.55);border-radius:2px 6px 6px 2px;}
+  /* Reader modes (reader only): default real-book mode always shows two
+     pages side by side, including portrait mobile/tablet. The pair scales
+     to the available width; zoom widens the pair and allows sideways pan.
+     Single mode leaves the current one-page reader layout. */
+  #readerPages.ba-book{scroll-snap-type:y proximity;overflow-x:auto;background:radial-gradient(ellipse at center,rgba(253,246,221,.14),transparent 68%);}
+  #readerPages.ba-single{overflow-x:auto;}
+  #readerPages.ba-single>canvas{max-width:none;}
+  #readerPages.ba-book canvas,#readerPages.ba-book .epub-sec{scroll-snap-align:start;box-shadow:inset 18px 0 24px -18px rgba(60,40,10,.55),inset -8px 0 16px -12px rgba(60,40,10,.35),0 10px 28px rgba(0,0,0,.55);border-radius:2px 6px 6px 2px;}
   #readerPages.ba-book:not(.night) canvas,#readerPages.ba-book:not(.night) .epub-sec{filter:sepia(.09) brightness(1.01);}
-  #readerPages.ba-book.ba-spread{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:0;row-gap:18px;align-items:start;justify-items:center;padding-left:18px;padding-right:18px;background:linear-gradient(90deg,transparent calc(50% - 30px),rgba(0,0,0,.34) calc(50% - 3px),rgba(253,246,221,.20) 50%,rgba(0,0,0,.34) calc(50% + 3px),transparent calc(50% + 30px)),radial-gradient(ellipse at center,rgba(253,246,221,.14),transparent 68%);}
-  #readerPages.ba-book.ba-spread>canvas,#readerPages.ba-book.ba-spread>.epub-sec{width:100%!important;height:auto!important;max-width:720px;margin:0;}
-  #readerPages.ba-book.ba-spread>canvas.ba-left,#readerPages.ba-book.ba-spread>.epub-sec.ba-left{justify-self:end;border-radius:6px 2px 2px 6px;box-shadow:inset -22px 0 26px -20px rgba(60,40,10,.65),0 10px 28px rgba(0,0,0,.55);}
-  #readerPages.ba-book.ba-spread>canvas.ba-right,#readerPages.ba-book.ba-spread>.epub-sec.ba-right{justify-self:start;border-radius:2px 6px 6px 2px;box-shadow:inset 22px 0 26px -20px rgba(60,40,10,.65),0 10px 28px rgba(0,0,0,.55);}
+  #readerPages.ba-book.ba-spread{display:grid;grid-template-columns:repeat(2,minmax(0,calc(50% * var(--ba-reader-zoom,1))));justify-content:center;column-gap:0;row-gap:clamp(10px,2vw,18px);align-items:start;justify-items:center;padding-left:clamp(4px,1.5vw,18px);padding-right:clamp(4px,1.5vw,18px);background:linear-gradient(90deg,transparent calc(50% - 24px),rgba(0,0,0,.34) calc(50% - 3px),rgba(253,246,221,.20) 50%,rgba(0,0,0,.34) calc(50% + 3px),transparent calc(50% + 24px)),radial-gradient(ellipse at center,rgba(253,246,221,.14),transparent 68%);}
+  #readerPages.ba-book.ba-spread>canvas,#readerPages.ba-book.ba-spread>.epub-sec{width:100%!important;height:auto!important;max-width:calc(720px * var(--ba-reader-zoom,1));margin:0;}
+  #readerPages.ba-book.ba-spread>.ba-blank-page{width:100%;max-width:calc(720px * var(--ba-reader-zoom,1));margin:0;}
+  #readerPages.ba-book.ba-spread>.epub-sec{padding:clamp(10px,3vw,34px) clamp(8px,2.5vw,34px);line-height:1.65;}
+  #readerPages.ba-book.ba-spread>canvas.ba-left,#readerPages.ba-book.ba-spread>.epub-sec.ba-left{justify-self:end;border-radius:6px 2px 2px 6px;box-shadow:inset -18px 0 22px -18px rgba(60,40,10,.65),0 10px 28px rgba(0,0,0,.55);}
+  #readerPages.ba-book.ba-spread>canvas.ba-right,#readerPages.ba-book.ba-spread>.epub-sec.ba-right{justify-self:start;border-radius:2px 6px 6px 2px;box-shadow:inset 18px 0 22px -18px rgba(60,40,10,.65),0 10px 28px rgba(0,0,0,.55);}
+  #readerPages.ba-book.ba-spread>.ba-blank-page{justify-self:start;aspect-ratio:0.707;min-height:160px;background:linear-gradient(90deg,#e8dfc9,#fffaf0 18%,#fff);border-radius:2px 6px 6px 2px;box-shadow:inset 18px 0 22px -18px rgba(60,40,10,.65),0 10px 28px rgba(0,0,0,.55);cursor:pointer;}
   #readerPages.ba-book.ba-spread>#readerMsg,#readerPages.ba-book.ba-spread>p{grid-column:1/-1;}
-  #readerPages.ba-book .ba-turn-next{animation:baTurnNext .45s ease both;}
-  #readerPages.ba-book .ba-turn-prev{animation:baTurnPrev .45s ease both;transform-origin:right center;}
-  @keyframes baTurnNext{0%{transform:perspective(1200px) rotateY(-14deg) translateX(18px);filter:sepia(.12) brightness(.82);}55%{filter:sepia(.1) brightness(1.06);}100%{transform:perspective(1200px) rotateY(0) translateX(0);}}
-  @keyframes baTurnPrev{0%{transform:perspective(1200px) rotateY(14deg) translateX(-18px);filter:sepia(.12) brightness(.82);}55%{filter:sepia(.1) brightness(1.06);}100%{transform:perspective(1200px) rotateY(0) translateX(0);}}
+  #readerPages.ba-book .ba-turn-next{animation:baTurnNext .5s ease both;}
+  #readerPages.ba-book .ba-turn-prev{animation:baTurnPrev .5s ease both;}
+  #readerPages.ba-book .ba-left.ba-turn-next{transform-origin:right center;}
+  #readerPages.ba-book .ba-right.ba-turn-prev{transform-origin:left center;}
+  @keyframes baTurnNext{0%{transform:perspective(1100px) rotateY(16deg) translateX(14px);filter:sepia(.12) brightness(.86);}55%{filter:sepia(.1) brightness(1.04);}100%{transform:perspective(1100px) rotateY(0) translateX(0);}}
+  @keyframes baTurnPrev{0%{transform:perspective(1100px) rotateY(-16deg) translateX(-14px);filter:sepia(.12) brightness(.86);}55%{filter:sepia(.1) brightness(1.04);}100%{transform:perspective(1100px) rotateY(0) translateX(0);}}
   @media (prefers-reduced-motion:reduce){#readerPages.ba-book .ba-turn-next,#readerPages.ba-book .ba-turn-prev{animation:none;}}
-  @media (max-width:560px){#readerClose{margin-left:auto;}}
+  @media (max-width:560px){
+    #readerOverlay #readerBar{padding:8px;gap:6px;}
+    #readerOverlay #readerProgress{order:0;font-size:.88rem;}
+    #readerOverlay #readerClose{order:1;margin-left:auto;padding:7px 10px;}
+    #readerOverlay #readerBar .rbtn,#readerOverlay #readerNight{order:2;min-width:36px;height:36px;padding:6px 8px;}
+    #readerOverlay #readerPageCard,#readerOverlay #readerNight{font-size:0;}
+    #readerOverlay #readerPageCard::before{content:"🖼️";font-size:.95rem;}
+    #readerOverlay #readerNight::before{content:"🌙";font-size:.95rem;}
+    #readerOverlay #readerNight.ba-day::before{content:"☀️";}
+    #readerPages.ba-book.ba-spread>.epub-sec{font-size:.92em;}
+  }
   .epub-sec svg{max-width:100%; height:auto;}
   #readerMsg{color:#eef3ea; padding:30px 16px; font-size:1rem; text-align:center;}
   .dlspin{display:block; width:34px; height:34px; margin:0 auto 14px; border:4px solid rgba(238,243,234,.25); border-top-color:#eef3ea; border-radius:50%; animation:dlspin .9s linear infinite;}
@@ -1804,12 +1822,12 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     <span id="readerProgress" hidden></span>
     <button class="rbtn" data-bn-aria="ছোট করুন" data-en-aria="Zoom out" aria-label="ছোট করুন" onclick="zoomPages(-0.2)">−</button>
     <button class="rbtn" data-bn-aria="বড় করুন" data-en-aria="Zoom in" aria-label="বড় করুন" onclick="zoomPages(0.2)">+</button>
-    <button id="readerPageCard" class="rbtn" type="button" hidden data-bn="🖼️ পেজ কার্ড" data-en="🖼️ Page card">🖼️ পেজ কার্ড</button>
+    <button id="readerPageCard" class="rbtn" type="button" hidden data-bn="🖼️ পেজ কার্ড" data-en="🖼️ Page card" data-bn-aria="পেজ কার্ড" data-en-aria="Page card" aria-label="পেজ কার্ড">🖼️ পেজ কার্ড</button>
     <button class="rbtn" type="button" data-bn-aria="আগের পৃষ্ঠা" data-en-aria="Previous page" aria-label="আগের পৃষ্ঠা" onclick="baReaderTurn(-1)">‹</button>
     <button class="rbtn" type="button" data-bn-aria="পরের পৃষ্ঠা" data-en-aria="Next page" aria-label="পরের পৃষ্ঠা" onclick="baReaderTurn(1)">›</button>
     <button id="readerMode" class="rbtn" type="button" aria-pressed="true" data-bn-aria="বই মোড, এক পৃষ্ঠা মোডে যেতে চাপুন" data-en-aria="Book mode, press for single page mode" aria-label="বই মোড, এক পৃষ্ঠা মোডে যেতে চাপুন" title="📖 / 📄" onclick="baReaderToggleMode()">📖</button>
     <button id="readerSound" class="rbtn" type="button" aria-pressed="true" data-bn-aria="পৃষ্ঠা ওল্টানোর শব্দ" data-en-aria="Page turn sound" aria-label="পৃষ্ঠা ওল্টানোর শব্দ" onclick="baReaderToggleSound()">🔊</button>
-    <button id="readerNight" onclick="toggleNight()" data-bn="🌙 রাতের মোড" data-en="🌙 Night mode">🌙 রাতের মোড</button>
+    <button id="readerNight" onclick="toggleNight()" data-bn="🌙 রাতের মোড" data-en="🌙 Night mode" data-bn-aria="রাতের মোড" data-en-aria="Night mode" aria-label="রাতের মোড">🌙 রাতের মোড</button>
     <button id="readerClose" onclick="closeReader()" data-bn="বন্ধ করুন" data-en="Close">বন্ধ করুন</button>
   </div>
   <div id="readerPosNotice">
@@ -2899,9 +2917,11 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
   }
 
   function zoomPages(delta){
+    var keep = (typeof baReaderCurrentIndex === "function") ? baReaderCurrentIndex() : undefined;
     if (epubActive){
       epubZoomPct = Math.min(180, Math.max(70, epubZoomPct + delta * 100));
       document.getElementById("readerPages").style.fontSize = epubZoomPct + "%";
+      if (typeof baReaderModeApply === "function") baReaderModeApply(keep);
       return;
     }
     if (!pdfDoc) return;
@@ -2911,6 +2931,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     box.querySelectorAll("canvas").forEach(function(c){
       if (c.dataset.done){ delete c.dataset.done; renderPage(c, width); }
     });
+    if (typeof baReaderModeApply === "function") baReaderModeApply(keep);
   }
 
   function closeReader(){
@@ -2937,15 +2958,20 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
   function toggleNight(){
     var box = document.getElementById("readerPages");
     var on = box.classList.toggle("night");
-    document.getElementById("readerNight").textContent =
+    var nightBtn = document.getElementById("readerNight");
+    nightBtn.classList.toggle("ba-day", on);
+    nightBtn.textContent =
       on ? t("☀️ দিনের মোড", "☀️ Day mode") : t("🌙 রাতের মোড", "🌙 Night mode");
   }
 
-  /* Reader modes + page-turn sound (reader only).
-     Default: real-book mode. Wide screens show a two-page spread,
-     narrow/mobile portrait shows one flipping page. Single-page mode
-     preserves the previous continuous reader exactly. */
+  /* Reader modes + soft page-turn sound (reader only).
+     Default book mode always shows two pages side by side, including
+     portrait mobile/tablet. Single-page mode preserves the previous
+     continuous reader. Tapping the right page goes to the next spread;
+     tapping the left page goes to the previous spread. */
   var baReaderMode = "book", baSoundOn = true, baAudioCtx = null, baReaderLayoutTimer = null;
+  var baReaderTapStart = null;
+  var baPaperSound = { duration: 0.55, peak: 0.03, attack: 0.18, releaseStart: 0.38 };
   try {
     var baSavedMode = localStorage.getItem("baReaderMode");
     if (baSavedMode === "single" || baSavedMode === "book") baReaderMode = baSavedMode;
@@ -2953,7 +2979,12 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     baSoundOn = localStorage.getItem("baReaderSound") !== "0";
   } catch(e){}
   function baReaderSpreadFor(width, height){
-    return width >= 900 || (width >= 768 && width > height);
+    return width > 0 && height > 0;
+  }
+  function baReaderTapDirection(x, width, pageSide){
+    if (pageSide === "left") return -1;
+    if (pageSide === "right") return 1;
+    return x < width / 2 ? -1 : 1;
   }
   function baReaderPageEls(){
     var box = document.getElementById("readerPages");
@@ -2976,9 +3007,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     box.querySelectorAll("canvas[data-page]").forEach(function(canvas){
       var layer = canvas._tlDiv;
       if (!layer || !layer.isConnected) return;
-      if (!layer.dataset.baBaseWidth) layer.dataset.baBaseWidth = parseFloat(layer.style.width) || canvas.clientWidth || 1;
-      if (!layer.dataset.baBaseHeight) layer.dataset.baBaseHeight = parseFloat(layer.style.height) || canvas.clientHeight || 1;
-      var baseW = parseFloat(layer.dataset.baBaseWidth) || 1;
+      var baseW = parseFloat(layer.style.width) || canvas.clientWidth || 1;
       var scale = canvas.clientWidth ? canvas.clientWidth / baseW : 1;
       layer.style.left = canvas.offsetLeft + "px";
       layer.style.top = canvas.offsetTop + "px";
@@ -2986,19 +3015,40 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
       layer.style.transform = Math.abs(scale - 1) > 0.001 ? "scale(" + scale + ")" : "";
     });
   }
+  function baReaderSyncBlankPage(book, pages){
+    var box = document.getElementById("readerPages");
+    if (!box) return;
+    var blank = box.querySelector(".ba-blank-page");
+    if (!book || !pages.length || pages.length % 2 === 0){
+      if (blank) blank.remove();
+      return;
+    }
+    if (!blank){
+      blank = document.createElement("div");
+      blank.className = "ba-blank-page ba-right";
+      blank.setAttribute("aria-hidden", "true");
+      box.appendChild(blank);
+    }
+    var last = pages[pages.length - 1];
+    if (blank.compareDocumentPosition(last) & Node.DOCUMENT_POSITION_FOLLOWING) box.appendChild(blank);
+    if (last.clientHeight > 0) blank.style.height = last.clientHeight + "px";
+  }
   function baReaderModeApply(keepIndex){
     var box = document.getElementById("readerPages");
     if (!box) return;
     var book = baReaderMode === "book";
     var spread = book && baReaderSpreadFor(box.clientWidth || window.innerWidth || 0,
                                             box.clientHeight || window.innerHeight || 0);
+    var pages = baReaderPageEls();
     box.classList.toggle("ba-book", book);
     box.classList.toggle("ba-single", !book);
     box.classList.toggle("ba-spread", spread);
-    baReaderPageEls().forEach(function(el, i){
+    box.style.setProperty("--ba-reader-zoom", String(epubActive ? 1 : (pdfScale || 1)));
+    pages.forEach(function(el, i){
       el.classList.toggle("ba-left", spread && i % 2 === 0);
       el.classList.toggle("ba-right", spread && i % 2 === 1);
     });
+    baReaderSyncBlankPage(spread, pages);
     var modeBtn = document.getElementById("readerMode");
     if (modeBtn){
       modeBtn.textContent = book ? "📖" : "📄";
@@ -3010,13 +3060,14 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     var snd = document.getElementById("readerSound");
     if (snd){ snd.setAttribute("aria-pressed", baSoundOn ? "true" : "false"); snd.textContent = baSoundOn ? "🔊" : "🔇"; }
     requestAnimationFrame(function(){
+      baReaderSyncBlankPage(spread, baReaderPageEls());
       baReaderSyncTextLayers();
       if (typeof keepIndex === "number"){
-        var pages = baReaderPageEls();
-        if (pages.length){
-          var target = Math.min(pages.length - 1, Math.max(0, keepIndex));
+        var currentPages = baReaderPageEls();
+        if (currentPages.length){
+          var target = Math.min(currentPages.length - 1, Math.max(0, keepIndex));
           if (spread) target = target - (target % 2);
-          box.scrollTo({ top: Math.max(0, pages[target].offsetTop - 12), behavior: "auto" });
+          box.scrollTo({ top: Math.max(0, currentPages[target].offsetTop - 12), behavior: "auto" });
           baReaderSyncTextLayers();
         }
       }
@@ -3044,23 +3095,35 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
       if (!AC) return;
       if (!baAudioCtx) baAudioCtx = new AC();
       if (baAudioCtx.state === "suspended") baAudioCtx.resume();
-      var ctx = baAudioCtx, now = ctx.currentTime, dur = 0.32;
+      var ctx = baAudioCtx, now = ctx.currentTime, dur = baPaperSound.duration;
       var buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
       var data = buf.getChannelData(0);
+      var smooth = 0, max = 0.0001;
       for (var i = 0; i < data.length; i++){
         var x = i / data.length;
-        data[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * x) * (1 - x * 0.35);
+        smooth += 0.07 * ((Math.random() * 2 - 1) - smooth);
+        var envelope = Math.pow(Math.sin(Math.PI * x), 1.6);
+        data[i] = smooth * envelope;
+        if (Math.abs(data[i]) > max) max = Math.abs(data[i]);
       }
+      var normalize = 0.7 / max;
+      for (var j = 0; j < data.length; j++) data[j] *= normalize;
       var src = ctx.createBufferSource(); src.buffer = buf;
-      var filter = ctx.createBiquadFilter(); filter.type = "bandpass"; filter.Q.value = 0.8;
-      filter.frequency.setValueAtTime(900, now);
-      filter.frequency.exponentialRampToValueAtTime(2600, now + dur * 0.55);
-      filter.frequency.exponentialRampToValueAtTime(700, now + dur);
+      var filter = ctx.createBiquadFilter(); filter.type = "lowpass"; filter.Q.value = 0.4;
+      filter.frequency.setValueAtTime(1200, now);
+      filter.frequency.linearRampToValueAtTime(550, now + dur);
       var gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(0.16, now + 0.05);
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(baPaperSound.peak, now + baPaperSound.attack);
+      gain.gain.linearRampToValueAtTime(baPaperSound.peak * 0.55, now + baPaperSound.releaseStart);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-      src.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+      var compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.value = -24;
+      compressor.knee.value = 18;
+      compressor.ratio.value = 12;
+      compressor.attack.value = 0.01;
+      compressor.release.value = 0.18;
+      src.connect(filter); filter.connect(gain); gain.connect(compressor); compressor.connect(ctx.destination);
       src.start(now); src.stop(now + dur + 0.02);
     } catch(e){}
   }
@@ -3074,22 +3137,25 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     var base = spread ? idx - (idx % 2) : idx;
     var next = Math.min(pages.length - 1, Math.max(0, base + dir * step));
     if (spread && next > 0) next = next - (next % 2);
+    var moved = false;
     if (next === base && dir > 0 && box.scrollTop + box.clientHeight < box.scrollHeight - 4){
-      box.scrollBy({ top: box.clientHeight * 0.9, behavior: "smooth" });
+      box.scrollBy({ top: box.clientHeight * 0.9, behavior: spread ? "auto" : "smooth" });
+      moved = true;
     } else if (next === base && dir < 0 && box.scrollTop > 4){
-      box.scrollBy({ top: -box.clientHeight * 0.9, behavior: "smooth" });
-    } else {
-      box.scrollTo({ top: Math.max(0, pages[next].offsetTop - 12), behavior: "smooth" });
+      box.scrollBy({ top: -box.clientHeight * 0.9, behavior: spread ? "auto" : "smooth" });
+      moved = true;
+    } else if (next !== base){
+      box.scrollTo({ top: Math.max(0, pages[next].offsetTop - 12), behavior: spread ? "auto" : "smooth" });
+      moved = true;
     }
-    if (baReaderMode === "book"){
-      var turnEls = spread ? pages.slice(next, next + 2) : [pages[next]];
-      turnEls.forEach(function(el){
-        if (!el) return;
-        el.classList.remove("ba-turn-next", "ba-turn-prev");
-        void el.offsetWidth;
-        el.classList.add(dir > 0 ? "ba-turn-next" : "ba-turn-prev");
-        setTimeout(function(){ el.classList.remove("ba-turn-next", "ba-turn-prev"); }, 500);
-      });
+    if (moved && baReaderMode === "book"){
+      var turnEl = dir > 0 ? pages[next] : (pages[next + 1] || pages[next]);
+      if (turnEl){
+        turnEl.classList.remove("ba-turn-next", "ba-turn-prev");
+        void turnEl.offsetWidth;
+        turnEl.classList.add(dir > 0 ? "ba-turn-next" : "ba-turn-prev");
+        setTimeout(function(){ turnEl.classList.remove("ba-turn-next", "ba-turn-prev"); }, 540);
+      }
       baPageTurnSound();
     }
   }
@@ -3112,13 +3178,52 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     if (e.key === "ArrowRight" || e.key === "PageDown"){ e.preventDefault(); baReaderTurn(1); }
     else if (e.key === "ArrowLeft" || e.key === "PageUp"){ e.preventDefault(); baReaderTurn(-1); }
   });
-  document.getElementById("readerPages").addEventListener("click", function(e){
-    if (baReaderMode !== "book") return;
-    if (window.getSelection && String(window.getSelection()).trim()) return;
-    if (e.target.closest("a,button,input,textarea,select")) return;
-    var r = this.getBoundingClientRect(), x = e.clientX - r.left;
-    if (x > r.width * 0.84) baReaderTurn(1);
-    else if (x < r.width * 0.16) baReaderTurn(-1);
+  function baReaderSelectionActive(){
+    var sel = window.getSelection ? window.getSelection() : null;
+    return !!(sel && !sel.isCollapsed && String(sel).trim());
+  }
+  function baReaderTapBlocked(target){
+    if (!target || !target.closest) return true;
+    if (target.closest("a,button,input,textarea,select,[role='button'],mark.boi-hl,mark.boi-bm")) return true;
+    var span = target.closest(".textLayer span");
+    return !!(span && (span.style.background || span.style.boxShadow));
+  }
+  var baReaderPagesEl = document.getElementById("readerPages");
+  baReaderPagesEl.addEventListener("pointerdown", function(e){
+    baReaderTapStart = null;
+    if (baReaderMode !== "book" || e.isPrimary === false) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (baReaderSelectionActive() || baReaderTapBlocked(e.target)) return;
+    baReaderTapStart = {
+      id: e.pointerId, x: e.clientX, y: e.clientY, time: Date.now(),
+      scrollTop: this.scrollTop, scrollLeft: this.scrollLeft, target: e.target
+    };
+  });
+  baReaderPagesEl.addEventListener("pointermove", function(e){
+    if (!baReaderTapStart || e.pointerId !== baReaderTapStart.id) return;
+    if (Math.hypot(e.clientX - baReaderTapStart.x, e.clientY - baReaderTapStart.y) > 12) baReaderTapStart = null;
+  });
+  baReaderPagesEl.addEventListener("pointercancel", function(){ baReaderTapStart = null; });
+  baReaderPagesEl.addEventListener("pointerup", function(e){
+    var start = baReaderTapStart;
+    baReaderTapStart = null;
+    if (!start || e.pointerId !== start.id || baReaderMode !== "book") return;
+    if (Date.now() - start.time > 600) return;
+    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 12) return;
+    if (Math.abs(this.scrollTop - start.scrollTop) > 6 || Math.abs(this.scrollLeft - start.scrollLeft) > 6) return;
+    if (baReaderSelectionActive() || baReaderTapBlocked(e.target)) return;
+    var page = e.target.closest ? e.target.closest("canvas[data-page], .epub-sec, .ba-blank-page, .textLayer") : null;
+    var side = null;
+    if (page && page.classList.contains("ba-left")) side = "left";
+    else if (page && page.classList.contains("ba-right")) side = "right";
+    else if (page && page.classList.contains("textLayer")){
+      var pageNum = page.getAttribute("data-page");
+      var canvas = this.querySelector('canvas[data-page="' + pageNum + '"]');
+      if (canvas && canvas.classList.contains("ba-left")) side = "left";
+      else if (canvas && canvas.classList.contains("ba-right")) side = "right";
+    }
+    var r = this.getBoundingClientRect();
+    baReaderTurn(baReaderTapDirection(e.clientX - r.left, r.width, side));
   });
 
   function chipSearch(term, catKeysCsv, labelEn){
