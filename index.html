@@ -447,6 +447,27 @@
   @keyframes baLeafNext{0%{transform:perspective(1500px) rotateY(0deg) skewY(0deg);}38%{transform:perspective(1500px) rotateY(-72deg) skewY(-1.2deg);}62%{transform:perspective(1500px) rotateY(-112deg) skewY(1deg);}100%{transform:perspective(1500px) rotateY(-180deg) skewY(0deg);}}
   @keyframes baLeafPrev{0%{transform:perspective(1500px) rotateY(0deg) skewY(0deg);}38%{transform:perspective(1500px) rotateY(72deg) skewY(1.2deg);}62%{transform:perspective(1500px) rotateY(112deg) skewY(-1deg);}100%{transform:perspective(1500px) rotateY(180deg) skewY(0deg);}}
   @media (prefers-reduced-motion:reduce){#readerPages .ba-flip-leaf{animation:none!important;display:none!important;}}
+  /* Desktop real-book presentation (reader only, >=1024px): the open
+     spread sits on a slightly larger cover with page-block edges and a
+     centre spine crease, like a printed book on a desk. Cover geometry
+     comes from --ba-cover-* vars synced to the visible spread, so zoom,
+     pan, flip and auto-hide stay aligned. Mobile/tablet/single mode
+     rules above are untouched. */
+  @media (min-width:1024px){
+    #readerOverlay{background:radial-gradient(ellipse at 50% 42%,rgba(253,246,221,.10),transparent 55%),radial-gradient(ellipse at center,#1c2b1c 0%,#101a10 62%,#0a120a 100%);}
+    #readerPages.ba-book.ba-spread{padding:16px 20px;background:radial-gradient(ellipse at 50% 46%,rgba(253,246,221,.12),transparent 62%);}
+    #readerPages.ba-book.ba-spread::before{content:"";position:absolute;z-index:0;pointer-events:none;left:var(--ba-cover-x,0px);top:var(--ba-cover-y,0px);width:var(--ba-cover-w,0px);height:var(--ba-cover-h,0px);border-radius:14px;background:linear-gradient(90deg,rgba(255,255,255,.16),transparent 3%,transparent 97%,rgba(0,0,0,.38)),linear-gradient(135deg,#33663a,#1e4025 55%,#132a18);box-shadow:inset 0 0 0 1px rgba(212,175,55,.38),inset 0 0 46px rgba(0,0,0,.5),0 34px 74px rgba(0,0,0,.68),0 10px 26px rgba(0,0,0,.55);}
+    #readerPages.ba-book.ba-spread::after{content:"";position:absolute;z-index:3;pointer-events:none;left:calc(var(--ba-cover-x,0px) + 12px);top:calc(var(--ba-cover-y,0px) + 10px);width:calc(var(--ba-cover-w,0px) - 24px);height:calc(var(--ba-cover-h,0px) - 20px);border-radius:9px;background:linear-gradient(90deg,transparent calc(50% - 36px),rgba(60,40,10,.26) calc(50% - 7px),rgba(0,0,0,.44) calc(50% - 1px),rgba(255,250,230,.55) 50%,rgba(0,0,0,.44) calc(50% + 1px),rgba(60,40,10,.26) calc(50% + 7px),transparent calc(50% + 36px)),repeating-linear-gradient(90deg,rgba(122,96,55,.4) 0 1px,rgba(255,252,240,0) 1px 3px) left top/7px 100% no-repeat,repeating-linear-gradient(270deg,rgba(122,96,55,.4) 0 1px,rgba(255,252,240,0) 1px 3px) right top/7px 100% no-repeat,repeating-linear-gradient(0deg,rgba(122,96,55,.4) 0 1px,rgba(255,252,240,0) 1px 3px) left bottom/100% 7px no-repeat,repeating-linear-gradient(180deg,rgba(122,96,55,.28) 0 1px,rgba(255,252,240,0) 1px 3px) left top/100% 5px no-repeat,linear-gradient(90deg,rgba(60,40,10,.3),transparent 5%,transparent 95%,rgba(60,40,10,.3));}
+    #readerPages.ba-book.ba-spread>canvas,#readerPages.ba-book.ba-spread>.epub-sec,#readerPages.ba-book.ba-spread>.ba-blank-page{position:relative;z-index:1;}
+    #readerPages.ba-book.ba-spread>canvas.ba-left,#readerPages.ba-book.ba-spread>.epub-sec.ba-left{border-radius:10px 3px 3px 10px;box-shadow:inset -26px 0 30px -22px rgba(60,40,10,.7),inset 10px 0 18px -14px rgba(60,40,10,.45);}
+    #readerPages.ba-book.ba-spread>canvas.ba-right,#readerPages.ba-book.ba-spread>.epub-sec.ba-right,#readerPages.ba-book.ba-spread>.ba-blank-page{border-radius:3px 10px 10px 3px;box-shadow:inset 26px 0 30px -22px rgba(60,40,10,.7),inset -10px 0 18px -14px rgba(60,40,10,.45);}
+    #readerPages.ba-book.ba-spread:not(.night) canvas,#readerPages.ba-book.ba-spread:not(.night) .epub-sec{filter:sepia(.14) brightness(1.005) contrast(1.01);}
+    #readerPages.ba-book.ba-spread>.epub-sec{background:linear-gradient(90deg,#fffaf0,#fffdf6 20%,#fffaf0);font-size:1.04em;padding:clamp(22px,4vh,44px) clamp(24px,3vw,48px);}
+    #readerPages.ba-book.ba-spread.night::before{background:linear-gradient(90deg,rgba(255,255,255,.07),transparent 3%,transparent 97%,rgba(0,0,0,.5)),linear-gradient(135deg,#1a2c1e,#101f13 55%,#0a140c);box-shadow:inset 0 0 0 1px rgba(212,175,55,.2),inset 0 0 46px rgba(0,0,0,.65),0 34px 74px rgba(0,0,0,.8),0 10px 26px rgba(0,0,0,.65);}
+    #readerPages.ba-book.ba-spread.night::after{opacity:.55;}
+    #readerPages .ba-flip-face{border-radius:3px 10px 10px 3px;}
+    #readerPages .ba-flip-face.ba-flip-back{border-radius:10px 3px 3px 10px;}
+  }
   @media (max-width:1100px){
     #readerTitle{display:none;}
     #readerBar{grid-template-columns:auto repeat(4,42px) minmax(90px,1fr) repeat(3,42px);grid-template-areas:"close zoomout zoomin fit card progress mode sound night";}
@@ -3573,13 +3594,40 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     } else {
       var aspect = Math.max(baReaderPageAspect(pages[baReaderSpreadStart]),
                             baReaderPageAspect(pages[baReaderSpreadStart + 1]));
-      var fitW = Math.min(availW / 2, availH / aspect, 720);
+      // Desktop: spread fills the viewport height (or width for
+      // landscape pages); the old 720px cap left a small book centred
+      // on large PC screens. Smaller screens keep the cap unchanged.
+      var fitCap = (window.innerWidth || 0) >= 1024 ? Infinity : 720;
+      var fitW = Math.min(availW / 2, availH / aspect, fitCap);
       pageW = Math.max(0, fitW * zoom);
       pageH = pageW * aspect;
     }
     box.style.setProperty("--ba-spread-page-w", pageW + "px");
     box.style.setProperty("--ba-spread-page-h", pageH + "px");
     return { pageW: pageW, pageH: pageH, availW: availW, availH: availH, zoom: zoom };
+  }
+  // Desktop cover backing geometry: hug the visible spread exactly,
+  // a little larger on every side, in scroll-content coordinates so
+  // zoom pan and the flip leaf stay aligned with the book.
+  function baReaderSyncCover(){
+    var box = document.getElementById("readerPages");
+    if (!box) return;
+    var els = Array.prototype.slice.call(
+      box.querySelectorAll("canvas[data-page], .epub-sec, .ba-blank-page")
+    ).filter(function(el){ return !el.classList.contains("ba-spread-hidden") && el.offsetWidth > 0; });
+    if (!box.classList.contains("ba-spread") || !els.length){
+      box.style.setProperty("--ba-cover-w", "0px");
+      box.style.setProperty("--ba-cover-h", "0px");
+      return;
+    }
+    var left = Math.min.apply(null, els.map(function(el){ return el.offsetLeft; }));
+    var top = Math.min.apply(null, els.map(function(el){ return el.offsetTop; }));
+    var right = Math.max.apply(null, els.map(function(el){ return el.offsetLeft + el.offsetWidth; }));
+    var bottom = Math.max.apply(null, els.map(function(el){ return el.offsetTop + el.offsetHeight; }));
+    box.style.setProperty("--ba-cover-x", (left - 12) + "px");
+    box.style.setProperty("--ba-cover-y", (top - 10) + "px");
+    box.style.setProperty("--ba-cover-w", (right - left + 24) + "px");
+    box.style.setProperty("--ba-cover-h", (bottom - top + 20) + "px");
   }
   function baReaderModeApply(keepIndex){
     var box = document.getElementById("readerPages");
@@ -3630,6 +3678,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
       var currentPages = baReaderPageEls();
       baReaderSyncBlankPage(spread, currentPages);
       if (spread) baReaderSpreadSize(box, currentPages);
+      baReaderSyncCover();
       baReaderSyncTextLayers();
       if (typeof keepIndex === "number" && currentPages.length){
         if (spread){
@@ -3643,6 +3692,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
           box.scrollTo({ top: Math.max(0, currentPages[target].offsetTop - 12), behavior: "auto" });
         }
         baReaderSyncTextLayers();
+        baReaderSyncCover();
       }
       if (typeof baAcctRenderProgress === "function") baAcctRenderProgress();
     });
