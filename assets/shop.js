@@ -1139,15 +1139,29 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       if (controlsHidden()) controlsShow();
       else { clearTimeout(hideTimer); controlsHide(); }
     }
-    function requestFullscreen(force){
-      if (!fullscreenWanted || (fullscreenTried && !force) || document.fullscreenElement) return;
-      fullscreenTried = true;
+    function nativeImmersive(on){
       try {
-        var req = wrap.requestFullscreen || wrap.webkitRequestFullscreen;
-        if (!req) return; // e.g. iPhone Safari: CSS immersive fallback
-        var out = req.call(wrap);
-        if (out && out.catch) out.catch(function(){});
+        if (window.AndroidApp && typeof window.AndroidApp.setReaderImmersive === "function"){
+          window.AndroidApp.setReaderImmersive(!!on);
+          return true;
+        }
       } catch(e){}
+      return false;
+    }
+    function requestFullscreen(force){
+      if (!fullscreenWanted) return;
+      // Android WebView: native immersive-sticky hides the status
+      // and navigation bars; element fullscreen alone does not.
+      if (nativeImmersive(true)) return;
+      if ((fullscreenTried && !force) || document.fullscreenElement) return;
+      fullscreenTried = true;
+      var tryEl = function(el){
+        var req = el && (el.requestFullscreen || el.webkitRequestFullscreen);
+        if (!req) return Promise.reject(new Error("no fullscreen"));
+        var out = req.call(el);
+        return out && out.then ? out : Promise.resolve();
+      };
+      tryEl(wrap).catch(function(){ return tryEl(document.documentElement); }).catch(function(){});
     }
     function onFullscreenChange(){
       if (document.fullscreenElement === wrap) fullscreenEntered = true;
@@ -1161,6 +1175,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       clearTimeout(hideTimer); clearTimeout(hintTimer);
       wrap.classList.remove("ba-controls-hidden");
       document.body.classList.remove("ba-paid-reader-immersive");
+      nativeImmersive(false);
       fullscreenWanted = false;
       if (fullscreenEntered && document.fullscreenElement === wrap){
         try {
