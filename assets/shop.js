@@ -1053,14 +1053,21 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
     wrap.id = "baEbookReader";
     wrap.setAttribute("role", "dialog");
     wrap.setAttribute("aria-label", "বই পড়ুন");
-    wrap.style.cssText = "position:fixed;inset:0;z-index:9999;background:#111;overflow:auto;-webkit-user-select:none;user-select:none";
+    wrap.style.cssText = "position:fixed;inset:0;height:100dvh;z-index:9999;background:#111;overflow:auto;-webkit-user-select:none;user-select:none";
     wrap.innerHTML =
       '<style>' +
-      '#baEbookReader .ba-er-bar{position:sticky;top:0;z-index:2;background:#111;padding:8px;display:grid;grid-template-columns:auto auto auto auto 1fr auto auto auto auto;gap:6px;align-items:center}' +
+      '#baEbookReader:fullscreen{width:100%;height:100%;background:#111}' +
+      'body.ba-paid-reader-immersive header,body.ba-paid-reader-immersive #noticeBar,body.ba-paid-reader-immersive #installBar,body.ba-paid-reader-immersive #chatBtn,body.ba-paid-reader-immersive #baShopFab,body.ba-paid-reader-immersive #baAppFab{display:none!important}' +
+      '#baEbookReader .ba-er-bar{position:sticky;top:0;z-index:2;background:#111;padding:8px;display:grid;grid-template-columns:auto auto auto auto 1fr auto auto auto auto;gap:6px;align-items:center;transition:opacity .25s ease,transform .25s ease}' +
+      '#baEbookReader.ba-controls-hidden .ba-er-bar{display:none!important}' +
+      '#baEbookReader.ba-controls-hidden{cursor:none}' +
+      '#baEbookReader .ba-er-hint{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:5;background:rgba(17,17,17,.9);color:#eee;border:1px solid rgba(238,238,238,.45);border-radius:999px;padding:7px 13px;font-size:13px;line-height:1;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .3s ease}' +
+      '#baEbookReader .ba-er-hint.show{opacity:1}' +
       '#baEbookReader .ba-er-bar button{height:40px;min-width:40px;padding:0 8px;border-radius:10px;white-space:nowrap;overflow:hidden}' +
       '#baEbookReader .ba-er-page{color:#eee;text-align:center;font-size:14px;min-width:72px}' +
       '#baEbookReader .ba-er-pages{margin:0 auto;padding:8px;box-sizing:border-box}' +
-      '#baEbookReader .ba-er-pages.ba-book{display:grid;grid-template-columns:1fr 1fr;align-items:start;justify-content:center;max-width:1440px}' +
+      '#baEbookReader .ba-er-pages.ba-book{display:grid;grid-template-columns:1fr 1fr;align-items:center;align-content:center;justify-content:center;max-width:1440px;min-height:calc(100dvh - 72px)}' +
+      '#baEbookReader.ba-controls-hidden .ba-er-pages.ba-book{min-height:100dvh}' +
       '#baEbookReader .ba-er-pages.ba-single{display:block;max-width:820px}' +
       '#baEbookReader canvas,#baEbookReader .ba-er-blank{display:block;width:100%;height:auto;background:#fff;margin:0 auto 10px;box-shadow:0 2px 14px rgba(0,0,0,.35)}' +
       '#baEbookReader .ba-book canvas,#baEbookReader .ba-book .ba-er-blank{margin-bottom:0}' +
@@ -1097,7 +1104,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       '<button type="button" class="ba-shop-btn secondary ba-er-sound" aria-label="শব্দ চালু / বন্ধ" title="শব্দ চালু / বন্ধ">🔊</button>' +
       '<button type="button" class="ba-shop-btn secondary ba-er-night" aria-label="রাতের মোড" title="রাতের মোড">🌙</button>' +
       (canDownload ? '<button type="button" class="ba-shop-btn secondary ba-er-download" aria-label="ডাউনলোড" title="ডাউনলোড">⬇</button>' : '') +
-      '</div><div id="baEbookReaderPages" class="ba-er-pages ba-book"></div>';
+      '</div><div class="ba-er-hint" aria-hidden="true">👆 মাঝখানে চাপ দিলে বাটন আসবে</div><div id="baEbookReaderPages" class="ba-er-pages ba-book"></div>';
     document.body.appendChild(wrap);
     document.body.style.overflow = "hidden";
     wrap.addEventListener("contextmenu", function(e){ if (!canDownload) e.preventDefault(); });
@@ -1107,11 +1114,67 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
     var soundBtn = wrap.querySelector(".ba-er-sound");
     var nightBtn = wrap.querySelector(".ba-er-night");
     var total = 0, spreadStart = 0, audioCtx = null, tapStart = null, flipping = false;
+    var hideTimer = null, hintTimer = null, mouseAt = 0;
+    var fullscreenEntered = false, fullscreenWanted = true, fullscreenTried = false;
+    var HIDE_MS = 2500;
+    function controlsHidden(){ return wrap.classList.contains("ba-controls-hidden"); }
+    function scheduleHide(){
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(controlsHide, HIDE_MS);
+    }
+    function controlsShow(){
+      var wasHidden = controlsHidden();
+      wrap.classList.remove("ba-controls-hidden");
+      if (wasHidden) apply();
+      scheduleHide();
+    }
+    function controlsHide(){
+      if (controlsHidden()) return;
+      var sel = window.getSelection ? window.getSelection() : null;
+      if (sel && !sel.isCollapsed && String(sel).trim()){ scheduleHide(); return; }
+      wrap.classList.add("ba-controls-hidden");
+      apply(); // spread refits to full height, exactly 2 pages
+    }
+    function controlsToggle(){
+      if (controlsHidden()) controlsShow();
+      else { clearTimeout(hideTimer); controlsHide(); }
+    }
+    function requestFullscreen(force){
+      if (!fullscreenWanted || (fullscreenTried && !force) || document.fullscreenElement) return;
+      fullscreenTried = true;
+      try {
+        var req = wrap.requestFullscreen || wrap.webkitRequestFullscreen;
+        if (!req) return; // e.g. iPhone Safari: CSS immersive fallback
+        var out = req.call(wrap);
+        if (out && out.catch) out.catch(function(){});
+      } catch(e){}
+    }
+    function onFullscreenChange(){
+      if (document.fullscreenElement === wrap) fullscreenEntered = true;
+      else if (fullscreenEntered){
+        fullscreenEntered = false;
+        fullscreenWanted = false; // user left fullscreen: do not force back
+      }
+      controlsShow(); apply();
+    }
     function close(){
+      clearTimeout(hideTimer); clearTimeout(hintTimer);
+      wrap.classList.remove("ba-controls-hidden");
+      document.body.classList.remove("ba-paid-reader-immersive");
+      fullscreenWanted = false;
+      if (fullscreenEntered && document.fullscreenElement === wrap){
+        try {
+          var out = document.exitFullscreen && document.exitFullscreen();
+          if (out && out.catch) out.catch(function(){});
+        } catch(e){}
+      }
+      fullscreenEntered = false;
       wrap.remove();
       document.body.style.overflow = "";
       document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("fullscreenchange", onFullscreenChange);
       window.removeEventListener("resize", apply);
+      window.removeEventListener("orientationchange", apply);
     }
     function pageEls(){ return Array.prototype.slice.call(pagesBox.querySelectorAll("canvas[data-page]")); }
     function clampSpread(i){
@@ -1120,7 +1183,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
     }
     function currentIndex(){
       if (mode === "book") return spreadStart;
-      var pages = pageEls(), idx = 0, top = wrap.scrollTop + 90;
+      var pages = pageEls(), idx = 0, top = wrap.scrollTop + (controlsHidden() ? 24 : 90);
       pages.forEach(function(el, i){ if (el.offsetTop <= top) idx = i; });
       return idx;
     }
@@ -1129,7 +1192,8 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       spreadStart = clampSpread(spreadStart);
       pagesBox.classList.toggle("ba-book", book);
       pagesBox.classList.toggle("ba-single", !book);
-      pagesBox.style.width = book ? "min(" + (100 * zoom) + "%, " + Math.max(320, (window.innerHeight - 130) * 1.414 * zoom) + "px)" : "";
+      var availH = Math.max(240, (wrap.clientHeight || window.innerHeight || 0) - (controlsHidden() ? 16 : 130));
+      pagesBox.style.width = book ? "min(" + (100 * zoom) + "%, " + Math.max(320, availH * 1.414 * zoom) + "px)" : "";
       pagesBox.style.maxWidth = book ? (1440 * zoom) + "px" : (820 * zoom) + "px";
       pageEls().forEach(function(el, i){
         el.classList.toggle("ba-left", book && i % 2 === 0);
@@ -1241,7 +1305,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       }
       var idx = currentIndex(), nextSingle = Math.min(total - 1, Math.max(0, idx + dir)), moved = false;
       if (nextSingle !== idx){
-        wrap.scrollTo({ top: Math.max(0, pageEls()[nextSingle].offsetTop - 70), behavior: "smooth" }); moved = true;
+        wrap.scrollTo({ top: Math.max(0, pageEls()[nextSingle].offsetTop - (controlsHidden() ? 12 : 70)), behavior: "smooth" }); moved = true;
       } else if (dir > 0 && wrap.scrollTop + wrap.clientHeight < wrap.scrollHeight - 4){
         wrap.scrollBy({ top: wrap.clientHeight * 0.9, behavior: "smooth" }); moved = true;
       } else if (dir < 0 && wrap.scrollTop > 4){
@@ -1250,13 +1314,44 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       if (moved){ sound(); setTimeout(apply, 350); }
     }
     function onKey(e){
+      controlsShow(); // any key brings the bar back
       if (e.key === "Escape") close();
       if (!canDownload && (e.ctrlKey || e.metaKey) && ["s","p"].indexOf(e.key.toLowerCase()) >= 0) e.preventDefault();
       if (e.key === "ArrowRight" || e.key === "PageDown"){ e.preventDefault(); turn(1); }
       else if (e.key === "ArrowLeft" || e.key === "PageUp"){ e.preventDefault(); turn(-1); }
     }
     document.addEventListener("keydown", onKey, true);
+    document.addEventListener("fullscreenchange", onFullscreenChange);
     window.addEventListener("resize", apply);
+    window.addEventListener("orientationchange", apply);
+    wrap.addEventListener("pointerdown", function(e){
+      requestFullscreen(true); // retry inside a real tap if open was async
+      if (e.target.closest && e.target.closest(".ba-er-bar")) controlsShow();
+      else if (e.clientY <= 28) controlsShow(); // top edge
+    });
+    wrap.addEventListener("mousemove", function(e){
+      var now = Date.now();
+      if (now - mouseAt < 120) return;
+      mouseAt = now;
+      if (e.clientY <= 48 || (e.target.closest && e.target.closest(".ba-er-bar")))
+        controlsShow(); // mouse to top / over bar on PC
+    });
+    wrap.addEventListener("focusin", function(e){
+      if (e.target.closest && e.target.closest(".ba-er-bar")) controlsShow();
+    });
+    document.body.classList.add("ba-paid-reader-immersive");
+    controlsShow();
+    requestFullscreen();
+    try {
+      if (!localStorage.getItem("baReaderHintSeen")){
+        localStorage.setItem("baReaderHintSeen", "1");
+        var hint = wrap.querySelector(".ba-er-hint");
+        if (hint){
+          hint.classList.add("show");
+          hintTimer = setTimeout(function(){ hint.classList.remove("show"); }, 3500);
+        }
+      }
+    } catch(e){}
     wrap.addEventListener("scroll", function(){ if (mode === "single") apply(); }, { passive: true });
     wrap.querySelector("#baEbookReaderClose").addEventListener("click", close);
     modeBtn.addEventListener("click", function(){
@@ -1267,7 +1362,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
         localStorage.setItem("baReaderFlip", mode === "book" ? "1" : "0");
       } catch(e){}
       spreadStart = clampSpread(keep); apply();
-      if (mode === "single" && pageEls()[keep]) wrap.scrollTop = Math.max(0, pageEls()[keep].offsetTop - 70);
+      if (mode === "single" && pageEls()[keep]) wrap.scrollTop = Math.max(0, pageEls()[keep].offsetTop - (controlsHidden() ? 12 : 70));
       else wrap.scrollTop = 0;
     });
     soundBtn.addEventListener("click", function(){
@@ -1313,7 +1408,16 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       var sel = window.getSelection ? window.getSelection() : null;
       if (sel && !sel.isCollapsed && String(sel).trim()) return;
       var page = e.target.closest ? e.target.closest("canvas[data-page], .ba-er-blank") : null;
-      var r = pagesBox.getBoundingClientRect(), x = e.clientX - r.left;
+      var r = pagesBox.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      if (e.clientY <= 28){ controlsShow(); return; } // top edge
+      // Centre tap toggles the bar and never turns. Drag/pan, scroll,
+      // long press and selection were rejected above, so zoom pan is safe.
+      if (x >= r.width * 0.38 && x <= r.width * 0.62 &&
+          y >= r.height * 0.30 && y <= r.height * 0.70){
+        controlsToggle();
+        return;
+      }
+      if (!controlsHidden()) scheduleHide(); // page tap: no forced bar
       if (mode === "single"){
         var edge = Math.min(64, r.width * 0.14);
         if (x <= edge) turn(-1); else if (x >= r.width - edge) turn(1);
