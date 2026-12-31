@@ -369,23 +369,26 @@
     box-shadow:0 4px 18px rgba(0,0,0,.45); line-height:1.8; overflow-wrap:break-word;
   }
   .epub-sec img{max-width:100%; height:auto;}
-  /* Reader modes (reader only): default real-book mode always shows two
-     pages side by side, including portrait mobile/tablet. The pair scales
-     to the available width; zoom widens the pair and allows sideways pan.
-     Single mode leaves the current one-page reader layout. */
-  #readerPages.ba-book{scroll-snap-type:y proximity;overflow-x:auto;background:radial-gradient(ellipse at center,rgba(253,246,221,.14),transparent 68%);}
+  /* Reader modes (reader only): default real-book mode shows exactly one
+     open spread, two pages side by side, including portrait mobile/tablet.
+     Other spreads are display:none, so they cannot stack or peek into the
+     reader viewport. Zoom enlarges only the current spread and allows pan
+     inside it. Single mode leaves the current continuous reader layout. */
+  #readerPages.ba-book{overflow:auto;overscroll-behavior:contain;background:radial-gradient(ellipse at center,rgba(253,246,221,.14),transparent 68%);}
   #readerPages.ba-single{overflow-x:auto;}
   #readerPages.ba-single>canvas{max-width:none;}
-  #readerPages.ba-book canvas,#readerPages.ba-book .epub-sec{scroll-snap-align:start;box-shadow:inset 18px 0 24px -18px rgba(60,40,10,.55),inset -8px 0 16px -12px rgba(60,40,10,.35),0 10px 28px rgba(0,0,0,.55);border-radius:2px 6px 6px 2px;}
+  #readerPages.ba-book canvas,#readerPages.ba-book .epub-sec{box-shadow:inset 18px 0 24px -18px rgba(60,40,10,.55),inset -8px 0 16px -12px rgba(60,40,10,.35),0 10px 28px rgba(0,0,0,.55);border-radius:2px 6px 6px 2px;}
   #readerPages.ba-book:not(.night) canvas,#readerPages.ba-book:not(.night) .epub-sec{filter:sepia(.09) brightness(1.01);}
-  #readerPages.ba-book.ba-spread{display:grid;grid-template-columns:repeat(2,minmax(0,calc(50% * var(--ba-reader-zoom,1))));justify-content:center;column-gap:0;row-gap:clamp(10px,2vw,18px);align-items:start;justify-items:center;padding-left:clamp(4px,1.5vw,18px);padding-right:clamp(4px,1.5vw,18px);background:linear-gradient(90deg,transparent calc(50% - 24px),rgba(0,0,0,.34) calc(50% - 3px),rgba(253,246,221,.20) 50%,rgba(0,0,0,.34) calc(50% + 3px),transparent calc(50% + 24px)),radial-gradient(ellipse at center,rgba(253,246,221,.14),transparent 68%);}
-  #readerPages.ba-book.ba-spread>canvas,#readerPages.ba-book.ba-spread>.epub-sec{width:100%!important;height:auto!important;max-width:calc(720px * var(--ba-reader-zoom,1));margin:0;}
-  #readerPages.ba-book.ba-spread>.ba-blank-page{width:100%;max-width:calc(720px * var(--ba-reader-zoom,1));margin:0;}
+  #readerPages.ba-book.ba-spread{display:grid;grid-template-columns:repeat(2,var(--ba-spread-page-w,50%));grid-template-rows:var(--ba-spread-page-h,minmax(0,1fr));justify-content:center;justify-content:safe center;align-content:center;align-content:safe center;align-items:center;column-gap:0;row-gap:0;min-height:0;padding:10px clamp(4px,1.5vw,18px);background:linear-gradient(90deg,transparent calc(50% - 24px),rgba(0,0,0,.34) calc(50% - 3px),rgba(253,246,221,.20) 50%,rgba(0,0,0,.34) calc(50% + 3px),transparent calc(50% + 24px)),radial-gradient(ellipse at center,rgba(253,246,221,.14),transparent 68%);}
+  #readerPages.ba-book.ba-spread>.ba-spread-hidden{display:none!important;}
+  #readerPages.ba-book.ba-spread>canvas{width:100%!important;height:auto!important;max-height:var(--ba-spread-page-h,100%);margin:0;}
+  #readerPages.ba-book.ba-spread>.epub-sec{width:100%;height:var(--ba-spread-page-h,100%);max-height:var(--ba-spread-page-h,100%);margin:0;overflow-y:auto;overscroll-behavior:contain;}
+  #readerPages.ba-book.ba-spread>.ba-blank-page{width:100%;height:var(--ba-spread-page-h,100%);margin:0;}
   #readerPages.ba-book.ba-spread>.epub-sec{padding:clamp(10px,3vw,34px) clamp(8px,2.5vw,34px);line-height:1.65;}
   #readerPages.ba-book.ba-spread>canvas.ba-left,#readerPages.ba-book.ba-spread>.epub-sec.ba-left{justify-self:end;border-radius:6px 2px 2px 6px;box-shadow:inset -18px 0 22px -18px rgba(60,40,10,.65),0 10px 28px rgba(0,0,0,.55);}
   #readerPages.ba-book.ba-spread>canvas.ba-right,#readerPages.ba-book.ba-spread>.epub-sec.ba-right{justify-self:start;border-radius:2px 6px 6px 2px;box-shadow:inset 18px 0 22px -18px rgba(60,40,10,.65),0 10px 28px rgba(0,0,0,.55);}
-  #readerPages.ba-book.ba-spread>.ba-blank-page{justify-self:start;aspect-ratio:0.707;min-height:160px;background:linear-gradient(90deg,#e8dfc9,#fffaf0 18%,#fff);border-radius:2px 6px 6px 2px;box-shadow:inset 18px 0 22px -18px rgba(60,40,10,.65),0 10px 28px rgba(0,0,0,.55);cursor:pointer;}
-  #readerPages.ba-book.ba-spread>#readerMsg,#readerPages.ba-book.ba-spread>p{grid-column:1/-1;}
+  #readerPages.ba-book.ba-spread>.ba-blank-page{justify-self:start;background:linear-gradient(90deg,#e8dfc9,#fffaf0 18%,#fff);border-radius:2px 6px 6px 2px;box-shadow:inset 18px 0 22px -18px rgba(60,40,10,.65),0 10px 28px rgba(0,0,0,.55);cursor:pointer;}
+  #readerPages.ba-book.ba-spread>#readerMsg,#readerPages.ba-book.ba-spread>p{grid-column:1/-1;align-self:center;}
   #readerPages.ba-book .ba-turn-next{animation:baTurnNext .5s ease both;}
   #readerPages.ba-book .ba-turn-prev{animation:baTurnPrev .5s ease both;}
   #readerPages.ba-book .ba-left.ba-turn-next{transform-origin:right center;}
@@ -2965,12 +2968,13 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
   }
 
   /* Reader modes + soft page-turn sound (reader only).
-     Default book mode always shows two pages side by side, including
-     portrait mobile/tablet. Single-page mode preserves the previous
-     continuous reader. Tapping the right page goes to the next spread;
-     tapping the left page goes to the previous spread. */
+     Default book mode shows exactly one open spread: two pages side by
+     side, including portrait mobile/tablet, with every other spread
+     hidden. Single-page mode preserves the previous continuous reader.
+     Tapping the right page goes to the next spread; tapping the left
+     page goes to the previous spread. */
   var baReaderMode = "book", baSoundOn = true, baAudioCtx = null, baReaderLayoutTimer = null;
-  var baReaderTapStart = null;
+  var baReaderTapStart = null, baReaderSpreadStart = 0, baReaderFirstPageEl = null;
   var baPaperSound = { duration: 0.55, peak: 0.03, attack: 0.18, releaseStart: 0.38 };
   try {
     var baSavedMode = localStorage.getItem("baReaderMode");
@@ -2991,9 +2995,18 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     if (!box) return [];
     return Array.prototype.slice.call(box.querySelectorAll("canvas[data-page], .epub-sec"));
   }
+  function baReaderLastSpreadStart(count){
+    return count > 0 ? Math.floor((count - 1) / 2) * 2 : 0;
+  }
+  function baReaderClampSpreadStart(index, count){
+    if (!count) return 0;
+    var start = Math.floor(Math.max(0, index || 0) / 2) * 2;
+    return Math.min(start, baReaderLastSpreadStart(count));
+  }
   function baReaderCurrentIndex(){
     var box = document.getElementById("readerPages"), pages = baReaderPageEls();
     if (!box || !pages.length) return 0;
+    if (baReaderMode === "book") return baReaderClampSpreadStart(baReaderSpreadStart, pages.length);
     var top = box.scrollTop + 24, idx = 0;
     pages.forEach(function(el, i){
       var elTop = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
@@ -3007,6 +3020,9 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     box.querySelectorAll("canvas[data-page]").forEach(function(canvas){
       var layer = canvas._tlDiv;
       if (!layer || !layer.isConnected) return;
+      layer.classList.toggle("ba-spread-hidden",
+        baReaderMode === "book" && canvas.classList.contains("ba-spread-hidden"));
+      if (layer.classList.contains("ba-spread-hidden")) return;
       var baseW = parseFloat(layer.style.width) || canvas.clientWidth || 1;
       var scale = canvas.clientWidth ? canvas.clientWidth / baseW : 1;
       layer.style.left = canvas.offsetLeft + "px";
@@ -3031,7 +3047,38 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     }
     var last = pages[pages.length - 1];
     if (blank.compareDocumentPosition(last) & Node.DOCUMENT_POSITION_FOLLOWING) box.appendChild(blank);
-    if (last.clientHeight > 0) blank.style.height = last.clientHeight + "px";
+    blank.classList.toggle("ba-spread-hidden",
+      baReaderSpreadStart !== baReaderLastSpreadStart(pages.length));
+    blank.style.height = "";
+  }
+  function baReaderPageAspect(el){
+    if (!el) return 1.414;
+    var w = parseFloat(el.style && el.style.width) || el.width || 0;
+    var h = parseFloat(el.style && el.style.height) || el.height || 0;
+    return w > 0 && h > 0 ? h / w : 1.414;
+  }
+  function baReaderSpreadSize(box, pages){
+    var cs = window.getComputedStyle ? getComputedStyle(box) : null;
+    var padX = cs ? (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) : 0;
+    var padY = cs ? (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0) : 0;
+    var availW = Math.max(0, (box.clientWidth || window.innerWidth || 0) - padX);
+    var availH = Math.max(0, (box.clientHeight || window.innerHeight || 0) - padY);
+    var zoom = epubActive ? 1 : (pdfScale || 1);
+    var pageW, pageH;
+    if (epubActive || (pages[baReaderSpreadStart] &&
+        pages[baReaderSpreadStart].classList.contains("epub-sec"))){
+      pageW = availW / 2;
+      pageH = availH;
+    } else {
+      var aspect = Math.max(baReaderPageAspect(pages[baReaderSpreadStart]),
+                            baReaderPageAspect(pages[baReaderSpreadStart + 1]));
+      var fitW = Math.min(availW / 2, availH / aspect, 720);
+      pageW = Math.max(0, fitW * zoom);
+      pageH = pageW * aspect;
+    }
+    box.style.setProperty("--ba-spread-page-w", pageW + "px");
+    box.style.setProperty("--ba-spread-page-h", pageH + "px");
+    return { pageW: pageW, pageH: pageH, availW: availW, availH: availH, zoom: zoom };
   }
   function baReaderModeApply(keepIndex){
     var box = document.getElementById("readerPages");
@@ -3040,6 +3087,16 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     var spread = book && baReaderSpreadFor(box.clientWidth || window.innerWidth || 0,
                                             box.clientHeight || window.innerHeight || 0);
     var pages = baReaderPageEls();
+    if (pages.length && pages[0] !== baReaderFirstPageEl){
+      // A new book creates new page elements. Start at its first spread,
+      // unless a resume/keep index was explicitly supplied.
+      if (typeof keepIndex !== "number") baReaderSpreadStart = 0;
+      baReaderFirstPageEl = pages[0];
+    }
+    if (book && typeof keepIndex === "number")
+      baReaderSpreadStart = baReaderClampSpreadStart(keepIndex, pages.length);
+    else
+      baReaderSpreadStart = baReaderClampSpreadStart(baReaderSpreadStart, pages.length);
     box.classList.toggle("ba-book", book);
     box.classList.toggle("ba-single", !book);
     box.classList.toggle("ba-spread", spread);
@@ -3047,8 +3104,11 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     pages.forEach(function(el, i){
       el.classList.toggle("ba-left", spread && i % 2 === 0);
       el.classList.toggle("ba-right", spread && i % 2 === 1);
+      el.classList.toggle("ba-spread-hidden",
+        spread && (i < baReaderSpreadStart || i > baReaderSpreadStart + 1));
     });
     baReaderSyncBlankPage(spread, pages);
+    if (spread) baReaderSpreadSize(box, pages);
     var modeBtn = document.getElementById("readerMode");
     if (modeBtn){
       modeBtn.textContent = book ? "📖" : "📄";
@@ -3060,18 +3120,29 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     var snd = document.getElementById("readerSound");
     if (snd){ snd.setAttribute("aria-pressed", baSoundOn ? "true" : "false"); snd.textContent = baSoundOn ? "🔊" : "🔇"; }
     requestAnimationFrame(function(){
-      baReaderSyncBlankPage(spread, baReaderPageEls());
+      var currentPages = baReaderPageEls();
+      baReaderSyncBlankPage(spread, currentPages);
+      if (spread) baReaderSpreadSize(box, currentPages);
       baReaderSyncTextLayers();
-      if (typeof keepIndex === "number"){
-        var currentPages = baReaderPageEls();
-        if (currentPages.length){
+      if (typeof keepIndex === "number" && currentPages.length){
+        if (spread){
+          // Fit/reset and zoom changes start from the top of the one
+          // visible spread; zoomed spreads can then pan without ever
+          // revealing another spread.
+          box.scrollTop = 0;
+          box.scrollLeft = Math.max(0, (box.scrollWidth - box.clientWidth) / 2);
+        } else {
           var target = Math.min(currentPages.length - 1, Math.max(0, keepIndex));
-          if (spread) target = target - (target % 2);
           box.scrollTo({ top: Math.max(0, currentPages[target].offsetTop - 12), behavior: "auto" });
-          baReaderSyncTextLayers();
         }
+        baReaderSyncTextLayers();
       }
+      if (typeof baAcctRenderProgress === "function") baAcctRenderProgress();
     });
+  }
+  function baReaderShowIndex(index){
+    baReaderSpreadStart = baReaderClampSpreadStart(index, baReaderPageEls().length);
+    baReaderModeApply(baReaderSpreadStart);
   }
   function baReaderToggleMode(){
     var keep = baReaderCurrentIndex();
@@ -3131,33 +3202,42 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     var box = document.getElementById("readerPages");
     var pages = baReaderPageEls();
     if (!box || !pages.length) return;
-    var idx = baReaderCurrentIndex();
-    var spread = baReaderMode === "book" && box.classList.contains("ba-spread");
-    var step = spread ? 2 : 1;
-    var base = spread ? idx - (idx % 2) : idx;
-    var next = Math.min(pages.length - 1, Math.max(0, base + dir * step));
-    if (spread && next > 0) next = next - (next % 2);
-    var moved = false;
-    if (next === base && dir > 0 && box.scrollTop + box.clientHeight < box.scrollHeight - 4){
-      box.scrollBy({ top: box.clientHeight * 0.9, behavior: spread ? "auto" : "smooth" });
-      moved = true;
-    } else if (next === base && dir < 0 && box.scrollTop > 4){
-      box.scrollBy({ top: -box.clientHeight * 0.9, behavior: spread ? "auto" : "smooth" });
-      moved = true;
-    } else if (next !== base){
-      box.scrollTo({ top: Math.max(0, pages[next].offsetTop - 12), behavior: spread ? "auto" : "smooth" });
-      moved = true;
-    }
-    if (moved && baReaderMode === "book"){
-      var turnEl = dir > 0 ? pages[next] : (pages[next + 1] || pages[next]);
+    if (baReaderMode === "book"){
+      var base = baReaderClampSpreadStart(baReaderSpreadStart, pages.length);
+      var next = baReaderClampSpreadStart(base + dir * 2, pages.length);
+      if (next === base) return;
+      baReaderSpreadStart = next;
+      baReaderModeApply(next);
+      var turnEl = dir > 0 ? pages[next] :
+        (pages[next + 1] || box.querySelector(".ba-blank-page") || pages[next]);
       if (turnEl){
         turnEl.classList.remove("ba-turn-next", "ba-turn-prev");
         void turnEl.offsetWidth;
         turnEl.classList.add(dir > 0 ? "ba-turn-next" : "ba-turn-prev");
         setTimeout(function(){ turnEl.classList.remove("ba-turn-next", "ba-turn-prev"); }, 540);
       }
+      // A page turn is genuine engagement: arm and save the spread's
+      // last page, exactly as a genuine scroll does in single mode.
+      try {
+        var st = baAcctState();
+        if (st && st.session){
+          st.posArmed = true;
+          st.page = Math.min(next + 2, pages.length);
+          if (typeof baAcctQueueSave === "function") baAcctQueueSave();
+          if (typeof baAcctRenderProgress === "function") baAcctRenderProgress();
+        }
+      } catch(e){}
       baPageTurnSound();
+      return;
     }
+    var idx = baReaderCurrentIndex();
+    var nextSingle = Math.min(pages.length - 1, Math.max(0, idx + dir));
+    if (nextSingle === idx && dir > 0 && box.scrollTop + box.clientHeight < box.scrollHeight - 4)
+      box.scrollBy({ top: box.clientHeight * 0.9, behavior: "smooth" });
+    else if (nextSingle === idx && dir < 0 && box.scrollTop > 4)
+      box.scrollBy({ top: -box.clientHeight * 0.9, behavior: "smooth" });
+    else if (nextSingle !== idx)
+      box.scrollTo({ top: Math.max(0, pages[nextSingle].offsetTop - 12), behavior: "smooth" });
   }
   function baReaderLayoutSoon(){
     clearTimeout(baReaderLayoutTimer);
@@ -3196,7 +3276,9 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     if (baReaderSelectionActive() || baReaderTapBlocked(e.target)) return;
     baReaderTapStart = {
       id: e.pointerId, x: e.clientX, y: e.clientY, time: Date.now(),
-      scrollTop: this.scrollTop, scrollLeft: this.scrollLeft, target: e.target
+      scrollTop: this.scrollTop, scrollLeft: this.scrollLeft, target: e.target,
+      pageScrollTop: e.target && e.target.closest && e.target.closest(".epub-sec") ?
+        e.target.closest(".epub-sec").scrollTop : 0
     };
   });
   baReaderPagesEl.addEventListener("pointermove", function(e){
@@ -3211,6 +3293,8 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     if (Date.now() - start.time > 600) return;
     if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 12) return;
     if (Math.abs(this.scrollTop - start.scrollTop) > 6 || Math.abs(this.scrollLeft - start.scrollLeft) > 6) return;
+    var tapSec = e.target && e.target.closest ? e.target.closest(".epub-sec") : null;
+    if (tapSec && Math.abs(tapSec.scrollTop - (start.pageScrollTop || 0)) > 6) return;
     if (baReaderSelectionActive() || baReaderTapBlocked(e.target)) return;
     var page = e.target.closest ? e.target.closest("canvas[data-page], .epub-sec, .ba-blank-page, .textLayer") : null;
     var side = null;
@@ -9418,6 +9502,14 @@ function adminToggle(token, block, btn){
     if (!box) return 0;
     var els = baAcctPageEls(st.session.kind);
     if (!els.length) return 0;
+    if (typeof baReaderMode !== "undefined" && baReaderMode === "book" &&
+        typeof baReaderCurrentIndex === "function"){
+      // Book mode has no vertical page stack to measure: the current
+      // spread is explicit state. Save/progress use its last page.
+      var endIdx = Math.min(baReaderCurrentIndex() + 1, els.length - 1);
+      if (st.session.kind === "epub" || st.session.kind === "mobi") return endIdx + 1;
+      return parseInt(els[endIdx].getAttribute("data-page") || "0", 10) || endIdx + 1;
+    }
     var tops = els.map(function(el){ return baAcctElTop(el, box); });
     var limit = box.scrollTop + Math.min(120, (box.clientHeight || 0) * 0.2);
     var idx = baAcctPageFromTops(tops, limit);
@@ -9455,11 +9547,21 @@ function adminToggle(token, block, btn){
     }
     var total = st.session.pages;
     var page = Math.max(1, Math.min(st.page || 1, total));
+    if (typeof baReaderMode !== "undefined" && baReaderMode === "book" &&
+        typeof baAcctComputePage === "function"){
+      var spreadPage = baAcctComputePage();
+      if (spreadPage > 0) page = Math.max(1, Math.min(spreadPage, total));
+    }
     var pct = Math.round(page / total * 100);
     var isSec = st.session.kind === "epub" || st.session.kind === "mobi";
+    var first = page;
+    if (typeof baReaderMode !== "undefined" && baReaderMode === "book" && page % 2 === 0)
+      first = page - 1;
+    var rangeBn = first < page ? fmtNum(first) + "-" + fmtNum(page) : fmtNum(page);
+    var rangeEn = first < page ? first + "-" + page : String(page);
     el.textContent = isSec
-      ? t("অংশ " + fmtNum(page) + " / " + fmtNum(total) + " (" + fmtNum(pct) + "%)", "Section " + page + " of " + total + " (" + pct + "%)")
-      : t("পৃষ্ঠা " + fmtNum(page) + " / " + fmtNum(total) + " (" + fmtNum(pct) + "%)", "Page " + page + " of " + total + " (" + pct + "%)");
+      ? t("অংশ " + rangeBn + " / " + fmtNum(total) + " (" + fmtNum(pct) + "%)", "Section " + rangeEn + " of " + total + " (" + pct + "%)")
+      : t("পৃষ্ঠা " + rangeBn + " / " + fmtNum(total) + " (" + fmtNum(pct) + "%)", "Page " + rangeEn + " of " + total + " (" + pct + "%)");
     el.hidden = false;
   }
   function baAcctWatchPages(kind){
@@ -9573,6 +9675,14 @@ function adminToggle(token, block, btn){
         return box.querySelectorAll(".epub-sec")[target - 1] || null;
       }
       return box.querySelector('canvas[data-page="' + target + '"]');
+    }
+    if (typeof baReaderMode !== "undefined" && baReaderMode === "book" &&
+        typeof baReaderShowIndex === "function"){
+      baReaderShowIndex(target - 1);
+      st.page = Math.min(target % 2 ? target + 1 : target, st.session.pages || target);
+      baAcctHideNotice();
+      baAcctRenderProgress();
+      return;
     }
     var el = findEl();
     if (el) box.scrollTop = Math.max(0, el.offsetTop - 12);
