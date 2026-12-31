@@ -1011,7 +1011,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       box.innerHTML = html;
       box.querySelectorAll("[data-ba-ebook-read]").forEach(function(btn){
         btn.addEventListener("click", function(){
-          openEbookReader(btn.getAttribute("data-ba-ebook-read"), auth);
+          openEbookReader(btn.getAttribute("data-ba-ebook-read"), auth, !!st.can_download);
         });
       });
       box.querySelectorAll("[data-ba-ebook-login]").forEach(function(btn){
@@ -1040,33 +1040,240 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       });
     });
   }
-  function openEbookReader(slug, auth){
+  function openEbookReader(slug, auth, canDownload){
     var old = document.getElementById("baEbookReader");
     if (old) old.remove();
+    var mode = "book", soundOn = true, night = false, zoom = 1;
+    try {
+      var savedMode = localStorage.getItem("baReaderMode");
+      if (savedMode === "single" || savedMode === "book") mode = savedMode;
+      soundOn = localStorage.getItem("baReaderSound") !== "0";
+    } catch(e){}
     var wrap = document.createElement("div");
     wrap.id = "baEbookReader";
     wrap.setAttribute("role", "dialog");
+    wrap.setAttribute("aria-label", "বই পড়ুন");
     wrap.style.cssText = "position:fixed;inset:0;z-index:9999;background:#111;overflow:auto;-webkit-user-select:none;user-select:none";
-    wrap.innerHTML = '<div style="position:sticky;top:0;background:#111;padding:10px;display:flex;gap:10px;align-items:center">' +
-      '<button type="button" id="baEbookReaderClose" class="ba-shop-btn">✕ বন্ধ করুন</button>' +
-      '<span id="baEbookReaderMsg" style="color:#eee">বই খুলছে…</span></div>' +
-      '<div id="baEbookReaderPages" style="max-width:820px;margin:0 auto;padding:8px"></div>';
+    wrap.innerHTML =
+      '<style>' +
+      '#baEbookReader .ba-er-bar{position:sticky;top:0;z-index:2;background:#111;padding:8px;display:grid;grid-template-columns:auto auto auto auto 1fr auto auto auto auto;gap:6px;align-items:center}' +
+      '#baEbookReader .ba-er-bar button{height:40px;min-width:40px;padding:0 8px;border-radius:10px;white-space:nowrap;overflow:hidden}' +
+      '#baEbookReader .ba-er-page{color:#eee;text-align:center;font-size:14px;min-width:72px}' +
+      '#baEbookReader .ba-er-pages{margin:0 auto;padding:8px;box-sizing:border-box}' +
+      '#baEbookReader .ba-er-pages.ba-book{display:grid;grid-template-columns:1fr 1fr;align-items:start;justify-content:center;max-width:1440px}' +
+      '#baEbookReader .ba-er-pages.ba-single{display:block;max-width:820px}' +
+      '#baEbookReader canvas,#baEbookReader .ba-er-blank{display:block;width:100%;height:auto;background:#fff;margin:0 auto 10px;box-shadow:0 2px 14px rgba(0,0,0,.35)}' +
+      '#baEbookReader .ba-book canvas,#baEbookReader .ba-book .ba-er-blank{margin-bottom:0}' +
+      '#baEbookReader .ba-left{border-radius:6px 0 0 6px;box-shadow:inset -18px 0 24px rgba(0,0,0,.16)}' +
+      '#baEbookReader .ba-right{border-radius:0 6px 6px 0;box-shadow:inset 18px 0 24px rgba(0,0,0,.16)}' +
+      '#baEbookReader .ba-hidden{display:none!important}' +
+      '#baEbookReader.ba-night{background:#000}#baEbookReader.ba-night .ba-er-bar{background:#000}' +
+      '#baEbookReader.ba-night canvas{filter:invert(1) hue-rotate(180deg)}' +
+      '@keyframes baErNext{from{transform:perspective(900px) rotateY(14deg);transform-origin:left center}to{transform:none}}' +
+      '@keyframes baErPrev{from{transform:perspective(900px) rotateY(-14deg);transform-origin:right center}to{transform:none}}' +
+      '#baEbookReader .ba-turn-next{animation:baErNext .45s ease}' +
+      '#baEbookReader .ba-turn-prev{animation:baErPrev .45s ease}' +
+      '@media(max-width:700px){#baEbookReader .ba-er-bar{grid-template-columns:repeat(5,1fr);grid-template-rows:auto auto}' +
+      '#baEbookReader #baEbookReaderClose{grid-column:1/3;grid-row:1}#baEbookReader .ba-er-zoom-out{grid-column:3;grid-row:1}#baEbookReader .ba-er-zoom-in{grid-column:4;grid-row:1}#baEbookReader .ba-er-fit{grid-column:5;grid-row:1}' +
+      '#baEbookReader .ba-er-page{grid-column:2;grid-row:2;min-width:64px}#baEbookReader .ba-er-mode{grid-column:1;grid-row:2}' +
+      '#baEbookReader .ba-er-sound{grid-column:3;grid-row:2}#baEbookReader .ba-er-night{grid-column:4;grid-row:2}#baEbookReader .ba-er-download{grid-column:5;grid-row:2}}' +
+      '@media(prefers-reduced-motion:reduce){#baEbookReader .ba-turn-next,#baEbookReader .ba-turn-prev{animation:none}}' +
+      '</style>' +
+      '<div class="ba-er-bar">' +
+      '<button type="button" id="baEbookReaderClose" class="ba-shop-btn">বন্ধ করুন</button>' +
+      '<button type="button" class="ba-shop-btn secondary ba-er-zoom-out" aria-label="ছোট করুন" title="ছোট করুন">−</button>' +
+      '<button type="button" class="ba-shop-btn secondary ba-er-zoom-in" aria-label="বড় করুন" title="বড় করুন">+</button>' +
+      '<button type="button" class="ba-shop-btn secondary ba-er-fit" aria-label="পৃষ্ঠা মাপে আনুন" title="পৃষ্ঠা মাপে আনুন">⛶</button>' +
+      '<span class="ba-er-page" id="baEbookReaderMsg">…</span>' +
+      '<button type="button" class="ba-shop-btn secondary ba-er-mode" aria-label="বই মোড" title="বই / এক পৃষ্ঠা">📖</button>' +
+      '<button type="button" class="ba-shop-btn secondary ba-er-sound" aria-label="শব্দ চালু / বন্ধ" title="শব্দ চালু / বন্ধ">🔊</button>' +
+      '<button type="button" class="ba-shop-btn secondary ba-er-night" aria-label="রাতের মোড" title="রাতের মোড">🌙</button>' +
+      (canDownload ? '<button type="button" class="ba-shop-btn secondary ba-er-download" aria-label="ডাউনলোড" title="ডাউনলোড">⬇</button>' : '') +
+      '</div><div id="baEbookReaderPages" class="ba-er-pages ba-book"></div>';
     document.body.appendChild(wrap);
     document.body.style.overflow = "hidden";
-    wrap.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+    wrap.addEventListener("contextmenu", function(e){ if (!canDownload) e.preventDefault(); });
+    var msg = wrap.querySelector("#baEbookReaderMsg");
+    var pagesBox = wrap.querySelector("#baEbookReaderPages");
+    var modeBtn = wrap.querySelector(".ba-er-mode");
+    var soundBtn = wrap.querySelector(".ba-er-sound");
+    var nightBtn = wrap.querySelector(".ba-er-night");
+    var total = 0, spreadStart = 0, audioCtx = null, tapStart = null;
     function close(){
       wrap.remove();
       document.body.style.overflow = "";
       document.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("resize", apply);
+    }
+    function pageEls(){ return Array.prototype.slice.call(pagesBox.querySelectorAll("canvas[data-page]")); }
+    function clampSpread(i){
+      if (!total) return 0;
+      return Math.min(Math.floor(Math.max(0, i || 0) / 2) * 2, Math.floor((total - 1) / 2) * 2);
+    }
+    function currentIndex(){
+      if (mode === "book") return spreadStart;
+      var pages = pageEls(), idx = 0, top = wrap.scrollTop + 90;
+      pages.forEach(function(el, i){ if (el.offsetTop <= top) idx = i; });
+      return idx;
+    }
+    function apply(){
+      var book = mode === "book";
+      spreadStart = clampSpread(spreadStart);
+      pagesBox.classList.toggle("ba-book", book);
+      pagesBox.classList.toggle("ba-single", !book);
+      pagesBox.style.width = book ? "min(" + (100 * zoom) + "%, " + Math.max(320, (window.innerHeight - 130) * 1.414 * zoom) + "px)" : "";
+      pagesBox.style.maxWidth = book ? (1440 * zoom) + "px" : (820 * zoom) + "px";
+      pageEls().forEach(function(el, i){
+        el.classList.toggle("ba-left", book && i % 2 === 0);
+        el.classList.toggle("ba-right", book && i % 2 === 1);
+        el.classList.toggle("ba-hidden", book && (i < spreadStart || i > spreadStart + 1));
+      });
+      var blank = pagesBox.querySelector(".ba-er-blank");
+      if (blank) blank.classList.toggle("ba-hidden", !book || spreadStart !== clampSpread(total - 1));
+      modeBtn.textContent = book ? "📖" : "📄";
+      modeBtn.setAttribute("aria-pressed", book ? "true" : "false");
+      soundBtn.textContent = soundOn ? "🔊" : "🔇";
+      soundBtn.setAttribute("aria-pressed", soundOn ? "true" : "false");
+      nightBtn.textContent = night ? "☀️" : "🌙";
+      nightBtn.setAttribute("aria-pressed", night ? "true" : "false");
+      wrap.classList.toggle("ba-night", night);
+      if (total) msg.textContent = book
+        ? (spreadStart + 1) + (spreadStart + 2 <= total ? "-" + (spreadStart + 2) : "") + "/" + total
+        : (currentIndex() + 1) + "/" + total;
+    }
+    function sound(){
+      if (!soundOn) return;
+      try {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        var ctx = audioCtx, now = ctx.currentTime, dur = 0.55;
+        var buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+        var data = buf.getChannelData(0), smooth = 0, max = 0.0001, i, x;
+        for (i = 0; i < data.length; i++){
+          x = i / data.length;
+          smooth += 0.07 * ((Math.random() * 2 - 1) - smooth);
+          data[i] = smooth * Math.pow(Math.sin(Math.PI * x), 1.6);
+          if (Math.abs(data[i]) > max) max = Math.abs(data[i]);
+        }
+        for (i = 0; i < data.length; i++) data[i] *= 0.7 / max;
+        var src = ctx.createBufferSource(); src.buffer = buf;
+        var filter = ctx.createBiquadFilter(); filter.type = "lowpass"; filter.Q.value = 0.4;
+        filter.frequency.setValueAtTime(1200, now);
+        filter.frequency.linearRampToValueAtTime(550, now + dur);
+        var gain = ctx.createGain();
+        gain.gain.setValueAtTime(0, now);
+        gain.gain.linearRampToValueAtTime(0.03, now + 0.18);
+        gain.gain.linearRampToValueAtTime(0.0165, now + 0.38);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        var comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -24; comp.knee.value = 18; comp.ratio.value = 12;
+        comp.attack.value = 0.01; comp.release.value = 0.18;
+        src.connect(filter); filter.connect(gain); gain.connect(comp); comp.connect(ctx.destination);
+        src.start(now); src.stop(now + dur + 0.02);
+      } catch(e){}
+    }
+    function turn(dir){
+      if (!total) return;
+      if (mode === "book"){
+        var next = clampSpread(spreadStart + dir * 2);
+        if (next === spreadStart) return;
+        spreadStart = next; apply(); wrap.scrollTop = 0;
+        var pages = pageEls();
+        var el = dir > 0 ? pages[next] : (pages[next + 1] || pagesBox.querySelector(".ba-er-blank") || pages[next]);
+        if (el){
+          el.classList.remove("ba-turn-next", "ba-turn-prev");
+          void el.offsetWidth;
+          el.classList.add(dir > 0 ? "ba-turn-next" : "ba-turn-prev");
+          setTimeout(function(){ el.classList.remove("ba-turn-next", "ba-turn-prev"); }, 540);
+        }
+        sound(); return;
+      }
+      var idx = currentIndex(), nextSingle = Math.min(total - 1, Math.max(0, idx + dir)), moved = false;
+      if (nextSingle !== idx){
+        wrap.scrollTo({ top: Math.max(0, pageEls()[nextSingle].offsetTop - 70), behavior: "smooth" }); moved = true;
+      } else if (dir > 0 && wrap.scrollTop + wrap.clientHeight < wrap.scrollHeight - 4){
+        wrap.scrollBy({ top: wrap.clientHeight * 0.9, behavior: "smooth" }); moved = true;
+      } else if (dir < 0 && wrap.scrollTop > 4){
+        wrap.scrollBy({ top: -wrap.clientHeight * 0.9, behavior: "smooth" }); moved = true;
+      }
+      if (moved){ sound(); setTimeout(apply, 350); }
     }
     function onKey(e){
       if (e.key === "Escape") close();
-      if ((e.ctrlKey || e.metaKey) && ["s","p"].indexOf(e.key.toLowerCase()) >= 0) e.preventDefault();
+      if (!canDownload && (e.ctrlKey || e.metaKey) && ["s","p"].indexOf(e.key.toLowerCase()) >= 0) e.preventDefault();
+      if (e.key === "ArrowRight" || e.key === "PageDown"){ e.preventDefault(); turn(1); }
+      else if (e.key === "ArrowLeft" || e.key === "PageUp"){ e.preventDefault(); turn(-1); }
     }
     document.addEventListener("keydown", onKey, true);
+    window.addEventListener("resize", apply);
+    wrap.addEventListener("scroll", function(){ if (mode === "single") apply(); }, { passive: true });
     wrap.querySelector("#baEbookReaderClose").addEventListener("click", close);
-    var msg = wrap.querySelector("#baEbookReaderMsg");
-    var pagesBox = wrap.querySelector("#baEbookReaderPages");
+    modeBtn.addEventListener("click", function(){
+      var keep = currentIndex();
+      mode = mode === "book" ? "single" : "book";
+      try {
+        localStorage.setItem("baReaderMode", mode);
+        localStorage.setItem("baReaderFlip", mode === "book" ? "1" : "0");
+      } catch(e){}
+      spreadStart = clampSpread(keep); apply();
+      if (mode === "single" && pageEls()[keep]) wrap.scrollTop = Math.max(0, pageEls()[keep].offsetTop - 70);
+      else wrap.scrollTop = 0;
+    });
+    soundBtn.addEventListener("click", function(){
+      soundOn = !soundOn;
+      try { localStorage.setItem("baReaderSound", soundOn ? "1" : "0"); } catch(e){}
+      apply(); if (soundOn) sound();
+    });
+    nightBtn.addEventListener("click", function(){ night = !night; apply(); });
+    wrap.querySelector(".ba-er-zoom-in").addEventListener("click", function(){ zoom = Math.min(2.2, zoom * 1.2); apply(); });
+    wrap.querySelector(".ba-er-zoom-out").addEventListener("click", function(){ zoom = Math.max(0.6, zoom / 1.2); apply(); });
+    wrap.querySelector(".ba-er-fit").addEventListener("click", function(){ zoom = 1; apply(); wrap.scrollLeft = 0; });
+    var dlBtn = wrap.querySelector(".ba-er-download");
+    if (dlBtn) dlBtn.addEventListener("click", function(){
+      dlBtn.disabled = true;
+      fetch("/api/ebook?action=download&slug=" + encodeURIComponent(slug), {
+        headers: { Authorization: "Bearer " + auth.access_token }
+      }).then(function(r){ if (!r.ok) throw new Error(r.status); return r.blob(); })
+      .then(function(blob){
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob); a.download = slug + ".pdf";
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+        dlBtn.disabled = false;
+      }).catch(function(){ dlBtn.disabled = false; });
+    });
+    pagesBox.addEventListener("pointerdown", function(e){
+      tapStart = null;
+      if (e.isPrimary === false || (e.pointerType === "mouse" && e.button !== 0)) return;
+      if (e.target.closest && e.target.closest("a,button,input,textarea,select")) return;
+      tapStart = { id: e.pointerId, x: e.clientX, y: e.clientY, time: Date.now(),
+        scrollTop: wrap.scrollTop, scrollLeft: wrap.scrollLeft };
+    });
+    pagesBox.addEventListener("pointermove", function(e){
+      if (tapStart && e.pointerId === tapStart.id &&
+          Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) > 12) tapStart = null;
+    });
+    pagesBox.addEventListener("pointercancel", function(){ tapStart = null; });
+    pagesBox.addEventListener("pointerup", function(e){
+      var start = tapStart; tapStart = null;
+      if (!start || e.pointerId !== start.id || Date.now() - start.time > 600) return;
+      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 12) return;
+      if (Math.abs(wrap.scrollTop - start.scrollTop) > 6 || Math.abs(wrap.scrollLeft - start.scrollLeft) > 6) return;
+      var sel = window.getSelection ? window.getSelection() : null;
+      if (sel && !sel.isCollapsed && String(sel).trim()) return;
+      var page = e.target.closest ? e.target.closest("canvas[data-page], .ba-er-blank") : null;
+      var r = pagesBox.getBoundingClientRect(), x = e.clientX - r.left;
+      if (mode === "single"){
+        var edge = Math.min(64, r.width * 0.14);
+        if (x <= edge) turn(-1); else if (x >= r.width - edge) turn(1);
+        return;
+      }
+      if (page && page.classList.contains("ba-left")) turn(-1);
+      else if (page && page.classList.contains("ba-right")) turn(1);
+      else turn(x < r.width / 2 ? -1 : 1);
+    });
     function loadPdfJs(){
       if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
       return new Promise(function(res, rej){
@@ -1092,8 +1299,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
     ]).then(function(pair){
       return pair[0].getDocument({ data: new Uint8Array(pair[1]) }).promise;
     }).then(function(doc){
-      msg.textContent = "মোট " + doc.numPages + " পৃষ্ঠা";
-      var width = Math.min(800, pagesBox.clientWidth - 16);
+      total = doc.numPages;
       var observer = new IntersectionObserver(function(entries){
         entries.forEach(function(en){
           if (!en.isIntersecting || en.target.dataset.done) return;
@@ -1101,13 +1307,11 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
           var num = Number(en.target.dataset.page);
           doc.getPage(num).then(function(page){
             var vp0 = page.getViewport({ scale: 1 });
-            var scale = width / vp0.width;
-            var vp = page.getViewport({ scale: scale });
+            var targetW = Math.min(1100, Math.max(360, (wrap.clientWidth || 800) * 0.75));
+            var vp = page.getViewport({ scale: targetW / vp0.width });
             var canvas = en.target;
-            canvas.width = vp.width;
-            canvas.height = vp.height;
-            canvas.style.width = "100%";
-            canvas.style.height = "auto";
+            canvas.width = vp.width; canvas.height = vp.height;
+            canvas.style.aspectRatio = vp.width + " / " + vp.height;
             return page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
           }).catch(function(){});
         });
@@ -1115,12 +1319,20 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       for (var i = 1; i <= doc.numPages; i++) {
         var c = document.createElement("canvas");
         c.dataset.page = i;
-        c.style.cssText = "display:block;width:100%;height:1100px;background:#fff;margin:0 auto 10px";
+        c.style.aspectRatio = "1 / 1.414";
         pagesBox.appendChild(c);
         observer.observe(c);
       }
+      if (doc.numPages % 2 === 1){
+        var blank = document.createElement("div");
+        blank.className = "ba-er-blank ba-right";
+        blank.setAttribute("aria-hidden", "true");
+        blank.style.aspectRatio = "1 / 1.414";
+        pagesBox.appendChild(blank);
+      }
+      apply();
     }).catch(function(){
-      msg.textContent = "বইটি খোলা যায়নি। আবার চেষ্টা করুন।";
+      msg.textContent = "খোলা যায়নি";
     });
   }
   function titlePage(book) {
