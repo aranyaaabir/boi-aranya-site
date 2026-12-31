@@ -353,12 +353,19 @@
   #readerMode{grid-area:mode;}
   #readerSound{grid-area:sound;}
   #readerNight{grid-area:night;}
+  /* API/external books use this same reader; openlibrary.js adds a tiny
+     Source line and Note button to the bar. Give them named grid areas
+     so they cannot create implicit rows or shift the centred page
+     number, on any screen size. */
+  #olReaderSource{grid-area:source;justify-self:end;}
+  #olReaderNoteBtn{grid-area:note;height:40px;white-space:nowrap;}
+  #readerBar:has(#olReaderNoteBtn){
+    grid-template-columns:minmax(0,150px) auto repeat(4,42px) minmax(70px,1fr) auto auto repeat(3,42px);
+    grid-template-areas:"title close zoomout zoomin fit card progress source note mode sound night";
+  }
   #readerBar .rbtn,#readerNight{height:40px;min-width:40px;padding:0 8px;}
   #readerClose{height:40px;padding:0 14px;}
-  #readerPageCard,#readerNight{font-size:0;}
-  #readerPageCard::before{content:"🖼️";font-size:.95rem;}
-  #readerNight::before{content:"🌙";font-size:.95rem;}
-  #readerNight.ba-day::before{content:"☀️";}
+  #readerPageCard,#readerMode,#readerSound,#readerNight{font-size:1rem;line-height:1;white-space:nowrap;overflow:hidden;}
   #readerClose{
     background:var(--accent); color:#fff; border:none; border-radius:10px;
     padding:8px 18px; cursor:pointer; font-size:.95rem; flex-shrink:0;
@@ -415,9 +422,13 @@
   @media (max-width:1100px){
     #readerTitle{display:none;}
     #readerBar{grid-template-columns:auto repeat(4,42px) minmax(90px,1fr) repeat(3,42px);grid-template-areas:"close zoomout zoomin fit card progress mode sound night";}
+    #readerBar:has(#olReaderNoteBtn){grid-template-columns:auto repeat(4,42px) minmax(50px,1fr) auto auto repeat(3,42px);grid-template-areas:"close zoomout zoomin fit card progress source note mode sound night";}
   }
   @media (max-width:700px){
     #readerOverlay #readerBar{padding:8px;gap:6px;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-areas:"close close zoomout zoomin fit" "card mode progress sound night";}
+    #readerOverlay #readerBar:has(#olReaderNoteBtn){grid-template-areas:"close close zoomout zoomin fit" "card mode progress sound night" "source source source note note";}
+    #readerOverlay #olReaderSource{justify-self:start;align-self:center;}
+    #readerOverlay #olReaderNoteBtn{justify-self:stretch;}
     #readerOverlay #readerProgress{position:static;transform:none;justify-self:center;font-size:.78rem;}
     #readerOverlay #readerClose{padding:0 10px;}
     #readerOverlay #readerBar .rbtn,#readerOverlay #readerNight{min-width:40px;height:40px;padding:0 6px;}
@@ -1839,14 +1850,14 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
   <div id="readerBar">
     <span id="readerTitle"></span>
     <span id="readerProgress" hidden></span>
-    <button class="rbtn" data-bn-aria="ছোট করুন" data-en-aria="Zoom out" aria-label="ছোট করুন" onclick="zoomPages(-0.2)">−</button>
-    <button class="rbtn" data-bn-aria="বড় করুন" data-en-aria="Zoom in" aria-label="বড় করুন" onclick="zoomPages(0.2)">+</button>
-    <button class="rbtn" type="button" data-bn-aria="পুরো পৃষ্ঠা ফিট করুন" data-en-aria="Fit whole spread" aria-label="পুরো পৃষ্ঠা ফিট করুন" title="⛶" onclick="zoomPages(0)">⛶</button>
-    <button id="readerPageCard" class="rbtn" type="button" hidden data-bn="🖼️ পেজ কার্ড" data-en="🖼️ Page card" data-bn-aria="পেজ কার্ড" data-en-aria="Page card" aria-label="পেজ কার্ড">🖼️ পেজ কার্ড</button>
-    <button id="readerMode" class="rbtn" type="button" aria-pressed="true" data-bn-aria="বই মোড, এক পৃষ্ঠা মোডে যেতে চাপুন" data-en-aria="Book mode, press for single page mode" aria-label="বই মোড, এক পৃষ্ঠা মোডে যেতে চাপুন" title="📖 / 📄" onclick="baReaderToggleMode()">📖</button>
-    <button id="readerSound" class="rbtn" type="button" aria-pressed="true" data-bn-aria="পৃষ্ঠা ওল্টানোর শব্দ" data-en-aria="Page turn sound" aria-label="পৃষ্ঠা ওল্টানোর শব্দ" onclick="baReaderToggleSound()">🔊</button>
-    <button id="readerNight" onclick="toggleNight()" data-bn="🌙 রাতের মোড" data-en="🌙 Night mode" data-bn-aria="রাতের মোড" data-en-aria="Night mode" aria-label="রাতের মোড">🌙 রাতের মোড</button>
-    <button id="readerClose" onclick="closeReader()" data-bn="বন্ধ করুন" data-en="Close">বন্ধ করুন</button>
+    <button class="rbtn" type="button" data-bn-aria="ছোট করুন" data-en-aria="Zoom out" data-bn-title="ছোট করুন" data-en-title="Zoom out" aria-label="ছোট করুন" title="ছোট করুন" onclick="zoomPages(-0.2)">−</button>
+    <button class="rbtn" type="button" data-bn-aria="বড় করুন" data-en-aria="Zoom in" data-bn-title="বড় করুন" data-en-title="Zoom in" aria-label="বড় করুন" title="বড় করুন" onclick="zoomPages(0.2)">+</button>
+    <button class="rbtn" type="button" data-bn-aria="পুরো পৃষ্ঠা ফিট করুন" data-en-aria="Fit whole spread" data-bn-title="পুরো পৃষ্ঠা ফিট করুন" data-en-title="Fit whole spread" aria-label="পুরো পৃষ্ঠা ফিট করুন" title="পুরো পৃষ্ঠা ফিট করুন" onclick="zoomPages(0)">⛶</button>
+    <button id="readerPageCard" class="rbtn" type="button" hidden data-bn-aria="পেজ কার্ড" data-en-aria="Page card" data-bn-title="পেজ কার্ড" data-en-title="Page card" aria-label="পেজ কার্ড" title="পেজ কার্ড">🖼️</button>
+    <button id="readerMode" class="rbtn" type="button" aria-pressed="true" data-bn-aria="বই মোড, এক পৃষ্ঠা মোডে যেতে চাপুন" data-en-aria="Book mode, press for single page mode" data-bn-title="বই মোড / এক পৃষ্ঠা মোড" data-en-title="Book mode / single page mode" aria-label="বই মোড, এক পৃষ্ঠা মোডে যেতে চাপুন" title="বই মোড / এক পৃষ্ঠা মোড" onclick="baReaderToggleMode()">📖</button>
+    <button id="readerSound" class="rbtn" type="button" aria-pressed="true" data-bn-aria="পৃষ্ঠা ওল্টানোর শব্দ বন্ধ করুন" data-en-aria="Turn page turn sound off" data-bn-title="শব্দ চালু / বন্ধ" data-en-title="Sound on / off" aria-label="পৃষ্ঠা ওল্টানোর শব্দ বন্ধ করুন" title="শব্দ চালু / বন্ধ" onclick="baReaderToggleSound()">🔊</button>
+    <button id="readerNight" type="button" aria-pressed="false" onclick="toggleNight()" data-bn-aria="রাতের মোড চালু করুন" data-en-aria="Turn night mode on" data-bn-title="রাতের মোড" data-en-title="Night mode" aria-label="রাতের মোড চালু করুন" title="রাতের মোড">🌙</button>
+    <button id="readerClose" type="button" onclick="closeReader()" data-bn="বন্ধ করুন" data-en="Close" data-bn-aria="বন্ধ করুন" data-en-aria="Close" data-bn-title="বন্ধ করুন" data-en-title="Close" aria-label="বন্ধ করুন" title="বন্ধ করুন">বন্ধ করুন</button>
   </div>
   <div id="readerPosNotice">
     <span id="readerPosText"></span>
@@ -2398,7 +2409,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     // (baAcctBookLoaded shows it); EPUBs have no fixed pages.
     var pcBtn = document.getElementById("readerPageCard");
     if (pcBtn){
-      pcBtn.textContent = t("🖼️ পেজ কার্ড", "🖼️ Page card");
+      pcBtn.textContent = "🖼️";
       pcBtn.hidden = true;
     }
     readerOpener = document.activeElement;
@@ -2972,14 +2983,26 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     box.innerHTML = "";
     box.style.fontSize = "";
     box.classList.remove("night");
+    baReaderNightButton(false);
+  }
+  function baReaderNightButton(on){
+    var nightBtn = document.getElementById("readerNight");
+    if (!nightBtn) return;
+    nightBtn.classList.toggle("ba-day", on);
+    nightBtn.textContent = on ? "☀️" : "🌙";
+    nightBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    nightBtn.setAttribute("data-bn-aria", on ? "দিনের মোড চালু করুন" : "রাতের মোড চালু করুন");
+    nightBtn.setAttribute("data-en-aria", on ? "Turn day mode on" : "Turn night mode on");
+    nightBtn.setAttribute("data-bn-title", on ? "দিনের মোড" : "রাতের মোড");
+    nightBtn.setAttribute("data-en-title", on ? "Day mode" : "Night mode");
+    var en = document.documentElement.lang === "en";
+    nightBtn.setAttribute("aria-label", nightBtn.getAttribute(en ? "data-en-aria" : "data-bn-aria"));
+    nightBtn.title = nightBtn.getAttribute(en ? "data-en-title" : "data-bn-title");
   }
   function toggleNight(){
     var box = document.getElementById("readerPages");
     var on = box.classList.toggle("night");
-    var nightBtn = document.getElementById("readerNight");
-    nightBtn.classList.toggle("ba-day", on);
-    nightBtn.textContent =
-      on ? t("☀️ দিনের মোড", "☀️ Day mode") : t("🌙 রাতের মোড", "🌙 Night mode");
+    baReaderNightButton(on);
   }
 
   /* Reader modes + soft page-turn sound (reader only).
@@ -3137,7 +3160,13 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
       modeBtn.setAttribute("aria-label", modeBtn.getAttribute(document.documentElement.lang === "en" ? "data-en-aria" : "data-bn-aria"));
     }
     var snd = document.getElementById("readerSound");
-    if (snd){ snd.setAttribute("aria-pressed", baSoundOn ? "true" : "false"); snd.textContent = baSoundOn ? "🔊" : "🔇"; }
+    if (snd){
+      snd.setAttribute("aria-pressed", baSoundOn ? "true" : "false");
+      snd.textContent = baSoundOn ? "🔊" : "🔇";
+      snd.setAttribute("data-bn-aria", baSoundOn ? "পৃষ্ঠা ওল্টানোর শব্দ বন্ধ করুন" : "পৃষ্ঠা ওল্টানোর শব্দ চালু করুন");
+      snd.setAttribute("data-en-aria", baSoundOn ? "Turn page turn sound off" : "Turn page turn sound on");
+      snd.setAttribute("aria-label", snd.getAttribute(document.documentElement.lang === "en" ? "data-en-aria" : "data-bn-aria"));
+    }
     requestAnimationFrame(function(){
       var currentPages = baReaderPageEls();
       baReaderSyncBlankPage(spread, currentPages);
