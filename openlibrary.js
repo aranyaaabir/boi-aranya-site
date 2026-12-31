@@ -1217,8 +1217,74 @@ function olGroupExternal(books, localBooks) {
     maybeLoad();
   }
 
+  // Exact-book deep link from Telegram channel buttons:
+  //   /?ia=<archive identifier>       -> open this book in the site reader
+  //   /?ia=<archive identifier>&dl=1  -> download this book via site proxy
+  // The book is resolved through /api/openlibrary?id=..., which only
+  // returns it inside the strict public-domain scope. Login gate and
+  // download-block rules are the same as card Read/Download: guest
+  // gets the login prompt with pending read/download, signed-in
+  // opens/downloads directly. No archive.org navigation.
+  function olDeepLink() {
+    var sp;
+    try { sp = new URLSearchParams(location.search); } catch (e) { return; }
+    var id = sp.get("ia") || "";
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/.test(id)) return;
+    var wantDl = sp.get("dl") === "1";
+    // Strip ia/dl once captured so close/refresh does not reopen;
+    // keep utm and other params.
+    try {
+      sp.delete("ia"); sp.delete("dl");
+      var qs = sp.toString();
+      history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
+    } catch (e) {}
+    var tries = 0;
+    (function attempt() {
+      fetch("/api/openlibrary?id=" + encodeURIComponent(id))
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          var books = (d && d.books) || [];
+          var book = null;
+          for (var i = 0; i < books.length && !book; i++) {
+            if (books[i].id === id) book = books[i];
+            else {
+              var copies = books[i].copies || [];
+              for (var j = 0; j < copies.length; j++)
+                if (copies[j].id === id) { book = copies[j]; break; }
+            }
+          }
+          if (!book) {
+            if (++tries < 2) { setTimeout(attempt, 1200); return; }
+            alert(isEn() ? "That book link was not found."
+                         : "এই বইয়ের লিংকটা পাওয়া যায়নি।");
+            return;
+          }
+          if (!wantDl) { reader(book); return; }
+          if (olDownloadBlocked(olBlockRules, book.author || "")) {
+            alert(isEn() ? "Downloads are off" : "ডাউনলোড বন্ধ আছে");
+            return;
+          }
+          var url = downloadUrl(book);
+          if (!url) { reader(book); return; }
+          if (window.baGateToken && !window.baGateToken()) {
+            if (window.baGatePrompt)
+              window.baGatePrompt({ type: "dl", url: url, name: book.title || id });
+            return;
+          }
+          if (window.baGateDownload) window.baGateDownload(url, book.title || id);
+          else reader(book);
+        })
+        .catch(function () {
+          if (++tries < 2) setTimeout(attempt, 1200);
+          else alert(isEn() ? "The book could not be opened. Please try again."
+                            : "বইটা খুলতে সমস্যা হয়েছে। আবার চেষ্টা করুন।");
+        });
+    })();
+  }
+
   function boot() {
     olRulesFetch();
+    olDeepLink();
     window.addEventListener("focus", olRulesFetch);
     document.addEventListener("visibilitychange", function () {
       if (!document.hidden) olRulesFetch();

@@ -697,11 +697,18 @@ export async function onRequestGet(context) {
   const langRaw = (url.searchParams.get("lang") || "").toLowerCase();
   const lang = /^[a-z]{2,3}$/.test(langRaw) ? langRaw : "";
   let query = BASE;
-  if (lang) query += " AND language:" + lang;
+  // Exact-book deep link (Telegram Read/Download buttons):
+  // ?id=<archive identifier> returns that one book only, still
+  // inside the same strict public-domain BASE scope above, so a
+  // copyrighted/restricted identifier can never be opened this way.
+  const exactIdRaw = url.searchParams.get("id") || "";
+  const exactId = /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/.test(exactIdRaw) ? exactIdRaw : "";
+  if (exactId) query += " AND identifier:(" + exactId + ")";
+  else if (lang) query += " AND language:" + lang;
   const subjectKey = (url.searchParams.get("subject") || "").toLowerCase();
   const subject = OL_SUBJECTS.find(([k]) => k === subjectKey);
-  if (subject) query += " AND subject:(" + subject[1] + ")";
-  else if (q) query += " AND (title:(" + q.replace(/[()"]/g, " ") + ") OR creator:(" + q.replace(/[()"]/g, " ") + ")" + bnAliasClauses(q) + ")";
+  if (!exactId && subject) query += " AND subject:(" + subject[1] + ")";
+  else if (!exactId && q) query += " AND (title:(" + q.replace(/[()"]/g, " ") + ") OR creator:(" + q.replace(/[()"]/g, " ") + ")" + bnAliasClauses(q) + ")";
   const api = new URL("https://archive.org/advancedsearch.php");
   api.searchParams.set("q", query);
   FIELDS.forEach((f) => api.searchParams.append("fl[]", f));
