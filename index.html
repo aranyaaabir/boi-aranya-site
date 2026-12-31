@@ -339,11 +339,26 @@
   }
   #readerOverlay.open{display:flex;}
   #readerBar{
-    display:flex; justify-content:space-between; align-items:center;
-    padding:12px 18px; color:#eef3ea; gap:14px;
+    position:relative; display:grid; align-items:center; padding:8px 12px; color:#eef3ea; gap:6px;
+    grid-template-columns:minmax(0,180px) auto repeat(4,42px) minmax(90px,1fr) repeat(3,42px);
+    grid-template-areas:"title close zoomout zoomin fit card progress mode sound night";
   }
-  #readerTitle{font-size:1rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-  #readerProgress{color:#eef3ea; font-size:.92rem; white-space:nowrap; flex-shrink:0;}
+  #readerTitle{grid-area:title;font-size:.95rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;min-width:0;}
+  #readerProgress{grid-area:progress;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#eef3ea; font-size:.82rem; line-height:1; white-space:nowrap; text-align:center; font-variant-numeric:tabular-nums; opacity:.92;pointer-events:none;}
+  #readerClose{grid-area:close;}
+  #readerBar>button:nth-of-type(1){grid-area:zoomout;}
+  #readerBar>button:nth-of-type(2){grid-area:zoomin;}
+  #readerBar>button:nth-of-type(3){grid-area:fit;}
+  #readerPageCard{grid-area:card;}
+  #readerMode{grid-area:mode;}
+  #readerSound{grid-area:sound;}
+  #readerNight{grid-area:night;}
+  #readerBar .rbtn,#readerNight{height:40px;min-width:40px;padding:0 8px;}
+  #readerClose{height:40px;padding:0 14px;}
+  #readerPageCard,#readerNight{font-size:0;}
+  #readerPageCard::before{content:"🖼️";font-size:.95rem;}
+  #readerNight::before{content:"🌙";font-size:.95rem;}
+  #readerNight.ba-day::before{content:"☀️";}
   #readerClose{
     background:var(--accent); color:#fff; border:none; border-radius:10px;
     padding:8px 18px; cursor:pointer; font-size:.95rem; flex-shrink:0;
@@ -397,15 +412,15 @@
   @keyframes baTurnNext{0%{transform:perspective(1100px) rotateY(16deg) translateX(14px);filter:sepia(.12) brightness(.86);}55%{filter:sepia(.1) brightness(1.04);}100%{transform:perspective(1100px) rotateY(0) translateX(0);}}
   @keyframes baTurnPrev{0%{transform:perspective(1100px) rotateY(-16deg) translateX(-14px);filter:sepia(.12) brightness(.86);}55%{filter:sepia(.1) brightness(1.04);}100%{transform:perspective(1100px) rotateY(0) translateX(0);}}
   @media (prefers-reduced-motion:reduce){#readerPages.ba-book .ba-turn-next,#readerPages.ba-book .ba-turn-prev{animation:none;}}
-  @media (max-width:560px){
-    #readerOverlay #readerBar{padding:8px;gap:6px;}
-    #readerOverlay #readerProgress{order:0;font-size:.88rem;}
-    #readerOverlay #readerClose{order:1;margin-left:auto;padding:7px 10px;}
-    #readerOverlay #readerBar .rbtn,#readerOverlay #readerNight{order:2;min-width:36px;height:36px;padding:6px 8px;}
-    #readerOverlay #readerPageCard,#readerOverlay #readerNight{font-size:0;}
-    #readerOverlay #readerPageCard::before{content:"🖼️";font-size:.95rem;}
-    #readerOverlay #readerNight::before{content:"🌙";font-size:.95rem;}
-    #readerOverlay #readerNight.ba-day::before{content:"☀️";}
+  @media (max-width:1100px){
+    #readerTitle{display:none;}
+    #readerBar{grid-template-columns:auto repeat(4,42px) minmax(90px,1fr) repeat(3,42px);grid-template-areas:"close zoomout zoomin fit card progress mode sound night";}
+  }
+  @media (max-width:700px){
+    #readerOverlay #readerBar{padding:8px;gap:6px;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-areas:"close close zoomout zoomin fit" "card mode progress sound night";}
+    #readerOverlay #readerProgress{position:static;transform:none;justify-self:center;font-size:.78rem;}
+    #readerOverlay #readerClose{padding:0 10px;}
+    #readerOverlay #readerBar .rbtn,#readerOverlay #readerNight{min-width:40px;height:40px;padding:0 6px;}
     #readerPages.ba-book.ba-spread>.epub-sec{font-size:.92em;}
   }
   .epub-sec svg{max-width:100%; height:auto;}
@@ -9544,7 +9559,7 @@ function adminToggle(token, block, btn){
     }
     baAcctRenderProgress();
   }
-  // --- Reader progress indicator (PDF page X of Y, %) ---
+  // --- Reader progress indicator (small centred page number only) ---
   // There is no prev/next in this reader: pages are canvases in one
   // continuous scroll, and the current page comes from the scroll
   // position (baAcctComputePage). So the indicator is refreshed from
@@ -9552,8 +9567,8 @@ function adminToggle(token, block, btn){
   // recompute (throttled ~120ms in the scroll handler), on resize, and
   // on reader open/close. It reuses st.page / st.session.pages, the
   // same state the resume notice and position saving already use, so
-  // no new tracking is added. EPUB/MOBI have no fixed pages, only
-  // spine sections, so those show "Section X of Y" instead of "Page".
+  // no new tracking is added. The visible text is only the current
+  // page or spread range and total, for example 13-14/202.
   function baAcctRenderProgress(){
     var el = document.getElementById("readerProgress");
     if (!el) return;
@@ -9570,16 +9585,11 @@ function adminToggle(token, block, btn){
       var spreadPage = baAcctComputePage();
       if (spreadPage > 0) page = Math.max(1, Math.min(spreadPage, total));
     }
-    var pct = Math.round(page / total * 100);
-    var isSec = st.session.kind === "epub" || st.session.kind === "mobi";
     var first = page;
     if (typeof baReaderMode !== "undefined" && baReaderMode === "book" && page % 2 === 0)
       first = page - 1;
-    var rangeBn = first < page ? fmtNum(first) + "-" + fmtNum(page) : fmtNum(page);
-    var rangeEn = first < page ? first + "-" + page : String(page);
-    el.textContent = isSec
-      ? t("অংশ " + rangeBn + " / " + fmtNum(total) + " (" + fmtNum(pct) + "%)", "Section " + rangeEn + " of " + total + " (" + pct + "%)")
-      : t("পৃষ্ঠা " + rangeBn + " / " + fmtNum(total) + " (" + fmtNum(pct) + "%)", "Page " + rangeEn + " of " + total + " (" + pct + "%)");
+    var range = first < page ? first + "-" + page : String(page);
+    el.textContent = range + "/" + total;
     el.hidden = false;
   }
   function baAcctWatchPages(kind){
