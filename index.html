@@ -782,11 +782,11 @@
   #readerPosNotice .rbtn{padding:6px 13px;}
   #readerPosClose{background:transparent; border:none; color:#eef3ea; font-size:1.15rem; cursor:pointer; line-height:1; padding:2px 6px;}
   /* Marks: PDF text layer, selection toolbar, scanned notice, quote card. */
-  .textLayer{position:absolute; overflow:hidden; line-height:1; z-index:2;}
-  .textLayer span{position:absolute; white-space:pre; color:transparent; cursor:text; transform-origin:0 0;}
+  .textLayer{position:absolute; overflow:hidden; line-height:1; z-index:4; user-select:text; -webkit-user-select:text; touch-action:auto;}
+  .textLayer span{position:absolute; white-space:pre; color:transparent; cursor:text; transform-origin:0 0; user-select:text; -webkit-user-select:text;}
   .textLayer ::selection{background:rgba(46,93,51,.32);}
   .textLayer span::selection{background:rgba(46,93,51,.32);}
-  .epub-sec ::selection{background:rgba(46,93,51,.25);}
+  .epub-sec{user-select:text; -webkit-user-select:text;} .epub-sec ::selection{background:rgba(46,93,51,.25);}
   mark.boi-hl{color:inherit; border-radius:2px;}
   mark.boi-bm{color:inherit; border-radius:2px; box-shadow:inset 0 -2px 0 rgba(46,93,51,.55);}
   #readerScanNotice{
@@ -796,7 +796,7 @@
   #readerScanNotice.show{display:flex;}
   #readerScanClose{background:transparent; border:none; color:#fdf6dd; font-size:1.15rem; cursor:pointer; line-height:1; padding:2px 6px;}
   #marksBar{
-    position:fixed; z-index:80; display:none; align-items:center; gap:7px;
+    position:fixed; z-index:120; max-width:96vw; flex-wrap:wrap; justify-content:center; display:none; align-items:center; gap:7px;
     background:#243520; color:#eef3ea; border-radius:999px; padding:6px 9px;
     box-shadow:0 8px 24px rgba(0,0,0,.4); transform:translateX(-50%);
   }
@@ -1928,6 +1928,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     <button class="marks-dot" type="button" data-color="#f8bbd0" style="background:#f8bbd0" aria-label="Pink"></button>
     <button class="marks-btn" id="marksBtnHl" type="button" data-bn="হাইলাইট" data-en="Highlight">হাইলাইট</button>
     <button class="marks-btn" id="marksBtnBm" type="button" data-bn="বুকমার্ক" data-en="Bookmark">বুকমার্ক</button>
+    <button class="marks-btn" id="marksBtnCopy" type="button" data-bn="কপি" data-en="Copy">কপি</button>
     <button class="marks-btn" id="marksBtnCard" type="button" data-bn="কার্ড" data-en="Card">কার্ড</button>
   </div>
   <div id="marksToast"></div>
@@ -2645,6 +2646,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     var pdfChunk = pdfTry === 1 ? 262144 : 1048576;
     var pdfDocLoaded = false;
     var pdfLastProgress = Date.now();
+    var pdfAttemptStarted = Date.now();
     function pdfRetryUrl(){
       if (isLocal || !pdfTry) return readUrl;
       try {
@@ -2700,7 +2702,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
           headers: pdfHeaders({ Range: "bytes=" + begin + "-" + end,
                                 "X-Boi-Reader": "1" }),
           cache: pdfTry ? "no-store" : "default"
-        }, 30000);
+        }, 18000);
       }).then(function(got){
         var r = got.response, bytes = got.bytes;
         pdfLastProgress = Date.now();
@@ -2739,7 +2741,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
       return prep.then(function(){
         return baFetchBytesTimeout(pdfRetryUrl(), {
           headers: pdfHeaders({ "X-Boi-Reader": "1" }), cache: "no-store"
-        }, 120000);
+        }, 75000);
       }).then(function(got){
         pdfLastProgress = Date.now();
         if (got.response.status === 401){
@@ -2777,7 +2779,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
           });
       return Promise.all([
         readerLibrary("pdfjsLib","pdf.js/3.11.174/pdf.min.js"),
-        fetchRangeBytes(0, pdfChunk - 1, 3, false)
+        fetchRangeBytes(0, pdfChunk - 1, 2, false)
       ]).then(function(pair){
         var first = pair[1];
         if (attemptSeq !== readerOpenSeq) throw new Error("superseded");
@@ -2801,7 +2803,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
         }
         pdfLoadingTask = pdfjsLib.getDocument(params);
         transport.requestDataRange = function(begin, end){
-          fetchRangeBytes(begin, end - 1, pdfDocLoaded ? 5 : 3, false)
+          fetchRangeBytes(begin, end - 1, pdfDocLoaded ? 5 : 2, false)
             .then(function(got){
               if (attemptSeq !== readerOpenSeq) return;
               pdfLastProgress = Date.now();
@@ -2855,9 +2857,10 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
         if (e && e.message === "login_required") return;
         pdfFailOrRetry(e);
       });
-    /* Watchdog: slow note at 12s; fail only after 90s with no
-       progress at all, so the retry strategies above get their
-       full chance instead of being cut off mid-retry. */
+    /* Watchdog: slow note at 12s. Each strategy gets a bounded
+       45s to produce pages; range progress alone must not keep a
+       stuck book spinning for many minutes (সাতগাঁর হাওয়াতাঁতিরা
+       report). Then the next strategy/copy or a clear retry. */
     var pdfSeq = attemptSeq;
     setTimeout(function(){
       if (pdfSeq === readerOpenSeq && msg && msg.parentNode &&
@@ -2869,7 +2872,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
       setTimeout(function(){
         if (pdfSeq !== readerOpenSeq || pdfDocLoaded) return;
         if (box.querySelector("canvas")) return;
-        if (Date.now() - pdfLastProgress < 90000){ pdfWatchdog(); return; }
+        if (Date.now() - pdfAttemptStarted < 45000){ pdfWatchdog(); return; }
         pdfFailOrRetry(new Error("open_watchdog"));
       }, 15000);
     })();
@@ -10120,7 +10123,10 @@ function adminToggle(token, block, btn){
   function baAcctReaderOpened(name, readUrl, folder, homeResume, localMeta){
     var st = baAcctState();
     baAcctHideNotice();
-    st.session = { token: localMeta ? "" : baAcctTokenFromUrl(readUrl), title: name || "", folder: folder || "",
+    var sessionToken = localMeta ? "" : baAcctTokenFromUrl(readUrl);
+    var marksToken = sessionToken || ("local:" + String(name || "book") + ":" +
+      (localMeta ? [localMeta.size || 0, localMeta.lastModified || 0].join(":") : String(folder || "")));
+    st.session = { token: sessionToken, marksToken: marksToken, title: name || "", folder: folder || "",
       kind: "", pages: 0, homeScope: homeReading, homeResume: homeResume || null,
       local: !!localMeta, localMeta: localMeta || null };
     st.page = 0;
@@ -10855,8 +10861,8 @@ function adminToggle(token, block, btn){
   }
   function marksApplyEpub(){
     var st = baAcctState();
-    if (!st.session || !st.session.token) return;
-    var marks = marksForToken(st.session.token);
+    if (!st.session) return;
+    var marks = marksForToken(st.session.marksToken || st.session.token);
     if (!marks.length) return;
     var box = document.getElementById("readerPages");
     if (!box) return;
@@ -10900,9 +10906,9 @@ function adminToggle(token, block, btn){
   }
   function marksApplyPdfPage(canvas){
     var st = baAcctState();
-    if (!st.session || !st.session.token || !canvas || !canvas._tlDiv) return;
+    if (!st.session || !canvas || !canvas._tlDiv) return;
     var pageNum = parseInt(canvas.getAttribute("data-page") || "0", 10);
-    marksForToken(st.session.token).forEach(function(mark){
+    marksForToken(st.session.marksToken || st.session.token).forEach(function(mark){
       if (mark.page === pageNum){
         try { marksColorPdfSpans(canvas._tlDiv, mark); } catch(e){}
       }
@@ -10942,6 +10948,46 @@ function adminToggle(token, block, btn){
     marksDrag = null;
   }
 
+  function marksToast(text){
+    var toast = document.getElementById("marksToast");
+    if (!toast) return;
+    toast.textContent = text;
+    toast.classList.add("show");
+    if (marksToastTimer) clearTimeout(marksToastTimer);
+    marksToastTimer = setTimeout(function(){ toast.classList.remove("show"); }, 2600);
+  }
+  function marksCopyText(text){
+    text = String(text || "");
+    function legacy(){
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed"; ta.style.left = "-9999px"; ta.style.top = "0";
+      document.body.appendChild(ta);
+      ta.focus(); ta.select();
+      try { ta.setSelectionRange(0, ta.value.length); } catch(e){}
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch(e){}
+      ta.remove();
+      return ok;
+    }
+    function done(ok){
+      marksToast(ok ? t("কপি হয়েছে ✓", "Copied ✓")
+                    : t("কপি হয়নি, লেখাটা ধরে কপি করে নিন", "Copy failed, press and hold the text to copy it"));
+      return ok;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext !== false){
+      return navigator.clipboard.writeText(text).then(function(){ return done(true); })
+        .catch(function(){ return done(legacy()); });
+    }
+    return Promise.resolve(done(legacy()));
+  }
+  function marksCopyPending(){
+    if (!marksPending) return;
+    var info = marksCardInfo();
+    var text = marksPending.text + (info.title ? "\n— " + info.title + (info.author ? ", " + info.author : "") : "");
+    marksCopyText(text);
+  }
   // --- Selection toolbar ---
   function marksReaderOpen(){
     var ov = document.getElementById("readerOverlay");
@@ -10970,12 +11016,16 @@ function adminToggle(token, block, btn){
     var box = document.getElementById("readerPages");
     if (!box) return null;
     var anchor = sel.anchorNode, focus = sel.focusNode;
-    if (!anchor || !focus || !box.contains(anchor) || !box.contains(focus)) return null;
+    if (!anchor || !focus || (!box.contains(anchor) && !box.contains(focus))) return null;
     var raw = sel.toString();
     var nonWs = raw.replace(/\s+/g, "").length;
-    if (nonWs < 3 || nonWs > 300) return null;
+    if (nonWs < 3 || nonWs > 2000) return null;
     var range = sel.getRangeAt(0);
     var aEl = (anchor.nodeType === 3) ? anchor.parentElement : anchor;
+    if (!aEl || !box.contains(aEl)){
+      var fEl = (focus.nodeType === 3) ? focus.parentElement : focus;
+      if (fEl && box.contains(fEl)) aEl = fEl;
+    }
     var info = { text: marksNorm(raw), page: 0, range: range.cloneRange(), layer: null, section: null };
     var layer = aEl && aEl.closest ? aEl.closest(".textLayer") : null;
     if (layer){
@@ -11002,6 +11052,7 @@ function adminToggle(token, block, btn){
     document.getElementById("marksBtnHl").textContent = t("হাইলাইট", "Highlight");
     document.getElementById("marksBtnBm").textContent = t("বুকমার্ক", "Bookmark");
     document.getElementById("marksBtnCard").textContent = t("কার্ড", "Card");
+    var copyB = document.getElementById("marksBtnCopy"); if (copyB) copyB.textContent = t("কপি", "Copy");
     bar.classList.add("show");
     var ov = document.getElementById("readerOverlay");
     if (marksBottomMode()){
@@ -11047,7 +11098,7 @@ function adminToggle(token, block, btn){
         marksWrapRange(marksPending.range, mark);
       }
     } catch(e){}
-    if (st.session.token) marksAddMark(st.session.token, mark);
+    marksAddMark(st.session.marksToken || st.session.token, mark);
     marksPending = null;
     marksHideBar();
     try { window.getSelection().removeAllRanges(); } catch(e){}
@@ -11058,7 +11109,10 @@ function adminToggle(token, block, btn){
     if (!marksPending) return;
     var quote = marksPending.text;
     var info = marksCardInfo();
-    marksCardText = quote;
+    var st = baAcctState();
+    var shareUrl = (st.session && st.session.token && typeof shareUrlFor === "function") ? shareUrlFor(st.session.token) : "";
+    marksCardText = quote + (info.title ? "\n— " + info.title + (info.author ? ", " + info.author : "") : "") +
+      (shareUrl ? "\n" + shareUrl : "");
     marksHideBar();
     // Open the modal NOW (with a preparing note and the actions
     // disabled) so the click always responds instantly; the canvas is
@@ -11158,19 +11212,31 @@ function adminToggle(token, block, btn){
         if (shareBtn){
           var file = null;
           try { file = new File([blob], "boi-aranya-quote.png", { type: "image/png" }); } catch(e){}
-          if (file && navigator.canShare && navigator.canShare({ files: [file] })){
-            shareBtn.hidden = false;
-            shareBtn.onclick = function(){
-              navigator.share({ files: [file] }).catch(function(){});
-            };
-          } else {
-            shareBtn.hidden = true;
-          }
+          shareBtn.hidden = false;
+          shareBtn.onclick = function(){
+            var canFile = false;
+            try { canFile = !!(file && navigator.canShare && navigator.canShare({ files: [file] })); } catch(e){}
+            if (canFile){
+              navigator.share({ files: [file], title: info.title || "বই অরণ্য", text: marksCardText })
+                .catch(function(err){ if (!err || err.name !== "AbortError") pageCardShareFallback(); });
+            } else if (navigator.share){
+              navigator.share({ title: info.title || "বই অরণ্য", text: marksCardText })
+                .catch(function(err){ if (!err || err.name !== "AbortError") pageCardShareFallback(); });
+            } else {
+              pageCardShareFallback();
+            }
+          };
         }
       } else {
         img.src = cv.toDataURL("image/png");
         if (dl) dl.href = img.src;
-        if (shareBtn) shareBtn.hidden = true;
+        if (shareBtn){
+          shareBtn.hidden = false;
+          shareBtn.onclick = function(){
+            if (navigator.share) navigator.share({ title: info.title || "বই অরণ্য", text: marksCardText }).catch(function(){});
+            else marksCopyText(marksCardText);
+          };
+        }
       }
       modal.classList.add("show");
     }
@@ -11517,6 +11583,8 @@ function adminToggle(token, block, btn){
     document.getElementById("marksBtnHl").addEventListener("click", function(){ marksApplyPending("hl"); });
     document.getElementById("marksBtnBm").addEventListener("click", function(){ marksApplyPending("bm"); });
     document.getElementById("marksBtnCard").addEventListener("click", function(){ marksShowCard(); });
+    var marksCopyBtn = document.getElementById("marksBtnCopy");
+    if (marksCopyBtn) marksCopyBtn.addEventListener("click", marksCopyPending);
     document.addEventListener("selectionchange", function(){
       if (marksSelTimer) clearTimeout(marksSelTimer);
       marksSelTimer = setTimeout(marksCheckSelection, 160);
@@ -11528,7 +11596,9 @@ function adminToggle(token, block, btn){
     });
     var box = document.getElementById("readerPages");
     if (box){
-      box.addEventListener("scroll", function(){ marksHideBar(); }, { passive: true });
+      box.addEventListener("scroll", function(){
+        if (bar.classList.contains("show")) marksCheckSelection();
+      }, { passive: true });
       box.addEventListener("pointerdown", function(ev){
         marksDrag = { x: ev.clientX, y: ev.clientY };
       });
@@ -11558,21 +11628,10 @@ function adminToggle(token, block, btn){
     if (modal) modal.addEventListener("click", function(ev){ if (ev.target === modal) marksHideCard(); });
     var copyBtn = document.getElementById("cardCopy");
     if (copyBtn) copyBtn.addEventListener("click", function(){
-      var done = function(){
-        copyBtn.textContent = t("কপি হয়েছে", "Copied");
+      marksCopyText(marksCardText).then(function(ok){
+        copyBtn.textContent = ok ? t("কপি হয়েছে", "Copied") : t("কপি হয়নি", "Copy failed");
         setTimeout(function(){ copyBtn.textContent = t("লেখা কপি", "Copy text"); }, 1600);
-      };
-      if (navigator.clipboard && navigator.clipboard.writeText){
-        navigator.clipboard.writeText(marksCardText).then(done).catch(done);
-      } else {
-        var ta = document.createElement("textarea");
-        ta.value = marksCardText;
-        document.body.appendChild(ta);
-        ta.select();
-        try { document.execCommand("copy"); } catch(e){}
-        ta.remove();
-        done();
-      }
+      });
     });
   })();
 </script>
