@@ -1703,16 +1703,113 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
         document.head.appendChild(sc);
       });
     }
-    Promise.all([
-      loadPdfJs(),
-      fetch("/api/ebook?action=read&slug=" + encodeURIComponent(slug), {
-        headers: { Authorization: "Bearer " + auth.access_token }
-      }).then(function(r){
-        if (!r.ok) throw new Error("read " + r.status);
-        return r.arrayBuffer();
-      })
-    ]).then(function(pair){
-      return pair[0].getDocument({ data: new Uint8Array(pair[1]) }).promise;
+    /* Reader speed: range-load the paid PDF (256 KB first chunk,
+       tail + next chunk prefetched in parallel) instead of
+       downloading the whole file before page 1. Persistent local
+       cache only when this book's download toggle is ON for this
+       entitled reader; download-off books stay memory-only.
+       Falls back to the old full fetch if range is unavailable. */
+    var BA_CHUNK = 262144;
+    function baHash(str){
+      var h = 5381;
+      for (var i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) >>> 0;
+      return h.toString(36);
+    }
+    var baOwner = auth && auth.user ? baHash(String(auth.user.id || auth.user.email || "").toLowerCase()) : "";
+    var baCacheName = (canDownload && baOwner) ? "ba-reader-books-v1-" + baOwner : "";
+    var baBookKey = "paid-" + baHash(slug);
+    function baCacheReq(part){
+      return new Request("https://boi-aranya.pages.dev/__reader_cache__/" + baBookKey + "/" + part);
+    }
+    function baCacheGet(part){
+      if (!baCacheName || !("caches" in window)) return Promise.resolve(null);
+      return caches.open(baCacheName).then(function(c){ return c.match(baCacheReq(part)); })
+        .then(function(hit){ return hit ? hit.arrayBuffer() : null; })
+        .then(function(buf){ return buf ? new Uint8Array(buf) : null; })
+        .catch(function(){ return null; });
+    }
+    function baCachePut(part, bytes, total){
+      if (!baCacheName || !("caches" in window) || !bytes || !bytes.length)
+        return Promise.resolve();
+      return caches.open(baCacheName).then(function(c){
+        return c.put(baCacheReq(part), new Response(bytes.slice(),
+          { headers: { "Content-Type": "application/octet-stream",
+                       "X-Ba-Total": String(total || 0) } }));
+      }).then(function(){
+        try {
+          var meta = JSON.parse(localStorage.getItem("baReaderCacheMetaV1") || "{}");
+          var rec = meta[baBookKey] || { size: 0, parts: {} };
+          rec.parts = rec.parts || {};
+          rec.size = (rec.size || 0) - (rec.parts[part] || 0) + bytes.length;
+          rec.parts[part] = bytes.length;
+          rec.at = Date.now();
+          if (total) rec.total = total;
+          meta[baBookKey] = rec;
+          localStorage.setItem("baReaderCacheMetaV1", JSON.stringify(meta));
+        } catch(e){}
+      }).catch(function(){});
+    }
+    var baMemo = {};
+    function fetchRange(begin, end){
+      var key = begin + "-" + end;
+      if (baMemo[key]) return baMemo[key];
+      var work = baCacheGet(key).then(function(hit){
+        var total = 0;
+        try {
+          total = (JSON.parse(localStorage.getItem("baReaderCacheMetaV1") || "{}")[baBookKey] || {}).total || 0;
+        } catch(e){}
+        if (hit && total && hit.length === Math.min(end, total - 1) - begin + 1)
+          return { bytes: hit, total: total };
+        return fetch("/api/ebook?action=read&slug=" + encodeURIComponent(slug), {
+          headers: { Authorization: "Bearer " + auth.access_token,
+                     Range: "bytes=" + begin + "-" + end }
+        }).then(function(r){
+          if (r.status === 200)
+            return r.arrayBuffer().then(function(buf){
+              var all = new Uint8Array(buf);
+              return { bytes: all.subarray(begin, Math.min(all.length, end + 1)),
+                       total: all.length, whole: begin === 0 ? all : null };
+            });
+          if (r.status !== 206) throw new Error("read " + r.status);
+          var cr = /bytes\s+(\d+)-(\d+)\/(\d+)/.exec(r.headers.get("Content-Range") || "");
+          if (!cr) throw new Error("bad range");
+          return r.arrayBuffer().then(function(buf){
+            var bytes = new Uint8Array(buf);
+            baCachePut(key, bytes, Number(cr[3]));
+            return { bytes: bytes, total: Number(cr[3]) };
+          });
+        });
+      });
+      baMemo[key] = work;
+      work.catch(function(){ if (baMemo[key] === work) delete baMemo[key]; });
+      return work;
+    }
+    Promise.all([loadPdfJs(), fetchRange(0, BA_CHUNK - 1)])
+    .then(function(pair){
+      var lib = pair[0], first = pair[1];
+      var fontParams = {
+        cMapUrl: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/",
+        cMapPacked: true,
+        standardFontDataUrl: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/standard_fonts/"
+      };
+      if (first.whole || (first.total && first.bytes.length >= first.total))
+        return lib.getDocument(Object.assign({ data: first.whole || first.bytes }, fontParams)).promise;
+      if (!first.total) throw new Error("no total");
+      var transport = new lib.PDFDataRangeTransport(first.total, first.bytes);
+      transport.requestDataRange = function(begin, end){
+        fetchRange(begin, end - 1).then(function(got){
+          transport.onDataRange(begin, got.bytes);
+        }).catch(function(){});
+      };
+      try {
+        var tailBegin = Math.max(0, Math.floor((first.total - 1) / BA_CHUNK) * BA_CHUNK);
+        if (tailBegin > 0) fetchRange(tailBegin, first.total - 1).catch(function(){});
+        if (first.total > BA_CHUNK)
+          fetchRange(BA_CHUNK, Math.min(first.total, BA_CHUNK * 2) - 1).catch(function(){});
+      } catch(e){}
+      return lib.getDocument(Object.assign({
+        range: transport, disableAutoFetch: true, rangeChunkSize: BA_CHUNK
+      }, fontParams)).promise;
     }).then(function(doc){
       total = doc.numPages;
       var observer = new IntersectionObserver(function(entries){
@@ -3147,6 +3244,13 @@ var BaProfileCartCore = (function () {
       .catch(function () { authMsg("নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।"); });
   }
   function signOut() {
+    /* Logout: reader book cache must not survive for the next user. */
+    try { localStorage.removeItem("baReaderCacheMetaV1"); } catch(e){}
+    if ("caches" in window) caches.keys().then(function(keys){
+      return Promise.all(keys.filter(function(k){
+        return k.indexOf("ba-reader-books-") === 0;
+      }).map(function(k){ return caches.delete(k); }));
+    }).catch(function(){});
     /* Explicit logout: nothing account-bound stays on this browser.
        The account cart itself is safe on the server and merges back
        on the next sign-in with the same account. */
