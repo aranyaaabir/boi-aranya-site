@@ -1092,6 +1092,21 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       '#baEbookReader #baEbookReaderClose{grid-column:1/3;grid-row:1}#baEbookReader .ba-er-zoom-out{grid-column:3;grid-row:1}#baEbookReader .ba-er-zoom-in{grid-column:4;grid-row:1}#baEbookReader .ba-er-fit{grid-column:5;grid-row:1}' +
       '#baEbookReader .ba-er-page{grid-column:2;grid-row:2;min-width:64px}#baEbookReader .ba-er-mode{grid-column:1;grid-row:2}' +
       '#baEbookReader .ba-er-sound{grid-column:3;grid-row:2}#baEbookReader .ba-er-night{grid-column:4;grid-row:2}#baEbookReader .ba-er-download{grid-column:5;grid-row:2}}' +
+      '@media(min-width:1024px){' +
+      '#baEbookReader{background:radial-gradient(ellipse at 50% 42%,rgba(253,246,221,.10),transparent 55%),radial-gradient(ellipse at center,#1c2b1c 0%,#101a10 62%,#0a120a 100%)}' +
+      '#baEbookReader.ba-night{background:radial-gradient(ellipse at center,#0d150d 0%,#050805 70%)}' +
+      '#baEbookReader .ba-er-pages.ba-book{padding:16px 20px;box-sizing:border-box}' +
+      '#baEbookReader .ba-er-pages.ba-book::before{content:"";position:absolute;z-index:0;pointer-events:none;left:var(--ba-cover-x,0px);top:var(--ba-cover-y,0px);width:var(--ba-cover-w,0px);height:var(--ba-cover-h,0px);border-radius:14px;background:linear-gradient(90deg,rgba(255,255,255,.16),transparent 3%,transparent 97%,rgba(0,0,0,.38)),linear-gradient(135deg,#33663a,#1e4025 55%,#132a18);box-shadow:inset 0 0 0 1px rgba(212,175,55,.38),inset 0 0 46px rgba(0,0,0,.5),0 34px 74px rgba(0,0,0,.68),0 10px 26px rgba(0,0,0,.55)}' +
+      '#baEbookReader .ba-er-pages.ba-book::after{content:"";position:absolute;z-index:3;pointer-events:none;left:calc(var(--ba-cover-x,0px) + 12px);top:calc(var(--ba-cover-y,0px) + 10px);width:calc(var(--ba-cover-w,0px) - 24px);height:calc(var(--ba-cover-h,0px) - 20px);border-radius:9px;background:linear-gradient(90deg,transparent calc(50% - 36px),rgba(60,40,10,.26) calc(50% - 7px),rgba(0,0,0,.44) calc(50% - 1px),rgba(255,250,230,.55) 50%,rgba(0,0,0,.44) calc(50% + 1px),rgba(60,40,10,.26) calc(50% + 7px),transparent calc(50% + 36px)),repeating-linear-gradient(90deg,rgba(122,96,55,.4) 0 1px,rgba(255,252,240,0) 1px 3px) left top/7px 100% no-repeat,repeating-linear-gradient(270deg,rgba(122,96,55,.4) 0 1px,rgba(255,252,240,0) 1px 3px) right top/7px 100% no-repeat,repeating-linear-gradient(0deg,rgba(122,96,55,.4) 0 1px,rgba(255,252,240,0) 1px 3px) left bottom/100% 7px no-repeat,repeating-linear-gradient(180deg,rgba(122,96,55,.28) 0 1px,rgba(255,252,240,0) 1px 3px) left top/100% 5px no-repeat,linear-gradient(90deg,rgba(60,40,10,.3),transparent 5%,transparent 95%,rgba(60,40,10,.3))}' +
+      '#baEbookReader .ba-book canvas,#baEbookReader .ba-book .ba-er-blank{position:relative;z-index:1}' +
+      '#baEbookReader .ba-left{border-radius:10px 3px 3px 10px;box-shadow:inset -26px 0 30px -22px rgba(60,40,10,.7),inset 10px 0 18px -14px rgba(60,40,10,.45)}' +
+      '#baEbookReader .ba-right{border-radius:3px 10px 10px 3px;box-shadow:inset 26px 0 30px -22px rgba(60,40,10,.7),inset -10px 0 18px -14px rgba(60,40,10,.45)}' +
+      '#baEbookReader:not(.ba-night) .ba-book canvas{filter:sepia(.14) brightness(1.005) contrast(1.01)}' +
+      '#baEbookReader.ba-night .ba-er-pages.ba-book::before{background:linear-gradient(90deg,rgba(255,255,255,.07),transparent 3%,transparent 97%,rgba(0,0,0,.5)),linear-gradient(135deg,#1a2c1e,#101f13 55%,#0a140c);box-shadow:inset 0 0 0 1px rgba(212,175,55,.2),inset 0 0 46px rgba(0,0,0,.65),0 34px 74px rgba(0,0,0,.8),0 10px 26px rgba(0,0,0,.65)}' +
+      '#baEbookReader.ba-night .ba-er-pages.ba-book::after{opacity:.55}' +
+      '#baEbookReader .ba-flip-face{border-radius:3px 10px 10px 3px}' +
+      '#baEbookReader .ba-flip-back{border-radius:10px 3px 3px 10px}' +
+      '}' +
       '@media(prefers-reduced-motion:reduce){#baEbookReader .ba-flip-leaf{animation:none!important;display:none!important}}' +
       '</style>' +
       '<div class="ba-er-bar">' +
@@ -1208,8 +1223,22 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       pagesBox.classList.toggle("ba-book", book);
       pagesBox.classList.toggle("ba-single", !book);
       var availH = Math.max(240, (wrap.clientHeight || window.innerHeight || 0) - (controlsHidden() ? 16 : 130));
-      pagesBox.style.width = book ? "min(" + (100 * zoom) + "%, " + Math.max(320, availH * 1.414 * zoom) + "px)" : "";
-      pagesBox.style.maxWidth = book ? (1440 * zoom) + "px" : (820 * zoom) + "px";
+      var desktop = (wrap.clientWidth || window.innerWidth || 0) >= 1024;
+      if (book && desktop){
+        // Real-book fit on PC: spread fills viewport height (width for
+        // landscape pages) using the actual page aspect, no 1440 cap.
+        var firstPage = pageEls()[spreadStart] || pageEls()[0];
+        var aspect = 1.414;
+        if (firstPage && firstPage.width > 0 && firstPage.height > 0 &&
+            firstPage.dataset.done) aspect = firstPage.height / firstPage.width;
+        var availW = Math.max(320, (wrap.clientWidth || window.innerWidth || 0) - 40);
+        var spreadW = Math.min(availW, (2 * (availH - 32)) / aspect) * zoom;
+        pagesBox.style.width = spreadW + "px";
+        pagesBox.style.maxWidth = "none";
+      } else {
+        pagesBox.style.width = book ? "min(" + (100 * zoom) + "%, " + Math.max(320, availH * 1.414 * zoom) + "px)" : "";
+        pagesBox.style.maxWidth = book ? (1440 * zoom) + "px" : (820 * zoom) + "px";
+      }
       pageEls().forEach(function(el, i){
         el.classList.toggle("ba-left", book && i % 2 === 0);
         el.classList.toggle("ba-right", book && i % 2 === 1);
@@ -1227,6 +1256,27 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       if (total) msg.textContent = book
         ? (spreadStart + 1) + (spreadStart + 2 <= total ? "-" + (spreadStart + 2) : "") + "/" + total
         : (currentIndex() + 1) + "/" + total;
+      requestAnimationFrame(syncCover);
+    }
+    // Desktop cover backing hugs the visible spread (scroll-content
+    // coordinates), so zoom pan and flip stay aligned with the book.
+    function syncCover(){
+      var els = Array.prototype.slice.call(
+        pagesBox.querySelectorAll("canvas[data-page], .ba-er-blank")
+      ).filter(function(el){ return !el.classList.contains("ba-hidden") && el.offsetWidth > 0; });
+      if (mode !== "book" || !els.length){
+        pagesBox.style.setProperty("--ba-cover-w", "0px");
+        pagesBox.style.setProperty("--ba-cover-h", "0px");
+        return;
+      }
+      var left = Math.min.apply(null, els.map(function(el){ return el.offsetLeft; }));
+      var top = Math.min.apply(null, els.map(function(el){ return el.offsetTop; }));
+      var right = Math.max.apply(null, els.map(function(el){ return el.offsetLeft + el.offsetWidth; }));
+      var bottom = Math.max.apply(null, els.map(function(el){ return el.offsetTop + el.offsetHeight; }));
+      pagesBox.style.setProperty("--ba-cover-x", (left - 12) + "px");
+      pagesBox.style.setProperty("--ba-cover-y", (top - 10) + "px");
+      pagesBox.style.setProperty("--ba-cover-w", (right - left + 24) + "px");
+      pagesBox.style.setProperty("--ba-cover-h", (bottom - top + 20) + "px");
     }
     function sound(){
       if (!soundOn) return;
@@ -1475,12 +1525,17 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
           var num = Number(en.target.dataset.page);
           doc.getPage(num).then(function(page){
             var vp0 = page.getViewport({ scale: 1 });
-            var targetW = Math.min(1100, Math.max(360, (wrap.clientWidth || 800) * 0.75));
+            var desktop = (wrap.clientWidth || 0) >= 1024;
+            var targetW = desktop
+              ? Math.min(1500, Math.max(720, (wrap.clientWidth || 800) * 0.62))
+              : Math.min(1100, Math.max(360, (wrap.clientWidth || 800) * 0.75));
             var vp = page.getViewport({ scale: targetW / vp0.width });
             var canvas = en.target;
-            canvas.width = vp.width; canvas.height = vp.height;
+            var dpr = desktop ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+            canvas.width = vp.width * dpr; canvas.height = vp.height * dpr;
             canvas.style.aspectRatio = vp.width + " / " + vp.height;
-            return page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
+            return page.render({ canvasContext: canvas.getContext("2d"), viewport: vp,
+              transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null }).promise;
           }).catch(function(){});
         });
       }, { root: wrap, rootMargin: "600px" });
