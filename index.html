@@ -6882,6 +6882,7 @@ function adminToggle(token, block, btn){
       if (url !== cur) window.history.replaceState(null, "", url);
     } catch(e){}
   }
+  var baSharedBookOpening = "";
   function openSharedBook(){
     var m = /[?&]book=([^&]+)/.exec(window.location.search || "");
     var mb = m ? null : /[?&]b=([a-z0-9]{6,16})(?:&|$)/.exec(window.location.search || "");
@@ -6890,6 +6891,13 @@ function adminToggle(token, block, btn){
     if (m){ try { token = decodeURIComponent(m[1]); } catch(e){ token = m[1]; } }
     var code = mb ? mb[1] : "";
     if (!token && !code) return;
+    var openingKey = token ? "book:" + token : "b:" + code;
+    if (baSharedBookOpening === openingKey) return;
+    baSharedBookOpening = openingKey;
+    // A short slug is a hash, so resolving it needs the catalogue.
+    // That catalogue is large and can take a while: say so instead
+    // of leaving a plain homepage with no sign anything is coming.
+    showShareToast(t("বইটা খুলছে…", "Opening the book…"));
     function findIn(list){
       if (!list) return null;
       for (var i = 0; i < list.length; i++){
@@ -6898,26 +6906,68 @@ function adminToggle(token, block, btn){
       }
       return null;
     }
-    function present(rec){
-      if (rec && (rec.read || rec.dl)) openReader(rec.name, rec.read || rec.dl, { folder: rec.folder });
+    function finish(){
+      if (baSharedBookOpening === openingKey) baSharedBookOpening = "";
     }
-    function presentOrResolve(rec){
-      if (rec){ present(rec); return; }
-      if (!token) return; // short slug not in catalogue: leave homepage
-      // Tokens issued before deterministic sealing no longer match the
-      // catalogue; /api/resolve maps any still-valid token to its book.
+    function notFound(){
+      finish();
+      stripBookParam();
+      showShareToast(t("এই বইয়ের লিংকটা পাওয়া যায়নি।",
+        "That book link was not found."));
+    }
+    function failed(){
+      finish();
+      // Keep ?b=/?book= in the address bar on a network failure so a
+      // refresh retries the same book instead of losing it silently.
+      showShareToast(t("বইটা খুলতে সমস্যা হয়েছে। আবার চেষ্টা করুন।",
+        "The book could not be opened. Please try again."));
+    }
+    function present(rec){
+      if (!rec || !(rec.read || rec.dl)){ notFound(); return; }
+      finish();
+      // Capture is done and guest pending state is stored by
+      // openReader, so strip now: close/refresh must not reopen.
+      stripBookParam();
+      openReader(rec.name, rec.read || rec.dl, { folder: rec.folder });
+    }
+    function resolveToken(){
       fetch("/api/resolve?t=" + encodeURIComponent(token))
         .then(function(res){ return res.json(); })
-        .then(function(d){ if (d && d.ok && d.result) present(d.result); })
-        .catch(function(){});
+        .then(function(d){
+          if (d && d.ok && d.result) present(d.result);
+          else notFound();
+        })
+        .catch(failed);
     }
-    if (typeof allBooks !== "undefined" && allBooks && allBooks.length){
-      presentOrResolve(findIn(allBooks));
-      return;
+    function catalogue(attempt){
+      fetch("/api/all")
+        .then(function(res){
+          if (!res.ok) throw new Error("catalogue " + res.status);
+          return res.json();
+        })
+        .then(function(d){
+          var rows = (d && d.results) || [];
+          if (!rows.length) throw new Error("catalogue empty");
+          if (typeof allBooks !== "undefined" && (!allBooks || !allBooks.length))
+            allBooks = filterDisplayBooks(rows);
+          var rec = findIn(rows);
+          if (rec) present(rec);
+          else if (token) resolveToken();
+          else notFound();
+        })
+        .catch(function(){
+          if (attempt < 1) setTimeout(function(){ catalogue(attempt + 1); }, 800);
+          else if (token) resolveToken();
+          else failed();
+        });
     }
-    fetch("/api/all").then(function(res){ return res.json(); }).then(function(d){
-      presentOrResolve(findIn((d && d.results) || []));
-    }).catch(function(){ presentOrResolve(null); });
+    var cached = (typeof allBooks !== "undefined" && allBooks && allBooks.length)
+      ? findIn(allBooks) : null;
+    if (cached){ present(cached); return; }
+    // allBooks may be only a search/category subset, so a miss there
+    // is not proof the book is absent. Always check the full
+    // catalogue before giving up on a short slug.
+    catalogue(0);
   }
 
   // --- My Shelf view (mirrors the All-books view pattern) ---
