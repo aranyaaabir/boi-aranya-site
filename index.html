@@ -3109,6 +3109,32 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
                           "The file could not be read. Please choose it again."));
     });
   }
+  /* Android Files -> "Open with Boi Aranya": native shell copies the
+     granted content URI to private cache and hands this page a
+     same-origin token URL. shouldInterceptRequest serves it locally;
+     fetch here has no auth headers and nothing is uploaded. */
+  function baOpenNativeLocalBook(name, size, url, mime){
+    try {
+      var u = new URL(String(url || ""), location.href);
+      if (u.origin !== location.origin || u.pathname.indexOf("/__ba_local_book__/") !== 0) return false;
+      baLocalBookStatus(t("খুলছে… অপেক্ষা করুন…", "Opening… please wait…"));
+      fetch(u.href, { cache: "no-store" }).then(function(r){
+        if (!r.ok) throw new Error("local " + r.status);
+        return r.blob();
+      }).then(function(blob){
+        var displayName = String(name || t("নিজের বই", "Your book"));
+        var file;
+        try { file = new File([blob], displayName, { type: mime || blob.type || "" }); }
+        catch(e){ file = blob; file.name = displayName; }
+        baLocalBookOpen(file);
+      }).catch(function(){
+        baLocalBookStatus(t("ফাইলটা পড়া যায়নি। আবার বেছে দেখুন।",
+                            "The file could not be read. Please choose it again."));
+      });
+      return true;
+    } catch(e){ return false; }
+  }
+  window.baOpenNativeLocalBook = baOpenNativeLocalBook;
   document.addEventListener("DOMContentLoaded", function(){
     var btn = document.getElementById("baLocalBookBtn");
     var input = document.getElementById("baLocalBookFile");
@@ -3168,17 +3194,34 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     if (baReaderControlsHidden()) baReaderControlsShow();
     else { clearTimeout(baReaderHideTimer); baReaderControlsHide(); }
   }
+  function baNativeReaderImmersive(on){
+    try {
+      if (window.AndroidApp && typeof window.AndroidApp.setReaderImmersive === "function"){
+        window.AndroidApp.setReaderImmersive(!!on);
+        return true;
+      }
+    } catch(e){}
+    return false;
+  }
   function baReaderRequestFullscreen(force){
     var ov = baReaderOverlay();
-    if (!ov || !baReaderFullscreenWanted || (baReaderFullscreenTried && !force)) return;
-    if (document.fullscreenElement) return;
+    if (!ov || !baReaderFullscreenWanted) return;
+    // Android WebView has no element-fullscreen custom view in this
+    // shell, so requestFullscreen alone leaves the green status bar.
+    // Native immersive-sticky hides status + navigation bars instead.
+    if (baNativeReaderImmersive(true)) return;
+    if ((baReaderFullscreenTried && !force) || document.fullscreenElement) return;
     baReaderFullscreenTried = true;
-    try {
-      var req = ov.requestFullscreen || ov.webkitRequestFullscreen;
-      if (!req) return; // e.g. iPhone Safari: CSS immersive fallback
-      var out = req.call(ov);
-      if (out && out.catch) out.catch(function(){});
-    } catch(e){}
+    var tryEl = function(el){
+      var req = el && (el.requestFullscreen || el.webkitRequestFullscreen);
+      if (!req) return Promise.reject(new Error("no fullscreen"));
+      var out = req.call(el);
+      return out && out.then ? out : Promise.resolve();
+    };
+    // Reader element first; documentElement fallback for browsers
+    // that reject element fullscreen. Called on open and retried
+    // inside the first real reader tap (transient activation).
+    tryEl(ov).catch(function(){ return tryEl(document.documentElement); }).catch(function(){});
   }
   function baReaderImmersiveOpen(){
     document.body.classList.add("ba-reader-immersive");
@@ -3207,6 +3250,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     var hint = document.getElementById("readerHint");
     if (hint) hint.classList.remove("show");
     document.body.classList.remove("ba-reader-immersive");
+    baNativeReaderImmersive(false);
     baReaderFullscreenWanted = false;
     baReaderFullscreenTried = false;
     if (baReaderFullscreenEntered && document.fullscreenElement === ov){
