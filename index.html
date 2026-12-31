@@ -412,13 +412,21 @@
   #readerPages.ba-book.ba-spread>canvas.ba-right,#readerPages.ba-book.ba-spread>.epub-sec.ba-right{justify-self:start;border-radius:2px 6px 6px 2px;box-shadow:inset 18px 0 22px -18px rgba(60,40,10,.65),0 10px 28px rgba(0,0,0,.55);}
   #readerPages.ba-book.ba-spread>.ba-blank-page{justify-self:start;background:linear-gradient(90deg,#e8dfc9,#fffaf0 18%,#fff);border-radius:2px 6px 6px 2px;box-shadow:inset 18px 0 22px -18px rgba(60,40,10,.65),0 10px 28px rgba(0,0,0,.55);cursor:pointer;}
   #readerPages.ba-book.ba-spread>#readerMsg,#readerPages.ba-book.ba-spread>p{grid-column:1/-1;align-self:center;}
-  #readerPages.ba-book .ba-turn-next{animation:baTurnNext .5s ease both;}
-  #readerPages.ba-book .ba-turn-prev{animation:baTurnPrev .5s ease both;}
-  #readerPages.ba-book .ba-left.ba-turn-next{transform-origin:right center;}
-  #readerPages.ba-book .ba-right.ba-turn-prev{transform-origin:left center;}
-  @keyframes baTurnNext{0%{transform:perspective(1100px) rotateY(16deg) translateX(14px);filter:sepia(.12) brightness(.86);}55%{filter:sepia(.1) brightness(1.04);}100%{transform:perspective(1100px) rotateY(0) translateX(0);}}
-  @keyframes baTurnPrev{0%{transform:perspective(1100px) rotateY(-16deg) translateX(-14px);filter:sepia(.12) brightness(.86);}55%{filter:sepia(.1) brightness(1.04);}100%{transform:perspective(1100px) rotateY(0) translateX(0);}}
-  @media (prefers-reduced-motion:reduce){#readerPages.ba-book .ba-turn-next,#readerPages.ba-book .ba-turn-prev{animation:none;}}
+  /* True visual leaf: a cloned page rotates around the centre spine
+     from one side of the open book to the other (reader only). */
+  #readerPages .ba-flip-leaf{position:absolute;z-index:20;pointer-events:none;transform-style:preserve-3d;will-change:transform;filter:drop-shadow(0 14px 18px rgba(0,0,0,.45));}
+  #readerPages .ba-flip-leaf.ba-flip-next{transform-origin:left center;animation:baLeafNext .68s cubic-bezier(.45,.05,.25,1) both;}
+  #readerPages .ba-flip-leaf.ba-flip-prev{transform-origin:right center;animation:baLeafPrev .68s cubic-bezier(.45,.05,.25,1) both;}
+  #readerPages .ba-flip-face{position:absolute;inset:0;overflow:hidden;background:linear-gradient(90deg,#fffaf0,#fff 22%,#f7efdc);backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:2px 7px 7px 2px;}
+  #readerPages .ba-flip-face.ba-flip-back{transform:rotateY(180deg);border-radius:7px 2px 2px 7px;}
+  #readerPages .ba-flip-face::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(60,40,10,.28),transparent 18%,transparent 72%,rgba(60,40,10,.16));opacity:.85;}
+  #readerPages .ba-flip-prev .ba-flip-face::after{background:linear-gradient(270deg,rgba(60,40,10,.28),transparent 18%,transparent 72%,rgba(60,40,10,.16));}
+  #readerPages .ba-flip-face>canvas,#readerPages .ba-flip-face>.ba-flip-clone{width:100%!important;height:100%!important;max-width:none!important;margin:0!important;display:block;box-shadow:none!important;}
+  #readerPages .ba-flip-face>.ba-flip-clone{overflow:hidden;background:#fff;color:#1c241b;text-align:left;padding:clamp(10px,3vw,34px) clamp(8px,2.5vw,34px);line-height:1.65;box-sizing:border-box;}
+  #readerPages.night .ba-flip-face>canvas,#readerPages.night .ba-flip-face>.ba-flip-clone{filter:brightness(.8) sepia(.38) contrast(.96);}
+  @keyframes baLeafNext{0%{transform:perspective(1500px) rotateY(0deg) skewY(0deg);}38%{transform:perspective(1500px) rotateY(-72deg) skewY(-1.2deg);}62%{transform:perspective(1500px) rotateY(-112deg) skewY(1deg);}100%{transform:perspective(1500px) rotateY(-180deg) skewY(0deg);}}
+  @keyframes baLeafPrev{0%{transform:perspective(1500px) rotateY(0deg) skewY(0deg);}38%{transform:perspective(1500px) rotateY(72deg) skewY(1.2deg);}62%{transform:perspective(1500px) rotateY(112deg) skewY(-1deg);}100%{transform:perspective(1500px) rotateY(180deg) skewY(0deg);}}
+  @media (prefers-reduced-motion:reduce){#readerPages .ba-flip-leaf{animation:none!important;display:none!important;}}
   @media (max-width:1100px){
     #readerTitle{display:none;}
     #readerBar{grid-template-columns:auto repeat(4,42px) minmax(90px,1fr) repeat(3,42px);grid-template-areas:"close zoomout zoomin fit card progress mode sound night";}
@@ -3012,7 +3020,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
      Tapping the right page goes to the next spread; tapping the left
      page goes to the previous spread. */
   var baReaderMode = "book", baSoundOn = true, baAudioCtx = null, baReaderLayoutTimer = null;
-  var baReaderTapStart = null, baReaderSpreadStart = 0, baReaderFirstPageEl = null;
+  var baReaderTapStart = null, baReaderSpreadStart = 0, baReaderFirstPageEl = null, baReaderFlipping = false;
   var baPaperSound = { duration: 0.55, peak: 0.03, attack: 0.18, releaseStart: 0.38 };
   try {
     var baSavedMode = localStorage.getItem("baReaderMode");
@@ -3246,6 +3254,59 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
       src.start(now); src.stop(now + dur + 0.02);
     } catch(e){}
   }
+
+  function baReaderReducedMotion(){
+    try { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }
+    catch(e){ return false; }
+  }
+  function baReaderFlipClone(el){
+    var holder = document.createElement("div");
+    holder.className = "ba-flip-clone";
+    if (!el) return holder;
+    try {
+      if (el.tagName === "CANVAS"){
+        var c = document.createElement("canvas");
+        c.width = el.width || 1; c.height = el.height || 1;
+        c.getContext("2d").drawImage(el, 0, 0);
+        return c;
+      }
+      if (el.classList && el.classList.contains("epub-sec")){
+        var clone = el.cloneNode(true);
+        clone.removeAttribute("id");
+        clone.classList.remove("epub-sec", "ba-left", "ba-right", "ba-spread-hidden");
+        clone.classList.add("ba-flip-clone");
+        clone.querySelectorAll("[id]").forEach(function(n){ n.removeAttribute("id"); });
+        clone.scrollTop = el.scrollTop || 0;
+        return clone;
+      }
+    } catch(e){ /* tainted/blank canvas: shaded paper fallback below */ }
+    return holder;
+  }
+  function baReaderMakeLeaf(box, sourceEl, backEl, dir){
+    if (!box || !sourceEl || baReaderReducedMotion()) return null;
+    var boxRect = box.getBoundingClientRect(), r = sourceEl.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    var leaf = document.createElement("div");
+    leaf.className = "ba-flip-leaf " + (dir > 0 ? "ba-flip-next" : "ba-flip-prev");
+    leaf.setAttribute("aria-hidden", "true");
+    leaf.style.left = (sourceEl.offsetLeft || (r.left - boxRect.left + box.scrollLeft)) + "px";
+    leaf.style.top = (sourceEl.offsetTop || (r.top - boxRect.top + box.scrollTop)) + "px";
+    leaf.style.width = r.width + "px";
+    leaf.style.height = r.height + "px";
+    var front = document.createElement("div");
+    front.className = "ba-flip-face ba-flip-front";
+    front.appendChild(baReaderFlipClone(sourceEl));
+    var back = document.createElement("div");
+    back.className = "ba-flip-face ba-flip-back";
+    back.appendChild(baReaderFlipClone(backEl));
+    leaf.appendChild(front); leaf.appendChild(back);
+    return leaf;
+  }
+  function baReaderFinishLeaf(leaf){
+    if (leaf && leaf.parentNode) leaf.parentNode.removeChild(leaf);
+    baReaderFlipping = false;
+    baReaderSyncTextLayers();
+  }
   function baReaderTurn(dir){
     var box = document.getElementById("readerPages");
     var pages = baReaderPageEls();
@@ -3253,16 +3314,18 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     if (baReaderMode === "book"){
       var base = baReaderClampSpreadStart(baReaderSpreadStart, pages.length);
       var next = baReaderClampSpreadStart(base + dir * 2, pages.length);
-      if (next === base) return;
+      if (next === base || baReaderFlipping) return;
+      var sourceEl = dir > 0 ? (pages[base + 1] || box.querySelector(".ba-blank-page") || pages[base]) : pages[base];
+      var backEl = dir > 0 ? pages[next] : (pages[next + 1] || null);
+      var leaf = baReaderMakeLeaf(box, sourceEl, backEl, dir);
       baReaderSpreadStart = next;
       baReaderModeApply(next);
-      var turnEl = dir > 0 ? pages[next] :
-        (pages[next + 1] || box.querySelector(".ba-blank-page") || pages[next]);
-      if (turnEl){
-        turnEl.classList.remove("ba-turn-next", "ba-turn-prev");
-        void turnEl.offsetWidth;
-        turnEl.classList.add(dir > 0 ? "ba-turn-next" : "ba-turn-prev");
-        setTimeout(function(){ turnEl.classList.remove("ba-turn-next", "ba-turn-prev"); }, 540);
+      if (leaf){
+        baReaderFlipping = true;
+        box.appendChild(leaf);
+        var doneLeaf = function(){ baReaderFinishLeaf(leaf); };
+        leaf.addEventListener("animationend", doneLeaf, { once: true });
+        setTimeout(doneLeaf, 760);
       }
       // A page turn is genuine engagement: arm and save the spread's
       // last page, exactly as a genuine scroll does in single mode.
@@ -3275,7 +3338,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
           if (typeof baAcctRenderProgress === "function") baAcctRenderProgress();
         }
       } catch(e){}
-      baPageTurnSound();
+      baPageTurnSound(); // starts with the leaf animation
       return;
     }
     var idx = baReaderCurrentIndex();
