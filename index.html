@@ -1828,8 +1828,6 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     <button class="rbtn" data-bn-aria="বড় করুন" data-en-aria="Zoom in" aria-label="বড় করুন" onclick="zoomPages(0.2)">+</button>
     <button class="rbtn" type="button" data-bn-aria="পুরো পৃষ্ঠা ফিট করুন" data-en-aria="Fit whole spread" aria-label="পুরো পৃষ্ঠা ফিট করুন" title="⛶" onclick="zoomPages(0)">⛶</button>
     <button id="readerPageCard" class="rbtn" type="button" hidden data-bn="🖼️ পেজ কার্ড" data-en="🖼️ Page card" data-bn-aria="পেজ কার্ড" data-en-aria="Page card" aria-label="পেজ কার্ড">🖼️ পেজ কার্ড</button>
-    <button class="rbtn" type="button" data-bn-aria="আগের পৃষ্ঠা" data-en-aria="Previous page" aria-label="আগের পৃষ্ঠা" onclick="baReaderTurn(-1)">‹</button>
-    <button class="rbtn" type="button" data-bn-aria="পরের পৃষ্ঠা" data-en-aria="Next page" aria-label="পরের পৃষ্ঠা" onclick="baReaderTurn(1)">›</button>
     <button id="readerMode" class="rbtn" type="button" aria-pressed="true" data-bn-aria="বই মোড, এক পৃষ্ঠা মোডে যেতে চাপুন" data-en-aria="Book mode, press for single page mode" aria-label="বই মোড, এক পৃষ্ঠা মোডে যেতে চাপুন" title="📖 / 📄" onclick="baReaderToggleMode()">📖</button>
     <button id="readerSound" class="rbtn" type="button" aria-pressed="true" data-bn-aria="পৃষ্ঠা ওল্টানোর শব্দ" data-en-aria="Page turn sound" aria-label="পৃষ্ঠা ওল্টানোর শব্দ" onclick="baReaderToggleSound()">🔊</button>
     <button id="readerNight" onclick="toggleNight()" data-bn="🌙 রাতের মোড" data-en="🌙 Night mode" data-bn-aria="রাতের মোড" data-en-aria="Night mode" aria-label="রাতের মোড">🌙 রাতের মোড</button>
@@ -3324,9 +3322,9 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
       else if (x >= r.width - edge) baReaderTurn(1);
       return;
     }
-    // Book mode: tap-turn only at fit zoom. Zoomed in, taps belong to
-    // panning/reading; prev/next buttons and keys still turn (with sound).
-    if (baReaderZoomed()) return;
+    // Book mode has no prev/next buttons: a short tap on the left or
+    // right page turns that way at any zoom. Drag/pan, long press,
+    // scroll and selection were already rejected above.
     baReaderTurn(baReaderTapDirection(e.clientX - r.left, r.width, side));
   });
 
