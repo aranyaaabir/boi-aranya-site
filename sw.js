@@ -11,7 +11,7 @@
 // - On activate, book/media entries cached by the old v1 worker are
 //   migrated into the static cache before old caches are deleted, so
 //   offline reading of already-cached books keeps working.
-const CACHE = "boi-aranya-v9";
+const CACHE = "boi-aranya-v10";
 const STATIC_CACHE = "boi-aranya-static-v1";
 const SHELL = [
   "/",
@@ -129,6 +129,16 @@ self.addEventListener("fetch", (e) => {
   if (sameOrigin && FRESH_RE.test(url.pathname)) {
     // audio.js, audio.json, app code, styles: fresh online, cache offline.
     e.respondWith(networkFirst(e));
+    return;
+  }
+
+  // Reader libraries from cdnjs (pdf.js + worker ~1.4 MB, JSZip):
+  // immutable versioned URLs, cache-first so repeat book opens do
+  // not re-download them. Book files themselves (/api/*) stay
+  // network-only here; the reader's per-account cache handles those.
+  if (url.origin === "https://cdnjs.cloudflare.com" &&
+      /^\/ajax\/libs\/(?:pdf\.js|jszip)\//.test(url.pathname)) {
+    e.respondWith(cacheFirst(e));
     return;
   }
 

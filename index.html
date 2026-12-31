@@ -2374,6 +2374,171 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     track("download_book", { book_name: nm });
     baGateDownload(href, nm);
   }, true);
+
+  /* Reader speed cache (31 Dec 2026): recently opened books stay on
+     this device so repeat open is instant. Per-account Cache Storage
+     namespace, 150 MB LRU cap, other accounts' caches deleted on use,
+     no cache at all when logged out or the book is download-blocked.
+     Only byte ranges / whole EPUB-MOBI files the reader already
+     fetched with a valid login are stored; nothing is fetched extra
+     for the cache except small PDF tail/next-chunk prefetch. */
+  var BA_READER_CACHE_CAP = 150 * 1024 * 1024;
+  function baReaderHash(str){
+    var h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (var i = 0; i < str.length; i++){
+      var ch = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (h2 >>> 0).toString(36) + (h1 >>> 0).toString(36);
+  }
+  function baReaderCacheOwner(){
+    var sess = baGateSession();
+    if (!sess || !sess.access_token) return "";
+    var u = sess.user || {};
+    var id = u.id || u.email || "";
+    if (!id){
+      try {
+        var acct = JSON.parse(localStorage.getItem("boiAranyaAcct") || "{}");
+        id = (acct.user && (acct.user.id || acct.user.email)) || acct.email || "";
+      } catch(e){}
+    }
+    return id ? baReaderHash(String(id).toLowerCase()) : "";
+  }
+  function baReaderCacheName(){
+    var owner = baReaderCacheOwner();
+    return owner ? "ba-reader-books-v1-" + owner : "";
+  }
+  function baReaderCacheBookKey(url){
+    var clean = String(url || "").replace(/([?&])_ba_open_retry=[^&]*(&|$)/, function(m,p1,p2){ return p2 ? p1 : ""; })
+      .replace(/([?&])dl=1(&|$)/, function(m,p1,p2){ return p2 ? p1 : ""; });
+    return baReaderHash(clean);
+  }
+  function baReaderCacheReq(bookKey, part){
+    return new Request("https://boi-aranya.pages.dev/__reader_cache__/" +
+      bookKey + "/" + part);
+  }
+  function baReaderCacheMeta(){
+    try { return JSON.parse(localStorage.getItem("baReaderCacheMetaV1") || "{}"); }
+    catch(e){ return {}; }
+  }
+  function baReaderCacheMetaSave(meta){
+    try { localStorage.setItem("baReaderCacheMetaV1", JSON.stringify(meta)); } catch(e){}
+  }
+  function baReaderCacheOpen(){
+    if (!("caches" in window)) return Promise.resolve(null);
+    var name = baReaderCacheName();
+    if (!name){
+      /* Logged out: no reader book cache may survive on this device. */
+      return caches.keys().then(function(keys){
+        return Promise.all(keys.filter(function(k){
+          return k.indexOf("ba-reader-books-") === 0;
+        }).map(function(k){ return caches.delete(k); }));
+      }).then(function(){ return null; }).catch(function(){ return null; });
+    }
+    return caches.keys().then(function(keys){
+      return Promise.all(keys.filter(function(k){
+        return k.indexOf("ba-reader-books-") === 0 && k !== name;
+      }).map(function(k){ return caches.delete(k); }));
+    }).then(function(){ return caches.open(name); })
+      .catch(function(){ return null; });
+  }
+  function baReaderCacheGet(bookKey, part){
+    return baReaderCacheOpen().then(function(cache){
+      if (!cache) return null;
+      return cache.match(baReaderCacheReq(bookKey, part));
+    }).then(function(hit){
+      if (!hit) return null;
+      return hit.arrayBuffer().then(function(buf){
+        var meta = baReaderCacheMeta();
+        if (meta[bookKey]){ meta[bookKey].at = Date.now(); baReaderCacheMetaSave(meta); }
+        return new Uint8Array(buf);
+      });
+    }).catch(function(){ return null; });
+  }
+  function baReaderCachePut(bookKey, part, bytes, total){
+    if (!bytes || !bytes.length || bytes.length > 60 * 1024 * 1024)
+      return Promise.resolve(false);
+    return baReaderCacheOpen().then(function(cache){
+      if (!cache) return false;
+      var copy = bytes.slice();
+      return cache.put(baReaderCacheReq(bookKey, part),
+        new Response(copy, { headers: { "Content-Type": "application/octet-stream",
+          "X-Ba-Total": String(total || 0) } })).then(function(){
+        var meta = baReaderCacheMeta();
+        var rec = meta[bookKey] || { size: 0, parts: {} };
+        rec.parts = rec.parts || {};
+        rec.size = (rec.size || 0) - (rec.parts[part] || 0) + bytes.length;
+        rec.parts[part] = bytes.length;
+        rec.at = Date.now();
+        if (total) rec.total = total;
+        meta[bookKey] = rec;
+        baReaderCacheMetaSave(meta);
+        return baReaderCacheEvict(cache, meta);
+      });
+    }).catch(function(){ return false; });
+  }
+  function baReaderCacheEvict(cache, meta){
+    var totalSize = 0, keys = Object.keys(meta);
+    keys.forEach(function(k){ totalSize += meta[k].size || 0; });
+    if (totalSize <= BA_READER_CACHE_CAP) return Promise.resolve(true);
+    keys.sort(function(a,b){ return (meta[a].at || 0) - (meta[b].at || 0); });
+    var chain = Promise.resolve();
+    keys.forEach(function(k){
+      if (totalSize <= BA_READER_CACHE_CAP) return;
+      totalSize -= meta[k].size || 0;
+      delete meta[k];
+      chain = chain.then(function(){
+        return cache.keys().then(function(reqs){
+          return Promise.all(reqs.filter(function(r){
+            return r.url.indexOf("/__reader_cache__/" + k + "/") !== -1;
+          }).map(function(r){ return cache.delete(r); }));
+        });
+      });
+    });
+    baReaderCacheMetaSave(meta);
+    return chain.then(function(){ return true; }).catch(function(){ return false; });
+  }
+  window.baReaderCacheClear = function(){
+    try { localStorage.removeItem("baReaderCacheMetaV1"); } catch(e){}
+    if (!("caches" in window)) return Promise.resolve();
+    return caches.keys().then(function(keys){
+      return Promise.all(keys.filter(function(k){
+        return k.indexOf("ba-reader-books-") === 0;
+      }).map(function(k){ return caches.delete(k); }));
+    }).catch(function(){});
+  };
+  /* Warm the reader libraries before the tap lands: pdf.min.js is
+     ~320 KB and its worker ~1.1 MB from cdnjs, which used to load
+     only after পড়ুন was pressed. Intent (hover/touch/focus on a
+     Read button) or idle-while-logged-in preloads them; the service
+     worker then keeps them cache-first. Skipped on Data Saver / 2G. */
+  var baReaderLibWarmAt = 0;
+  function baReaderWarmLibraries(){
+    var now = Date.now();
+    if (now - baReaderLibWarmAt < 10 * 60 * 1000) return;
+    var conn = navigator.connection || {};
+    if (conn.saveData || /2g/.test(conn.effectiveType || "")) return;
+    baReaderLibWarmAt = now;
+    readerLibrary("pdfjsLib", "pdf.js/3.11.174/pdf.min.js").catch(function(){});
+    readerLibrary("JSZip", "jszip/3.10.1/jszip.min.js").catch(function(){});
+    try {
+      fetch("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js",
+        { cache: "force-cache" }).catch(function(){});
+    } catch(e){}
+  }
+  ["pointerover", "touchstart", "focusin"].forEach(function(ev){
+    document.addEventListener(ev, function(e){
+      var el = e.target && e.target.closest ? e.target.closest("button.read") : null;
+      if (el) baReaderWarmLibraries();
+    }, { passive: true, capture: true });
+  });
+  setTimeout(function(){
+    if (baGateToken()) baReaderWarmLibraries();
+  }, 3500);
+
   function baFetchTimeout(url, opts, ms){
     opts = opts || {};
     if (typeof AbortController === "undefined") return fetch(url, opts);
@@ -2643,7 +2808,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
        /api paths or relative URLs, never to a cross-origin URL,
        and never on blob: local files. */
     var pdfTry = pdfTryByCopy[copyIdx] || 0;
-    var pdfChunk = pdfTry === 1 ? 262144 : 1048576;
+    var pdfChunk = 262144; /* 256 KB first range: first page sooner on slow net; tail/next prefetched in parallel */
     var pdfDocLoaded = false;
     var pdfLastProgress = Date.now();
     var pdfAttemptStarted = Date.now();
@@ -2693,7 +2858,29 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     /* Fetch one byte range, body included, with retries. A proxy
        that ignores Range and returns 200 with the whole file is
        sliced to the requested segment instead of failing. */
+    var pdfBookKey = baReaderCacheBookKey(readUrl);
+    var pdfCacheOk = !isLocal && !readBlocked;
+    var pdfRangeMemo = {};
     function fetchRangeBytes(begin, end, tries, forceFresh){
+      var memoKey = begin + "-" + end;
+      if (!forceFresh && pdfRangeMemo[memoKey]) return pdfRangeMemo[memoKey];
+      var work = fetchRangeBytesNet(begin, end, tries, forceFresh);
+      if (!forceFresh) pdfRangeMemo[memoKey] = work;
+      work.catch(function(){ if (pdfRangeMemo[memoKey] === work) delete pdfRangeMemo[memoKey]; });
+      return work;
+    }
+    function fetchRangeBytesNet(begin, end, tries, forceFresh){
+      if (pdfCacheOk && !forceFresh && pdfTry === 0){
+        return baReaderCacheGet(pdfBookKey, begin + "-" + end).then(function(hit){
+          var meta = baReaderCacheMeta()[pdfBookKey] || {};
+          if (hit && meta.total && hit.length === Math.min(end, meta.total - 1) - begin + 1)
+            return { response: null, bytes: hit, total: meta.total, whole: false, cached: true };
+          return fetchRangeBytesRemote(begin, end, tries, forceFresh);
+        });
+      }
+      return fetchRangeBytesRemote(begin, end, tries, forceFresh);
+    }
+    function fetchRangeBytesRemote(begin, end, tries, forceFresh){
       var url = pdfRetryUrl();
       var prep = isLocal ? Promise.resolve(true)
                          : window.baGateEnsureFresh(!!forceFresh);
@@ -2728,7 +2915,9 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
         var want = Math.min(end, total ? total - 1 : end) - begin + 1;
         if (bytes.length < want) throw new Error("short_range_body");
         if (begin === 0 && !pdfMagicOk(bytes)) throw new Error("not_pdf_206");
-        return { response: r, bytes: bytes.subarray(0, want), total: total, whole: false };
+        var slice = bytes.subarray(0, want);
+        if (pdfCacheOk && total) baReaderCachePut(pdfBookKey, begin + "-" + end, slice, total);
+        return { response: r, bytes: slice, total: total, whole: false };
       }).catch(function(e){
         if (tries <= 1 || (e && e.message === "login_required")) throw e;
         return new Promise(function(res){ setTimeout(res, 700); })
@@ -2753,13 +2942,14 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
           return fetchWholePdf(true);
         if (!got.response.ok) throw new Error("full " + got.response.status);
         if (!pdfMagicOk(got.bytes)) throw new Error("not_pdf_full");
+        if (pdfCacheOk) baReaderCachePut(pdfBookKey, "whole", got.bytes, got.bytes.length);
         return got.bytes;
       });
     }
     function pdfDocumentFromBytes(bytes){
       pdfjsLib.GlobalWorkerOptions.workerSrc =
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-      var params = { data: bytes };
+      var params = { data: bytes, cMapUrl: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/", cMapPacked: true, standardFontDataUrl: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/standard_fonts/" };
       if (pdfTry > 0 && pdfjsLib.PDFWorker){
         try {
           pdfWorker = new pdfjsLib.PDFWorker({ name: "ba-reader-" + Date.now() });
@@ -2793,8 +2983,23 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
           "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
         var transport = new pdfjsLib.PDFDataRangeTransport(first.total, first.bytes);
         pdfRangeTransport = transport;
+        /* Parallel prefetch: PDF xref/trailer usually sits at the
+           tail and page 1-2 objects right after the first chunk.
+           Fetch both now, alongside PDF.js parsing, instead of
+           waiting for sequential range round trips. Memoised, so
+           transport requests for these ranges resolve instantly. */
+        try {
+          var tailBegin = Math.max(0, Math.floor((first.total - 1) / pdfChunk) * pdfChunk);
+          if (tailBegin > 0)
+            fetchRangeBytes(tailBegin, first.total - 1, 1, false).catch(function(){});
+          if (first.total > pdfChunk)
+            fetchRangeBytes(pdfChunk, Math.min(first.total, pdfChunk * 2) - 1, 1, false).catch(function(){});
+        } catch(e){}
         var params = { range: transport, disableAutoFetch: true,
-                       rangeChunkSize: pdfChunk };
+                       rangeChunkSize: pdfChunk,
+                       cMapUrl: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/",
+                       cMapPacked: true,
+                       standardFontDataUrl: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/standard_fonts/" };
         if (pdfTry > 0 && pdfjsLib.PDFWorker){
           try {
             pdfWorker = new pdfjsLib.PDFWorker({ name: "ba-reader-" + Date.now() });
@@ -2946,7 +3151,17 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     epubZoomPct = 100;
     var epubCtl = typeof AbortController !== "undefined" ? new AbortController() : null;
     var epubKill = epubCtl ? setTimeout(function(){ epubCtl.abort(); }, 60000) : null;
-    fetch(readUrl, { headers: /^blob:/.test(readUrl) ? {} : baGateHeaders({ "X-Boi-Reader": "1" }),
+    var epubCacheOk = !blocked && !/^blob:/.test(readUrl);
+    var epubBookKey = baReaderCacheBookKey(readUrl);
+    var epubBytesPromise = epubCacheOk
+      ? baReaderCacheGet(epubBookKey, "whole").then(function(hit){
+          if (hit && hit.length > 100) return hit.buffer.slice(hit.byteOffset, hit.byteOffset + hit.byteLength);
+          return null;
+        })
+      : Promise.resolve(null);
+    epubBytesPromise.then(function(cachedBuf){
+      if (cachedBuf) return cachedBuf;
+      return fetch(readUrl, { headers: /^blob:/.test(readUrl) ? {} : baGateHeaders({ "X-Boi-Reader": "1" }),
                      signal: epubCtl ? epubCtl.signal : undefined })
       .then(function (res) {
         if (res.status === 401){
@@ -2957,9 +3172,11 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
         if (!res.ok) throw new Error("epub http " + res.status);
         return res.arrayBuffer();
       })
-      .then(function(buf){ if (epubKill) clearTimeout(epubKill); return buf; })
+      .then(function(buf){ if (epubKill) clearTimeout(epubKill); return buf; });
+    })
       .then(function (buf) {
         if (!buf || buf.byteLength < 100) throw new Error("epub empty");
+        if (epubCacheOk) baReaderCachePut(epubBookKey, "whole", new Uint8Array(buf), buf.byteLength);
         return JSZip.loadAsync(buf);
       })
       .then(function (zip) {
@@ -2989,18 +3206,31 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
         box.innerHTML = "";
         box.style.fontSize = epubZoomPct + "%";
         var chain = Promise.resolve();
+        var rendered = 0;
         spinePaths.forEach(function (path) {
           chain = chain.then(function () {
             if (mySeq !== readerOpenSeq) return;
             var f = ctx.zip.file(path);
             if (!f) return;
-            return f.async("text").then(function (html) { return renderEpubSection(ctx.zip, path, html, box); });
+            return f.async("text").then(function (html) {
+              return renderEpubSection(ctx.zip, path, html, box);
+            }).then(function(){
+              rendered++;
+              /* First sections on screen = book open. Remaining
+                 sections keep rendering behind the reader instead
+                 of blocking the loaded state on the whole book. */
+              if (rendered === Math.min(4, spinePaths.length) &&
+                  mySeq === readerOpenSeq &&
+                  (box.textContent || "").trim().length >= 40)
+                baAcctBookLoaded("epub", spinePaths.length);
+            });
           });
         });
         return chain.then(function(){
           if (mySeq !== readerOpenSeq) return;
           if ((box.textContent || "").trim().length < 40) throw new Error("epub no text");
-          baAcctBookLoaded("epub", spinePaths.length);
+          if (rendered < Math.min(4, spinePaths.length))
+            baAcctBookLoaded("epub", spinePaths.length);
         });
       })
       .catch(function () {
@@ -3156,7 +3386,17 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     epubZoomPct = 100;
     var mobiCtl = typeof AbortController !== "undefined" ? new AbortController() : null;
     var mobiKill = mobiCtl ? setTimeout(function(){ mobiCtl.abort(); }, 60000) : null;
-    fetch(readUrl, { headers: /^blob:/.test(readUrl) ? {} : baGateHeaders({ "X-Boi-Reader": "1" }),
+    var mobiCacheOk = !blocked && !/^blob:/.test(readUrl);
+    var mobiBookKey = baReaderCacheBookKey(readUrl);
+    var mobiBytesPromise = mobiCacheOk
+      ? baReaderCacheGet(mobiBookKey, "whole").then(function(hit){
+          return (hit && hit.length > 100)
+            ? hit.buffer.slice(hit.byteOffset, hit.byteOffset + hit.byteLength) : null;
+        })
+      : Promise.resolve(null);
+    mobiBytesPromise.then(function(cachedBuf){
+      if (cachedBuf) return cachedBuf;
+      return fetch(readUrl, { headers: /^blob:/.test(readUrl) ? {} : baGateHeaders({ "X-Boi-Reader": "1" }),
                      signal: mobiCtl ? mobiCtl.signal : undefined })
       .then(function(res){
         if (res.status === 401){
@@ -3167,9 +3407,11 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
         if (!res.ok) throw new Error("mobi http " + res.status);
         return res.arrayBuffer();
       })
-      .then(function(buf){ if (mobiKill) clearTimeout(mobiKill); return buf; })
+      .then(function(buf){ if (mobiKill) clearTimeout(mobiKill); return buf; });
+    })
       .then(function(buf){
         if (mySeq !== readerOpenSeq) return;
+        if (mobiCacheOk) baReaderCachePut(mobiBookKey, "whole", new Uint8Array(buf), buf.byteLength);
         var parsed = mobiParse(new Uint8Array(buf));
         // Split at page breaks so the book reads as sections, like EPUB
         // (continue-reading positions are per section). Each chunk still

@@ -22,6 +22,12 @@ const PUBLISHABLE_KEY = "sb_publishable_9NoZLlb8J6YErUKHqVLZQg_UxYh-PsS";
 const OWNER_EMAILS = ["itsmbillah@gmail.com", "aranyaaabir@gmail.com",
   "boiaranyabd@gmail.com"];
 const MAX_BYTES = 100 * 1024 * 1024;
+/* Reader speed: range reads make many small requests. Verified
+   user + access state are cached per isolate briefly so each range
+   does not repeat 2-4 sequential Supabase round trips. 60s access
+   cache: a revoked entitlement stops within a minute. */
+const userCache = new Map();   // token -> { user, until }
+const accessCache = new Map(); // token|slug -> { state, until }
 
 function json(obj, status) {
   return new Response(JSON.stringify(obj), {
@@ -47,10 +53,17 @@ async function supa(env, path, token, init) {
 }
 async function currentUser(env, token) {
   if (!token) return null;
+  const hit = userCache.get(token);
+  if (hit && hit.until > Date.now()) return hit.user;
   const r = await supa(env, "/auth/v1/user", token);
   if (!r.ok) return null;
   const u = await r.json().catch(() => null);
-  return u && u.id ? u : null;
+  const user = u && u.id ? u : null;
+  if (user) {
+    if (userCache.size > 500) userCache.clear();
+    userCache.set(token, { user, until: Date.now() + 5 * 60 * 1000 });
+  }
+  return user;
 }
 async function isAdmin(env, token, user) {
   if (OWNER_EMAILS.includes(String(user.email || "").toLowerCase())) return true;
@@ -89,32 +102,70 @@ async function bookAccess(env, token, slug) {
   };
 }
 async function accessState(env, token, user, slug) {
-  const cfg = await bookAccess(env, token, slug);
+  const cacheKey = token + "|" + slug;
+  const hit = accessCache.get(cacheKey);
+  if (hit && hit.until > Date.now()) return hit.state;
+  /* Book toggles and paid entitlement in parallel, not sequential. */
+  const pair = await Promise.all([
+    bookAccess(env, token, slug),
+    user ? entitled(env, token, slug) : Promise.resolve(false),
+  ]);
+  const cfg = pair[0];
   let entitledPaid = false;
   if (user) {
-    entitledPaid = cfg.access === "account"
-      ? true : await entitled(env, token, slug);
+    entitledPaid = cfg.access === "account" ? true : pair[1];
     if (!entitledPaid && await isAdmin(env, token, user))
       entitledPaid = true;
   }
-  return {
+  const state = {
     access: cfg.access,
     allow_download: cfg.allowDownload,
     entitled: entitledPaid,
     can_read: !!user && entitledPaid,
     can_download: !!user && entitledPaid && cfg.allowDownload,
   };
+  if (accessCache.size > 500) accessCache.clear();
+  accessCache.set(cacheKey, { state, until: Date.now() + 60 * 1000 });
+  return state;
 }
-function pdfResponse(obj, slug, disposition, cache) {
+function pdfResponse(obj, slug, disposition, cache, rangeInfo) {
   const headers = new Headers();
   obj.writeHttpMetadata(headers);
   headers.set("Content-Type", "application/pdf");
   headers.set("Content-Disposition",
     disposition + '; filename="' + slug + '.pdf"');
   headers.set("Cache-Control", cache);
+  headers.set("Accept-Ranges", "bytes");
   headers.set("X-Content-Type-Options", "nosniff");
   if (obj.httpEtag) headers.set("ETag", obj.httpEtag);
+  if (rangeInfo) {
+    headers.set("Content-Range",
+      "bytes " + rangeInfo.start + "-" + rangeInfo.end + "/" + rangeInfo.total);
+    headers.set("Content-Length", String(rangeInfo.end - rangeInfo.start + 1));
+    return new Response(obj.body, { status: 206, headers });
+  }
+  if (obj.size) headers.set("Content-Length", String(obj.size));
   return new Response(obj.body, { headers });
+}
+function parseRange(header, total) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(String(header || "").trim());
+  if (!m || (!m[1] && !m[2]) || !total) return null;
+  let start, end;
+  if (!m[1]) {
+    const suffix = parseInt(m[2], 10);
+    if (!(suffix > 0)) return null;
+    start = Math.max(0, total - suffix);
+    end = total - 1;
+  } else {
+    start = parseInt(m[1], 10);
+    end = m[2] ? parseInt(m[2], 10) : total - 1;
+  }
+  if (!(start >= 0) || start >= total || end < start) return "unsatisfiable";
+  end = Math.min(end, total - 1);
+  /* Cap one slice at 1 MB, same as the main reader, so a read link
+     can never pull the whole paid file in one response. */
+  if (end - start + 1 > 1048576) end = start + 1048575;
+  return { start, end, total };
 }
 
 export async function onRequest(context) {
@@ -174,7 +225,24 @@ export async function onRequest(context) {
     if (action === "download" && !st.can_download)
       return json({ ok: false, error:
         "ডাউনলোড বন্ধ। বইটি শুধু পড়া যাবে।" }, 403);
-    const obj = await env.PAID_EBOOKS.get("full/" + slug + ".pdf");
+    const key = "full/" + slug + ".pdf";
+    if (action === "read" && request.headers.get("Range")) {
+      const head = await env.PAID_EBOOKS.head(key);
+      if (!head) return json({ ok: false, error: "ফাইল পাওয়া যায়নি" }, 404);
+      const range = parseRange(request.headers.get("Range"), head.size);
+      if (range === "unsatisfiable")
+        return new Response("Range not satisfiable", { status: 416,
+          headers: { "Content-Range": "bytes */" + head.size,
+                     "Cache-Control": "no-store" } });
+      if (range) {
+        const part = await env.PAID_EBOOKS.get(key, {
+          range: { offset: range.start, length: range.end - range.start + 1 },
+        });
+        if (!part) return json({ ok: false, error: "ফাইল পাওয়া যায়নি" }, 404);
+        return pdfResponse(part, slug, "inline", "private, no-store", range);
+      }
+    }
+    const obj = await env.PAID_EBOOKS.get(key);
     if (!obj) return json({ ok: false, error: "ফাইল পাওয়া যায়নি" }, 404);
     return pdfResponse(obj, slug,
       action === "download" ? "attachment" : "inline",
