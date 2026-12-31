@@ -338,6 +338,23 @@
     background:rgba(18,28,18,.94); flex-direction:column;
   }
   #readerOverlay.open{display:flex;}
+  /* Immersive reading: fullscreen where allowed, otherwise the fixed
+     reader covers the site and site chrome is hidden. The control bar
+     auto-hides; centre tap, top-edge tap, top mouse move or any key
+     brings it back. Hiding removes it from layout so the spread refits
+     to the full available height. */
+  #readerOverlay{height:100dvh;}
+  #readerOverlay:fullscreen{width:100%;height:100%;background:#121c12;}
+  body.ba-reader-immersive header,body.ba-reader-immersive #installBar,
+  body.ba-reader-immersive #noticeBar,body.ba-reader-immersive #chatBtn,
+  body.ba-reader-immersive #chatPanel,body.ba-reader-immersive #baShopFab,
+  body.ba-reader-immersive #baAppFab{display:none!important;}
+  #readerBar{transition:opacity .25s ease,transform .25s ease;}
+  #readerOverlay.ba-controls-hidden #readerBar{display:none!important;}
+  #readerOverlay.ba-controls-hidden{cursor:none;}
+  #readerPages{min-height:0;}
+  #readerHint{position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:35;background:rgba(18,28,18,.88);color:#eef3ea;border:1px solid rgba(238,243,234,.45);border-radius:999px;padding:7px 13px;font-size:.82rem;line-height:1;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .3s ease;}
+  #readerHint.show{opacity:1;}
   #readerBar{
     position:relative; display:grid; align-items:center; padding:8px 12px; color:#eef3ea; gap:6px;
     grid-template-columns:minmax(0,180px) auto repeat(4,42px) minmax(90px,1fr) repeat(3,42px);
@@ -1867,6 +1884,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     <button id="readerNight" type="button" aria-pressed="false" onclick="toggleNight()" data-bn-aria="রাতের মোড চালু করুন" data-en-aria="Turn night mode on" data-bn-title="রাতের মোড" data-en-title="Night mode" aria-label="রাতের মোড চালু করুন" title="রাতের মোড">🌙</button>
     <button id="readerClose" type="button" onclick="closeReader()" data-bn="বন্ধ করুন" data-en="Close" data-bn-aria="বন্ধ করুন" data-en-aria="Close" data-bn-title="বন্ধ করুন" data-en-title="Close" aria-label="বন্ধ করুন" title="বন্ধ করুন">বন্ধ করুন</button>
   </div>
+  <div id="readerHint" aria-hidden="true" data-bn="👆 মাঝখানে চাপ দিলে বাটন আসবে" data-en="👆 Tap centre for buttons">👆 মাঝখানে চাপ দিলে বাটন আসবে</div>
   <div id="readerPosNotice">
     <span id="readerPosText"></span>
     <button class="rbtn" id="readerPosGo" type="button"></button>
@@ -2335,6 +2353,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     document.getElementById("readerTitle").textContent = name || t("বই","Book");
     document.getElementById("readerOverlay").classList.add("open");
     document.body.style.overflow = "hidden";
+    baReaderImmersiveOpen();
     var box = document.getElementById("readerPages");
     box.innerHTML = "";
     var msg = document.createElement("p");
@@ -2422,6 +2441,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     }
     readerOpener = document.activeElement;
     document.getElementById("readerOverlay").classList.add("open");
+    baReaderImmersiveOpen();
     document.getElementById("readerClose").focus({preventScroll:true});
     document.body.style.overflow = "hidden";
     var box = document.getElementById("readerPages");
@@ -2972,6 +2992,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
   }
 
   function closeReader(){
+    baReaderImmersiveClose();
     readerOpenSeq++;
     baAcctReaderClosed();
     // The visit that opened this book is over: drop any ?book= from
@@ -3021,6 +3042,102 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
      page goes to the previous spread. */
   var baReaderMode = "book", baSoundOn = true, baAudioCtx = null, baReaderLayoutTimer = null;
   var baReaderTapStart = null, baReaderSpreadStart = 0, baReaderFirstPageEl = null, baReaderFlipping = false;
+  var baReaderHideTimer = null, baReaderHintTimer = null, baReaderMouseAt = 0;
+  var baReaderFullscreenEntered = false, baReaderFullscreenWanted = false, baReaderFullscreenTried = false;
+  var BA_READER_HIDE_MS = 2500;
+  function baReaderOverlay(){ return document.getElementById("readerOverlay"); }
+  function baReaderControlsHidden(){
+    var ov = baReaderOverlay();
+    return !!(ov && ov.classList.contains("ba-controls-hidden"));
+  }
+  function baReaderScheduleHide(){
+    clearTimeout(baReaderHideTimer);
+    baReaderHideTimer = setTimeout(baReaderControlsHide, BA_READER_HIDE_MS);
+  }
+  function baReaderControlsShow(){
+    var ov = baReaderOverlay();
+    if (!ov || !ov.classList.contains("open")) return;
+    var wasHidden = baReaderControlsHidden();
+    ov.classList.remove("ba-controls-hidden");
+    if (wasHidden) baReaderLayoutSoon();
+    baReaderScheduleHide();
+  }
+  function baReaderControlsHide(){
+    var ov = baReaderOverlay();
+    if (!ov || !ov.classList.contains("open") || baReaderControlsHidden()) return;
+    var marks = document.getElementById("marksBar");
+    if ((marks && marks.classList.contains("show")) || baReaderSelectionActive()){
+      baReaderScheduleHide(); return;
+    }
+    ov.classList.add("ba-controls-hidden");
+    baReaderLayoutSoon(); // spread refits to full height, exactly 2 pages
+  }
+  function baReaderControlsToggle(){
+    if (baReaderControlsHidden()) baReaderControlsShow();
+    else { clearTimeout(baReaderHideTimer); baReaderControlsHide(); }
+  }
+  function baReaderRequestFullscreen(force){
+    var ov = baReaderOverlay();
+    if (!ov || !baReaderFullscreenWanted || (baReaderFullscreenTried && !force)) return;
+    if (document.fullscreenElement) return;
+    baReaderFullscreenTried = true;
+    try {
+      var req = ov.requestFullscreen || ov.webkitRequestFullscreen;
+      if (!req) return; // e.g. iPhone Safari: CSS immersive fallback
+      var out = req.call(ov);
+      if (out && out.catch) out.catch(function(){});
+    } catch(e){}
+  }
+  function baReaderImmersiveOpen(){
+    document.body.classList.add("ba-reader-immersive");
+    if (!baReaderFullscreenWanted && !baReaderFullscreenEntered){
+      baReaderFullscreenWanted = true;
+      baReaderFullscreenTried = false;
+    }
+    baReaderControlsShow();
+    baReaderRequestFullscreen();
+    try {
+      if (!localStorage.getItem("baReaderHintSeen")){
+        localStorage.setItem("baReaderHintSeen", "1");
+        var hint = document.getElementById("readerHint");
+        if (hint){
+          hint.classList.add("show");
+          clearTimeout(baReaderHintTimer);
+          baReaderHintTimer = setTimeout(function(){ hint.classList.remove("show"); }, 3500);
+        }
+      }
+    } catch(e){}
+  }
+  function baReaderImmersiveClose(){
+    clearTimeout(baReaderHideTimer); clearTimeout(baReaderHintTimer);
+    var ov = baReaderOverlay();
+    if (ov) ov.classList.remove("ba-controls-hidden");
+    var hint = document.getElementById("readerHint");
+    if (hint) hint.classList.remove("show");
+    document.body.classList.remove("ba-reader-immersive");
+    baReaderFullscreenWanted = false;
+    baReaderFullscreenTried = false;
+    if (baReaderFullscreenEntered && document.fullscreenElement === ov){
+      try {
+        var out = document.exitFullscreen && document.exitFullscreen();
+        if (out && out.catch) out.catch(function(){});
+      } catch(e){}
+    }
+    baReaderFullscreenEntered = false;
+  }
+  document.addEventListener("fullscreenchange", function(){
+    var ov = baReaderOverlay();
+    if (document.fullscreenElement === ov) baReaderFullscreenEntered = true;
+    else if (baReaderFullscreenEntered){
+      baReaderFullscreenEntered = false;
+      // User left fullscreen themselves: do not force it back on taps.
+      baReaderFullscreenWanted = false;
+    }
+    if (ov && ov.classList.contains("open")){
+      baReaderControlsShow();
+      baReaderResizeSoon();
+    }
+  });
   var baPaperSound = { duration: 0.55, peak: 0.03, attack: 0.18, releaseStart: 0.38 };
   try {
     var baSavedMode = localStorage.getItem("baReaderMode");
@@ -3368,7 +3485,11 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
   if (window.MutationObserver){
     new MutationObserver(baReaderLayoutSoon).observe(document.getElementById("readerPages"), { childList: true });
   }
-  document.getElementById("readerOverlay").addEventListener("keydown", function(e){
+  document.addEventListener("keydown", function(e){
+    var ov = baReaderOverlay();
+    if (!ov || !ov.classList.contains("open")) return;
+    if (e.target && e.target.closest && e.target.closest("input,textarea,select,[contenteditable='true']")) return;
+    baReaderControlsShow(); // any key brings the bar back, even if focus left the hidden bar
     if (e.key === "ArrowRight" || e.key === "PageDown"){ e.preventDefault(); baReaderTurn(1); }
     else if (e.key === "ArrowLeft" || e.key === "PageUp"){ e.preventDefault(); baReaderTurn(-1); }
   });
@@ -3383,6 +3504,22 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     return !!(span && (span.style.background || span.style.boxShadow));
   }
   var baReaderPagesEl = document.getElementById("readerPages");
+  var baReaderOverlayEl = baReaderOverlay();
+  baReaderOverlayEl.addEventListener("pointerdown", function(e){
+    baReaderRequestFullscreen(true); // retry inside a real tap if open was async
+    if (e.target.closest && e.target.closest("#readerBar,#marksBar")) baReaderControlsShow();
+    else if (e.clientY <= 28) baReaderControlsShow(); // top edge
+  });
+  baReaderOverlayEl.addEventListener("mousemove", function(e){
+    var now = Date.now();
+    if (now - baReaderMouseAt < 120) return;
+    baReaderMouseAt = now;
+    if (e.clientY <= 48 || (e.target.closest && e.target.closest("#readerBar")))
+      baReaderControlsShow(); // mouse to top / over bar on PC
+  });
+  baReaderOverlayEl.addEventListener("focusin", function(e){
+    if (e.target.closest && e.target.closest("#readerBar")) baReaderControlsShow();
+  });
   baReaderPagesEl.addEventListener("pointerdown", function(e){
     baReaderTapStart = null;
     if (e.isPrimary === false) return;
@@ -3421,6 +3558,16 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
       else if (canvas && canvas.classList.contains("ba-right")) side = "right";
     }
     var r = this.getBoundingClientRect();
+    var tapX = e.clientX - r.left, tapY = e.clientY - r.top;
+    if (e.clientY <= 28){ baReaderControlsShow(); return; } // top edge
+    // Centre tap toggles the bar and never turns. Drag/pan, scroll,
+    // long press and selection were rejected above, so zoom pan is safe.
+    if (tapX >= r.width * 0.38 && tapX <= r.width * 0.62 &&
+        tapY >= r.height * 0.30 && tapY <= r.height * 0.70){
+      baReaderControlsToggle();
+      return;
+    }
+    if (!baReaderControlsHidden()) baReaderScheduleHide(); // page tap: no forced bar
     if (baReaderMode === "single"){
       // Single mode: only a tap in the outer edge strip turns the page,
       // so centre taps, selection and scrolling are never hijacked.
