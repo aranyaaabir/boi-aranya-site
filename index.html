@@ -2270,6 +2270,41 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
   }
   window.baGateHeaders = baGateHeaders;
   window.baGateToken = baGateToken;
+  /* Bot protection (1 Jan 2027): guest search answers carry no book
+     file token. Signed-in search sends the session token so the
+     server can return real file links only to a logged-in reader. */
+  (function(){
+    var origFetch = window.fetch;
+    window.fetch = function(input, init){
+      try {
+        var u = typeof input === "string" ? input :
+          (input && input.url ? input.url : "");
+        var path = new URL(u, location.href).pathname;
+        if ((path === "/api/search" || path === "/api/all") && baGateToken()){
+          init = init || {};
+          var h = new Headers(init.headers || {});
+          if (!h.has("Authorization"))
+            h.set("Authorization", "Bearer " + baGateToken());
+          init.headers = h;
+        }
+      } catch(e){}
+      return origFetch.call(window, input, init);
+    };
+  })();
+  /* After login, a guest card link has a book name but no token.
+     Resolve the real signed-in link by exact name, then continue. */
+  function baResolveGuestBook(name){
+    return fetch("/api/search?q=" + encodeURIComponent(name || ""))
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        var rows = (d && d.results) || [];
+        var exact = null;
+        for (var i = 0; i < rows.length; i++)
+          if (rows[i].name === name) { exact = rows[i]; break; }
+        return exact || rows[0] || null;
+      }).catch(function(){ return null; });
+  }
+  window.baResolveGuestBook = baResolveGuestBook;
   function baGateTokenExp(tk){
     try {
       var p = tk.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
@@ -2650,13 +2685,25 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     try { p = JSON.parse(raw); } catch(e){}
     if (!p) return;
     if (p.ts && Date.now() - p.ts > 60 * 60 * 1000) return;
-    if (p.type === "read" && p.url)
+    if (p.type === "read" && p.url && (p.url.indexOf("/api/book") !== 0 || p.url.indexOf("t=") !== -1))
       openReader(p.name || "বই", p.url,
         { folder: p.folder || "", copies: p.copies || [],
           homeResume: p.homeResume || null,
           autoDownload: !!p.autoDownload });
-    else if (p.type === "dl" && p.url)
+    else if (p.type === "read" && (p.url || p.name))
+      baResolveGuestBook(p.name || "").then(function(row){
+        if (row && row.read)
+          openReader(row.name || p.name || "বই", row.read,
+            { folder: p.folder || "", copies: [],
+              homeResume: p.homeResume || null,
+              autoDownload: !!p.autoDownload });
+      });
+    else if (p.type === "dl" && p.url && (p.url.indexOf("/api/book") !== 0 || p.url.indexOf("t=") !== -1))
       baGateDownload(p.url, p.name || "");
+    else if (p.type === "dl" && (p.url || p.name))
+      baResolveGuestBook(p.name || "").then(function(row){
+        if (row && row.dl) baGateDownload(row.dl, row.name || p.name || "");
+      });
     else if (p.type === "request")
       openReq(p.title || "", null, p);
     else if (p.type === "shelf" && typeof window.baAppOpenShelf === "function")
