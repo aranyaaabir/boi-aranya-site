@@ -1043,11 +1043,12 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
   function openEbookReader(slug, auth, canDownload){
     var old = document.getElementById("baEbookReader");
     if (old) old.remove();
-    var mode = "book", soundOn = true, night = false, zoom = 1;
+    var mode = "book", soundOn = true, night = false, candle = false, zoom = 1;
     try {
       var savedMode = localStorage.getItem("baReaderMode");
       if (savedMode === "single" || savedMode === "book") mode = savedMode;
       soundOn = localStorage.getItem("baReaderSound") !== "0";
+      candle = localStorage.getItem("baReaderCandle") === "1";
     } catch(e){}
     var wrap = document.createElement("div");
     wrap.id = "baEbookReader";
@@ -1058,7 +1059,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       '<style>' +
       '#baEbookReader:fullscreen{width:100%;height:100%;background:#111}' +
       'body.ba-paid-reader-immersive header,body.ba-paid-reader-immersive #noticeBar,body.ba-paid-reader-immersive #installBar,body.ba-paid-reader-immersive #chatBtn,body.ba-paid-reader-immersive #baShopFab,body.ba-paid-reader-immersive #baAppFab{display:none!important}' +
-      '#baEbookReader .ba-er-bar{position:sticky;top:0;z-index:2;background:#111;padding:8px;display:grid;grid-template-columns:auto auto auto auto 1fr auto auto auto auto;gap:6px;align-items:center;transition:opacity .25s ease,transform .25s ease}' +
+      '#baEbookReader .ba-er-bar{position:sticky;top:0;z-index:2;background:#111;padding:8px;display:grid;grid-template-columns:auto auto auto auto 1fr auto auto auto auto auto;gap:6px;align-items:center;transition:opacity .25s ease,transform .25s ease}' +
       '#baEbookReader.ba-controls-hidden .ba-er-bar{display:none!important}' +
       '#baEbookReader.ba-controls-hidden{cursor:none}' +
       '#baEbookReader .ba-er-hint{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:5;background:rgba(17,17,17,.9);color:#eee;border:1px solid rgba(238,238,238,.45);border-radius:999px;padding:7px 13px;font-size:13px;line-height:1;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .3s ease}' +
@@ -1076,6 +1077,14 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       '#baEbookReader .ba-hidden{display:none!important}' +
       '#baEbookReader.ba-night{background:#000}#baEbookReader.ba-night .ba-er-bar{background:#000}' +
       '#baEbookReader.ba-night canvas{filter:invert(1) hue-rotate(180deg)}' +
+      '#baEbookReader.ba-candle{background:radial-gradient(ellipse 75% 58% at 50% 42%,rgba(255,176,66,.22),transparent 62%),radial-gradient(ellipse at center,#2b1b0d 0%,#171006 62%,#0d0803 100%)}' +
+      '#baEbookReader.ba-candle .ba-er-bar{background:rgba(23,16,6,.92)}' +
+      '#baEbookReader.ba-candle::after{content:"";position:fixed;inset:0;z-index:3;pointer-events:none;background:radial-gradient(ellipse 68% 54% at 50% 42%,rgba(255,183,77,.20),rgba(255,140,40,.07) 48%,transparent 72%),radial-gradient(ellipse at center,transparent 52%,rgba(18,9,1,.58) 100%);animation:baErCandleFlicker 3.6s ease-in-out infinite}' +
+      '#baEbookReader.ba-candle::before{content:"\\1F56F\\FE0F";position:fixed;right:18px;bottom:14px;z-index:4;pointer-events:none;font-size:34px;line-height:1;filter:drop-shadow(0 0 20px rgba(255,170,60,.95)) drop-shadow(0 6px 10px rgba(0,0,0,.6));animation:baErCandleFlame 2.8s ease-in-out infinite}' +
+      '@keyframes baErCandleFlicker{0%,100%{opacity:.86}22%{opacity:1}41%{opacity:.9}63%{opacity:1}82%{opacity:.93}}' +
+      '@keyframes baErCandleFlame{0%,100%{transform:translateY(0) scale(1)}30%{transform:translateY(-1px) scale(1.04)}58%{transform:translateY(0) scale(.98)}80%{transform:translateY(-1px) scale(1.03)}}' +
+      '#baEbookReader.ba-candle canvas{filter:sepia(.34) brightness(.97) contrast(1.02) saturate(1.06)}' +
+      '#baEbookReader .ba-er-candle.ba-on{background:rgba(255,166,60,.35)!important;border-color:#ffb45e!important;box-shadow:0 0 14px rgba(255,166,60,.55)}' +
       '#baEbookReader .ba-er-pages{position:relative}' +
       '#baEbookReader .ba-er-text{position:absolute;overflow:hidden;line-height:1;z-index:4;user-select:text;-webkit-user-select:text;touch-action:auto}' +
       '#baEbookReader .ba-er-text span{position:absolute;white-space:pre;color:transparent;cursor:text;transform-origin:0 0;user-select:text;-webkit-user-select:text}' +
@@ -1094,12 +1103,14 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       '#baEbookReader .ba-flip-prev .ba-flip-face::after{background:linear-gradient(270deg,rgba(60,40,10,.28),transparent 18%,transparent 72%,rgba(60,40,10,.16))}' +
       '#baEbookReader .ba-flip-face>canvas{width:100%!important;height:100%!important;margin:0!important;box-shadow:none!important}' +
       '#baEbookReader.ba-night .ba-flip-face>canvas{filter:invert(1) hue-rotate(180deg)}' +
+      '#baEbookReader.ba-candle .ba-flip-face>canvas{filter:sepia(.34) brightness(.97) contrast(1.02) saturate(1.06)}' +
       '@keyframes baErLeafNext{0%{transform:perspective(1500px) rotateY(0deg) skewY(0deg)}38%{transform:perspective(1500px) rotateY(-72deg) skewY(-1.2deg)}62%{transform:perspective(1500px) rotateY(-112deg) skewY(1deg)}100%{transform:perspective(1500px) rotateY(-180deg) skewY(0deg)}}' +
       '@keyframes baErLeafPrev{0%{transform:perspective(1500px) rotateY(0deg) skewY(0deg)}38%{transform:perspective(1500px) rotateY(72deg) skewY(1.2deg)}62%{transform:perspective(1500px) rotateY(112deg) skewY(-1deg)}100%{transform:perspective(1500px) rotateY(180deg) skewY(0deg)}}' +
-      '@media(max-width:700px){#baEbookReader .ba-er-bar{grid-template-columns:repeat(5,1fr);grid-template-rows:auto auto}' +
-      '#baEbookReader #baEbookReaderClose{grid-column:1/3;grid-row:1}#baEbookReader .ba-er-zoom-out{grid-column:3;grid-row:1}#baEbookReader .ba-er-zoom-in{grid-column:4;grid-row:1}#baEbookReader .ba-er-fit{grid-column:5;grid-row:1}' +
-      '#baEbookReader .ba-er-page{grid-column:2;grid-row:2;min-width:64px}#baEbookReader .ba-er-mode{grid-column:1;grid-row:2}' +
-      '#baEbookReader .ba-er-sound{grid-column:3;grid-row:2}#baEbookReader .ba-er-night{grid-column:4;grid-row:2}#baEbookReader .ba-er-download{grid-column:5;grid-row:2}}' +
+      '@media(max-width:700px){#baEbookReader .ba-er-bar{grid-template-columns:repeat(6,1fr);grid-template-rows:auto auto}' +
+      '#baEbookReader #baEbookReaderClose{grid-column:1/3;grid-row:1}#baEbookReader .ba-er-zoom-out{grid-column:3;grid-row:1}#baEbookReader .ba-er-zoom-in{grid-column:4;grid-row:1}#baEbookReader .ba-er-fit{grid-column:5/7;grid-row:1}' +
+      '#baEbookReader .ba-er-page{grid-column:2;grid-row:2;min-width:56px}#baEbookReader .ba-er-mode{grid-column:1;grid-row:2}' +
+      '#baEbookReader .ba-er-sound{grid-column:3;grid-row:2}#baEbookReader .ba-er-candle{grid-column:4;grid-row:2}#baEbookReader .ba-er-night{grid-column:5;grid-row:2}#baEbookReader .ba-er-download{grid-column:6;grid-row:2}' +
+      '#baEbookReader.ba-candle::before{right:10px;bottom:10px;font-size:25px}}' +
       '@media(min-width:1024px){' +
       '#baEbookReader{background:radial-gradient(ellipse at 50% 42%,rgba(253,246,221,.10),transparent 55%),radial-gradient(ellipse at center,#1c2b1c 0%,#101a10 62%,#0a120a 100%)}' +
       '#baEbookReader.ba-night{background:radial-gradient(ellipse at center,#0d150d 0%,#050805 70%)}' +
@@ -1109,13 +1120,13 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       '#baEbookReader .ba-book canvas,#baEbookReader .ba-book .ba-er-blank{position:relative;z-index:1}' +
       '#baEbookReader .ba-left{border-radius:10px 3px 3px 10px;box-shadow:inset -26px 0 30px -22px rgba(60,40,10,.7),inset 10px 0 18px -14px rgba(60,40,10,.45)}' +
       '#baEbookReader .ba-right{border-radius:3px 10px 10px 3px;box-shadow:inset 26px 0 30px -22px rgba(60,40,10,.7),inset -10px 0 18px -14px rgba(60,40,10,.45)}' +
-      '#baEbookReader:not(.ba-night) .ba-book canvas{filter:sepia(.14) brightness(1.005) contrast(1.01)}' +
+      '#baEbookReader:not(.ba-night):not(.ba-candle) .ba-book canvas{filter:sepia(.14) brightness(1.005) contrast(1.01)}' +
       '#baEbookReader.ba-night .ba-er-pages.ba-book::before{background:linear-gradient(90deg,rgba(255,255,255,.07),transparent 3%,transparent 97%,rgba(0,0,0,.5)),linear-gradient(135deg,#1a2c1e,#101f13 55%,#0a140c);box-shadow:inset 0 0 0 1px rgba(212,175,55,.2),inset 0 0 46px rgba(0,0,0,.65),0 34px 74px rgba(0,0,0,.8),0 10px 26px rgba(0,0,0,.65)}' +
       '#baEbookReader.ba-night .ba-er-pages.ba-book::after{opacity:.55}' +
       '#baEbookReader .ba-flip-face{border-radius:3px 10px 10px 3px}' +
       '#baEbookReader .ba-flip-back{border-radius:10px 3px 3px 10px}' +
       '}' +
-      '@media(prefers-reduced-motion:reduce){#baEbookReader .ba-flip-leaf{animation:none!important;display:none!important}}' +
+      '@media(prefers-reduced-motion:reduce){#baEbookReader .ba-flip-leaf{animation:none!important;display:none!important}#baEbookReader.ba-candle::after,#baEbookReader.ba-candle::before{animation:none!important}}' +
       '</style>' +
       '<div class="ba-er-bar">' +
       '<button type="button" id="baEbookReaderClose" class="ba-shop-btn">বন্ধ করুন</button>' +
@@ -1125,6 +1136,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       '<span class="ba-er-page" id="baEbookReaderMsg">…</span>' +
       '<button type="button" class="ba-shop-btn secondary ba-er-mode" aria-label="বই মোড" title="বই / এক পৃষ্ঠা">📖</button>' +
       '<button type="button" class="ba-shop-btn secondary ba-er-sound" aria-label="শব্দ চালু / বন্ধ" title="শব্দ চালু / বন্ধ">🔊</button>' +
+      '<button type="button" class="ba-shop-btn secondary ba-er-candle" aria-label="মোমবাতির আলো" title="মোমবাতির আলো">🕯️</button>' +
       '<button type="button" class="ba-shop-btn secondary ba-er-night" aria-label="রাতের মোড" title="রাতের মোড">🌙</button>' +
       (canDownload ? '<button type="button" class="ba-shop-btn secondary ba-er-download" aria-label="ডাউনলোড" title="ডাউনলোড">⬇</button>' : '') +
       '</div><div class="ba-er-marks" role="toolbar"><button type="button" class="ba-er-hl">হাইলাইট</button><button type="button" class="ba-er-copy">কপি</button><button type="button" class="ba-er-card">কার্ড</button></div><div class="ba-er-toast" role="status"></div><div class="ba-er-hint" aria-hidden="true">👆 মাঝখানে চাপ দিলে বাটন আসবে</div><div id="baEbookReaderPages" class="ba-er-pages ba-book"></div>';
@@ -1136,6 +1148,7 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
     var modeBtn = wrap.querySelector(".ba-er-mode");
     var soundBtn = wrap.querySelector(".ba-er-sound");
     var nightBtn = wrap.querySelector(".ba-er-night");
+    var candleBtn = wrap.querySelector(".ba-er-candle");
     var total = 0, spreadStart = 0, audioCtx = null, tapStart = null, flipping = false;
     var hideTimer = null, hintTimer = null, mouseAt = 0;
     var fullscreenEntered = false, fullscreenWanted = true, fullscreenTried = false;
@@ -1262,6 +1275,10 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       nightBtn.textContent = night ? "☀️" : "🌙";
       nightBtn.setAttribute("aria-pressed", night ? "true" : "false");
       wrap.classList.toggle("ba-night", night);
+      wrap.classList.toggle("ba-candle", candle);
+      candleBtn.classList.toggle("ba-on", candle);
+      candleBtn.setAttribute("aria-pressed", candle ? "true" : "false");
+      candleBtn.setAttribute("aria-label", candle ? "মোমবাতির আলো বন্ধ করুন" : "মোমবাতির আলো চালু করুন");
       if (total) msg.textContent = book
         ? (spreadStart + 1) + (spreadStart + 2 <= total ? "-" + (spreadStart + 2) : "") + "/" + total
         : (currentIndex() + 1) + "/" + total;
@@ -1444,7 +1461,8 @@ document.getElementById('baMenuClose').addEventListener('click',closeMenu);if(me
       try { localStorage.setItem("baReaderSound", soundOn ? "1" : "0"); } catch(e){}
       apply(); if (soundOn) sound();
     });
-    nightBtn.addEventListener("click", function(){ night = !night; apply(); });
+    nightBtn.addEventListener("click", function(){ night = !night; if (night && candle){ candle = false; try { localStorage.setItem("baReaderCandle", "0"); } catch(e){} } apply(); });
+    candleBtn.addEventListener("click", function(){ candle = !candle; if (candle) night = false; try { localStorage.setItem("baReaderCandle", candle ? "1" : "0"); } catch(e){} apply(); });
     wrap.querySelector(".ba-er-zoom-in").addEventListener("click", function(){ zoom = Math.min(2.2, zoom * 1.2); apply(); });
     wrap.querySelector(".ba-er-zoom-out").addEventListener("click", function(){ zoom = Math.max(0.6, zoom / 1.2); apply(); });
     wrap.querySelector(".ba-er-fit").addEventListener("click", function(){ zoom = 1; apply(); wrap.scrollLeft = 0; });
