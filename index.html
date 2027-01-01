@@ -360,8 +360,8 @@
   #readerHint.show{opacity:1;}
   #readerBar{
     position:relative; display:grid; align-items:center; padding:8px 12px; color:#eef3ea; gap:6px;
-    grid-template-columns:minmax(0,180px) auto repeat(4,42px) minmax(90px,1fr) repeat(3,42px);
-    grid-template-areas:"title close zoomout zoomin fit card progress mode sound night";
+    grid-template-columns:minmax(0,180px) auto repeat(4,42px) minmax(90px,1fr) repeat(4,42px);
+    grid-template-areas:"title close zoomout zoomin fit card progress mode sound candle night";
   }
   #readerTitle{grid-area:title;font-size:.95rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;min-width:0;}
   #readerProgress{grid-area:progress;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#eef3ea; font-size:.82rem; line-height:1; white-space:nowrap; text-align:center; font-variant-numeric:tabular-nums; opacity:.92;pointer-events:none;}
@@ -373,6 +373,7 @@
   #readerMode{grid-area:mode;}
   #readerSound{grid-area:sound;}
   #readerNight{grid-area:night;}
+  #readerCandle{grid-area:candle;}
   /* API/external books use this same reader; openlibrary.js adds a tiny
      Source line and Note button to the bar. Give them named grid areas
      so they cannot create implicit rows or shift the centred page
@@ -380,22 +381,38 @@
   #olReaderSource{grid-area:source;justify-self:end;}
   #olReaderNoteBtn{grid-area:note;height:40px;white-space:nowrap;}
   #readerBar:has(#olReaderNoteBtn){
-    grid-template-columns:minmax(0,150px) auto repeat(4,42px) minmax(70px,1fr) auto auto repeat(3,42px);
-    grid-template-areas:"title close zoomout zoomin fit card progress source note mode sound night";
+    grid-template-columns:minmax(0,150px) auto repeat(4,42px) minmax(70px,1fr) auto auto repeat(4,42px);
+    grid-template-areas:"title close zoomout zoomin fit card progress source note mode sound candle night";
   }
-  #readerBar .rbtn,#readerNight{height:40px;min-width:40px;padding:0 8px;}
+  #readerBar .rbtn,#readerNight,#readerCandle{height:40px;min-width:40px;padding:0 8px;}
   #readerClose{height:40px;padding:0 14px;}
-  #readerPageCard,#readerMode,#readerSound,#readerNight{font-size:1rem;line-height:1;white-space:nowrap;overflow:hidden;}
+  #readerPageCard,#readerMode,#readerSound,#readerNight,#readerCandle{font-size:1rem;line-height:1;white-space:nowrap;overflow:hidden;}
   #readerClose{
     background:var(--accent); color:#fff; border:none; border-radius:10px;
     padding:8px 18px; cursor:pointer; font-size:.95rem; flex-shrink:0;
   }
   #readerFrame{flex:1; width:100%; border:0; background:#fff;}
   #readerFrame.night{filter:brightness(.78) sepia(.38) contrast(.96);}
-  #readerNight{
+  #readerNight,#readerCandle{
     background:transparent; color:#eef3ea; border:1.5px solid #eef3ea; border-radius:10px;
     padding:8px 14px; cursor:pointer; font-size:.95rem; flex-shrink:0;
   }
+  #readerCandle.ba-on{background:rgba(255,166,60,.28);border-color:#ffb45e;box-shadow:0 0 14px rgba(255,166,60,.55);}
+  /* Candlelight mode (reader only, original visual): warm desk glow,
+     soft flicker, warm paper. Overlay only tints, never blocks taps,
+     selection, highlight or page turn. Reduced motion stops flicker. */
+  #readerOverlay.ba-candle{background:radial-gradient(ellipse 75% 58% at 50% 42%,rgba(255,176,66,.22),transparent 62%),radial-gradient(ellipse at center,#2b1b0d 0%,#171006 62%,#0d0803 100%);}
+  #readerOverlay.ba-candle::after{content:"";position:absolute;inset:0;z-index:5;pointer-events:none;background:radial-gradient(ellipse 68% 54% at 50% 42%,rgba(255,183,77,.20),rgba(255,140,40,.07) 48%,transparent 72%),radial-gradient(ellipse at center,transparent 52%,rgba(18,9,1,.58) 100%);animation:baCandleFlicker 3.6s ease-in-out infinite;}
+  #readerOverlay.ba-candle::before{content:"\1F56F\FE0F";position:absolute;right:18px;bottom:14px;z-index:6;pointer-events:none;font-size:34px;line-height:1;filter:drop-shadow(0 0 20px rgba(255,170,60,.95)) drop-shadow(0 6px 10px rgba(0,0,0,.6));animation:baCandleFlame 2.8s ease-in-out infinite;}
+  @keyframes baCandleFlicker{0%,100%{opacity:.86;}22%{opacity:1;}41%{opacity:.9;}63%{opacity:1;}82%{opacity:.93;}}
+  @keyframes baCandleFlame{0%,100%{transform:translateY(0) scale(1);}30%{transform:translateY(-1px) scale(1.04);}58%{transform:translateY(0) scale(.98);}80%{transform:translateY(-1px) scale(1.03);}}
+  #readerPages.ba-candle canvas,#readerPages.ba-candle iframe,#readerPages.ba-candle .epub-sec{filter:sepia(.34) brightness(.97) contrast(1.02) saturate(1.06);}
+  #readerPages.ba-candle .epub-sec{background:linear-gradient(90deg,#fdf0d2,#fff6df 22%,#fbecc9);color:#2b2113;}
+  #readerPages.ba-candle .ba-flip-face>canvas,#readerPages.ba-candle .ba-flip-face>.ba-flip-clone{filter:sepia(.34) brightness(.97) contrast(1.02) saturate(1.06);}
+  #readerPages.ba-book.ba-candle canvas,#readerPages.ba-book.ba-candle .epub-sec,#readerPages.ba-book.ba-spread.ba-candle canvas,#readerPages.ba-book.ba-spread.ba-candle .epub-sec{filter:sepia(.34) brightness(.97) contrast(1.02) saturate(1.06);}
+  #readerPages.ba-candle.ba-book.ba-spread>.ba-blank-page{background:linear-gradient(90deg,#e6d3ab,#fdf0d2 18%,#fff3d9);}
+  @media (max-width:700px){#readerOverlay.ba-candle::before{right:10px;bottom:10px;font-size:25px;}}
+  @media (prefers-reduced-motion:reduce){#readerOverlay.ba-candle::after,#readerOverlay.ba-candle::before{animation:none!important;}}
   #readerPages{
     flex:1; overflow-y:auto; padding:14px 10px 30px; text-align:center;
     position:relative;
@@ -470,17 +487,17 @@
   }
   @media (max-width:1100px){
     #readerTitle{display:none;}
-    #readerBar{grid-template-columns:auto repeat(4,42px) minmax(90px,1fr) repeat(3,42px);grid-template-areas:"close zoomout zoomin fit card progress mode sound night";}
-    #readerBar:has(#olReaderNoteBtn){grid-template-columns:auto repeat(4,42px) minmax(50px,1fr) auto auto repeat(3,42px);grid-template-areas:"close zoomout zoomin fit card progress source note mode sound night";}
+    #readerBar{grid-template-columns:auto repeat(4,42px) minmax(90px,1fr) repeat(4,42px);grid-template-areas:"close zoomout zoomin fit card progress mode sound candle night";}
+    #readerBar:has(#olReaderNoteBtn){grid-template-columns:auto repeat(4,42px) minmax(50px,1fr) auto auto repeat(4,42px);grid-template-areas:"close zoomout zoomin fit card progress source note mode sound candle night";}
   }
   @media (max-width:700px){
-    #readerOverlay #readerBar{padding:8px;gap:6px;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-areas:"close close zoomout zoomin fit" "card mode progress sound night";}
-    #readerOverlay #readerBar:has(#olReaderNoteBtn){grid-template-areas:"close close zoomout zoomin fit" "card mode progress sound night" "source source source note note";}
+    #readerOverlay #readerBar{padding:8px;gap:6px;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-areas:"close close zoomout zoomin fit fit" "card mode progress sound candle night";}
+    #readerOverlay #readerBar:has(#olReaderNoteBtn){grid-template-areas:"close close zoomout zoomin fit fit" "card mode progress sound candle night" "source source source note note note";}
     #readerOverlay #olReaderSource{justify-self:start;align-self:center;}
     #readerOverlay #olReaderNoteBtn{justify-self:stretch;}
     #readerOverlay #readerProgress{position:static;transform:none;justify-self:center;font-size:.78rem;}
     #readerOverlay #readerClose{padding:0 10px;}
-    #readerOverlay #readerBar .rbtn,#readerOverlay #readerNight{min-width:40px;height:40px;padding:0 6px;}
+    #readerOverlay #readerBar .rbtn,#readerOverlay #readerNight,#readerOverlay #readerCandle{min-width:40px;height:40px;padding:0 6px;}
     #readerPages.ba-book.ba-spread>.epub-sec{font-size:.92em;}
   }
   .epub-sec svg{max-width:100%; height:auto;}
@@ -502,7 +519,7 @@
     #readerBar{flex-wrap:wrap; padding:10px 12px; gap:8px;}
     #readerTitle{display:none;}
     .rbtn{padding:8px 10px;}
-    #readerNight, #readerClose{padding:8px 12px;}
+    #readerNight, #readerCandle, #readerClose{padding:8px 12px;}
   }
   @media (max-width:900px){
     .chips{grid-template-columns:repeat(3,1fr);}
@@ -1908,6 +1925,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     <button id="readerPageCard" class="rbtn" type="button" hidden data-bn-aria="পেজ কার্ড" data-en-aria="Page card" data-bn-title="পেজ কার্ড" data-en-title="Page card" aria-label="পেজ কার্ড" title="পেজ কার্ড">🖼️</button>
     <button id="readerMode" class="rbtn" type="button" aria-pressed="true" data-bn-aria="বই মোড, এক পৃষ্ঠা মোডে যেতে চাপুন" data-en-aria="Book mode, press for single page mode" data-bn-title="বই মোড / এক পৃষ্ঠা মোড" data-en-title="Book mode / single page mode" aria-label="বই মোড, এক পৃষ্ঠা মোডে যেতে চাপুন" title="বই মোড / এক পৃষ্ঠা মোড" onclick="baReaderToggleMode()">📖</button>
     <button id="readerSound" class="rbtn" type="button" aria-pressed="true" data-bn-aria="পৃষ্ঠা ওল্টানোর শব্দ বন্ধ করুন" data-en-aria="Turn page turn sound off" data-bn-title="শব্দ চালু / বন্ধ" data-en-title="Sound on / off" aria-label="পৃষ্ঠা ওল্টানোর শব্দ বন্ধ করুন" title="শব্দ চালু / বন্ধ" onclick="baReaderToggleSound()">🔊</button>
+    <button id="readerCandle" type="button" aria-pressed="false" onclick="toggleCandle()" data-bn-aria="মোমবাতির আলো চালু করুন" data-en-aria="Turn candlelight on" data-bn-title="মোমবাতির আলো" data-en-title="Candlelight" aria-label="মোমবাতির আলো চালু করুন" title="মোমবাতির আলো">🕯️</button>
     <button id="readerNight" type="button" aria-pressed="false" onclick="toggleNight()" data-bn-aria="রাতের মোড চালু করুন" data-en-aria="Turn night mode on" data-bn-title="রাতের মোড" data-en-title="Night mode" aria-label="রাতের মোড চালু করুন" title="রাতের মোড">🌙</button>
     <button id="readerClose" type="button" onclick="closeReader()" data-bn="বন্ধ করুন" data-en="Close" data-bn-aria="বন্ধ করুন" data-en-aria="Close" data-bn-title="বন্ধ করুন" data-en-title="Close" aria-label="বন্ধ করুন" title="বন্ধ করুন">বন্ধ করুন</button>
   </div>
@@ -3511,8 +3529,37 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
   function toggleNight(){
     var box = document.getElementById("readerPages");
     var on = box.classList.toggle("night");
+    if (on) baReaderCandleApply(false, true);
     baReaderNightButton(on);
   }
+  var baCandleOn = false;
+  try { baCandleOn = localStorage.getItem("baReaderCandle") === "1"; } catch(e){}
+  function baReaderCandleButton(on){
+    var btn = document.getElementById("readerCandle");
+    if (!btn) return;
+    btn.classList.toggle("ba-on", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.setAttribute("data-bn-aria", on ? "মোমবাতির আলো বন্ধ করুন" : "মোমবাতির আলো চালু করুন");
+    btn.setAttribute("data-en-aria", on ? "Turn candlelight off" : "Turn candlelight on");
+    var en = document.documentElement.lang === "en";
+    btn.setAttribute("aria-label", btn.getAttribute(en ? "data-en-aria" : "data-bn-aria"));
+    btn.title = btn.getAttribute(en ? "data-en-title" : "data-bn-title");
+  }
+  function baReaderCandleApply(on, save){
+    baCandleOn = !!on;
+    var overlay = document.getElementById("readerOverlay");
+    var box = document.getElementById("readerPages");
+    if (overlay) overlay.classList.toggle("ba-candle", baCandleOn);
+    if (box) box.classList.toggle("ba-candle", baCandleOn);
+    if (baCandleOn && box && box.classList.contains("night")){
+      box.classList.remove("night");
+      baReaderNightButton(false);
+    }
+    baReaderCandleButton(baCandleOn);
+    if (save){ try { localStorage.setItem("baReaderCandle", baCandleOn ? "1" : "0"); } catch(e){} }
+  }
+  function toggleCandle(){ baReaderCandleApply(!baCandleOn, true); }
+  document.addEventListener("DOMContentLoaded", function(){ baReaderCandleApply(baCandleOn, false); });
 
   /* Local own-book reader: file stays on this device. No upload,
      no analytics filename/content, no login. Only name/size/page
