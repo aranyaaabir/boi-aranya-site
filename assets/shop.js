@@ -1,3 +1,137 @@
+/* Boi Aranya Turnstile (1 Jan 2027): Managed widget, mostly
+   invisible. Sends x-turnstile-token header on login, signup,
+   book request, contact, review and order POSTs only. Reading
+   and search never wait for captcha. If the Turnstile script
+   fails to load, the form still sends without a token, so
+   nothing breaks before TURNSTILE_ENFORCE is set. */
+(function () {
+  "use strict";
+  if (window.__baTurnstile) return;
+  var SITE_KEY = "0x4AAAAAAHMU6kC4c2GP0djJ";
+  var PATHS = ["/api/request", "/api/contact", "/api/reviews",
+    "/api/shop/order", "/api/shop/cart-order"];
+  var widgetId = null, pending = null, scriptState = "idle";
+  function protectedPath(url, method) {
+    if ((method || "GET").toUpperCase() !== "POST") return false;
+    var path;
+    try { path = new URL(url, location.href).pathname; }
+    catch (e) { return false; }
+    if (PATHS.indexOf(path) >= 0) return true;
+    if (path.indexOf("/api/auth") === 0 &&
+        String(url).indexOf("grant_type=refresh_token") < 0) return true;
+    return false;
+  }
+  function showFail() {
+    try {
+      var el = document.getElementById("baTurnstileMsg");
+      if (!el) {
+        el = document.createElement("div");
+        el.id = "baTurnstileMsg";
+        el.setAttribute("role", "alert");
+        el.style.cssText = "position:fixed;left:50%;bottom:84px;" +
+          "transform:translateX(-50%);z-index:99999;background:#7a1f1f;" +
+          "color:#fff;padding:10px 16px;border-radius:10px;" +
+          "font-size:15px;max-width:92vw;text-align:center;" +
+          "box-shadow:0 4px 18px rgba(0,0,0,.35)";
+        document.body.appendChild(el);
+      }
+      el.textContent = "আপনি মানুষ কিনা যাচাই করা যায়নি। আবার চেষ্টা করুন।";
+      el.style.display = "block";
+      setTimeout(function () { el.style.display = "none"; }, 6000);
+    } catch (e) {}
+  }
+  function loadScript(cb) {
+    if (window.turnstile) { scriptState = "ready"; cb(true); return; }
+    if (scriptState === "failed") { cb(false); return; }
+    if (scriptState === "loading") {
+      var wait = setInterval(function () {
+        if (window.turnstile) { clearInterval(wait); cb(true); }
+        else if (scriptState === "failed") { clearInterval(wait); cb(false); }
+      }, 150);
+      setTimeout(function () { clearInterval(wait); cb(!!window.turnstile); }, 8000);
+      return;
+    }
+    scriptState = "loading";
+    var s = document.createElement("script");
+    s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    s.async = true; s.defer = true;
+    s.onload = function () { scriptState = "ready"; cb(true); };
+    s.onerror = function () { scriptState = "failed"; cb(false); };
+    document.head.appendChild(s);
+  }
+  function getToken() {
+    return new Promise(function (resolve) {
+      var done = false;
+      function finish(token) {
+        if (done) return; done = true; pending = null;
+        resolve(token || "");
+      }
+      setTimeout(function () { finish(""); }, 10000);
+      loadScript(function (ok) {
+        if (!ok || !window.turnstile) { finish(""); return; }
+        try {
+          if (widgetId === null) {
+            var box = document.createElement("div");
+            box.id = "baTurnstileBox";
+            box.style.cssText = "position:fixed;left:50%;bottom:130px;" +
+              "transform:translateX(-50%);z-index:99998";
+            document.body.appendChild(box);
+            widgetId = window.turnstile.render(box, {
+              sitekey: SITE_KEY,
+              execution: "execute",
+              appearance: "interaction-only",
+              language: "bn",
+              callback: function (token) { finish(token); },
+              "error-callback": function () { finish(""); },
+              "expired-callback": function () {},
+              "timeout-callback": function () { finish(""); }
+            });
+          } else {
+            window.turnstile.reset(widgetId);
+          }
+          pending = finish;
+          window.turnstile.execute(widgetId);
+        } catch (e) { finish(""); }
+      });
+    });
+  }
+  var queue = Promise.resolve();
+  function nextToken() {
+    var run = queue.then(getToken, getToken);
+    queue = run.then(function () {}, function () {});
+    return run;
+  }
+  var origFetch = window.fetch.bind(window);
+  window.fetch = function (input, init) {
+    var url = typeof input === "string" ? input :
+      (input && input.url) || "";
+    var method = (init && init.method) ||
+      (input && input.method) || "GET";
+    if (!protectedPath(url, method)) return origFetch(input, init);
+    return nextToken().then(function (token) {
+      var opts = init || {};
+      if (token) {
+        var headers = new Headers(
+          opts.headers || (input && input.headers) || {});
+        headers.set("x-turnstile-token", token);
+        opts = Object.assign({}, opts, { headers: headers });
+        if (typeof input !== "string" && input && input.url) {
+          input = new Request(input, opts); opts = undefined;
+        }
+      }
+      return origFetch(input, opts).then(function (r) {
+        if (r && r.status === 403) {
+          r.clone().json().then(function (j) {
+            if (j && j.error === "captcha_required") showFail();
+          }).catch(function () {});
+        }
+        return r;
+      });
+    });
+  };
+  window.__baTurnstile = { siteKey: SITE_KEY, header: "x-turnstile-token" };
+})();
+
 /* Stable idempotency: same checkout signature reuses one key across
    retries/network failures; changed cart/customer/payment gets new. */
 window.__baStableIdemKey = window.__baStableIdemKey || function (sig) {
