@@ -1433,19 +1433,23 @@ html.ba-native-app #installBar{display:none!important}
 html.ba-native-app #baShopFab,html.ba-native-app #baAppFab{display:none!important}
 html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;width:1px;height:1px;padding:0;border:0;opacity:0;pointer-events:none}
 </style><script>
-/* Boi Aranya Turnstile (1 Jan 2027): Managed widget, mostly
-   invisible. Sends x-turnstile-token header on login, signup,
-   book request, contact, review and order POSTs only. Reading
-   and search never wait for captcha. If the Turnstile script
-   fails to load, the form still sends without a token, so
-   nothing breaks before TURNSTILE_ENFORCE is set. */
+/* Boi Aranya Turnstile (fix 2 Jan 2027): VISIBLE Managed widget
+   inside the login/signup form, token waited for before submit.
+   Root cause of the lockout: appearance "interaction-only" hid
+   the widget, the render callback captured the first submit's
+   resolver so later tokens were dropped, and a missing token
+   still sent the form, which the enforced server then rejected.
+   Now: checkbox is seen before submit, submit waits up to 20s
+   with a Bangla loading line, a missing token never sends the
+   form, and the widget resets for retry. Reading/search free. */
 (function () {
   "use strict";
   if (window.__baTurnstile) return;
   var SITE_KEY = "0x4AAAAAAHMU6kC4c2GP0djJ";
   var PATHS = ["/api/request", "/api/contact", "/api/reviews",
     "/api/shop/order", "/api/shop/cart-order"];
-  var widgetId = null, pending = null, scriptState = "idle";
+  var widgetId = null, box = null, scriptState = "idle";
+  var cachedToken = "", cachedAt = 0, waiters = [];
   function protectedPath(url, method) {
     if ((method || "GET").toUpperCase() !== "POST") return false;
     var path;
@@ -1456,34 +1460,42 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
         String(url).indexOf("grant_type=refresh_token") < 0) return true;
     return false;
   }
-  function showFail() {
+  function msg(text, bad) {
     try {
       var el = document.getElementById("baTurnstileMsg");
       if (!el) {
         el = document.createElement("div");
         el.id = "baTurnstileMsg";
         el.setAttribute("role", "alert");
-        el.style.cssText = "position:fixed;left:50%;bottom:84px;" +
-          "transform:translateX(-50%);z-index:99999;background:#7a1f1f;" +
-          "color:#fff;padding:10px 16px;border-radius:10px;" +
-          "font-size:15px;max-width:92vw;text-align:center;" +
-          "box-shadow:0 4px 18px rgba(0,0,0,.35)";
         document.body.appendChild(el);
       }
-      el.textContent = "আপনি মানুষ কিনা যাচাই করা যায়নি। আবার চেষ্টা করুন।";
+      el.style.cssText = "position:fixed;left:50%;bottom:150px;" +
+        "transform:translateX(-50%);z-index:100000;color:#fff;" +
+        "padding:10px 16px;border-radius:10px;font-size:15px;" +
+        "max-width:92vw;text-align:center;background:" +
+        (bad ? "#7a1f1f" : "#2e5d33") +
+        ";box-shadow:0 4px 18px rgba(0,0,0,.35)";
+      el.textContent = text;
       el.style.display = "block";
-      setTimeout(function () { el.style.display = "none"; }, 6000);
+      clearTimeout(el.__t);
+      el.__t = setTimeout(function () { el.style.display = "none"; },
+        bad ? 8000 : 20000);
+      var formMsg = document.getElementById("baAuthMsg");
+      if (formMsg) formMsg.textContent = text;
     } catch (e) {}
+  }
+  function hideMsg() {
+    var el = document.getElementById("baTurnstileMsg");
+    if (el) el.style.display = "none";
   }
   function loadScript(cb) {
     if (window.turnstile) { scriptState = "ready"; cb(true); return; }
-    if (scriptState === "failed") { cb(false); return; }
     if (scriptState === "loading") {
       var wait = setInterval(function () {
         if (window.turnstile) { clearInterval(wait); cb(true); }
         else if (scriptState === "failed") { clearInterval(wait); cb(false); }
       }, 150);
-      setTimeout(function () { clearInterval(wait); cb(!!window.turnstile); }, 8000);
+      setTimeout(function () { clearInterval(wait); cb(!!window.turnstile); }, 10000);
       return;
     }
     scriptState = "loading";
@@ -1494,39 +1506,92 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     s.onerror = function () { scriptState = "failed"; cb(false); };
     document.head.appendChild(s);
   }
+  function placeBox() {
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "baTurnstileBox";
+    }
+    var form = document.getElementById("baAuthForm");
+    if (form) {
+      box.style.cssText = "margin:10px 0;min-height:65px";
+      var anchor = document.getElementById("baAuthMsg");
+      if (anchor && anchor.parentNode === form) {
+        if (box.parentNode !== form || box.nextSibling !== anchor) {
+          form.insertBefore(box, anchor);
+        }
+      } else if (box.parentNode !== form) {
+        form.appendChild(box);
+      }
+    } else if (!box.isConnected) {
+      box.style.cssText = "position:fixed;left:50%;bottom:150px;" +
+        "transform:translateX(-50%);z-index:99999;background:#fff;" +
+        "padding:6px;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.3)";
+      document.body.appendChild(box);
+    }
+    return box;
+  }
+  function ensureWidget(cb) {
+    loadScript(function (ok) {
+      if (!ok || !window.turnstile) { cb(false); return; }
+      try {
+        placeBox();
+        if (widgetId === null || !box.isConnected ||
+            !box.querySelector("iframe")) {
+          if (widgetId !== null) {
+            try { window.turnstile.remove(widgetId); } catch (e) {}
+            widgetId = null;
+          }
+          box.innerHTML = "";
+          widgetId = window.turnstile.render(box, {
+            sitekey: SITE_KEY,
+            appearance: "always",
+            size: "flexible",
+            language: "bn",
+            callback: function (token) {
+              cachedToken = token || "";
+              cachedAt = Date.now();
+              hideMsg();
+              var w = waiters; waiters = [];
+              w.forEach(function (fn) { fn(cachedToken); });
+            },
+            "error-callback": function () {
+              cachedToken = "";
+              msg("যাচাই বাক্সটি লোড হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।", true);
+            },
+            "expired-callback": function () { cachedToken = ""; },
+            "timeout-callback": function () { cachedToken = ""; }
+          });
+        }
+        cb(true);
+      } catch (e) { cb(false); }
+    });
+  }
   function getToken() {
     return new Promise(function (resolve) {
+      if (cachedToken && Date.now() - cachedAt < 240000) {
+        var t = cachedToken; cachedToken = "";
+        resolve(t); return;
+      }
       var done = false;
       function finish(token) {
-        if (done) return; done = true; pending = null;
+        if (done) return; done = true;
+        if (token) cachedToken = "";
         resolve(token || "");
       }
-      setTimeout(function () { finish(""); }, 10000);
-      loadScript(function (ok) {
-        if (!ok || !window.turnstile) { finish(""); return; }
-        try {
-          if (widgetId === null) {
-            var box = document.createElement("div");
-            box.id = "baTurnstileBox";
-            box.style.cssText = "position:fixed;left:50%;bottom:130px;" +
-              "transform:translateX(-50%);z-index:99998";
-            document.body.appendChild(box);
-            widgetId = window.turnstile.render(box, {
-              sitekey: SITE_KEY,
-              execution: "execute",
-              appearance: "interaction-only",
-              language: "bn",
-              callback: function (token) { finish(token); },
-              "error-callback": function () { finish(""); },
-              "expired-callback": function () {},
-              "timeout-callback": function () { finish(""); }
-            });
-          } else {
-            window.turnstile.reset(widgetId);
-          }
-          pending = finish;
-          window.turnstile.execute(widgetId);
-        } catch (e) { finish(""); }
+      msg("মানুষ যাচাই চলছে, একটু অপেক্ষা করুন…", false);
+      waiters.push(finish);
+      setTimeout(function () { finish(""); }, 20000);
+      var existed = widgetId !== null;
+      ensureWidget(function (ok) {
+        if (!ok) { finish(""); return; }
+        if (cachedToken && Date.now() - cachedAt < 240000) {
+          finish(cachedToken); return;
+        }
+        /* Fresh render already runs the challenge; only an old
+           widget needs reset to mint a new token. */
+        if (existed) {
+          try { window.turnstile.reset(widgetId); } catch (e) {}
+        }
       });
     });
   }
@@ -1536,6 +1601,21 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     queue = run.then(function () {}, function () {});
     return run;
   }
+  /* Show the checkbox as soon as the auth form appears, so the
+     reader sees it before pressing submit. */
+  function watchForm() {
+    var form = document.getElementById("baAuthForm");
+    if (!form) return;
+    if (box && box.parentNode === form && box.querySelector("iframe")) return;
+    ensureWidget(function () {});
+  }
+  try {
+    new MutationObserver(watchForm).observe(document.documentElement,
+      { childList: true, subtree: true });
+  } catch (e) {}
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", watchForm);
+  } else { watchForm(); }
   var origFetch = window.fetch.bind(window);
   window.fetch = function (input, init) {
     var url = typeof input === "string" ? input :
@@ -1544,20 +1624,41 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
       (input && input.method) || "GET";
     if (!protectedPath(url, method)) return origFetch(input, init);
     return nextToken().then(function (token) {
+      if (!token) {
+        /* Enforce is on: never send a tokenless form. Tell the
+           reader plainly and reset the visible widget to retry. */
+        msg("আপনি মানুষ কিনা যাচাই করা যায়নি। উপরের যাচাই বাক্সে টিক দিয়ে আবার চেষ্টা করুন।", true);
+        try {
+          if (widgetId !== null && window.turnstile) {
+            window.turnstile.reset(widgetId);
+          }
+        } catch (e) {}
+        return new Response(JSON.stringify({
+          error: "captcha_required",
+          message: "আপনি মানুষ কিনা যাচাই করা যায়নি। আবার চেষ্টা করুন।"
+        }), { status: 403,
+          headers: { "Content-Type": "application/json" } });
+      }
+      hideMsg();
       var opts = init || {};
-      if (token) {
-        var headers = new Headers(
-          opts.headers || (input && input.headers) || {});
-        headers.set("x-turnstile-token", token);
-        opts = Object.assign({}, opts, { headers: headers });
-        if (typeof input !== "string" && input && input.url) {
-          input = new Request(input, opts); opts = undefined;
-        }
+      var headers = new Headers(
+        opts.headers || (input && input.headers) || {});
+      headers.set("x-turnstile-token", token);
+      opts = Object.assign({}, opts, { headers: headers });
+      if (typeof input !== "string" && input && input.url) {
+        input = new Request(input, opts); opts = undefined;
       }
       return origFetch(input, opts).then(function (r) {
         if (r && r.status === 403) {
           r.clone().json().then(function (j) {
-            if (j && j.error === "captcha_required") showFail();
+            if (j && j.error === "captcha_required") {
+              msg("আপনি মানুষ কিনা যাচাই করা যায়নি। উপরের যাচাই বাক্সে টিক দিয়ে আবার চেষ্টা করুন।", true);
+              try {
+                if (widgetId !== null && window.turnstile) {
+                  window.turnstile.reset(widgetId);
+                }
+              } catch (e) {}
+            }
           }).catch(function () {});
         }
         return r;
