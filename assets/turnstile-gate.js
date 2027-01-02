@@ -181,10 +181,13 @@
       }
       (function wait() {
         if (signal && signal.aborted) { if (float) destroy(float); return resolve(null); }
+        if (isAuth) scan(); /* mount a just-painted form before choosing */
         var st = pick(isAuth, floating);
+        if (float && st !== float) { destroy(float); float = null; }
         if (fresh(st)) {
           var token = st.token;
           st.token = "";
+          if (!st.form) st.slot.style.display = "none";
           return resolve({ token: token, st: st });
         }
         if (Date.now() - started > 90000) {
@@ -230,7 +233,7 @@
         reset(got.st);
         if (r.status === 403) {
           r.clone().json().then(function (j) {
-            if (j && j.error === "captcha_required") hint(got.st, FAIL);
+            if (j && j.error === "captcha_required") hint(got.st, FAIL + (j.reason ? " (" + j.reason + ")" : ""));
           }).catch(function () {});
         }
         return r;

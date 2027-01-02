@@ -3007,9 +3007,9 @@ var BaProfileCartCore = (function () {
       resendBtn.addEventListener("click",function(){
         if(resendBtn.disabled)return;resendBtn.disabled=true;
         resendAuthCode().then(function(x){
-          if(x&&x.status===429)authMsg("অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।");
+          if(!x.ok)authMsg(mailErrText(x,"কোড পাঠানো যায়নি। আবার চেষ্টা করুন।"));
           else authMsg("নতুন কোড পাঠানো হয়েছে। আগের কোড আর কাজ করবে না।");
-          state.authResendAt=Date.now()+60000;tick();
+          state.authResendAt=(x.ok||x.status===429)?Date.now()+60000:0;tick();
         }).catch(function(){authMsg("কোড পাঠানো যায়নি। আবার চেষ্টা করুন।");resendBtn.disabled=false;});
       });
     }
@@ -3131,6 +3131,19 @@ var BaProfileCartCore = (function () {
       }).then(function(){paintDrawer();}).catch(function(){});
   }
   function authRedirect() { return location.origin + "/shop/?auth=1"; }
+  function mailErrText(x, fallback) {
+    var d = (x && x.d) || {};
+    var m = String(d.msg || d.message || d.error_description || "");
+    if (d.error === "captcha_required") return "আপনি মানুষ কিনা যাচাই করা যায়নি। আবার চেষ্টা করুন।" + (d.reason ? " (" + d.reason + ")" : "");
+    if (x && x.status === 429) return "অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।";
+    if ((x && x.status >= 500) || /error sending|not authorized/i.test(m)) return "মেইল পাঠানো যায়নি। কিছুক্ষণ পর আবার চেষ্টা করুন।";
+    return fallback;
+  }
+  function emailTaken(x) {
+    var d = (x && x.d) || {}, u = d.user || d;
+    if (x.ok && !d.access_token && Array.isArray(u.identities) && !u.identities.length) return true;
+    return /already (been )?registered|user_already_exists/i.test(String(d.msg || d.message || "") + " " + String(d.error_code || ""));
+  }
   function emailAuth(mode, fd, formEl) {
     var email = String(fd.get("email") || "").trim().toLowerCase();
     var password = String(fd.get("password") || "");
@@ -3155,6 +3168,11 @@ var BaProfileCartCore = (function () {
       .then(function (r) { return r.json().catch(function(){return {};}).then(function (d) { return { ok: r.ok, status: r.status, d: d }; }); })
       .then(function (x) {
         if (btn) btn.disabled = false;
+        if (mode === "signup" && emailTaken(x)) {
+          state.authView = "login"; paintDrawer();
+          authMsg("এই ইমেইলে আগেই অ্যাকাউন্ট আছে। লগইন করুন, পাসওয়ার্ড মনে না থাকলে রিসেট করুন।");
+          return;
+        }
         if (mode === "signup" && x.ok && !x.d.access_token) {
           state.authName = name; state.authCodeType = "signup";
           state.authResendAt = Date.now() + 60000; state.authView = "code";
@@ -3171,12 +3189,15 @@ var BaProfileCartCore = (function () {
           fetch("/api/auth/resend", { method: "POST", headers: authHeaders(),
             body: JSON.stringify({ type: "signup", email: email,
               options: { email_redirect_to: authRedirect() } }) })
-            .then(function(){ state.authView = "code"; paintDrawer(); })
-            .catch(function(){ state.authView = "code"; paintDrawer(); });
+            .then(function(r){
+              if (r.ok || r.status === 429) { state.authView = "code"; paintDrawer(); }
+              else authMsg("কোড পাঠানো যায়নি। আবার চেষ্টা করুন।");
+            })
+            .catch(function(){ authMsg("কোড পাঠানো যায়নি। আবার চেষ্টা করুন।"); });
         }
         else if (/invalid login credentials/i.test(msg))
           authMsg("পাসওয়ার্ড মিলছে না, অথবা এখনো পাসওয়ার্ড সেট করা হয়নি। নিচের পাসওয়ার্ড সেট / ভুলে গেছেন থেকে কোড দিয়ে সেট করুন।");
-        else authMsg(mode === "signup" ? "অ্যাকাউন্ট খোলা যায়নি। আবার চেষ্টা করুন।" : "ঢোকা যায়নি। আবার চেষ্টা করুন।");
+        else authMsg(mailErrText(x, mode === "signup" ? "অ্যাকাউন্ট খোলা যায়নি। আবার চেষ্টা করুন।" : "ঢোকা যায়নি। আবার চেষ্টা করুন।"));
       })
       .catch(function () { if (btn) btn.disabled = false; authMsg("নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।"); });
   }
@@ -3223,7 +3244,7 @@ var BaProfileCartCore = (function () {
     authMsg("কোড পাঠানো হচ্ছে…");
     var req = authPost("/auth/v1/recover?redirect_to=" + encodeURIComponent(authRedirect()), { email: email });
     req.then(function (x) {
-      if (x.status === 429) { authMsg("অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।"); return; }
+      if (!x.ok) { authMsg(mailErrText(x, "কোড পাঠানো যায়নি। আবার চেষ্টা করুন।")); return; }
       state.authCodeType = "recovery";
       state.authResendAt = Date.now() + 60000; state.authView = "code"; paintDrawer();
     }).catch(function () {

@@ -250,9 +250,18 @@ function resendCode(type,email){
  if(type==='recovery')return sendReset(email);
  return sendReset(email);
 }
+/* Supabase answers a signup for an existing confirmed email with 200,
+   no session and an empty identities list, and sends no mail. */
+function emailTaken(x){
+ var j=(x&&x.j)||{},u=j.user||j;
+ if(x&&x.ok&&!j.access_token&&Array.isArray(u.identities)&&!u.identities.length)return true;
+ return /already (been )?registered|user_already_exists/i.test(String(j.msg||j.message||'')+' '+String(j.error_code||''));
+}
 function authErrText(x,fallback){
  var msg=String((x&&x.j&&(x.j.msg||x.j.message||x.j.error_description||x.j.error))||'');
+ if(x&&x.j&&x.j.error==='captcha_required')return L('আপনি মানুষ কিনা যাচাই করা যায়নি। আবার চেষ্টা করুন।','The human check failed. Please try again.')+(x.j.reason?' ('+x.j.reason+')':'');
  if(x&&x.status===429)return L('অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।','Too many tries. Please wait a little and try again.');
+ if((x&&x.status>=500)||/error sending|not authorized/i.test(msg))return L('মেইল পাঠানো যায়নি। কিছুক্ষণ পর আবার চেষ্টা করুন।','The mail could not be sent. Please try again later.');
  if(/email not confirmed/i.test(msg))return L('আগে ইমেইলে পাঠানো কোড দিয়ে অ্যাকাউন্ট নিশ্চিত করুন।','Confirm your account with the code sent to your email.');
  if(/otp|token|code/i.test(msg)&&/expired|invalid|incorrect/i.test(msg))return L('কোড মেলেনি বা মেয়াদ শেষ। মেইলের নতুন কোড দিন, না পেলে আবার পাঠান।','The code does not match or has expired. Enter the newest code, or resend it.');
  if(/invalid login credentials/i.test(msg))return L('পাসওয়ার্ড মিলছে না, অথবা এখনো পাসওয়ার্ড সেট করা হয়নি। নিচের পাসওয়ার্ড সেট / ভুলে গেছেন থেকে কোড দিয়ে সেট করুন।','The password does not match, or no password has been set yet. Use Set / forgot password below to set one with a code.');
@@ -328,15 +337,15 @@ function open(opts){
   resendBtn.onclick=function(){
    if(resendBtn.disabled)return;resendBtn.disabled=true;err('');
    resendCode(opts.codeType||'recovery',opts.email).then(function(x){
-    if(x.status===429)err(authErrText(x,''));
+    if(!x.ok)err(authErrText(x,L('কোড পাঠানো যায়নি। আবার চেষ্টা করুন।','The code could not be sent. Please try again.')));
     else msg(L('নতুন কোড পাঠানো হয়েছে। আগের কোড আর কাজ করবে না।','A new code was sent. The old code no longer works.'));
-    opts.resendAt=Date.now()+60000;tick();
+    opts.resendAt=(x.ok||x.status===429)?Date.now()+60000:0;tick();
    }).catch(function(){err(L('কোড পাঠানো যায়নি। আবার চেষ্টা করুন।','The code could not be sent. Please try again.'));resendBtn.disabled=false});
   };
  }
  d.querySelectorAll('[data-ba-view]').forEach(function(b){
   b.onclick=function(){var emailEl=d.querySelector('input[name="email"]');
-   var next=Object.assign({},opts,{view:b.dataset.baView,email:emailEl?emailEl.value:opts.email});
+   var next=Object.assign({},opts,{view:b.dataset.baView,email:emailEl?emailEl.value:opts.email,message:''});
    d.remove();open(next);};
  });
  d.addEventListener('click',function(e){if(e.target===d&&!opts.inline){d.remove();if(opts.onClose)opts.onClose()}});
@@ -356,8 +365,7 @@ function open(opts){
   if(view==='forgot'){
    var send=sendReset(email);
    send.then(function(x){
-    if(x.status===429){done();err(authErrText(x,''));return}
-    if(x.status>=500){done();err(L('কোড পাঠানো যায়নি। আবার চেষ্টা করুন।','The code could not be sent. Please try again.'));return}
+    if(!x.ok){done();err(authErrText(x,L('কোড পাঠানো যায়নি। আবার চেষ্টা করুন।','The code could not be sent. Please try again.')));return}
     goCode('recovery');
    }).catch(function(e){done();err(failText(e))});
    return;
@@ -389,6 +397,8 @@ function open(opts){
      return (function(){try{localStorage.setItem('baPasswordSetV1',email)}catch(e){}return adopt(x.j,{name:name})})().then(function(ok){
       if(ok)location.reload();else{done();err(L('অ্যাকাউন্ট হয়েছে, এখন লগইন করুন।','Account created. Please log in now.'))}});
     }
+    if(emailTaken(x)){d.remove();open(Object.assign({},opts,{view:'login',email:email,
+     message:L('এই ইমেইলে আগেই অ্যাকাউন্ট আছে। লগইন করুন, পাসওয়ার্ড মনে না থাকলে রিসেট করুন।','An account with this email already exists. Log in, or reset the password.')}));return}
     if(x.ok){goCode('signup',name);return}
     done();err(authErrText(x,L('অ্যাকাউন্ট খোলা যায়নি। আবার চেষ্টা করুন।','The account could not be created. Please try again.')));
    }).catch(function(e){done();err(failText(e))});
@@ -402,7 +412,8 @@ function open(opts){
    done();
    err(authErrText(x,L('ঢোকা যায়নি। আবার চেষ্টা করুন।','Sign-in did not work. Please try again.')));
    if(x.j&&/email not confirmed/i.test(String(x.j.msg||x.j.message||''))){
-    resendConfirm(email).then(function(){goCode('signup')}).catch(function(){goCode('signup')});
+    var sendFail=L('কোড পাঠানো যায়নি। আবার চেষ্টা করুন।','The code could not be sent. Please try again.');
+    resendConfirm(email).then(function(r){if(r.ok||r.status===429)goCode('signup');else err(authErrText(r,sendFail))}).catch(function(){err(sendFail)});
    }
   }).catch(function(e){done();err(failText(e))});
  };
@@ -458,7 +469,7 @@ function openVerify(legacy,opts){
   e.preventDefault();
   var btn=e.target.querySelector('button');if(btn.disabled)return;btn.disabled=true;
   sendOtp(email,true).then(function(x){
-   if(x.status===429){btn.disabled=false;d.querySelector('#baVfErr').textContent=authErrText(x,'');return}
+   if(!x.ok){btn.disabled=false;d.querySelector('#baVfErr').textContent=authErrText(x,L('কোড পাঠানো যায়নি। আবার চেষ্টা করুন।','The code could not be sent. Please try again.'));return}
    var next=Object.assign({},opts,{view:'code',codeType:'email',email:email,name:legacy.name,resendAt:Date.now()+60000});
    d.remove();open(next);
   }).catch(function(){
