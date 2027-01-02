@@ -96,9 +96,12 @@ async function turnstileOk(context, url) {
   if (context.request.method !== "POST") return true;
   if (!TURNSTILE_PATHS.includes(url.pathname) &&
       !url.pathname.startsWith("/api/auth")) return true;
-  // Session refresh is not a form. It runs in the background with a
-  // valid refresh token and stays rate limited above.
-  if (url.searchParams.get("grant_type") === "refresh_token") return true;
+  // Session refresh and logout are not forms. The exemption is tied to
+  // the exact path, so adding ?grant_type=refresh_token to signup or
+  // order cannot skip the check.
+  if (url.pathname === "/api/auth/logout") return true;
+  if (url.pathname === "/api/auth/token" &&
+      url.searchParams.getAll("grant_type").join() === "refresh_token") return true;
   let token = context.request.headers.get("x-turnstile-token") || "";
   if (!token) {
     try {
