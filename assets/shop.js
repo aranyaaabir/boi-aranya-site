@@ -3007,9 +3007,9 @@ var BaProfileCartCore = (function () {
       resendBtn.addEventListener("click",function(){
         if(resendBtn.disabled)return;resendBtn.disabled=true;
         resendAuthCode().then(function(x){
-          if(x&&x.status===429)authMsg("অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।");
-          else authMsg("নতুন কোড পাঠানো হয়েছে। আগের কোড আর কাজ করবে না।");
-          state.authResendAt=Date.now()+60000;tick();
+          if(x&&x.status===429){authMsg("অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।");state.authResendAt=Date.now()+60000;tick();}
+          else if(x&&x.ok){authMsg("নতুন কোড পাঠানো হয়েছে। আগের কোড আর কাজ করবে না।");state.authResendAt=Date.now()+60000;tick();}
+          else{authMsg("কোড পাঠানো যায়নি। যাচাই বাক্সে টিক দিয়ে আবার চেষ্টা করুন।");resendBtn.disabled=false;}
         }).catch(function(){authMsg("কোড পাঠানো যায়নি। আবার চেষ্টা করুন।");resendBtn.disabled=false;});
       });
     }
@@ -3155,6 +3155,12 @@ var BaProfileCartCore = (function () {
       .then(function (r) { return r.json().catch(function(){return {};}).then(function (d) { return { ok: r.ok, status: r.status, d: d }; }); })
       .then(function (x) {
         if (btn) btn.disabled = false;
+        if (mode === "signup" && x.ok && !x.d.access_token &&
+            x.d.user && Array.isArray(x.d.user.identities) && x.d.user.identities.length === 0) {
+          state.authView = "login"; paintDrawer();
+          authMsg("এই ইমেইলে আগে থেকেই অ্যাকাউন্ট আছে, তাই নতুন কোড পাঠানো হয়নি। পাসওয়ার্ড দিয়ে লগইন করুন, না পারলে পাসওয়ার্ড সেট / ভুলে গেছেন থেকে কোড নিন।");
+          return;
+        }
         if (mode === "signup" && x.ok && !x.d.access_token) {
           state.authName = name; state.authCodeType = "signup";
           state.authResendAt = Date.now() + 60000; state.authView = "code";

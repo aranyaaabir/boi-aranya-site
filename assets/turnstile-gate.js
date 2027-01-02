@@ -59,11 +59,11 @@
           size: st.box.clientWidth && st.box.clientWidth < 300 ? "compact" : "flexible",
           "response-field": false,
           "refresh-expired": "auto",
-          callback: function (token) { st.token = token; st.at = Date.now(); hint(st, ""); },
-          "expired-callback": function () { st.token = ""; },
-          "timeout-callback": function () { st.token = ""; },
+          callback: function (token) { st.token = token; st.at = Date.now(); st.box.style.display = "none"; st.slot.style.margin = "4px 0"; hint(st, "মানুষ যাচাই হয়েছে ✓"); },
+          "expired-callback": function () { st.token = ""; st.box.style.display = ""; hint(st, ""); },
+          "timeout-callback": function () { st.token = ""; st.box.style.display = ""; hint(st, ""); },
           "error-callback": function (code) {
-            st.token = "";
+            st.token = ""; st.box.style.display = "";
             hint(st, "যাচাই হয়নি (কোড " + code + ")। ইন্টারনেট দেখে পেজ রিলোড করুন।");
             return true;
           },
@@ -122,7 +122,7 @@
   }
 
   function reset(st) {
-    st.token = "";
+    st.token = ""; st.box.style.display = ""; st.slot.style.margin = st.form ? "12px 0" : st.slot.style.margin; hint(st, "");
     if (!st.form || !st.form.isConnected) { destroy(st); return; }
     if (st.id !== null && window.turnstile) {
       try { window.turnstile.reset(st.id); } catch (e) {}
@@ -169,7 +169,10 @@
     var own = lastForm && lastForm.isConnected && lastForm.__baTurnstileState;
     if (own) return own;
     var open = states.filter(function (s) { return s.form && visible(s.form); });
-    return open[open.length - 1] || floating();
+    if (open.length) return open[open.length - 1];
+    var domForm = document.querySelector(FORMS);
+    if (domForm) return domForm.__baTurnstileState || mount(domForm);
+    return floating();
   }
 
   function takeToken(isAuth, signal) {
@@ -227,14 +230,14 @@
       opts.headers = headers;
       /* A token works once. Success or failure, get a new one. */
       return origFetch(input, opts).then(function (r) {
-        reset(got.st);
+        if (!got.st.form) destroy(got.st); else reset(got.st);
         if (r.status === 403) {
           r.clone().json().then(function (j) {
             if (j && j.error === "captcha_required") hint(got.st, FAIL);
           }).catch(function () {});
         }
         return r;
-      }, function (e) { reset(got.st); throw e; });
+      }, function (e) { if (!got.st.form) destroy(got.st); else reset(got.st); throw e; });
     });
   };
   window.__baTurnstile = { siteKey: SITE_KEY, header: "x-turnstile-token" };
