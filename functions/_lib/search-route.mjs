@@ -38,6 +38,12 @@ async function getShard(context, bucket, started) {
       if (!data || data.v !== SEARCH_INDEX_VERSION || !Array.isArray(data.rows)
         || !Number.isFinite(data.generated) || data.generated > started + 60_000
         || started - data.generated > MAX_AGE) return null;
+      // An index built from zero catalogue rows (2 Jan 2027: guest
+      // token stripping emptied the build catalogue) must not answer
+      // "no book" as a partial result. Treat it as no index so the
+      // submitted search waits for the live backend instead.
+      if (data.total === 0 || (!data.rows.length && !(data.total > 0)))
+        return null;
       const size = source.length * 2;
       while (bytes + size > MEMORY_LIMIT && shards.size) {
         const old = shards.keys().next().value;

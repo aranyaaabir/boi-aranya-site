@@ -134,12 +134,25 @@ function opaqueLink(value, endpoint) {
   const url = new URL(value, "https://boi-aranya.pages.dev");
   return url.pathname === endpoint && url.searchParams.get("t") ? value : "";
 }
+// Bot protection (1 Jan 2027) strips file tokens from guest catalogue
+// answers, and the Pages build fetches that guest catalogue. Accept the
+// guest-safe name-only link too, or every row is dropped and the search
+// shards deploy empty. The name link carries no token; reading still
+// resolves the real link after login.
+function bookLink(value, name) {
+  const token = opaqueLink(value, "/api/book");
+  if (token) return token;
+  if (typeof value !== "string" || value.length > 1600) return "";
+  const url = new URL(value, "https://boi-aranya.pages.dev");
+  if (url.pathname !== "/api/book" || url.searchParams.get("t")) return "";
+  return url.searchParams.get("name") === name ? value : "";
+}
 function describe(row, authors) {
   const name = upTo(row?.name, 500);
   if (!/\.(pdf|epub|mobi)$/i.test(name) || /telegra\.ph/i.test(name)) return null;
   const folder = upTo(row.folder, 650);
-  const read = opaqueLink(row.read, "/api/book");
-  const download = opaqueLink(row.dl, "/api/book");
+  const read = bookLink(row.read, name);
+  const download = bookLink(row.dl, name);
   if (!read || !download) return null; // invalid links remain live-search only
   const cover = opaqueLink(row.cover, "/api/cover") || localCoverFor(name, folder);
   const filename = name.replace(/\.[^.]+$/, "").replace(/_/g, " ");
@@ -171,7 +184,11 @@ function describe(row, authors) {
   const readBase = read.endsWith(suffix) ? read.slice(0, -suffix.length) : read;
   const packedRead = readBase !== read ? [readBase] : read;
   const usualDownload = readBase + "&dl=1" + suffix;
-  const packedDownload = readBase !== read && download === usualDownload ? "" : download;
+  const nameOnlyDownload = "/api/book?dl=1" + suffix;
+  const packedDownload =
+    (readBase !== read && download === usualDownload) ||
+    (read === "/api/book?name=" + encodeURIComponent(name) &&
+      download === nameOnlyDownload) ? "" : download;
   return [name, folder, packedRead, packedDownload, cover, title, names[0] || "", t, a, aux];
 }
 
@@ -245,7 +262,9 @@ export function searchShard(rows, query, suggest = false, candidates = false) {
     else {
       const suffix = Array.isArray(packedRead) ? "&name=" + encodeURIComponent(name) : "";
       const read = Array.isArray(packedRead) ? packedRead[0] + suffix : packedRead;
-      const dl = packedDownload || packedRead[0] + "&dl=1" + suffix;
+      const dl = packedDownload || (Array.isArray(packedRead)
+        ? packedRead[0] + "&dl=1" + suffix
+        : "/api/book?dl=1&name=" + encodeURIComponent(name));
       // Shards built before a local cover existed carry cover:"";
       // fill at serve time so existing indexes heal without a rebuild.
       out.push(fillCover({ name, folder, read, dl, cover }));
