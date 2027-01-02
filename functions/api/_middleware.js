@@ -156,8 +156,12 @@ async function protectCatalogue(context, url) {
   try { data = await response.clone().json(); }
   catch (e) { return response; }
   stripTokens(data);
-  headers.set("Cache-Control",
-    "public, max-age=60, s-maxage=600, stale-while-revalidate=86400");
+  // A partial answer (live backend missed its deadline) must not be
+  // edge-cached as a complete one for 10 minutes; an empty partial
+  // once hid real books until the cache expired.
+  headers.set("Cache-Control", data.partial
+    ? "public, max-age=30, s-maxage=60, stale-while-revalidate=300"
+    : "public, max-age=60, s-maxage=600, stale-while-revalidate=86400");
   headers.delete("Content-Length");
   return new Response(JSON.stringify(data),
     { status: response.status, headers });
