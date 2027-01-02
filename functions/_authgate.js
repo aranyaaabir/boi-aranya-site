@@ -32,7 +32,7 @@ export async function isLoggedIn(request, env) {
   if (until > Date.now()) return true;
   try {
     const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
-    const kill = ctl ? setTimeout(() => ctl.abort(), 4000) : null;
+    const kill = ctl ? setTimeout(() => ctl.abort(), 8000) : null;
     const r = await fetch(SUPABASE_URL + "/auth/v1/user", {
       signal: ctl ? ctl.signal : undefined,
       headers: {

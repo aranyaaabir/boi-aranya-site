@@ -95,7 +95,7 @@ export async function getDriveAccessToken(env) {
       assertion
     });
     const tctl = new AbortController();
-    const tkill = setTimeout(() => tctl.abort(), 5000);
+    const tkill = setTimeout(() => tctl.abort(), 10000);
     const resp = await fetch(TOKEN_URL, {
       signal: tctl.signal,
       method: "POST",
@@ -129,7 +129,7 @@ export async function fetchDriveFile(env, id, range) {
     const headers = { Authorization: "Bearer " + token };
     if (range) headers.Range = range;
     const dctl = new AbortController();
-    const dkill = setTimeout(() => dctl.abort(), 8000);
+    const dkill = setTimeout(() => dctl.abort(), 15000);
     let resp = await fetch(url, { headers, redirect: "manual", signal: dctl.signal });
     clearTimeout(dkill);
     let hops = 0;

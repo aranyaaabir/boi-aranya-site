@@ -502,6 +502,8 @@
   }
   .epub-sec svg{max-width:100%; height:auto;}
   #readerMsg{color:#eef3ea; padding:30px 16px; font-size:1rem; text-align:center;}
+  .ba-reader-fail{grid-column:1/-1;align-self:center;justify-self:center;max-width:min(92vw,460px);margin:auto;padding:28px 24px;background:#fffaf0;color:#21301f;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.45);text-align:center;font-size:1.05rem;line-height:1.6;}
+  .ba-reader-fail .tool-btn{display:block;margin:18px auto 0;padding:12px 28px;background:#2e5d33;border-color:#2e5d33;color:#fff;font-size:1rem;}
   .dlspin{display:block; width:34px; height:34px; margin:0 auto 14px; border:4px solid rgba(238,243,234,.25); border-top-color:#eef3ea; border-radius:50%; animation:dlspin .9s linear infinite;}
   @keyframes dlspin{to{transform:rotate(360deg);}}
   .rbtn{
@@ -2769,6 +2771,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     function readerFinalFail(){
       if (mySeq !== readerOpenSeq) return;
       box.innerHTML = "";
+      var wrap = document.createElement("div"); wrap.className = "ba-reader-fail";
       var p = document.createElement("p");
       p.textContent = isLocal
         ? t("এই ফাইলটা খোলা যায়নি। ফাইলটা নষ্ট হতে পারে, বা এই ধরনের MOBI/EPUB এখানে চলে না। অন্য ফাইল বেছে দেখুন।",
@@ -2781,7 +2784,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
                               : t("আবার চেষ্টা করুন", "Try again");
       b.onclick = isLocal ? function(){ baLocalBookPick(); }
                           : function(){ copyIdx = 0; pdfTryByCopy = {}; attemptCopy(); };
-      box.appendChild(p); box.appendChild(b);
+      wrap.appendChild(p); wrap.appendChild(b); box.appendChild(wrap);
     }
     function failCopy(){
       if (mySeq !== readerOpenSeq) return;
@@ -2957,7 +2960,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
           headers: pdfHeaders({ Range: "bytes=" + begin + "-" + end,
                                 "X-Boi-Reader": "1" }),
           cache: pdfTry ? "no-store" : "default"
-        }, 9000);
+        }, 25000);
       }).then(function(got){
         var r = got.response, bytes = got.bytes;
         pdfLastProgress = Date.now();
@@ -3060,8 +3063,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
           var tailBegin = Math.max(0, Math.floor((first.total - 1) / pdfChunk) * pdfChunk);
           if (tailBegin > 0)
             fetchRangeBytes(tailBegin, first.total - 1, 1, false).catch(function(){});
-          if (first.total > pdfChunk)
-            fetchRangeBytes(pdfChunk, Math.min(first.total, pdfChunk * 2) - 1, 1, false).catch(function(){});
+
         } catch(e){}
         var params = { range: transport, disableAutoFetch: true,
                        rangeChunkSize: pdfChunk,
@@ -3076,7 +3078,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
         }
         pdfLoadingTask = pdfjsLib.getDocument(params);
         transport.requestDataRange = function(begin, end){
-          fetchRangeBytes(begin, end - 1, pdfDocLoaded ? 3 : 1, false)
+          fetchRangeBytes(begin, end - 1, pdfDocLoaded ? 3 : 2, false)
             .then(function(got){
               if (attemptSeq !== readerOpenSeq) return;
               pdfLastProgress = Date.now();
@@ -3145,7 +3147,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
       setTimeout(function(){
         if (pdfSeq !== readerOpenSeq || pdfDocLoaded) return;
         if (box.querySelector("canvas")) return;
-        if (Date.now() - pdfAttemptStarted < 20000){ pdfWatchdog(); return; }
+        if (Date.now() - pdfAttemptStarted < (pdfTry === 2 ? 75000 : 60000)){ pdfWatchdog(); return; }
         pdfFailOrRetry(new Error("open_watchdog"));
       }, 15000);
     })();
@@ -3218,7 +3220,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     epubActive = true;
     epubZoomPct = 100;
     var epubCtl = typeof AbortController !== "undefined" ? new AbortController() : null;
-    var epubKill = epubCtl ? setTimeout(function(){ epubCtl.abort(); }, 35000) : null;
+    var epubKill = epubCtl ? setTimeout(function(){ epubCtl.abort(); }, 60000) : null;
     var epubCacheOk = !blocked && !/^blob:/.test(readUrl);
     var epubBookKey = baReaderCacheBookKey(readUrl);
     var epubBytesPromise = epubCacheOk
