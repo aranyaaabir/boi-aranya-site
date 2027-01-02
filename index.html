@@ -501,6 +501,9 @@
     #readerPages.ba-book.ba-spread>.epub-sec{font-size:.92em;}
   }
   .epub-sec svg{max-width:100%; height:auto;}
+  #readerPages canvas{background-color:#fff;}
+  .ba-reader-fail p{color:#21301f !important;}
+  .ba-page-retry{display:block;margin:10px auto;background:#fffaf0 !important;color:#21301f !important;}
   #readerMsg{color:#eef3ea; padding:30px 16px; font-size:1rem; text-align:center;}
   .ba-reader-fail{grid-column:1/-1;align-self:center;justify-self:center;max-width:min(92vw,460px);margin:auto;padding:28px 24px;background:#fffaf0;color:#21301f;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.45);text-align:center;font-size:1.05rem;line-height:1.6;}
   .ba-reader-fail .tool-btn{display:block;margin:18px auto 0;padding:12px 28px;background:#2e5d33;border-color:#2e5d33;color:#fff;font-size:1rem;}
@@ -3052,7 +3055,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
           pdfTryByCopy[copyIdx] = 1; /* full fetch would be skipped by size */
         pdfjsLib.GlobalWorkerOptions.workerSrc =
           "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-        var transport = new pdfjsLib.PDFDataRangeTransport(first.total, first.bytes);
+        var transport = new pdfjsLib.PDFDataRangeTransport(first.total, first.bytes.slice());
         pdfRangeTransport = transport;
         /* Parallel prefetch: PDF xref/trailer usually sits at the
            tail and page 1-2 objects right after the first chunk.
@@ -3066,6 +3069,8 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
 
         } catch(e){}
         var params = { range: transport, disableAutoFetch: true,
+                       cMapUrl: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/", cMapPacked: true,
+                       standardFontDataUrl: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/",
                        rangeChunkSize: pdfChunk,
                        cMapUrl: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/",
                        cMapPacked: true,
@@ -3077,8 +3082,24 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
           } catch(e){ pdfWorker = null; }
         }
         pdfLoadingTask = pdfjsLib.getDocument(params);
-        transport.requestDataRange = function(begin, end){
-          fetchRangeBytes(begin, end - 1, pdfDocLoaded ? 3 : 2, false)
+        /* Server rejects ranges over 1 MB: split into chunks, then join.
+             The joined copy also keeps memo bytes safe from worker transfer. */
+          var readRange = function(begin, end, tries, fresh){
+            var out = new Uint8Array(end - begin), at = begin;
+            function next(){
+              if (at >= end) return Promise.resolve({ bytes: out });
+              var group = [];
+              for (var k = 0; k < 4 && at < end; k++, at += pdfChunk)
+                (function(b){
+                  group.push(fetchRangeBytes(b, Math.min(end, b + pdfChunk) - 1, tries, fresh)
+                    .then(function(g){ out.set(g.bytes, b - begin); pdfLastProgress = Date.now(); }));
+                })(at);
+              return Promise.all(group).then(next);
+            }
+            return next();
+          };
+          transport.requestDataRange = function(begin, end){
+          readRange(begin, end, 3, false)
             .then(function(got){
               if (attemptSeq !== readerOpenSeq) return;
               pdfLastProgress = Date.now();
@@ -3093,7 +3114,7 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
                  left waiting on a range nobody will deliver. */
               setTimeout(function(){
                 if (attemptSeq !== readerOpenSeq || pdfRangeTransport !== transport) return;
-                fetchRangeBytes(begin, end - 1, 3, true).then(function(got){
+                readRange(begin, end, 3, true).then(function(got){
                   if (attemptSeq === readerOpenSeq) transport.onDataRange(begin, got.bytes);
                 }).catch(function(){});
               }, 1500);
@@ -3511,16 +3532,33 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
       var unscaled = page.getViewport({ scale: 1 });
       var scale = (baseWidth / unscaled.width) * pdfScale;
       var viewport = page.getViewport({ scale: scale });
-      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      /* cap at 4 MP per page for WebView memory */
+      var dpr = Math.min(window.devicePixelRatio || 1, 2,
+        Math.sqrt(4000000 / (viewport.width * viewport.height)));
+      canvas.parentNode && canvas.parentNode.querySelectorAll("canvas").forEach(function(c){
+        if (c.dataset.done && Math.abs(c.dataset.page - num) > 6){
+          delete c.dataset.done; c.width = c.height = 0;
+          if (c._tlDiv){ c._tlDiv.remove(); c._tlDiv = null; }
+        }
+      });
       canvas.width = viewport.width * dpr;
       canvas.height = viewport.height * dpr;
       canvas.style.width = viewport.width + "px";
       canvas.style.height = viewport.height + "px";
       var ctx = canvas.getContext("2d");
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      page.render({ canvasContext: ctx, viewport: viewport });
       marksBuildTextLayer(page, canvas, viewport);
-    }).catch(function(){ /* page render failed; leave blank */ });
+      return page.render({ canvasContext: ctx, viewport: viewport }).promise;
+    }).catch(function(e){
+      if (e && e.name === "RenderingCancelledException") return;
+      delete canvas.dataset.done;
+      var n = (canvas._fails = (canvas._fails || 0) + 1);
+      if (n <= 2) return setTimeout(function(){ if (canvas.isConnected) renderPage(canvas, baseWidth); }, 800 * n);
+      var b = document.createElement("button"); b.className = "tool-btn ba-page-retry";
+      b.textContent = t("পাতা খোলেনি। আবার চেষ্টা করুন", "Page failed. Retry");
+      b.onclick = function(){ b.remove(); canvas._fails = 0; renderPage(canvas, baseWidth); };
+      canvas.after(b);
+    });
   }
 
   function zoomPages(delta){
