@@ -1433,22 +1433,27 @@ html.ba-native-app #installBar{display:none!important}
 html.ba-native-app #baShopFab,html.ba-native-app #baAppFab{display:none!important}
 html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;width:1px;height:1px;padding:0;border:0;opacity:0;pointer-events:none}
 </style><script>
-/* Boi Aranya Turnstile (fix 2 Jan 2027): VISIBLE Managed widget
-   inside the login/signup form, token waited for before submit.
-   Root cause of the lockout: appearance "interaction-only" hid
-   the widget, the render callback captured the first submit's
-   resolver so later tokens were dropped, and a missing token
-   still sent the form, which the enforced server then rejected.
-   Now: checkbox is seen before submit, submit waits up to 20s
-   with a Bangla loading line, a missing token never sends the
-   form, and the widget resets for retry. Reading/search free. */
+/* Boi Aranya Turnstile (fix2 2 Jan 2027): visible checkbox.
+   Blank-widget root cause: the drawer repaints by replacing
+   innerHTML, which destroys the auth form and detaches the old
+   widget box. The old code then re-inserted that same box (moving
+   its iframe, which reloads to blank) and skipped render because
+   an iframe element still existed. Repeated MutationObserver
+   calls also raced ensureWidget while the script loaded.
+   Now: single-flight script load and render, a brand-new
+   container for every form instance, render only while the form
+   is actually visible with width, supported params only
+   (language auto, size normal, theme light, appearance always,
+   execution render), placeholder text until the iframe paints,
+   and a visible Bangla error if rendering fails. */
 (function () {
   "use strict";
   if (window.__baTurnstile) return;
   var SITE_KEY = "0x4AAAAAAHMU6kC4c2GP0djJ";
   var PATHS = ["/api/request", "/api/contact", "/api/reviews",
     "/api/shop/order", "/api/shop/cart-order"];
-  var widgetId = null, box = null, scriptState = "idle";
+  var widgetId = null, box = null, boxForm = null;
+  var scriptPromise = null, renderPromise = null;
   var cachedToken = "", cachedAt = 0, waiters = [];
   function protectedPath(url, method) {
     if ((method || "GET").toUpperCase() !== "POST") return false;
@@ -1488,83 +1493,119 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     var el = document.getElementById("baTurnstileMsg");
     if (el) el.style.display = "none";
   }
-  function loadScript(cb) {
-    if (window.turnstile) { scriptState = "ready"; cb(true); return; }
-    if (scriptState === "loading") {
-      var wait = setInterval(function () {
-        if (window.turnstile) { clearInterval(wait); cb(true); }
-        else if (scriptState === "failed") { clearInterval(wait); cb(false); }
+  function loadScript() {
+    if (window.turnstile) return Promise.resolve(true);
+    if (scriptPromise) return scriptPromise;
+    scriptPromise = new Promise(function (resolve) {
+      var done = false;
+      function finish(ok) {
+        if (done) return; done = true;
+        if (!ok) scriptPromise = null;
+        resolve(ok && !!window.turnstile);
+      }
+      window.__baTurnstileOnload = function () { finish(true); };
+      var s = document.createElement("script");
+      s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js" +
+        "?render=explicit&onload=__baTurnstileOnload";
+      s.async = true; s.defer = true;
+      s.onerror = function () { finish(false); };
+      document.head.appendChild(s);
+      var poll = setInterval(function () {
+        if (window.turnstile) { clearInterval(poll); finish(true); }
       }, 150);
-      setTimeout(function () { clearInterval(wait); cb(!!window.turnstile); }, 10000);
-      return;
-    }
-    scriptState = "loading";
-    var s = document.createElement("script");
-    s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-    s.async = true; s.defer = true;
-    s.onload = function () { scriptState = "ready"; cb(true); };
-    s.onerror = function () { scriptState = "failed"; cb(false); };
-    document.head.appendChild(s);
+      setTimeout(function () {
+        clearInterval(poll); finish(!!window.turnstile);
+      }, 10000);
+    });
+    return scriptPromise;
   }
-  function placeBox() {
-    if (!box) {
-      box = document.createElement("div");
-      box.id = "baTurnstileBox";
+  function visible(el) {
+    if (!el || !el.isConnected) return false;
+    var r = el.getBoundingClientRect();
+    if (r.width < 200 || r.height < 10) return false;
+    var st = window.getComputedStyle(el);
+    return st.display !== "none" && st.visibility !== "hidden";
+  }
+  function freshBox(form) {
+    if (widgetId !== null && window.turnstile) {
+      try { window.turnstile.remove(widgetId); } catch (e) {}
     }
-    var form = document.getElementById("baAuthForm");
+    widgetId = null; cachedToken = "";
+    if (box && box.parentNode) box.parentNode.removeChild(box);
+    box = document.createElement("div");
+    box.id = "baTurnstileBox";
+    box.setAttribute("aria-label", "মানুষ যাচাই");
+    box.style.cssText = "display:block;margin:12px auto;min-height:65px;" +
+      "width:300px;max-width:100%;text-align:center;color:#444;" +
+      "font-size:14px;line-height:65px";
+    box.textContent = "মানুষ যাচাই বাক্স আসছে…";
+    boxForm = form || null;
     if (form) {
-      box.style.cssText = "margin:10px 0;min-height:65px";
       var anchor = document.getElementById("baAuthMsg");
       if (anchor && anchor.parentNode === form) {
-        if (box.parentNode !== form || box.nextSibling !== anchor) {
-          form.insertBefore(box, anchor);
-        }
-      } else if (box.parentNode !== form) {
-        form.appendChild(box);
-      }
-    } else if (!box.isConnected) {
-      box.style.cssText = "position:fixed;left:50%;bottom:150px;" +
+        form.insertBefore(box, anchor);
+      } else { form.appendChild(box); }
+    } else {
+      box.style.cssText += ";position:fixed;left:50%;bottom:150px;" +
         "transform:translateX(-50%);z-index:99999;background:#fff;" +
         "padding:6px;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.3)";
       document.body.appendChild(box);
     }
     return box;
   }
-  function ensureWidget(cb) {
-    loadScript(function (ok) {
-      if (!ok || !window.turnstile) { cb(false); return; }
+  function ensureWidget() {
+    var form = document.getElementById("baAuthForm");
+    /* Healthy widget already in this exact form instance. */
+    if (form && box && boxForm === form && box.parentNode === form &&
+        widgetId !== null && box.querySelector("iframe")) {
+      return Promise.resolve(true);
+    }
+    if (renderPromise) return renderPromise;
+    renderPromise = loadScript().then(function (ok) {
+      renderPromise = null;
+      if (!ok || !window.turnstile) return false;
+      form = document.getElementById("baAuthForm");
+      if (form && !visible(form)) return false;
+      if (!form || boxForm !== form || !box || !box.isConnected ||
+          box.parentNode !== form || widgetId === null ||
+          !box.querySelector("iframe")) {
+        freshBox(form);
+      }
+      box.textContent = "";
       try {
-        placeBox();
-        if (widgetId === null || !box.isConnected ||
-            !box.querySelector("iframe")) {
-          if (widgetId !== null) {
-            try { window.turnstile.remove(widgetId); } catch (e) {}
-            widgetId = null;
+        widgetId = window.turnstile.render(box, {
+          sitekey: SITE_KEY,
+          appearance: "always",
+          execution: "render",
+          size: "normal",
+          theme: "light",
+          language: "auto",
+          retry: "auto",
+          callback: function (token) {
+            cachedToken = token || "";
+            cachedAt = Date.now();
+            hideMsg();
+            var w = waiters; waiters = [];
+            w.forEach(function (fn) { fn(cachedToken); });
+          },
+          "error-callback": function () {
+            cachedToken = "";
+            msg("যাচাই বাক্সটি লোড হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।", true);
+          },
+          "expired-callback": function () { cachedToken = ""; },
+          "timeout-callback": function () { cachedToken = ""; },
+          "unsupported-callback": function () {
+            cachedToken = "";
+            msg("এই ব্রাউজারে যাচাই বাক্স চলছে না। অন্য ব্রাউজারে চেষ্টা করুন।", true);
           }
-          box.innerHTML = "";
-          widgetId = window.turnstile.render(box, {
-            sitekey: SITE_KEY,
-            appearance: "always",
-            size: "flexible",
-            language: "bn",
-            callback: function (token) {
-              cachedToken = token || "";
-              cachedAt = Date.now();
-              hideMsg();
-              var w = waiters; waiters = [];
-              w.forEach(function (fn) { fn(cachedToken); });
-            },
-            "error-callback": function () {
-              cachedToken = "";
-              msg("যাচাই বাক্সটি লোড হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।", true);
-            },
-            "expired-callback": function () { cachedToken = ""; },
-            "timeout-callback": function () { cachedToken = ""; }
-          });
-        }
-        cb(true);
-      } catch (e) { cb(false); }
+        });
+      } catch (e) {
+        box.textContent = "যাচাই বাক্সটি লোড হয়নি। আবার চেষ্টা করুন।";
+        return false;
+      }
+      return widgetId !== null && widgetId !== undefined;
     });
+    return renderPromise;
   }
   function getToken() {
     return new Promise(function (resolve) {
@@ -1582,13 +1623,11 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
       waiters.push(finish);
       setTimeout(function () { finish(""); }, 20000);
       var existed = widgetId !== null;
-      ensureWidget(function (ok) {
+      ensureWidget().then(function (ok) {
         if (!ok) { finish(""); return; }
         if (cachedToken && Date.now() - cachedAt < 240000) {
           finish(cachedToken); return;
         }
-        /* Fresh render already runs the challenge; only an old
-           widget needs reset to mint a new token. */
         if (existed) {
           try { window.turnstile.reset(widgetId); } catch (e) {}
         }
@@ -1601,17 +1640,22 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     queue = run.then(function () {}, function () {});
     return run;
   }
-  /* Show the checkbox as soon as the auth form appears, so the
-     reader sees it before pressing submit. */
+  var watchTimer = null;
   function watchForm() {
-    var form = document.getElementById("baAuthForm");
-    if (!form) return;
-    if (box && box.parentNode === form && box.querySelector("iframe")) return;
-    ensureWidget(function () {});
+    if (watchTimer) return;
+    watchTimer = setTimeout(function () {
+      watchTimer = null;
+      var form = document.getElementById("baAuthForm");
+      if (!form || !visible(form)) return;
+      if (box && boxForm === form && box.parentNode === form &&
+          widgetId !== null && box.querySelector("iframe")) return;
+      ensureWidget();
+    }, 60);
   }
   try {
     new MutationObserver(watchForm).observe(document.documentElement,
-      { childList: true, subtree: true });
+      { childList: true, subtree: true, attributes: true,
+        attributeFilter: ["class", "hidden", "style"] });
   } catch (e) {}
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", watchForm);
@@ -1625,8 +1669,6 @@ html.ba-native-app #profileBtn{display:block;position:absolute;top:0;right:0;wid
     if (!protectedPath(url, method)) return origFetch(input, init);
     return nextToken().then(function (token) {
       if (!token) {
-        /* Enforce is on: never send a tokenless form. Tell the
-           reader plainly and reset the visible widget to retry. */
         msg("আপনি মানুষ কিনা যাচাই করা যায়নি। উপরের যাচাই বাক্সে টিক দিয়ে আবার চেষ্টা করুন।", true);
         try {
           if (widgetId !== null && window.turnstile) {
