@@ -64,7 +64,35 @@ async function serveFromDrive(context, url, id, name, dl, blocked, rangeOverride
   return res;
 }
 
-// Original Apps Script proxy path, unchanged — the fallback.
+// In-isolate bytes cache for the Apps Script fallback: without it
+// every 256 KB reader range re-downloaded the WHOLE file as base64
+// (blocked PDFs skip the edge cache), so one slow upstream turned
+// book opening into minutes of spinning. Max 3 books / 120 MB.
+const appsBytesCache = new Map(); // id -> {bytes, at}
+let appsBytesTotal = 0;
+function appsCacheGet(id){
+  const hit = appsBytesCache.get(id);
+  if (!hit) return null;
+  if (Date.now() - hit.at > 10 * 60 * 1000){
+    appsBytesCache.delete(id); appsBytesTotal -= hit.bytes.length; return null;
+  }
+  return hit.bytes;
+}
+function appsCachePut(id, bytes){
+  if (!bytes || bytes.length > 60 * 1024 * 1024) return;
+  const old = appsBytesCache.get(id);
+  if (old) appsBytesTotal -= old.bytes.length;
+  appsBytesCache.set(id, { bytes, at: Date.now() });
+  appsBytesTotal += bytes.length;
+  while (appsBytesCache.size > 3 || appsBytesTotal > 120 * 1024 * 1024){
+    const k = appsBytesCache.keys().next().value;
+    if (k === id) break;
+    appsBytesTotal -= appsBytesCache.get(k).bytes.length;
+    appsBytesCache.delete(k);
+  }
+}
+
+// Original Apps Script proxy path — the fallback.
 async function serveFromAppsScript(context, url, id, name, dl, blocked, range) {
   // Edge-cache each book file for a day: repeat reads/downloads of the
   // same book are served from Cloudflare's cache and never reach the
@@ -77,6 +105,8 @@ async function serveFromAppsScript(context, url, id, name, dl, blocked, range) {
       if (hit) return hit;
     } catch (e) {}
   }
+  let bytes = appsCacheGet(id);
+  if (bytes) return appsBytesResponse(bytes, name, dl, blocked, range, cache, cacheKey, context);
   let text;
   try {
     const exec = execUrl(context.env);
@@ -90,7 +120,12 @@ async function serveFromAppsScript(context, url, id, name, dl, blocked, range) {
   if (!text || text.length < 100 || text.startsWith("<")) {
     return new Response("Book unavailable", { status: 502 });
   }
-  const bytes = decodeBase64(text);
+  bytes = decodeBase64(text);
+  appsCachePut(id, bytes);
+  return appsBytesResponse(bytes, name, dl, blocked, range, cache, cacheKey, context);
+}
+
+function appsBytesResponse(bytes, name, dl, blocked, range, cache, cacheKey, context) {
   const headers = new Headers();
   headers.set("Content-Type", typeFor(name));
   headers.set("Cache-Control", blocked ? "private, no-store" : "private, max-age=86400");

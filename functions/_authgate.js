@@ -31,12 +31,16 @@ export async function isLoggedIn(request, env) {
   const until = cache.get(token) || 0;
   if (until > Date.now()) return true;
   try {
+    const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const kill = ctl ? setTimeout(() => ctl.abort(), 4000) : null;
     const r = await fetch(SUPABASE_URL + "/auth/v1/user", {
+      signal: ctl ? ctl.signal : undefined,
       headers: {
         apikey: (env && env.SHOP_SUPABASE_PUBLISHABLE_KEY) || PUBLISHABLE,
         Authorization: "Bearer " + token,
       },
     });
+    if (kill) clearTimeout(kill);
     if (!r.ok) { cache.delete(token); return false; }
     const u = await r.json().catch(() => null);
     if (!u || !u.email) return false;
