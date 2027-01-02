@@ -49,6 +49,7 @@ async function serveFromDrive(context, url, id, name, dl, blocked, rangeOverride
   if (len) headers.set("Content-Length", len);
   const crange = upstream.headers.get("Content-Range");
   if (crange) headers.set("Content-Range", crange);
+  headers.set("X-Boi-Source", "drive");
   headers.set("Accept-Ranges",
     upstream.headers.get("Accept-Ranges") || "bytes");
   headers.set("Cache-Control", blocked ? "private, no-store" : "private, max-age=86400");
@@ -111,7 +112,7 @@ async function serveFromAppsScript(context, url, id, name, dl, blocked, range) {
   try {
     const exec = execUrl(context.env);
     if (!exec) return new Response("Book unavailable", { status: 502 });
-    const upstream = await fetch(exec + "?read=" + encodeURIComponent(id), { redirect: "follow" });
+    const upstream = await fetch(exec + "?read=" + encodeURIComponent(id), { redirect: "follow", signal: AbortSignal.timeout(40000) });
     if (!upstream.ok) return new Response("Book unavailable", { status: 502 });
     text = await upstream.text();
   } catch (e) {
@@ -130,6 +131,7 @@ function appsBytesResponse(bytes, name, dl, blocked, range, cache, cacheKey, con
   headers.set("Content-Type", typeFor(name));
   headers.set("Cache-Control", blocked ? "private, no-store" : "private, max-age=86400");
   headers.set("Accept-Ranges", "bytes");
+  headers.set("X-Boi-Source", "apps-script");
   // Blocked PDF via fallback: serve only the requested slice as a
   // proper 206, never the whole file in one response.
   if (blocked && range) { const start = range.suffix ? Math.max(0, bytes.length - range.suffix) : range.start; const end = range.suffix ? bytes.length - 1 : Math.min(range.end, bytes.length - 1);
