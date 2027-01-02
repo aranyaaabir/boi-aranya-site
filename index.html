@@ -5826,6 +5826,27 @@ function baReaderCopies(entry, fallback){
     if (!query || query.length < 3){
       results.dataset.searchState = "empty";
       setSearchMessage("অন্তত ৩ অক্ষর লিখুন।", "Please type at least 3 characters.");
+      // The status line sits far below the hero, so the validation
+      // also shows in the hint right under the search box.
+      var hint = document.getElementById("bookSearchHint");
+      var qBox = document.getElementById("q");
+      if (hint){
+        if (!hint.dataset.origText) hint.dataset.origText = hint.textContent;
+        hint.textContent = t("অন্তত ৩ অক্ষর লিখুন।", "Please type at least 3 characters.");
+        hint.setAttribute("role", "alert");
+      }
+      if (qBox){
+        qBox.setAttribute("aria-invalid", "true");
+        qBox.focus();
+        qBox.addEventListener("input", function clearHint(){
+          qBox.removeAttribute("aria-invalid");
+          if (hint && hint.dataset.origText){
+            hint.textContent = hint.dataset.origText;
+            hint.removeAttribute("role");
+          }
+          qBox.removeEventListener("input", clearHint);
+        });
+      }
       return;
     }
     results.dataset.searchState = "loading";
@@ -5904,7 +5925,9 @@ function baReaderCopies(entry, fallback){
         return res.json();
       }).then(function(data){
         if (!data || data.ok === false || !Array.isArray(data.results)) throw new Error("Search unavailable");
-        return filterDisplayBooks(data.results);
+        var rows = filterDisplayBooks(data.results);
+        rows.partial = !!data.partial;
+        return rows;
       });
     }
     fetchResults(comics ? "/api/all" : searchUrl, controller.signal)
@@ -5914,10 +5937,15 @@ function baReaderCopies(entry, fallback){
           if (mySearchSeq !== searchSeq) return; }
         if (comics){ allBooks = rows; rows = rows.filter(isComicBook); }
         else {
+          var wasPartial = !!rows.partial;
           rows = searchRank(rows, query);
-          searchCache.delete(cacheKey);
-          searchCache.set(cacheKey,{at:Date.now(),rows:rows});
-          saveSearchSessionCache(cacheKey, rows);
+          // Never cache an empty or partial answer: a temporary
+          // backend/index failure once hid real books for minutes.
+          if (rows.length && !wasPartial){
+            searchCache.delete(cacheKey);
+            searchCache.set(cacheKey,{at:Date.now(),rows:rows});
+            saveSearchSessionCache(cacheKey, rows);
+          }
           if (searchCache.size > 20) searchCache.delete(searchCache.keys().next().value);
           /* recent updated locally */
         }
