@@ -324,6 +324,10 @@
         options: { email_redirect_to: location.origin + "/admin/" } }
     }).then(function (s) {
       if (s && s.access_token) { saveSession(s); return checkRole(s); }
+      var u = s && (s.user || s);
+      if (u && Array.isArray(u.identities) && !u.identities.length) {
+        setMsg("baSignupMsg", "এই ইমেইলে আগেই অ্যাকাউন্ট আছে। লগইন করুন।"); return;
+      }
       setMsg("baSignupMsg", "অ্যাকাউন্ট হয়েছে। ইমেইল confirm করুন, তারপর অ্যাডমিন অনুমোদনের জন্য অপেক্ষা করুন।");
     }).catch(function () {
       setMsg("baSignupMsg", "অ্যাকাউন্ট হয়নি। এই ইমেইল দিয়ে আগেই অ্যাকাউন্ট থাকতে পারে, লগইন করে দেখুন।");
