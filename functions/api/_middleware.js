@@ -109,7 +109,7 @@ async function turnstileOk(context, url) {
       token = body["cf-turnstile-response"] || body.turnstileToken || "";
     } catch (e) {}
   }
-  if (!token) return false;
+  if (!token) return "no_token";
   try {
     const form = new FormData();
     form.append("secret", env.TURNSTILE_SECRET);
@@ -119,7 +119,8 @@ async function turnstileOk(context, url) {
     const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify",
       { method: "POST", body: form });
     const data = await r.json().catch(() => null);
-    return !!(data && data.success);
+    if (data && data.success) return true;
+    return (data && (data["error-codes"] || []).join(",")) || "verify_failed";
   } catch (e) {
     // Verification service down: do not lock real readers out.
     return true;
@@ -194,9 +195,10 @@ export async function onRequest(context) {
     wait = rangeGuard(request, url, ip);
     if (wait) return tooMany(wait);
   }
-  if (!(await turnstileOk(context, url))) {
+  const human = await turnstileOk(context, url);
+  if (human !== true) {
     return new Response(JSON.stringify({
-      ok: false, error: "captcha_required",
+      ok: false, error: "captcha_required", reason: human,
       message: "আপনি মানুষ কিনা যাচাই করে আবার চেষ্টা করুন।"
     }), { status: 403, headers: {
       "Content-Type": "application/json; charset=utf-8",
