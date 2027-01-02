@@ -285,6 +285,11 @@ try {
   // Build the search shards from the same already-public catalogue response.
   // The book-page index and sitemap formats and their slugs are unchanged.
   const search = buildSearchShards(rows, AUTHOR_PAIRS);
+  // Never deploy an empty search index over a working one. If the
+  // catalogue rows cannot be indexed (for example guest answers lost
+  // their file links), fail into the live-shard fallback below.
+  if (search.count < 1000)
+    throw new Error(`search index too small: ${search.count} of ${rows.length}`);
   const searchDir = "search-index";
   mkdirSync(searchDir, { recursive: true });
   let writtenShards = 0;
@@ -304,7 +309,7 @@ try {
     parts.forEach((rows, i) => {
       const key = i ? bucket + "-" + i : bucket;
       writeFileSync(searchDir + "/" + key + ".json",
-        JSON.stringify({v: SEARCH_INDEX_VERSION, generated, parts: parts.length, rows}));
+        JSON.stringify({v: SEARCH_INDEX_VERSION, generated, parts: parts.length, total: search.count, rows}));
       writtenShards++;
     });
   });
@@ -441,12 +446,25 @@ try {
       writeFileSync(`search-index/${name}.json`, text);
       return Number(data.parts) || 1;
     };
+    let reusedRows = 0;
+    const countShard = async (name) => {
+      const parts = await copyShard(name);
+      return parts;
+    };
     try {
       for (let b = 0; b < SEARCH_SHARDS; b++) {
-        const parts = await copyShard(b);
+        const parts = await countShard(b);
         for (let p = 1; p < parts; p++) await copyShard(`${b}-${p}`);
       }
-    } catch (e3) { console.error("Search shards not reused:", e3.message); }
+      // copyShard validated JSON; count rows from the written files is
+      // skipped here, the total check below reads shard 0 metadata.
+      const first = JSON.parse(await (await fetch(`${SITE}/search-index/0.json`)).text());
+      reusedRows = Number(first.total) || 0;
+      if (!reusedRows) throw new Error("live search index is empty");
+    } catch (e3) {
+      console.error("Search shards not reused:", e3.message);
+      throw e3;
+    }
     // Copy the sitemap index AND every chunk it lists. Copying only the
     // index deployed a sitemap pointing at missing chunk files, which
     // Search Console reported as "Couldn't fetch".
